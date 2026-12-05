@@ -4,6 +4,7 @@ import { test, expect } from './fixtures'
 // 本番DBには接続しない（MSW モックモードで起動）
 
 const routes = [
+  // 会社の公式ホーム（2026-12-06 から /。旧 /official は / へ転送される）
   '/',
   '/official',
   '/official/brands',
@@ -20,7 +21,11 @@ const routes = [
   '/official/concept',
   // ジャーナルページ（StoreLayout）
   '/official/journal',
-  // ei8ht plants のブランドページはルート直下、公式サイトは /official 配下
+  // ei8ht plants のブランドページは /ei8htplants 配下（2026-12-06 から。/ は公式ホーム）
+  '/ei8htplants',
+  '/ei8htplants/about',
+  '/ei8htplants/plants',
+  // 旧 URL（/about・/plants は /ei8htplants 配下へ転送される）
   '/about',
   '/plants',
   '/habitatoides',

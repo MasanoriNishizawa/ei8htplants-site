@@ -34,8 +34,7 @@ export default function Ei8htPlants() {
   return (
     <div className="ep-editorial-page ep-home-page">
       <PageMeta
-        title="ei8ht plants"
-        description={t('アガベ、塊根植物、灌木。一株ごとに異なる個性を持つ植物を育て、植物との暮らしを提案します。', 'Agaves, caudiciform plants, and shrubs, grown and selected for their singular character.')}
+        description={t('アガベ・塊根植物・灌木などビザールプランツを専門に扱うラインです。', 'Agaves, caudiciform plants, and shrubs, grown and selected for their singular character.')}
       />
 
       {/* ブランドの考え方と植物ラインへの入口を示すヒーロー */}
@@ -58,8 +57,8 @@ export default function Ei8htPlants() {
           <h1 id="ep-home-title">{t(<>ひと株の個性と、<br /><em>暮らす。</em></>, <>Live with<br /><em>a plant’s character.</em></>)}</h1>
           <p className="ep-home-lead">{t('アガベ、塊根植物、灌木。姿も育つ時間も異なる植物を、自ら育て、一株ずつの魅力を届けています。', 'Agaves, caudiciform plants, and shrubs. We grow distinctive plants and share the character of each individual.')}</p>
           <div className="ep-home-actions">
-            <Link className="ep-home-primary" to="/plants">{t('植物のラインを見る', 'Explore the plants')} <span aria-hidden="true">↗</span></Link>
-            <Link className="ep-home-secondary" to="/about">{t('ei8ht plantsについて', 'Our approach')}</Link>
+            <Link className="ep-home-primary" to="/ei8htplants/plants">{t('植物のラインを見る', 'Explore the plants')} <span aria-hidden="true">↗</span></Link>
+            <Link className="ep-home-secondary" to="/ei8htplants/about">{t('ei8ht plantsについて', 'Our approach')}</Link>
           </div>
           <p className="ep-home-index"><span>01</span> / GROW WITH CHARACTER</p>
         </div>
@@ -72,7 +71,7 @@ export default function Ei8htPlants() {
           <h2 id="ep-home-intro-title">{t(<>かたちの奥にある、<br /><em>その株だけの時間。</em></>, <>Every form holds<br /><em>its own story.</em></>)}</h2>
           <div>
             <p>{t('葉の重なり、幹の曲線、育ってきた時間。珍しさだけではなく、一株ごとに異なる姿と向き合いながら、植物との関係が長く続く一鉢を提案します。', 'The way leaves overlap, the curve of a trunk, the time held in its form. We look beyond rarity to help each plant find a lasting place in your life.')}</p>
-            <Link className="ep-editorial-link" to="/about">{t('私たちの考え方', 'Read our approach')} <span aria-hidden="true">↗</span></Link>
+            <Link className="ep-editorial-link" to="/ei8htplants/about">{t('私たちの考え方', 'Read our approach')} <span aria-hidden="true">↗</span></Link>
           </div>
         </div>
         <div className="ep-home-lines" aria-label={t('取り扱う植物', 'Plants we grow')}>

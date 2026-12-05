@@ -420,8 +420,8 @@ describe('PageEditor のブランド × ページ', () => {
     expect(countText()).toBe('変更 2 件（未保存）')
     // 4. 選択欄の各ページに、そのページの変更の件数が出る
     const labels = [...pageSelect().options].map((option) => option.textContent)
-    expect(labels[0]).toContain('トップページ（ei8htplants.com/） - 変更 1 件')
-    expect(labels[1]).toContain('About（ei8htplants.com/about） - 変更 1 件')
+    expect(labels[0]).toContain('トップページ（ei8htplants.com/ei8htplants） - 変更 1 件')
+    expect(labels[1]).toContain('About（ei8htplants.com/ei8htplants/about） - 変更 1 件')
     // 5. トップページへ戻っても、最初の草稿は残っている
     await choosePage('home')
     expect(within(screen.getByTestId('page-editor-slot-ei8ht-hero')).getByText('変更あり')).toBeInTheDocument()

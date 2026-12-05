@@ -30,7 +30,8 @@ describe('ブランドサイトのホスト判定', () => {
   // 確認内容: ブランドごとの公開トップURLが専用ドメインに設定されている。
   it('ブランドの公開トップURLを各専用ドメインへ向ける', () => {
     expect(BRAND_SITE_URLS).toEqual({
-      ei8htplants: 'https://ei8htplants.com/',
+      // 2026-12-06 変更: ei8htplants.com の / は会社の公式ホームになり、ei8ht plants のブランドページは /ei8htplants
+      ei8htplants: 'https://ei8htplants.com/ei8htplants',
       'habitat-oides': 'https://habitatoides.com',
       hue: 'https://huebyei8htplants.com',
     })

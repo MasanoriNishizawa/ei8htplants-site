@@ -6,7 +6,7 @@ import { TEXT_LOGO } from '../lib/brands'
 
 /** ナビに並べるページ（end: true はそのパスちょうどのときだけ選択中にする） */
 const NAV_ITEMS = [
-  { to: '/official', label: 'Home', end: true },
+  { to: '/', label: 'Home', end: true },
   { to: '/official/events', label: 'Event' },
   { to: '/official/gallery', label: 'Gallery' },
   { to: '/official/concept', label: 'Concept' },
@@ -199,7 +199,7 @@ export default function Header() {
         }}
       >
         {/* ロゴ（トップページへ） */}
-        <Link to="/official" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+        <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
           <img
             src={TEXT_LOGO}
             alt="ei8ht plants"

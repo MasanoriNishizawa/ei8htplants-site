@@ -10,12 +10,12 @@
 
 | タブ | 選べるページ（選択欄に出る名前） | 枠の数 |
 |---|---|---|
-| ei8ht plants | トップページ（`ei8htplants.com/`）・About（`ei8htplants.com/about`） | トップ2枠・About2枠。文字ロゴは両方のページで同じ枠なので、ブランド全体では3枠 |
+| ei8ht plants | トップページ（`ei8htplants.com/ei8htplants`）・About（`ei8htplants.com/ei8htplants/about`）（2026-12-06 から。それまでは `ei8htplants.com/`・`ei8htplants.com/about`） | トップ2枠・About2枠。文字ロゴは両方のページで同じ枠なので、ブランド全体では3枠 |
 | Habitat Oides | トップページ（`habitatoides.com/`）・Workshop（`habitatoides.com/workshop`） | トップ13枠・Workshop1枠。ブランド全体では14枠 |
 | HUE | トップページ（`huebyei8htplants.com/`）・About（HUEについて）（`/about`）・Choose（一鉢の選び方）（`/choose`）・Living（植物のある部屋）（`/living`） | トップ6枠・About4枠・Choose3枠・Living3枠。どれも「色の写真 01〜06」のどれかなので、ブランド全体では6枠 |
-| 公式サイト | トップページ（`ei8htplants.com/official`）・Our Brands（`ei8htplants.com/official/brands`） | トップ4枠・Our Brands3枠。ブランドの写真3枚は両方のページで同じ枠なので、ブランド全体では4枠 |
+| 公式サイト | トップページ（`ei8htplants.com/`。2026-12-06 から。それまでは `ei8htplants.com/official`）・Our Brands（`ei8htplants.com/official/brands`） | トップ4枠・Our Brands3枠。ブランドの写真3枚は両方のページで同じ枠なので、ブランド全体では4枠 |
 
-ei8ht plants の植物のライン（`/plants`）は、差し替えられる画像がないのでページの選択欄に出さない。
+ei8ht plants の植物のライン（`/ei8htplants/plants`）は、差し替えられる画像がないのでページの選択欄に出さない。
 
 ### ページごとの枠
 
@@ -101,8 +101,8 @@ ei8ht plants の植物のライン（`/plants`）は、差し替えられる画�
 │ ページ画像の編集                                               │
 │ ページを見ながら、差し替えたい画像をクリックして選びます…      │
 │  ei8ht plants │ Habitat Oides │ HUE │ 公式サイト               │
-│ 編集するページ [トップページ（ei8htplants.com/）▼]             │
-│                公開時の URL: ei8htplants.com/                  │
+│ 編集するページ [トップページ（ei8htplants.com/ei8htplants）▼]  │
+│                公開時の URL: ei8htplants.com/ei8htplants       │
 │ ────────────────────────────────────────                       │
 │ [PC（1280px）][スマホ（390px）]  変更 2 件（未保存）[保存する] │
 │ 枠の一覧（トップページ） [メインの写真 変更あり][ロゴ（文字）] │
@@ -253,4 +253,4 @@ HUE の「枠の一覧」には、今のページに出ている写真だけが�
 
 `frontend/src/pages/admin/__tests__/PageEditor.test.tsx`・`PagePreview.test.tsx`（画面）、`frontend/src/lib/__tests__/pageImageSlots.test.ts`（枠の一覧と画像の決まり方）、`frontend/e2e/page-image-editor.spec.ts`（ブラウザでの操作）、`frontend/src/pages/admin/__tests__/LegacyImageRoutes.test.tsx`（廃止した2つの URL から移ること）。テスト ID は [テストケース一覧](../../../04_TEST/07_テストケース一覧.md) を参照。
 
-*最終更新: 2026-11-10（ブラウザの「戻る」「進む」の制限を直したので、移る先ごとの動きの表に書き換えた。プレビューをページごとに作り直すことを追加）／2026-11-05（画像を変える管理画面をこの画面だけにし、旧 URL の転送を追加。ページの選択欄・ページごとの枠・複数のページで使う枠の案内・公式サイトのブランドの帯の広がり方・対象外の画像・ブラウザの「戻る」の制限を追加。画面図を直した）／2026-11-02（Habitat Oides の右下のサインを差し替えの対象から外した。枠は11個になり、プレビューのサインに枠を重ねないこと、「画像を外す」の下の説明が2種類になったことを反映）／2026-11-02（新規作成）*
+*最終更新: 2026-12-06（植物のページの URL を直した）／2026-12-06（公開時の URL の表示を、ei8ht plants は `/ei8htplants`・`/ei8htplants/about`、公式サイトのトップページは `/` に直した）／2026-11-10（ブラウザの「戻る」「進む」の制限を直したので、移る先ごとの動きの表に書き換えた。プレビューをページごとに作り直すことを追加）／2026-11-05（画像を変える管理画面をこの画面だけにし、旧 URL の転送を追加。ページの選択欄・ページごとの枠・複数のページで使う枠の案内・公式サイトのブランドの帯の広がり方・対象外の画像・ブラウザの「戻る」の制限を追加。画面図を直した）／2026-11-02（Habitat Oides の右下のサインを差し替えの対象から外した。枠は11個になり、プレビューのサインに枠を重ねないこと、「画像を外す」の下の説明が2種類になったことを反映）／2026-11-02（新規作成）*

@@ -118,6 +118,26 @@ function LegacyOfficialRedirect() {
   return <Navigate to={`/official${pathname}${search}${hash}`} replace />
 }
 
+/** PreservingRedirect の引数 */
+interface PreservingRedirectProps {
+  /** 転送先のパス（クエリ・ハッシュは含めない。例: `/ei8htplants/about`） */
+  to: string
+}
+
+/**
+ * 古い公開 URL を新しいパスへ転送する。クエリとハッシュは転送元のものをそのまま引き継ぐ。
+ * 用途: `/official` → `/`、`/about` → `/ei8htplants/about`、`/plants` → `/ei8htplants/plants`
+ * @param props.to - 転送先のパス（クエリ・ハッシュなし）
+ * @returns 転送先への置換ナビゲーション
+ */
+function PreservingRedirect({ to }: PreservingRedirectProps) {
+  // 1. 転送元のクエリとハッシュを取り出す（パスは転送先 to に置き換えるので使わない）
+  /** 引き継ぐ転送元のクエリ・ハッシュ */
+  const { search, hash } = useLocation()
+  // 2. 履歴を置き換えて（戻るボタンで転送元に戻らないように）転送先へ移る
+  return <Navigate to={`${to}${search}${hash}`} replace />
+}
+
 /**
  * アプリ全体のルーティング定義。言語・カートの Context を最上位で提供する
  * @returns アプリ全体
@@ -148,16 +168,18 @@ export default function App() {
           </> : <>
           {/* 公開ページ（大きいヘッダー・フッター・チャットボタン付き） */}
           <Route element={<Layout />}>
-            {/* ブランド関連ページはドメイン直下に配置 */}
-            <Route path="/" element={<Ei8htPlants />} />
-            <Route path="/about" element={<Ei8htPlantsAbout />} />
-            <Route path="/plants" element={<Ei8htPlantsPlants />} />
+            {/* ei8ht plants のブランドページは /ei8htplants 配下に置く（/ は会社の公式ホーム） */}
+            <Route path="/ei8htplants" element={<Ei8htPlants />} />
+            <Route path="/ei8htplants/about" element={<Ei8htPlantsAbout />} />
+            <Route path="/ei8htplants/plants" element={<Ei8htPlantsPlants />} />
             <Route path="/habitatoides" element={<HabitatOides />} />
             <Route path="/habitatoides/workshop" element={<HabitatOidesWorkshop />} />
             <Route path="/hue" element={<Hue />} />
 
-            {/* 公式サイトのページは /official 配下にまとめる */}
-            <Route path="/official" element={<Home />} />
+            {/* 公式サイトのホームは /。それ以外のページは /official 配下にまとめる（予約メールのリンクなどを守るため） */}
+            <Route path="/" element={<Home />} />
+            {/* 旧公式ホーム /official は / へ転送する（/official/xxx は下のとおり残す） */}
+            <Route path="/official" element={<PreservingRedirect to="/" />} />
             <Route path="/official/brands" element={<OurBrands />} />
             <Route path="/official/events" element={<Events />} />
             <Route path="/official/events/:id" element={<EventSite />} />
@@ -177,7 +199,9 @@ export default function App() {
             {['brands', 'events', 'gallery', 'concept', 'contact', 'stockists', 'collaborations', 'media', 'legal', 'privacy', 'chat', 'reserve', 'cancel'].map((path) => (
               <Route key={path} path={`/${path}/*`} element={<LegacyOfficialRedirect />} />
             ))}
-            <Route path="/ei8htplants" element={<Navigate to="/" replace />} />
+            {/* 旧ブランドページ /about・/plants は /ei8htplants 配下へ転送する */}
+            <Route path="/about" element={<PreservingRedirect to="/ei8htplants/about" />} />
+            <Route path="/plants" element={<PreservingRedirect to="/ei8htplants/plants" />} />
             {/* どのページにも当たらない URL は「ページが見つかりません」（公開サイトのレイアウトの中に出す） */}
             <Route path="*" element={<NotFound />} />
           </Route>

@@ -75,7 +75,7 @@ describe('独立ブランドサイトのレイアウトとページ', () => {
     renderBrand(site, page)
 
     // 公式サイトへのリンクは、独立ブランドのトップではなく公式トップを指す
-    expect(screen.getByRole('link', { name: 'Official Site' })).toHaveAttribute('href', 'https://ei8htplants.com/official')
+    expect(screen.getByRole('link', { name: 'Official Site' })).toHaveAttribute('href', 'https://ei8htplants.com/')
 
     const headerSwitcher = screen.getByRole('navigation', { name: 'Other brand sites' })
     const headerLinks = within(headerSwitcher).getByRole('link', { name: _brand === 'Habitat Oides' ? 'HUE by ei8ht plants' : 'Habitat Oides' })
@@ -90,7 +90,8 @@ describe('独立ブランドサイトのレイアウトとページ', () => {
     const footerLinks = within(footer).getAllByRole('link')
     expect(footerLinks).toHaveLength(3)
     expect(footerLinks.map((link) => link.getAttribute('href'))).toEqual([
-      'https://ei8htplants.com/',
+      // ei8ht plants は会社の公式ホームではなくブランドページ（/ei8htplants）へ（2026-12-06 変更）
+      'https://ei8htplants.com/ei8htplants',
       'https://habitatoides.com',
       'https://huebyei8htplants.com',
     ])

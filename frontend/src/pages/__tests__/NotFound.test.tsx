@@ -1,6 +1,8 @@
 /**
  * 公開サイトの 404 ページ（pages/NotFound.tsx）のテスト
- * - 存在しない URL を開くと、公開サイトのレイアウト（ヘッダー）の中に「ページが見つかりません」とブランドホームへのリンクが出る
+ * - 存在しない URL を開くと、公開サイトのレイアウト（ヘッダー）の中に「ページが見つかりません」とトップへ戻るリンクが出る
+ * - 戻り先（2026-12-06 変更）: /ei8htplants 配下（/ei8htplants/zzz）は ei8ht plants のブランドホーム（/ei8htplants・ブランドのヘッダー）、
+ *   それ以外（/official 配下を含む）は会社の公式ホーム（/・通常のヘッダー）
  * - 検索エンジンに登録させない noindex が付く
  * - 英語表示に切り替えると英語の案内になる
  * ルートの組み方は App.tsx（Layout の中の path="*"）と同じにする
@@ -23,8 +25,8 @@ function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/" element={<div>ei8ht plants ブランドホーム</div>} />
-            <Route path="/official" element={<div>公式サイトHOME</div>} />
+            <Route path="/" element={<div>公式サイトHOME</div>} />
+            <Route path="/ei8htplants" element={<div>ei8ht plants ブランドホーム</div>} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
@@ -46,24 +48,40 @@ describe('公開サイトの NotFound', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'ページが見つかりません' })).toBeInTheDocument()
   })
 
-  it('「トップページへ」のリンクが / を指し、押すと ei8ht plants ブランドホームに切り替わる', async () => {
+  it('「トップページへ」のリンクが / を指し、押すと会社の公式HOMEに切り替わる', async () => {
     renderAt('/events/aaa/bbb')
     const link = screen.getByRole('link', { name: 'トップページへ' })
     expect(link).toHaveAttribute('href', '/')
     // link.click() は React の act の外で画面の更新を予約するだけなので、負荷が高いと findBy の既定の 1 秒に
     // 間に合わないことがあった。fireEvent.click は act の中で押すため、移動先の描画まで終えてから次へ進む
     fireEvent.click(link)
+    expect(await screen.findByText('公式サイトHOME')).toBeInTheDocument()
+  })
+
+  it('公式サイト配下（/official/…）の404からも、戻り先は公式HOME（/）', async () => {
+    renderAt('/official/no-such-page')
+    const link = screen.getByRole('link', { name: 'トップページへ' })
+    expect(link).toHaveAttribute('href', '/')
+    fireEvent.click(link)
+    expect(await screen.findByText('公式サイトHOME')).toBeInTheDocument()
+  })
+
+  it('/ei8htplants 配下（/ei8htplants/zzz）の404からは ei8ht plants ブランドホーム（/ei8htplants）へ戻れ、ヘッダーもブランド用', async () => {
+    renderAt('/ei8htplants/zzz')
+    // ブランドのヘッダー（navigation「ei8ht plants」。PC 用とスマホのメニュー用の 2 つ）の中に 404 が出る
+    expect(screen.getAllByRole('navigation', { name: 'ei8ht plants' }).length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { level: 1, name: 'ページが見つかりません' })).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'トップページへ' })
+    expect(link).toHaveAttribute('href', '/ei8htplants')
+    fireEvent.click(link)
     expect(await screen.findByText('ei8ht plants ブランドホーム')).toBeInTheDocument()
   })
 
-  it('公式サイト配下の404からは公式HOMEへ戻れる', async () => {
-    renderAt('/official/no-such-page')
-    const link = screen.getByRole('link', { name: 'トップページへ' })
-    expect(link).toHaveAttribute('href', '/official')
-    // link.click() は React の act の外で画面の更新を予約するだけなので、負荷が高いと findBy の既定の 1 秒に
-    // 間に合わないことがあった。fireEvent.click は act の中で押すため、移動先の描画まで終えてから次へ進む
-    fireEvent.click(link)
-    expect(await screen.findByText('公式サイトHOME')).toBeInTheDocument()
+  it('/ei8htplants そのもの・/ei8htplants と似た名前（/ei8htplantsx）の404では、ブランドではなく公式HOMEへ戻る', () => {
+    // /ei8htplants は専用のルートがあるので 404 にならない。/ei8htplantsx は配下ではないので公式ヘッダー・戻り先は /
+    renderAt('/ei8htplantsx')
+    expect(screen.queryByRole('navigation', { name: 'ei8ht plants' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'トップページへ' })).toHaveAttribute('href', '/')
   })
 
   it('検索エンジンに登録させない noindex の meta が付く', () => {
@@ -76,6 +94,6 @@ describe('公開サイトの NotFound', () => {
     renderAt('/no-such-page')
     expect(screen.getByRole('heading', { level: 1, name: 'Page Not Found' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/')
-    // 公式トップではなく ei8ht plants ブランドHOMEを指す仕様
+    // 公式サイトの 404 では会社の公式ホーム（/）を指す
   })
 })

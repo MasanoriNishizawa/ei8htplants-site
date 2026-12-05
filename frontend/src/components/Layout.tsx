@@ -88,8 +88,8 @@ function ChatFab() {
 export default function Layout() {
   // 今の URL を確認し、ei8ht plants ブランドページ専用のヘッダーを選ぶ
   const { pathname } = useLocation()
-  // ei8ht plants の複数ページだけブランド専用ヘッダーを使う判定
-  const isEi8htPlantsBrandPage = pathname === '/' || pathname === '/about' || pathname === '/plants'
+  // ei8ht plants ブランドページ（/ei8htplants と配下）だけブランド専用ヘッダーを使う判定。公式ホーム（/）は通常の Header
+  const isEi8htPlantsBrandPage = pathname === '/ei8htplants' || pathname.startsWith('/ei8htplants/')
   return (
     <>
       {/* 本番サイトでだけ GA4 にページビューを送る（画面には何も出ない） */}

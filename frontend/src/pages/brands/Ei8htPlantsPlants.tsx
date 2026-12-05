@@ -21,7 +21,7 @@ export default function Ei8htPlantsPlants() {
   return (
     <div className="ep-editorial-page ep-plants-page">
       <PageMeta
-        title={t('植物のライン', 'Plants')}
+        title="Plants"
         description={t('アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。', 'Explore the agaves, caudiciform plants, shrubs, and succulents at ei8ht plants.')}
       />
       {/* 植物ラインを紹介するページの導入 */}

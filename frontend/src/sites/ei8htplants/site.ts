@@ -4,5 +4,6 @@ export const ei8htPlantsSite = {
   origin: 'https://ei8htplants.com',
   brandName: 'ei8ht plants',
   adminPath: '/admin',
-  brandPagePath: '/',
+  /** ei8ht plants ブランドページ（ei8htplants.com 配下）のパス。公式ホームは `/` */
+  brandPagePath: '/ei8htplants',
 }

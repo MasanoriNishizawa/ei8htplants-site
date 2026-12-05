@@ -160,3 +160,68 @@ class TestResolveSpaRedirect:
         # 2. いずれも対象外として None が返ることを確認する。
         assert unknown_host is None
         assert unknown_path is None
+
+
+class TestOfficialHostRedirect:
+    """ei8htplants.com の /official・/about・/plants の転送を確認する。"""
+
+    @pytest.mark.parametrize('host', ['ei8htplants.com', 'www.ei8htplants.com'])
+    @pytest.mark.parametrize('path,expected', [
+        ('official', 'https://ei8htplants.com/'),
+        ('about', 'https://ei8htplants.com/ei8htplants/about'),
+        ('plants', 'https://ei8htplants.com/ei8htplants/plants'),
+    ])
+    def test_公式サイトの旧URLを新しいURLへ転送する(self, host, path, expected):
+        """公式サイトの host で旧 URL が新 URL になる。
+
+        Args:
+            host: 公式サイトの host。
+            path: 旧 URL のパス。
+            expected: 期待する転送先。
+
+        Returns:
+            なし。
+        """
+        # 1. query なしでの転送先を確認する。
+        assert resolve_spa_redirect(host, path, '', SITE_ORIGIN, BRAND_DOMAINS) == expected
+
+    def test_queryを保つ(self):
+        """転送でクエリ文字列を保つ。
+
+        Returns:
+            なし。
+        """
+        # 1. /official?utm=x は /?utm=x へ転送される。
+        assert resolve_spa_redirect(
+            'ei8htplants.com', 'official', 'utm=x', SITE_ORIGIN, BRAND_DOMAINS
+        ) == 'https://ei8htplants.com/?utm=x'
+
+    @pytest.mark.parametrize('host', [
+        'habitatoides.com', 'www.habitatoides.com', 'huebyei8htplants.com', 'www.huebyei8htplants.com',
+    ])
+    @pytest.mark.parametrize('path', ['official', 'about', 'plants'])
+    def test_ブランドのドメインは転送しない(self, host, path):
+        """ブランド専用ドメインの /about などは転送しない。
+
+        Args:
+            host: ブランド専用ドメイン。
+            path: 公式サイトでは転送対象のパス。
+
+        Returns:
+            なし。
+        """
+        # 1. ブランドのドメインでは対象外として None が返る。
+        assert resolve_spa_redirect(host, path, '', SITE_ORIGIN, BRAND_DOMAINS) is None
+
+    @pytest.mark.parametrize('path', ['official/events', 'ei8htplants', 'ei8htplants/about', 'about/team', ''])
+    def test_新しいURLや配下は転送しない(self, path):
+        """新しい URL・/official 配下・類似パスは転送しない。
+
+        Args:
+            path: 転送対象外のパス。
+
+        Returns:
+            なし。
+        """
+        # 1. 公式サイトの host でも None が返る。
+        assert resolve_spa_redirect('ei8htplants.com', path, '', SITE_ORIGIN, BRAND_DOMAINS) is None

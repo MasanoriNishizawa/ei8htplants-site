@@ -20,14 +20,14 @@
 
 | ID | ファイル | URL | 使用機能 |
 |---|---|---|---|
-| PG-01 | [公式サイト Home](pages/public/01_Home.md) | `/official` | FT-03, FT-04 |
+| PG-01 | [公式サイト Home](pages/public/01_Home.md) | `/`（2026-12-06 から。旧 `/official` は `/` へ転送） | FT-03, FT-04 |
 | PG-02 | [Events](pages/public/02_Events.md) | `/official/events` | FT-03 |
 | PG-03 | [Gallery](pages/public/03_Gallery.md) | `/official/gallery` | FT-04 |
 | PG-04 | [Concept](pages/public/04_Concept.md) | `/official/concept` | — |
 | PG-05 | [Contact](pages/public/05_Contact.md) | `/official/contact` | FT-05 |
 | PG-06 | [Stockists](pages/public/06_Stockists.md) | `/official/stockists` | FT-10 (read) |
 | PG-07 | [Collaborations](pages/public/07_Collaborations.md) | `habitatoides.com/collaborations`・`ei8htplants.com/official/collaborations` | FT-08, FT-27 (read) |
-| PG-08 | [ei8ht plants](pages/public/08_Ei8htPlants.md) | `/`・`/about`・`/plants` | FT-27 |
+| PG-08 | [ei8ht plants](pages/public/08_Ei8htPlants.md) | `/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants`（2026-12-06 から。旧 `/about`・`/plants` は転送） | FT-27 |
 | PG-09 | [Habitat Oides](pages/public/09_HabitatOides.md) | `habitatoides.com/`（旧 `/habitatoides` は転送） | FT-07, FT-27 |
 | PG-10 | [HabitatOides Workshop](pages/public/10_HabitatOidesWorkshop.md) | `habitatoides.com/workshop`（旧 `/habitatoides/workshop` は転送） | FT-07, FT-27 |
 | PG-11 | [HUE](pages/public/11_Hue.md) | `huebyei8htplants.com/`・`/about`・`/choose`・`/living` | FT-27 |
@@ -45,7 +45,7 @@
 | PG-23 | [Media（出演情報）](pages/public/23_Media.md) | `/official/media` | — |
 | PG-24 | [PrivacyPolicy（プライバシーポリシー）](pages/public/24_PrivacyPolicy.md) | `/official/privacy` | — |
 
-PG-01〜PG-07・PG-12〜PG-24 の公式サイトページは `Layout`（ショップ・ジャーナルは `StoreLayout`）で表示する。`/`・`/about`・`/plants` の ei8ht plants ブランドページも `Layout` のルート配下だが、専用の `Ei8htPlantsHeader` を使う。PG-09〜PG-11 は各ブランド専用の `BrandSiteLayout` を使う。予約とキャンセルは公式サイト配下の `Layout` で表示する。
+PG-01〜PG-07・PG-12〜PG-24 の公式サイトページは `Layout`（ショップ・ジャーナルは `StoreLayout`）で表示する。`/ei8htplants` とその配下（`/ei8htplants/about`・`/ei8htplants/plants`）の ei8ht plants ブランドページも `Layout` のルート配下だが、専用の `Ei8htPlantsHeader` を使う。PG-09〜PG-11 は各ブランド専用の `BrandSiteLayout` を使う。予約とキャンセルは公式サイト配下の `Layout` で表示する。
 
 どのページにも当たらない URL を開いたときは、`Layout` の中に「ページが見つかりません」のページ（`pages/NotFound.tsx`。ID は付けていない。2026-10-22 追加）を出す。内容は [画面遷移図](02_画面遷移図.md) の「ルーティング定義」を参照。
 
@@ -151,4 +151,4 @@ FT-16〜FT-22 は使っていない（欠番）。
 | PG-A09 | PG-A12 |
 | PG-13（`/chat`） | PG-22 |
 
-*最終更新: 2026-11-13（FT-12 にワークショップの実施日と日ごとの時間枠を追加）／2026-11-05（PG-A23 と「サイト画像」を廃止して PG-A24 に一本化。PG-A24 の URL にページを追加し、公式サイトに対応）／2026-11-02（管理ページ PG-A23 Habitat Oides 画像・PG-A24 ページ画像の編集を追加）／2026-10-26（3ブランドのドメイン別ページURLとFT-27を追加）／2026-10-22（存在しない URL のページ（公開サイト・管理画面）を追記）／2026-10-22（PG-15〜PG-17・PG-19〜PG-24、PG-A15〜PG-A22 のページ設計書を追加。FT-23・FT-24 を索引に追加。旧 ID の対照表を追加）*
+*最終更新: 2026-12-06（ei8htplants.com の URL の入れ替え: PG-01・PG-08 の URL を直した）／2026-11-13（FT-12 にワークショップの実施日と日ごとの時間枠を追加）／2026-11-05（PG-A23 と「サイト画像」を廃止して PG-A24 に一本化。PG-A24 の URL にページを追加し、公式サイトに対応）／2026-11-02（管理ページ PG-A23 Habitat Oides 画像・PG-A24 ページ画像の編集を追加）／2026-10-26（3ブランドのドメイン別ページURLとFT-27を追加）／2026-10-22（存在しない URL のページ（公開サイト・管理画面）を追記）／2026-10-22（PG-15〜PG-17・PG-19〜PG-24、PG-A15〜PG-A22 のページ設計書を追加。FT-23・FT-24 を索引に追加。旧 ID の対照表を追加）*

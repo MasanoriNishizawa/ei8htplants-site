@@ -17,31 +17,31 @@ export default function Ei8htPlantsHeader() {
   return (
     <header className="ep-brand-header">
       {/* ブランド用の固定ヘッダー。デスクトップナビとスマートフォン用メニューを切り替えて表示する */}
-      <Link to="/" className="ep-brand-header-logo" aria-label="ei8ht plants ブランドホーム">
+      <Link to="/ei8htplants" className="ep-brand-header-logo" aria-label="ei8ht plants ブランドホーム">
         <img src={TEXT_LOGO} alt="ei8ht plants" />
       </Link>
       {/* 広い画面で表示するブランドページと系列サイトへのナビゲーション */}
       <nav className="ep-brand-header-nav" aria-label="ei8ht plants">
-        <Link to="/">Home</Link>
-        <Link to="/about">Our Story</Link>
-        <Link to="/plants">Plants</Link>
+        <Link to="/ei8htplants">Home</Link>
+        <Link to="/ei8htplants/about">Our Story</Link>
+        <Link to="/ei8htplants/plants">Plants</Link>
         <a href={BRAND_SITE_URLS['habitat-oides']} target="_blank" rel="noopener noreferrer">Habitat Oides</a>
         <a href={BRAND_SITE_URLS.hue} target="_blank" rel="noopener noreferrer">HUE by ei8ht plants</a>
         <Link to="/official/shop">Shop</Link>
-        <Link to="/official" className="ep-brand-header-official">Official Site <span aria-hidden="true">↗</span></Link>
+        <Link to="/" className="ep-brand-header-official">Official Site <span aria-hidden="true">↗</span></Link>
         <button type="button" className="ep-brand-header-language" onClick={toggle} aria-label={languageAccessibleLabel}>{languageLabel}</button>
       </nav>
       {/* 狭い画面で使う開閉式ナビ。内部リンクを選ぶとメニューを閉じる */}
       <details className="ep-brand-header-mobile">
         <summary aria-label="ブランドメニューを開く">Menu</summary>
         <nav aria-label="ei8ht plants">
-          <Link to="/" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Home</Link>
-          <Link to="/about" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Our Story</Link>
-          <Link to="/plants" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Plants</Link>
+          <Link to="/ei8htplants" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Home</Link>
+          <Link to="/ei8htplants/about" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Our Story</Link>
+          <Link to="/ei8htplants/plants" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Plants</Link>
           <a href={BRAND_SITE_URLS['habitat-oides']} target="_blank" rel="noopener noreferrer">Habitat Oides</a>
           <a href={BRAND_SITE_URLS.hue} target="_blank" rel="noopener noreferrer">HUE by ei8ht plants</a>
           <Link to="/official/shop" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Shop</Link>
-          <Link to="/official" className="ep-brand-header-official">Official Site ↗</Link>
+          <Link to="/" className="ep-brand-header-official">Official Site ↗</Link>
           <button type="button" className="ep-brand-header-language" onClick={toggle} aria-label={languageAccessibleLabel}>{languageLabel}</button>
         </nav>
       </details>

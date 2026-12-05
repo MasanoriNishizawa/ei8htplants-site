@@ -135,7 +135,7 @@ def resolve_seo_page_meta(
             title = 'Past Events'
         # 変数の内容: meta: ページの title・description・画像などの SEO 情報。
         meta = deps.make_meta(normalized_path, title, page.description, page.image)
-        if normalized_path in {'/', '/official'}:
+        if normalized_path == '/':
             meta.json_ld.append(deps.organization_json_ld())
         return meta
 

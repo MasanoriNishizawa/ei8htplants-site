@@ -185,9 +185,9 @@ def test_動的レコードが見つからない場合はnot_foundを返す(path
     assert calls['order'] == [('not_found_meta', path)]
 
 
-@pytest.mark.parametrize('path', ['/', '/official'])
+@pytest.mark.parametrize('path', ['/'])
 def test_トップページにはOrganization_JSON_LDを付ける(path):
-    """ルートと公式サイトトップの固定メタにOrganization JSON-LDを追加する。
+    """公式ホーム（/）の固定メタにOrganization JSON-LDを追加する。
 
     Args:
         path: Organization JSON-LDを持つトップページのパス。

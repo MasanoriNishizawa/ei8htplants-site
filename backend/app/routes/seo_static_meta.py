@@ -28,11 +28,13 @@ class StaticPage:
 # 固定ページごとのメタ情報。キーは末尾スラッシュを除いたパスで、
 # 値は frontend/src/pages 以下の <PageMeta> 呼び出しに合わせた日本語設定。
 STATIC_PAGES: dict[str, StaticPage] = {
-    '/': StaticPage(None, 'アガベ・塊根植物・灌木などビザールプランツを専門に扱うラインです。'),
-    '/about': StaticPage('Our Story', '個性的な植物を育て、一株ごとの魅力を届けるei8ht plantsの考え方をご紹介します。'),
-    '/plants': StaticPage('Plants', 'アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。'),
+    # 会社の公式ホーム（/official は / へ転送されるため、ここだけが正規）。説明は既定文を使う。
+    '/': StaticPage(),
+    # ei8ht plants のブランドページ（旧 /）と、その配下（旧 /about・/plants）。
+    '/ei8htplants': StaticPage(None, 'アガベ・塊根植物・灌木などビザールプランツを専門に扱うラインです。'),
+    '/ei8htplants/about': StaticPage('Our Story', '個性的な植物を育て、一株ごとの魅力を届けるei8ht plantsの考え方をご紹介します。'),
+    '/ei8htplants/plants': StaticPage('Plants', 'アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。'),
     '/official/brands': StaticPage('Our Brands', '植物との向き合い方から生まれた、ei8ht plants の3つのブランドをご紹介します。'),
-    '/official': StaticPage(),
     '/official/events': StaticPage('Events', 'ei8ht plants のイベント・出展情報。ワークショップ予約も受け付けています。'),
     '/official/gallery': StaticPage('Gallery', 'ei8ht plants、Habitat Oides、HUE の植物ギャラリー。'),
     '/official/concept': StaticPage('Concept', 'ei8ht plants のブランドコンセプト。ビザールプランツ・ハビタットスタイル・オーナメントプランツの3ラインをご紹介します。'),

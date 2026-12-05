@@ -30,7 +30,7 @@ export default function Ei8htPlantsAbout() {
   return (
     <div className="ep-editorial-page ep-about-page">
       <PageMeta
-        title={t('ei8ht plantsについて', 'Our Story')}
+        title="Our Story"
         description={t('個性的な植物を育て、一株ごとの魅力を届けるei8ht plantsの考え方をご紹介します。', 'Meet ei8ht plants and our approach to growing and sharing distinctive plants.')}
       />
       {/* ブランドの背景を伝える導入と写真 */}
@@ -39,7 +39,7 @@ export default function Ei8htPlantsAbout() {
           <p className="ep-editorial-kicker">01 / OUR STORY</p>
           <h1>{t(<>植物の個性を、<br /><em>そのままに。</em></>, <>Let every plant<br /><em>be itself.</em></>)}</h1>
           <p className="ep-editorial-lead">{t('珍しさだけではなく、その株が持つかたちや時間に目を向ける。ei8ht plantsは、植物と人のあいだに長く続く関係をつくります。', 'We look beyond rarity to the form and time held in each plant. ei8ht plants makes room for lasting relationships between people and plants.')}</p>
-          <Link className="ep-editorial-link" to="/plants">{t('植物のラインを見る', 'Explore our plants')} <span>↗</span></Link>
+          <Link className="ep-editorial-link" to="/ei8htplants/plants">{t('植物のラインを見る', 'Explore our plants')} <span>↗</span></Link>
         </div>
         <div className="ep-about-image">
           <img src={heroSrc} alt={t('手の形をしたオブジェに載る植物', 'A plant resting on a hand-shaped object')} />
@@ -70,7 +70,7 @@ export default function Ei8htPlantsAbout() {
       <section className="ep-editorial-endcap">
         <span>03 / NEXT</span>
         <h2>{t('植物との出会いへ。', 'Meet the plants.')}</h2>
-        <Link to="/plants">{t('植物のラインを見る', 'Discover our plants')} <span>↗</span></Link>
+        <Link to="/ei8htplants/plants">{t('植物のラインを見る', 'Discover our plants')} <span>↗</span></Link>
       </section>
     </div>
   )

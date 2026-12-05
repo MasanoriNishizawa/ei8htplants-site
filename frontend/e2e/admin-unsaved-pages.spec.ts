@@ -889,18 +889,18 @@ test.describe('ブラウザの戻る・進む（historyGuard）', () => {
   })
 
   test('公開ページ: ヘッダーのリンクで移ってから戻る・進むを押しても確認は出ない', /**
-     * 公式サイトのトップからヘッダーの Event へ移り、ブラウザの戻る・進むで確認が出ずに移れることを確かめる。
+     * 公式サイトのトップ（/）からヘッダーの Event へ移り、ブラウザの戻る・進むで確認が出ずに移れることを確かめる。
      * @param page 操作・検証対象の Playwright ページ。
      * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
      */
     async ({ page }) => {
     const dialogs = answerDialogs(page)
-    await page.goto('/official')
+    await page.goto('/')
     await page.getByRole('navigation').first().getByRole('link', { name: 'Event', exact: true }).click()
     await expect(page).toHaveURL(/\/official\/events$/)
     // 1. 戻る → 公式トップ
     await page.goBack({ waitUntil: 'commit' })
-    await expect(page).toHaveURL(/\/official$/)
+    await expect(page).toHaveURL(/\/$/)
     await expect(page).toHaveTitle('ei8ht plants')
     // 2. 進む → イベント一覧
     await page.goForward({ waitUntil: 'commit' })

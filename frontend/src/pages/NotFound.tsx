@@ -13,8 +13,8 @@ export default function NotFound() {
   const t = useT()
   // 現在の URL パス（公式サイトとブランドサイトの戻り先判定用）
   const { pathname } = useLocation()
-  // 公式サイト内の404は公式ホームへ、それ以外の公開サイトの404はブランドホームへ戻す。
-  const homePath = pathname === '/official' || pathname.startsWith('/official/') ? '/official' : '/'
+  // ei8ht plants ブランドページ配下（/ei8htplants/...）の404はブランドホームへ、それ以外（公式サイト）の404は公式ホーム（/）へ戻す。
+  const homePath = pathname.startsWith('/ei8htplants/') ? '/ei8htplants' : '/'
   return (
     <>
       <PageMeta title={t('ページが見つかりません', 'Page Not Found')} description={t('お探しのページは見つかりませんでした。', 'The page you are looking for could not be found.')} />

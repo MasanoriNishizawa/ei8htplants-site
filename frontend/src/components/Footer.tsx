@@ -8,7 +8,7 @@ const SHOP_PATHS = ['/official/shop', '/official/checkout', '/official/order']
 
 /** 「Pages」の列に並べるサイト内のリンク（to: パス、label: 表示名） */
 const NAV_LINKS = [
-  { to: '/official', label: 'Home' },
+  { to: '/', label: 'Home' },
   { to: '/official/events', label: 'Event' },
   { to: '/official/gallery', label: 'Gallery' },
   { to: '/official/concept', label: 'Concept' },

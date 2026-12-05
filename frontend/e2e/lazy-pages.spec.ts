@@ -49,7 +49,7 @@ const HEADER_STEPS: { link: string; path: RegExp; title: string }[] = [
   { link: 'Collabs', path: /\/official\/collaborations$/, title: 'Collaborations | ei8ht plants' },
   { link: 'Media', path: /\/official\/media$/, title: 'Media | ei8ht plants' },
   { link: 'Contact', path: /\/official\/contact$/, title: 'Contact | ei8ht plants' },
-  { link: 'Home', path: /\/official$/, title: 'ei8ht plants' },
+  { link: 'Home', path: /\/$/, title: 'ei8ht plants' },
 ]
 
 test.describe('画面ごとの読み込みにしたあとの公開ページの移動', () => {
@@ -61,7 +61,7 @@ test.describe('画面ごとの読み込みにしたあとの公開ページの�
     async ({ page }) => {
     // 1. 公開 HOME から各ヘッダーリンクを順にたどる
     const errors = collectPageErrors(page)
-    await page.goto('/official')
+    await page.goto('/')
     await expect(page.getByRole('navigation').first()).toBeVisible({ timeout: 20000 })
     // 2. 各リンクの URL・タイトル・読み込み完了・共通ナビを順に確かめる
     for (const step of HEADER_STEPS) {
@@ -83,7 +83,7 @@ test.describe('画面ごとの読み込みにしたあとの公開ページの�
     async ({ page }) => {
     // 1. Shop を開いた後、Journal へ移動する
     const errors = collectPageErrors(page)
-    await page.goto('/official')
+    await page.goto('/')
     await page.getByRole('link', { name: 'Shop', exact: true }).first().click()
     await expect(page).toHaveURL(/\/official\/shop$/)
     await expect(page).toHaveTitle('Shop | ei8ht plants', { timeout: 15000 })
@@ -102,7 +102,7 @@ test.describe('画面ごとの読み込みにしたあとの公開ページの�
      */
     async ({ page }) => {
     // 1. 公式トップのチャットボタンから遷移し、チャットURLとサイト名入りタイトルが表示されることを確認する。
-    await page.goto('/official')
+    await page.goto('/')
     await page.locator('a.chat-fab').click()
     await expect(page).toHaveURL(/\/official\/chat$/)
     await expect(page).toHaveTitle('AI コンシェルジュ | ei8ht plants', { timeout: 15000 })
@@ -137,7 +137,7 @@ test.describe('画面ごとの読み込みにしたあとの公開ページの�
     // 1. 公式トップを開き、画面が表示された後に管理画面・Supabase のモジュール要求がないことを確認する。
     const requested: string[] = []
     page.on('request', (req) => requested.push(new URL(req.url()).pathname))
-    await page.goto('/official')
+    await page.goto('/')
     await expect(page.getByRole('navigation').first()).toBeVisible({ timeout: 20000 })
     await page.waitForLoadState('networkidle')
     // 開発サーバーではファイルごとに読み込まれるので、パスで確かめる

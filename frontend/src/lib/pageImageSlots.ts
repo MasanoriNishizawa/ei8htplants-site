@@ -212,8 +212,8 @@ export const PAGE_IMAGE_BRANDS: Readonly<Record<PageImageBrand, PageImageBrandCo
     host: 'ei8htplants.com',
     prefix: 'ei8ht-',
     pages: [
-      { id: 'home', label: 'トップページ', path: '/', slots: EI8HT_PAGE_SLOTS },
-      { id: 'about', label: 'About', path: '/about', slots: EI8HT_ABOUT_SLOTS },
+      { id: 'home', label: 'トップページ', path: '/ei8htplants', slots: EI8HT_PAGE_SLOTS },
+      { id: 'about', label: 'About', path: '/ei8htplants/about', slots: EI8HT_ABOUT_SLOTS },
     ],
   }),
   'habitat-oides': brandConfig({
@@ -244,7 +244,7 @@ export const PAGE_IMAGE_BRANDS: Readonly<Record<PageImageBrand, PageImageBrandCo
     host: 'ei8htplants.com',
     prefix: 'official-',
     pages: [
-      { id: 'home', label: 'トップページ', path: '/official', slots: [OFFICIAL_HERO_SLOT, ...OFFICIAL_BRAND_SLOTS] },
+      { id: 'home', label: 'トップページ', path: '/', slots: [OFFICIAL_HERO_SLOT, ...OFFICIAL_BRAND_SLOTS] },
       { id: 'brands', label: 'Our Brands', path: '/official/brands', slots: OFFICIAL_BRAND_SLOTS },
     ],
   }),

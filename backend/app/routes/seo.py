@@ -113,7 +113,7 @@ _UUID_RE = UUID_RE
 # sitemap.xml に載せる固定ページ（検索結果に出してよい正規公開ページだけ。
 # ブランド旧URLは別ドメインへの転送用なので載せず、予約・購入完了などの個別導線も外す）
 SITEMAP_STATIC_PATHS = (
-    '/', '/about', '/plants', '/official', '/official/brands',
+    '/', '/ei8htplants', '/ei8htplants/about', '/ei8htplants/plants', '/official/brands',
     '/official/events', '/official/gallery', '/official/shop', '/official/journal',
     '/official/concept', '/official/contact', '/official/stockists', '/official/collaborations',
     '/official/media', '/official/chat', '/official/legal', '/official/privacy',

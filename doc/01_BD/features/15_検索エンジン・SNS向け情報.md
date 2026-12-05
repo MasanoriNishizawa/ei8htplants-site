@@ -8,7 +8,7 @@
 
 2026-10-21 から、サーバーがページの入口（`index.html`）を返す時点で、開かれた URL に合わせた情報を入れて返す。あわせて、検索エンジン向けの `robots.txt` と `sitemap.xml` を返す。
 
-2026-10-26 から、Habitat Oides と HUE の独立ドメインでは、許可されたホスト名に応じてブランド名・正式URL・OGP画像を切り替える。無関係なHostヘッダーを正式URLに使わない。ei8ht plants は `/` をブランドトップ、`/official` を公式サイトトップに分け、旧 `/ei8htplants` は `/` へ、従来の公式サイトURLは対応する `/official/...` へ正規化する。各ブランドの未知のパスは noindex にし、ei8ht plants のサイト情報を混ぜない。
+2026-10-26 から、Habitat Oides と HUE の独立ドメインでは、許可されたホスト名に応じてブランド名・正式URL・OGP画像を切り替える。無関係なHostヘッダーを正式URLに使わない。ei8ht plants は `/` を公式サイトトップ、`/ei8htplants` を ei8ht plants のブランドページに分け（2026-12-06 に入れ替えた。それまでは `/` がブランドトップ、`/official` が公式サイトトップだった）、旧 `/official` は `/` へ、旧 `/about`・`/plants` は `/ei8htplants/about`・`/ei8htplants/plants` へ、従来の公式サイトURL（`/events` など）は対応する `/official/...` へ正規化する。各ブランドの未知のパスは noindex にし、ei8ht plants のサイト情報を混ぜない。
 
 ## 言葉の説明
 
@@ -38,7 +38,7 @@
 |---|---|
 | タイトル | ei8ht plants は「ページ名 \| ei8ht plants」。独立ブランドは各ブランド名をタイトル末尾に付け、各ブランドのトップはブランド名だけ |
 | 説明文 | ページの説明。無ければサイト共通の説明 |
-| 正式な URL（canonical） | 許可された現在のホスト名の正式ドメイン＋正規パス。存在しないページには入れない |
+| 正式な URL（canonical） | 許可された現在のホスト名の正式ドメイン＋正規パス。存在しないページには入れない。旧 URL（`/official`・`/about`・`/plants`）を開いても、新しい URL（`/`・`/ei8htplants/about`・`/ei8htplants/plants`）を指す（2026-12-06 から） |
 | noindex | 検索結果に出さないページだけ（下の表） |
 | OGP | `og:type`（website）・`og:title`・`og:description`・`og:image`・`og:url`・ブランドに応じた `og:site_name`・`og:locale`（ja_JP） |
 | X のカード | `twitter:card`・`twitter:title`・`twitter:description`・`twitter:image`。ページ固有の画像があるときは大きい画像のカード（`summary_large_image`）、無いときはロゴの小さいカード（`summary`） |
@@ -53,7 +53,11 @@
 | `/official/events/{slug または ID}` | イベント名 | イベントページのキャッチコピー・サブタイトル・コンセプトをつないだもの（最大 120 文字）。どれも無ければ「開催日 / 会場」 | イベントの1枚目の写真 |
 | `/official/journal/{ID}` | 「記事名 \| Journal」 | 記事の本文の先頭（最大 120 文字）。本文が空なら記事名 | 本文の最初の画像、無ければ記事の1枚目の画像 |
 | `/official/shop/{ID}` | 「商品名 \| Shop」 | 商品説明の先頭（最大 120 文字）。商品説明が空なら商品名 | 商品の1枚目の画像 |
-| 固定ページ（`/`・`/about`・`/plants`・`/official`・`/official/events` など） | 各ページで決めた値（`PageMeta` と同じ。言語の切り替えがあるページは日本語） | 同じ | ページによる（ブランドページは各ブランドの画像） |
+| 固定ページ（`/`・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants`・`/official/events` など） | 各ページで決めた値（`PageMeta` と同じ。言語の切り替えがあるページは日本語） | 同じ | ページによる（ブランドページは各ブランドの画像） |
+| ↳ ei8htplants.com の `/`（公式ホーム） | タイトルは決めず、サイト共通のもの | サイト共通の説明 | ― |
+| ↳ `/ei8htplants`（ブランドページ） | タイトルなし（ブランド名だけ） | 「アガベ・塊根植物・灌木などビザールプランツを専門に扱うラインです。」 | ― |
+| ↳ `/ei8htplants/about` | 「Our Story」 | 「個性的な植物を育て、一株ごとの魅力を届けるei8ht plantsの考え方をご紹介します。」 | ― |
+| ↳ `/ei8htplants/plants` | 「Plants」 | 「アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。」 | ― |
 
 - `/official/events?page=past` のときはタイトルを「Past Events」にする
 - イベントは、URL がイベントの ID（UUID）でも、イベントに slug（URL 用の短い名前）があれば、正式な URL（canonical・`og:url`）は slug の URL にする（`sitemap.xml` と同じ URL にそろえる）
@@ -70,11 +74,13 @@
 | `/official/order` 以下（旧 `/order` を含む） | 注文完了 |
 | 存在しないイベント・記事・商品、非公開の記事・商品、名前（タイトル）が空のイベント・記事・商品、どの画面にも当たらないパス | 中身の無いページが検索結果に載らないようにする。サイト共通の情報に noindex を付け、正式な URL（canonical）は入れない。画面は SPA なので、ステータスは 200（「見つかりません」の 404 ではない） |
 
+- **制限（将来の改善候補。2026-12-06 時点では直していない）**: 末尾のスラッシュや大文字小文字の違う URL（例: `/ei8htplants/about/`、`/EI8HTPLANTS/ABOUT`）は、サーバーが返す設定（canonical・`og:url`・noindex の判定）と、画面側の判定（ヘッダーの選び方・メタ情報）が食い違うことがある。ふつうのリンクでは起きない。ほかのページにも前からある動き。ページ内の指定位置（`#` 付きの URL）への自動の移動が働かない制限は [画面遷移図](../02_画面遷移図.md) の「URL の入れ替え」を参照
+
 ### 構造化データ
 
 | ページ | 種類 | 内容 |
 |---|---|---|
-| ei8ht plants ブランドトップ（`/`）・公式サイトトップ（`/official`） | Organization（お店・団体） | 名前（ei8ht plants）・URL・ロゴ |
+| 公式サイトトップ（`/`。旧 `/official` もここに寄せる） | Organization（お店・団体） | 名前（ei8ht plants）・URL・ロゴ（2026-12-06 から。ブランドページ `/ei8htplants` には入れない） |
 | イベントのページ | Event（イベント） | イベント名・開始・終了・会場（名前と住所）・画像（最大5枚）・説明・URL・主催（ei8ht plants） |
 
 イベントの構造化データのきまり:
@@ -118,8 +124,9 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 
 | 載せるもの | URL | 更新日 |
 |---|---|---|
-| ei8ht plants のブランドページ（ei8htplants.com） | `/`・`/about`・`/plants` | 入れない |
-| 公式サイトの固定ページ（ei8htplants.com） | `/official`・`/official/brands`・`/official/events`・`/official/gallery`・`/official/shop`・`/official/journal`・`/official/concept`・`/official/contact`・`/official/stockists`・`/official/collaborations`・`/official/media`・`/official/chat`・`/official/legal`・`/official/privacy` | 入れない |
+| 公式サイトのホーム（ei8htplants.com） | `/` | 入れない |
+| ei8ht plants のブランドページ（ei8htplants.com） | `/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` | 入れない |
+| 公式サイトの固定ページ（ei8htplants.com） | `/official/brands`・`/official/events`・`/official/gallery`・`/official/shop`・`/official/journal`・`/official/concept`・`/official/contact`・`/official/stockists`・`/official/collaborations`・`/official/media`・`/official/chat`・`/official/legal`・`/official/privacy` | 入れない |
 | Habitat Oides の固定ページ | `/`・`/workshop`・`/collaborations`（`habitatoides.com` 上） | 入れない |
 | HUE by ei8ht plants の固定ページ | `/`・`/about`・`/choose`・`/living`（`huebyei8htplants.com` 上） | 入れない |
 | イベント（全件） | slug があれば `/official/events/{slug}`、無ければ `/official/events/{ID}` | 入れない |
@@ -138,3 +145,5 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 - [DD-06 API仕様](../../02_DD/06_API仕様.md) の「SEO（robots.txt・sitemap.xml）」
 - [FT-27 ブランド別ドメインとサイト表示](16_ブランド別ドメインとサイト表示.md)
 - 公開後の確かめ方は [OP-02 運用・保守マニュアル](../../05_OP/02_運用・保守マニュアル.md) の「SNS のプレビューと検索エンジン向けの確認」
+
+*最終更新: 2026-12-06（末尾のスラッシュ・大文字小文字の違う URL の制限を追記）／2026-12-06（ei8htplants.com の URL の入れ替え: canonical・ページのタイトルと説明・構造化データ・サイトマップの URL を新しい構成に直した。旧 `/official`・`/about`・`/plants` はサイトマップから外した）*

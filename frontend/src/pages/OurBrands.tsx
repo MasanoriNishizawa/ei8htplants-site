@@ -98,7 +98,7 @@ export default function OurBrands() {
       {/* ブランド全体のメッセージと ei8ht plants トップへのリンク */}
       <section className="our-brands-note">
         <p>{t('育て、仕立て、ともに暮らす。', 'GROW IT. STYLE IT. LIVE WITH IT.')}</p>
-        <a href="/">ei8ht plants <span>↗</span></a>
+        <a href="/ei8htplants">ei8ht plants <span>↗</span></a>
       </section>
     </>
   )

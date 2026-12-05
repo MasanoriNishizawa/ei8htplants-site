@@ -65,18 +65,40 @@ class TestNormalizeLegacyPath:
         # 1. パスの区切り文字だけを正規化し、期待値と比較する。
         assert normalize_legacy_path(path) == expected
 
-    @pytest.mark.parametrize('path', ['/ei8htplants', 'ei8htplants/', '//ei8htplants///'])
-    def test_ei8htplants単独の旧URLだけをルートへ変換する(self, path):
-        """ei8htplants単独の旧URLをトップページへ変換する。
+    @pytest.mark.parametrize('path', ['/official', 'official/', '//official///'])
+    def test_officialの完全一致は公式ホームのルートへ変換する(self, path):
+        """/official の表記ゆれを公式ホーム（/）へ統一する。
 
         Args:
-            path: 変換対象の旧パス。
+            path: 変換対象のパス。
 
         Returns:
             なし。
         """
-        # 1. 旧ブランドトップの表記ゆれをルートへ統一する。
+        # 1. /official は公式ホームの正規 URL（/）にそろえる。
         assert normalize_legacy_path(path) == '/'
+
+    @pytest.mark.parametrize('path,expected', [
+        ('/ei8htplants', '/ei8htplants'),
+        ('ei8htplants/', '/ei8htplants'),
+        ('/about', '/ei8htplants/about'),
+        ('about/', '/ei8htplants/about'),
+        ('/plants', '/ei8htplants/plants'),
+        ('/ei8htplants/about', '/ei8htplants/about'),
+        ('/ei8htplants/plants', '/ei8htplants/plants'),
+    ])
+    def test_ei8htplantsブランドページの階層にそろえる(self, path, expected):
+        """旧 /about・/plants を /ei8htplants 配下へ移し、/ei8htplants 自体は保つ。
+
+        Args:
+            path: 変換対象のパス。
+            expected: 期待する正規化後のパス。
+
+        Returns:
+            なし。
+        """
+        # 1. ブランドページの階層に統一されることを確認する。
+        assert normalize_legacy_path(path) == expected
 
     @pytest.mark.parametrize('path,expected', [
         ('/brands', '/official/brands'),
@@ -117,7 +139,9 @@ class TestNormalizeLegacyPath:
         '/events-extra/plant-market',
         '/brands-old',
         '/ei8htplants-extra',
-        '/official',
+        '/about/team',
+        '/plants-extra',
+        '/official-extra',
         '/official/events',
         '/official/events/plant-market',
     ])
@@ -635,7 +659,7 @@ class TestServeSpaMeta:
         # 変数の内容: head: 解析対象の HTML head 部分。
         head = _head(resp.text)
         assert _title(head) == 'ei8ht plants'
-        assert _meta(head, 'name', 'description') == seo.STATIC_PAGES['/'].description
+        assert _meta(head, 'name', 'description') == seo.DEFAULT_DESCRIPTION
         assert _canonical(head) == 'https://ei8htplants.com/'
         assert _meta(head, 'property', 'og:url') == 'https://ei8htplants.com/'
         assert _meta(head, 'property', 'og:image') == seo.DEFAULT_OG_IMAGE
@@ -715,9 +739,15 @@ class TestServeSpaMeta:
         assert _canonical(head) is None
 
     @pytest.mark.parametrize('path,title,desc,canonical', [
-        ('/', 'ei8ht plants', 'アガベ・塊根植物・灌木などビザールプランツを専門に扱うラインです。', 'https://ei8htplants.com/'),
+        ('/', 'ei8ht plants', seo.DEFAULT_DESCRIPTION, 'https://ei8htplants.com/'),
+        ('/ei8htplants', 'ei8ht plants', 'アガベ・塊根植物・灌木などビザールプランツを専門に扱うラインです。', 'https://ei8htplants.com/ei8htplants'),
+        ('/ei8htplants/about', 'Our Story | ei8ht plants', '個性的な植物を育て、一株ごとの魅力を届けるei8ht plantsの考え方をご紹介します。', 'https://ei8htplants.com/ei8htplants/about'),
+        ('/ei8htplants/plants', 'Plants | ei8ht plants', 'アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。', 'https://ei8htplants.com/ei8htplants/plants'),
+        # 旧 URL は新しい URL の内容になり、canonical は新しい URL を指す
+        ('/official', 'ei8ht plants', seo.DEFAULT_DESCRIPTION, 'https://ei8htplants.com/'),
+        ('/about', 'Our Story | ei8ht plants', '個性的な植物を育て、一株ごとの魅力を届けるei8ht plantsの考え方をご紹介します。', 'https://ei8htplants.com/ei8htplants/about'),
+        ('/plants', 'Plants | ei8ht plants', 'アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。', 'https://ei8htplants.com/ei8htplants/plants'),
         ('/official/brands', 'Our Brands | ei8ht plants', '植物との向き合い方から生まれた、ei8ht plants の3つのブランドをご紹介します。', 'https://ei8htplants.com/official/brands'),
-        ('/official', 'ei8ht plants', seo.DEFAULT_DESCRIPTION, 'https://ei8htplants.com/official'),
         ('/official/events', 'Events | ei8ht plants', 'ei8ht plants のイベント・出展情報。ワークショップ予約も受け付けています。', 'https://ei8htplants.com/official/events'),
         ('/official/gallery', 'Gallery | ei8ht plants', 'ei8ht plants、Habitat Oides、HUE の植物ギャラリー。', 'https://ei8htplants.com/official/gallery'),
         ('/official/contact', 'Contact | ei8ht plants', 'ei8ht plants へのお問い合わせはこちらから。', 'https://ei8htplants.com/official/contact'),
@@ -749,7 +779,7 @@ class TestServeSpaMeta:
         assert _canonical(head) == canonical
         assert _meta(head, 'name', 'robots') is None
         # トップでは Organization の JSON-LD を出し、その他の固定ページには付けない
-        if path in {'/', '/official'}:
+        if path in {'/', '/official'}:  # 公式ホーム（/official は / と同じ内容）
             assert len(_json_ld(head)) == 1
         else:
             assert _json_ld(head) == []
@@ -2383,7 +2413,9 @@ class TestSitemapXml:
             assert f'https://ei8htplants.com{p}' in locs
         # ブランド専用ドメインへ転送する旧URLは載せず、現在のブランド階層を掲載する。
         assert all(f'https://ei8htplants.com{p}' not in locs for p in ('/habitatoides', '/habitatoides/workshop', '/hue'))
-        assert all(f'https://ei8htplants.com{p}' in locs for p in ('/', '/about', '/plants', '/official', '/official/brands'))
+        assert all(f'https://ei8htplants.com{p}' in locs for p in ('/', '/ei8htplants', '/ei8htplants/about', '/ei8htplants/plants', '/official/brands'))
+        # 旧 URL（/about・/plants・/official）は転送元なので載せない
+        assert all(f'https://ei8htplants.com{p}' not in locs for p in ('/about', '/plants', '/official'))
         # 公開ページ以外・予約は入らない
         for p in ('/admin', '/cancel', '/checkout', '/reserve', '/order/complete'):
             assert f'https://ei8htplants.com{p}' not in locs
@@ -2743,6 +2775,190 @@ class TestLegacyBrandRedirects:
         assert re.search(r'<script\s+id="vite-plugin-pwa:register-sw"\s+src="/registerSW\.js"\s*>', head)
         assert 'getRegistrations()' not in resp.text
         assert 'caches.delete(key)' not in resp.text
+
+
+# ---------------------------------------------------------------------------
+# ei8htplants.com の URL の入れ替え（2026-12-06）を、サーバーの入口（serve_spa）まで通して確かめる
+# ---------------------------------------------------------------------------
+
+# 公式サイトの Host（本体ドメインと www）
+OFFICIAL_HOSTS = ['ei8htplants.com', 'www.ei8htplants.com']
+# ブランド専用ドメインの Host（本体ドメインではないので、/official などは転送しない）
+BRAND_HOSTS = ['habitatoides.com', 'www.habitatoides.com', 'huebyei8htplants.com', 'www.huebyei8htplants.com']
+
+
+@needs_dist
+class TestOfficialUrlSwapThroughServeSpa:
+    """/（公式ホーム）・/ei8htplants（ブランドページ）の入れ替えを、補助関数ではなく HTTP の入口で確かめる。
+
+    resolve_spa_redirect の戻り値だけを確かめるテスト（test_spa_redirects.py）や、既定のテスト用 Host で HTML を取るテストでは、
+    serve_spa（main.py）の 301 が動かなくなっても通ってしまう。ここでは TestClient に Host を指定して入口を通す。
+    """
+
+    @pytest.mark.parametrize('host', OFFICIAL_HOSTS)
+    @pytest.mark.parametrize('path,destination', [
+        ('/official', 'https://ei8htplants.com/'),
+        ('/about', 'https://ei8htplants.com/ei8htplants/about'),
+        ('/plants', 'https://ei8htplants.com/ei8htplants/plants'),
+    ])
+    def test_公式サイトの旧URLは新しいURLへ301転送しキャッシュしない(self, host, path, destination):
+        """/official・/about・/plants が 301 で新しい URL へ転送され、転送の応答はキャッシュされないことを確認する。
+
+        引数:
+            host: 公式サイトの Host。
+            path: 旧 URL のパス。
+            destination: 期待する転送先。
+
+        戻り値:
+            なし。"""
+        # 1. 公式サイトの Host で旧 URL を要求する（転送には従わない）。
+        resp = TestClient(app).get(path, headers={'host': host}, follow_redirects=False)
+        # 2. 301 と転送先、キャッシュしない指定を確認する。
+        assert resp.status_code == 301
+        assert resp.headers['location'] == destination
+        assert 'no-store' in resp.headers['cache-control']
+
+    @pytest.mark.parametrize('host', OFFICIAL_HOSTS)
+    @pytest.mark.parametrize('path,destination', [
+        ('/official?utm_source=mail&ref=a', 'https://ei8htplants.com/?utm_source=mail&ref=a'),
+        ('/about?lang=en', 'https://ei8htplants.com/ei8htplants/about?lang=en'),
+        ('/plants?x=1&y=2', 'https://ei8htplants.com/ei8htplants/plants?x=1&y=2'),
+    ])
+    def test_転送でクエリ文字列を保つ(self, host, path, destination):
+        """転送先にもクエリ文字列がそのまま付くことを確認する。
+
+        引数:
+            host: 公式サイトの Host。
+            path: クエリつきの旧 URL。
+            destination: 期待する転送先。
+
+        戻り値:
+            なし。"""
+        # 1. クエリつきの旧 URL を要求し、2. 転送先にクエリが付くことを確認する。
+        resp = TestClient(app).get(path, headers={'host': host}, follow_redirects=False)
+        assert resp.status_code == 301
+        assert resp.headers['location'] == destination
+
+    def test_Hostの大文字とポート番号があっても公式サイトとして転送する(self):
+        """Host が大文字・ポート番号つきでも公式サイトと同じに扱われることを確認する。
+
+        戻り値:
+            なし。"""
+        # 1. 大文字とポート番号つきの Host で /official を要求する。
+        resp = TestClient(app).get('/official', headers={'host': 'EI8HTPLANTS.COM:443'}, follow_redirects=False)
+        # 2. 公式サイトの転送になる。
+        assert resp.status_code == 301
+        assert resp.headers['location'] == 'https://ei8htplants.com/'
+
+    @pytest.mark.parametrize('host', OFFICIAL_HOSTS)
+    @pytest.mark.parametrize('path,title', [
+        ('/', 'ei8ht plants'),
+        ('/ei8htplants/about', 'Our Story | ei8ht plants'),
+        ('/ei8htplants/plants', 'Plants | ei8ht plants'),
+    ])
+    def test_転送先を開くと200で_canonicalとog_urlが新しいURL(self, db, host, path, title):
+        """転送先の新しい URL がそのまま 200 で開き、canonical・og:url がその URL を指すことを確認する。
+
+        引数:
+            db: テスト対象が使う Supabase クライアントのモック。
+            host: 公式サイトの Host。
+            path: 転送先のパス。
+            title: 期待するタイトル。
+
+        戻り値:
+            なし。"""
+        # 1. 新しい URL を要求する（www でも canonical は本体ドメイン）。
+        resp = TestClient(app).get(path, headers={'host': host}, follow_redirects=False)
+        # 2. 転送されず 200 で、canonical・og:url が新しい URL になる。
+        assert resp.status_code == 200
+        assert 'location' not in resp.headers
+        head = _head(resp.text)
+        assert _title(head) == title
+        assert _canonical(head) == f'https://ei8htplants.com{path}'
+        assert _meta(head, 'property', 'og:url') == f'https://ei8htplants.com{path}'
+
+    @pytest.mark.parametrize('host', OFFICIAL_HOSTS)
+    @pytest.mark.parametrize('path', [
+        '/official/events',
+        '/official/cancel?id=abc123',
+        '/official/reserve?event_id=ev-1',
+        '/official/brands',
+        '/ei8htplants',
+    ])
+    def test_公式サイト配下とブランドページは転送しない(self, db, host, path):
+        """/official/…（予約メールのキャンセルのリンクを含む）と /ei8htplants は転送せず、200 で開くことを確認する。
+
+        引数:
+            db: テスト対象が使う Supabase クライアントのモック。
+            host: 公式サイトの Host。
+            path: 転送しないパス（クエリつきを含む）。
+
+        戻り値:
+            なし。"""
+        # 1. 対象のパスを要求する（転送には従わない）。
+        resp = TestClient(app).get(path, headers={'host': host}, follow_redirects=False)
+        # 2. 転送の応答ではなく、HTML が返る。
+        assert resp.status_code == 200
+        assert 'location' not in resp.headers
+
+    def test_キャンセルのリンクは転送されず_canonicalも_official_cancelのまま(self, db):
+        """予約メールのキャンセルのリンク（/official/cancel?id=…）が、転送されず・canonical が /official/cancel のままであることを確認する。
+
+        引数:
+            db: テスト対象が使う Supabase クライアントのモック。
+
+        戻り値:
+            なし。"""
+        # 1. メールのリンクと同じ形（クエリに id）で要求する。
+        resp = TestClient(app).get('/official/cancel?id=abc123', headers={'host': 'ei8htplants.com'}, follow_redirects=False)
+        # 2. 200 で、canonical はクエリなしの /official/cancel。
+        assert resp.status_code == 200
+        assert _canonical(_head(resp.text)) == 'https://ei8htplants.com/official/cancel'
+
+    @pytest.mark.parametrize('host', BRAND_HOSTS)
+    @pytest.mark.parametrize('path', ['/official', '/about', '/plants'])
+    def test_ブランドのドメインでは_official_about_plantsを公式サイトへ転送しない(self, db, host, path):
+        """habitatoides.com・huebyei8htplants.com（www を含む）では、公式サイトの旧 URL の転送が動かないことを確認する。
+
+        引数:
+            db: テスト対象が使う Supabase クライアントのモック。
+            host: ブランド専用ドメインの Host。
+            path: 公式サイトでは転送対象のパス。
+
+        戻り値:
+            なし。"""
+        # 1. ブランド専用ドメインで要求する（転送には従わない）。
+        resp = TestClient(app).get(path, headers={'host': host}, follow_redirects=False)
+        # 2. ei8htplants.com への転送（301）にはならない。
+        assert resp.status_code != 301
+        assert 'ei8htplants.com' not in resp.headers.get('location', '')
+
+    @pytest.mark.parametrize('host', OFFICIAL_HOSTS)
+    def test_公式ホームは_officialへ転送しない_転送のループが無い(self, db, host):
+        """/ が /official へ転送されず、旧 URL からたどると 1 回の転送で / に着いて止まる（ループしない）ことを確認する。
+
+        引数:
+            db: テスト対象が使う Supabase クライアントのモック。
+            host: 公式サイトの Host。
+
+        戻り値:
+            なし。"""
+        client = TestClient(app)
+        # 1. / はそのまま 200 で、転送しない。
+        top = client.get('/', headers={'host': host}, follow_redirects=False)
+        assert top.status_code == 200
+        assert 'location' not in top.headers
+        # 2. /official から転送先までたどる（転送の履歴は 1 回だけ）。
+        followed = client.get('/official', headers={'host': host}, follow_redirects=True)
+        assert followed.status_code == 200
+        assert len(followed.history) == 1
+        assert followed.url.path == '/'
+        # 3. /about・/plants も 1 回の転送で新しい URL に着く。
+        for old, new in [('/about', '/ei8htplants/about'), ('/plants', '/ei8htplants/plants')]:
+            moved = client.get(old, headers={'host': host}, follow_redirects=True)
+            assert moved.status_code == 200
+            assert len(moved.history) == 1
+            assert moved.url.path == new
 
 
 # ---------------------------------------------------------------------------

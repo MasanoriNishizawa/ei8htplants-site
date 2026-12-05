@@ -28,7 +28,7 @@ const VIEWPORTS = [
 /** 確かめる画面（URL とスクリーンショットのファイル名に使う名前） */
 const PAGES = [
   { label: 'events-list', path: '/official/events', desc: 'イベント一覧（/official/events）の通常のカード' },
-  { label: 'home-next', path: '/official', desc: '公式ホーム（/official）の Next Event の大きいカード' },
+  { label: 'home-next', path: '/', desc: '公式ホーム（/）の Next Event の大きいカード' },
   { label: 'event-site', path: `/official/events/${EVENT_ID}`, desc: '公開のイベントサイト（/official/events/:id）' },
 ]
 

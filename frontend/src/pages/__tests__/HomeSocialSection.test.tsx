@@ -57,7 +57,7 @@ describe('HomeSocialSection の表示と共有リンク', () => {
     ])
 
     // 3. X・Threadsの共有リンクからURLと共有文を復元し、公式HOMEの値を確認する。
-    const expectedUrl = `${window.location.origin}/official`
+    const expectedUrl = `${window.location.origin}/`
     const expectedText = 'ei8ht plants — Collect the strange.'
     const xLink = within(section).getByRole('link', { name: 'Post on X' })
     const xUrl = new URL(xLink.getAttribute('href') ?? '')

@@ -63,7 +63,7 @@ export default function HomeSocialSection() {
         ))}
       </div>
       <div style={{ marginTop: 48, display: 'flex', justifyContent: 'center' }}>
-        <ShareButtons url={`${window.location.origin}/official`} text="ei8ht plants — Collect the strange." />
+        <ShareButtons url={`${window.location.origin}/`} text="ei8ht plants — Collect the strange." />
       </div>
     </section>
   )

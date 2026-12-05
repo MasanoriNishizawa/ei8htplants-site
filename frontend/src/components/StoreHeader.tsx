@@ -36,7 +36,7 @@ export default function StoreHeader() {
       {/* 左: ロゴ（トップページへ）+ Shop / Journal の切り替え */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px, 3vw, 20px)', minWidth: 0 }}>
         {/* ロゴは縮めない（右側の部品が増えても潰れないように） */}
-        <Link to="/official" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
+        <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
           <img
             src={TEXT_LOGO}
             alt="ei8ht plants"
@@ -66,7 +66,7 @@ export default function StoreHeader() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 2.5vw, 20px)', flexShrink: 0 }}>
         {/* ブランドサイト（トップページ）へ戻るボタン（狭い画面では index.css で隠す） */}
         <Link
-          to="/official"
+          to="/"
           className="store-header-official"
           style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '1.5px', color: 'var(--c-surface)', textDecoration: 'none', textTransform: 'uppercase', whiteSpace: 'nowrap', background: 'var(--c-muted)', padding: '5px 12px' }}
         >

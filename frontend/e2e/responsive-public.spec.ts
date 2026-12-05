@@ -58,7 +58,7 @@ test.describe('ヘッダーの言語切り替えボタン', () => {
     async ({ page }) => {
     // 1. 1280px幅の公式トップで、言語切替ボタンが1つだけ表示されることを確認する。
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto('/official')
+    await page.goto('/')
     await expect(page.getByRole('banner')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Switch to English' })).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Switch to English' })).toBeVisible()
@@ -71,7 +71,7 @@ test.describe('ヘッダーの言語切り替えボタン', () => {
      */
     async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await page.goto('/official')
+    await page.goto('/')
     // 1. 閉じているあいだは読み上げ対象の言語ボタンは無い（PC のナビは隠れている）
     await expect(page.getByRole('button', { name: 'Switch to English' })).toHaveCount(0)
     // 2. メニューを開くと中に 1 つ出る
@@ -98,7 +98,7 @@ test.describe('ブランドホームの見出し（スマホ幅）', () => {
 
     // 1. ブランドごとのトップを開き、見出しが描画されるまで待つ
     const pages = [
-      { path: '/', heading: '.ep-home-copy h1' },
+      { path: '/ei8htplants', heading: '.ep-home-copy h1' },
       { path: '/habitatoides', heading: '.habitat-hero h1' },
       { path: '/hue', heading: '.hue-hero-copy h1' },
     ]
@@ -132,7 +132,7 @@ test.describe('ブランドホームの見出し（スマホ幅）', () => {
 test.describe('注文手続き（/official/checkout）の列', () => {
   test.beforeEach(async ({ page }) => {
     // 前のテストのカートが残らないよう、最初に localStorage を空にする
-    await page.goto('/official')
+    await page.goto('/')
     await page.evaluate(() => localStorage.clear())
   })
 

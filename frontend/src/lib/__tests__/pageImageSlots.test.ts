@@ -138,7 +138,7 @@ describe('ページごとの画像の定義', () => {
     expect(PAGE_IMAGE_BRANDS.ei8htplants.pages.map(({ id }) => id)).toEqual(['home', 'about'])
     expect(PAGE_IMAGE_BRANDS['habitat-oides'].pages.map(({ id }) => id)).toEqual(['home', 'workshop'])
     expect(PAGE_IMAGE_BRANDS.hue.pages.map(({ id }) => id)).toEqual(['home', 'about', 'choose', 'living'])
-    expect(PAGE_IMAGE_BRANDS.official.pages.map(({ path }) => path)).toEqual(['/official', '/official/brands'])
+    expect(PAGE_IMAGE_BRANDS.official.pages.map(({ path }) => path)).toEqual(['/', '/official/brands'])
     expect(findPageImagePage('hue', 'unknown')).toBeUndefined()
     expect(findPageImagePage('hue', undefined)).toBeUndefined()
   })

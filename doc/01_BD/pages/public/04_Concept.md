@@ -41,7 +41,7 @@
 
 | ブランド | リンク先 | サブタイトル |
 |---|---|---|
-| ei8ht plants | `https://ei8htplants.com/` | Agave Specialist |
+| ei8ht plants | `https://ei8htplants.com/ei8htplants` | Agave Specialist（2026-12-06 から。それまでは `https://ei8htplants.com/`） |
 | Habitat Oides | `https://habitatoides.com/` | Habitat Style Materials & Plants |
 | HUE by ei8ht plants | `https://huebyei8htplants.com/` | Color Plants Selection |
 
@@ -53,4 +53,4 @@
 
 - `.brand-line-grid`：3カラムグリッド（`index.css`）
 
-*最終更新: 2026-10-26（ブランドカードのドメイン別リンク先を反映）／2026-10-23（画面図の罫線をそろえた）*
+*最終更新: 2026-12-06（Specialized Lines の ei8ht plants カードのリンク先を、ブランドページの `/ei8htplants` にした）／2026-10-26（ブランドカードのドメイン別リンク先を反映）／2026-10-23（画面図の罫線をそろえた）*
