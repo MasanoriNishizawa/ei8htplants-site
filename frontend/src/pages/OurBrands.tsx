@@ -95,10 +95,10 @@ export default function OurBrands() {
         </div>
       </section>
 
-      {/* ブランド全体のメッセージと ei8ht plants トップへのリンク */}
+      {/* ブランド全体のメッセージと、会社の公式サイトのトップ（ei8htplants.com）へのリンク */}
       <section className="our-brands-note">
         <p>{t('育て、仕立て、ともに暮らす。', 'GROW IT. STYLE IT. LIVE WITH IT.')}</p>
-        <a href="/ei8htplants">ei8ht plants <span>↗</span></a>
+        <a href="/">ei8ht plants <span>↗</span></a>
       </section>
     </>
   )

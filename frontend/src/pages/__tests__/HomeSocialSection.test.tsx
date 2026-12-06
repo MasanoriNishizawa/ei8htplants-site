@@ -33,7 +33,7 @@ describe('HomeSocialSection の表示と共有リンク', () => {
 
     // 2. 公式HOME固有の順序と、別タブ遷移時の安全属性を確認する。
     const links = within(section).getAllByRole('link').filter((link) => link.querySelector('img'))
-    const expectedBrands = [BRAND.habitatOides, BRAND.ei8htPlants, BRAND.hue]
+    const expectedBrands = [BRAND.ei8htPlants, BRAND.habitatOides, BRAND.hue]
     expect(links).toHaveLength(expectedBrands.length)
     expectedBrands.forEach((brand, index) => {
       expect(links[index]).toHaveAttribute('href', brand.instagramUrl)
@@ -51,8 +51,8 @@ describe('HomeSocialSection の表示と共有リンク', () => {
     // 2. 各ブランドの画像説明が正式名を使った英語altへ切り替わることを確認する。
     const images = within(section).getAllByRole('img')
     expect(images.map((image) => image.getAttribute('alt'))).toEqual([
-      `${BRAND.habitatOides.name} on Instagram`,
       `${BRAND.ei8htPlants.name} on Instagram`,
+      `${BRAND.habitatOides.name} on Instagram`,
       `${BRAND.hue.name} on Instagram`,
     ])
 

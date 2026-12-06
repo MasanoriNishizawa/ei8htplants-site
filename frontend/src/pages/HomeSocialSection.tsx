@@ -14,10 +14,10 @@ interface InstagramLink {
   brand: string
 }
 
-/** Habitat Oidesを先頭にした公式HOMEのInstagramリンク順。 */
+/** ei8ht plants・Habitat Oides・HUE の順にした公式HOMEのInstagramリンク順。 */
 const IG_LINKS: InstagramLink[] = [
-  { href: BRAND.habitatOides.instagramUrl, src: BRAND.habitatOides.logo, cls: 'habitat', brand: BRAND.habitatOides.name },
   { href: BRAND.ei8htPlants.instagramUrl, src: BRAND.ei8htPlants.logo, cls: 'ei8ht', brand: BRAND.ei8htPlants.name },
+  { href: BRAND.habitatOides.instagramUrl, src: BRAND.habitatOides.logo, cls: 'habitat', brand: BRAND.habitatOides.name },
   { href: BRAND.hue.instagramUrl, src: BRAND.hue.logo, cls: 'hue', brand: BRAND.hue.name },
 ]
 

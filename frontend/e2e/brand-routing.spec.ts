@@ -120,8 +120,8 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     // 2. ロゴ画像を含むリンクを取得し、3ブランドの指定順・href・安全な別タブ属性を確かめる。
     const instagramLinks = socialSection.locator('a').filter({ has: page.locator('img') })
     const expectedInstagramUrls = [
-      'https://www.instagram.com/habitatoides/',
       'https://www.instagram.com/ei8ht.plants/',
+      'https://www.instagram.com/habitatoides/',
       'https://www.instagram.com/hue_by.ei8ht.plants/',
     ]
     await expect(instagramLinks).toHaveCount(expectedInstagramUrls.length)

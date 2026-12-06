@@ -82,7 +82,7 @@
 |---|---|
 | OUR BRANDS / ブランドを見る | `/official/brands` |
 | イベント・ギャラリー等の公式ナビ | `/official/events`・`/official/gallery` 等 |
-| Instagram ロゴクリック | 各ブランドのInstagram（外部リンク） |
+| Instagram ロゴクリック | 各ブランドのInstagram（外部リンク）。並びは ei8ht plants・Habitat Oides・HUE の順 |
 | EventPreview の予約ボタン | `/official/reserve?event_id={id}` |
 
 ei8ht plants ブランド用ヘッダーの `Official Site` から `/` に移動できる。Habitat Oides・HUE の各ヘッダーの `Official Site` は `https://ei8htplants.com/` を開く。公式サイトのヘッダーのロゴ・Home、フッターの Home、ショップのヘッダーのロゴ、注文完了画面のリンクも `/` へ行く。公式サイト側のブランドリンクからはブランド固有ページへ移動する。
@@ -105,4 +105,4 @@ ei8ht plants ブランド用ヘッダーの `Official Site` から `/` に移動
 - 商品・記事・イベント・ギャラリーの写真は、それぞれの管理画面で登録した写真なので、この方法では変えない
 - 管理画面のプレビューの中では、ヒーローの出方の動き・ギャラリーの横に流れる動き・帯のカードが広がる動きを止める。帯は、選んでいるブランドの写真のカードを広げる（選んでいないときは先頭のカード）
 
-*最終更新: 2026-12-06（URL の入れ替え: このページを `/official` から `/` に移し、旧 `/official` は `/` へ転送。ヘッダー・フッター・ブランドヘッダーの「Official Site」の行き先を `/` にした）／2026-11-05（メインの写真とブランド紹介の写真を、管理画面「ページ画像の編集」で差し替えられるようにした）*
+*最終更新: 2026-12-06（Instagram のロゴの並びを ei8ht plants・Habitat Oides・HUE の順にした／URL の入れ替え: このページを `/official` から `/` に移し、旧 `/official` は `/` へ転送。ヘッダー・フッター・ブランドヘッダーの「Official Site」の行き先を `/` にした）／2026-11-05（メインの写真とブランド紹介の写真を、管理画面「ページ画像の編集」で差し替えられるようにした）*
