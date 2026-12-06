@@ -45,53 +45,46 @@
 
 ```
 ei8htplants-site/
-├── frontend/              # React SPA
+├── frontend/                 # React SPA（ビルド結果の dist/ もコミットして Render が配信）
 │   ├── src/
-│   │   ├── sites/                    # ホスト名ごとのサイト設定とルート
-│   │   │   ├── ei8htplants/          # 既存ドメイン。管理画面もここに残す
-│   │   │   ├── habitat-oides/        # habitatoides.com
-│   │   │   └── hue/                  # huebyei8htplants.com
-│   │   ├── lib/
-│   │   │   ├── api.ts                   # API クライアント（request / authRequest / api.*）
-│   │   │   ├── cart.tsx                 # カートコンテキスト（CartProvider / useCart）
-│   │   │   ├── reservationConstants.ts  # STATUS_LABELS / STATUS_COLORS（管理画面共有）
-│   │   │   └── supabase.ts              # 共有 Supabase クライアント
+│   │   ├── sites/            # ホスト名ごとのサイト設定とルート（ei8htplants / habitat-oides / hue）
 │   │   ├── pages/
-│   │   │   ├── admin/              # 管理画面（認証必須）
-│   │   │   ├── brands/             # ブランドページ
-│   │   │   ├── Reserve.tsx         # WS予約フォーム
-│   │   │   ├── CancelReservation.tsx # 予約キャンセルページ（/cancel?id=）
-│   │   │   ├── Shop.tsx / ShopProduct.tsx  # ショップ
-│   │   │   ├── Checkout.tsx / OrderComplete.tsx  # 決済フロー
-│   │   │   ├── Journal.tsx / JournalArticle.tsx  # ジャーナル
-│   │   │   ├── LegalPage.tsx       # 特定商取引法に基づく表示
-│   │   │   └── *.tsx               # その他公開ページ
-│   │   └── components/
-│   │       ├── EventPreview.tsx  # イベントカード（Events・Homeで使用）
-│   │       ├── BlockEditor.tsx   # ブロックエディタ（商品説明・記事本文）
-│   │       ├── PageMeta.tsx      # OGP / SEO メタタグ（全ページ共通）
-│   │       └── Header.tsx / Footer.tsx / AdminLayout.tsx
-│   └── .env               # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / VITE_SQUARE_*
+│   │   │   ├── admin/        # 管理画面（認証必須）
+│   │   │   ├── brands/       # ブランドページ（ei8ht plants・Habitat Oides・HUE）
+│   │   │   ├── reserve/      # WS 予約フォームの部品
+│   │   │   └── *.tsx         # 公開ページ（Home・Shop・Journal・Concept など）
+│   │   ├── components/       # 共通部品（Header・Footer・PageMeta・EventPreview・BlockEditor など）
+│   │   ├── lib/              # API クライアント（api.ts・apiDomains/）・カート・ブランド情報・画像の枠の定義など
+│   │   ├── hooks/            # 共通フック（useApi など）
+│   │   ├── mocks/            # テスト用の API モック（MSW）
+│   │   └── test/             # Vitest の共通設定
+│   ├── e2e/                  # 画面テスト（Playwright）
+│   ├── public/               # 画像・動画などの静的ファイル（img/ の下にブランド別）
+│   ├── dist/                 # ビルド結果（コミットする）
+│   └── .env                  # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / VITE_SQUARE_*（コミットしない）
 │
 ├── backend/
 │   ├── app/
-│   │   ├── main.py          # FastAPI アプリ・CORS・SPA フォールバック
-│   │   ├── auth.py          # Admin API 認証（Supabase JWT 検証）
-│   │   ├── config.py        # 環境変数
-│   │   ├── db.py            # Supabase クライアント（anon / service_role）
-│   │   └── routes/
-│   │       ├── events.py / gallery.py / stockists.py
-│   │       ├── contact.py / reserve.py / collaborations.py
-│   │       ├── products.py  # 商品CRUD・在庫管理（decrement_stock / increment_stock RPC）
-│   │       ├── orders.py    # 注文作成・Square決済・発送通知メール
-│   │       ├── shipping.py  # 都道府県別送料テーブル
-│   │       ├── articles.py  # ジャーナル記事CRUD
-│   │       └── upload.py
-│   ├── migrations/          # Supabase SQL マイグレーション
+│   │   ├── main.py           # FastAPI アプリ・CORS・SPA フォールバック
+│   │   ├── config.py         # 環境変数（ルートの .env を読む）
+│   │   ├── auth.py / db.py   # 管理 API の認証（Supabase JWT）・Supabase クライアント
+│   │   ├── mail.py           # メール送信（Resend）
+│   │   ├── spa_*.py          # SPA の配信・キャッシュ・転送（URL の入れ替えなど）
+│   │   ├── routes/           # 各 API（events・reserve・orders・products・articles・chat・site_assets など）。seo_*.py は検索エンジン向け情報
+│   │   ├── services/         # 予約の定員・方針・メール文面などの業務ロジック
+│   │   └── utils/            # 日付・ID・書式・キャッシュなどの共通関数
+│   ├── migrations/           # Supabase SQL マイグレーション（002〜024。手で SQL Editor に貼って実行する）
+│   ├── tests/                # pytest
 │   └── requirements.txt
 │
-├── .env                   # バックエンド用（SUPABASE_SERVICE_ROLE_KEY 等）
-└── doc/                   # 設計書（RD / BD / DD / PM / TEST / OP）
+├── analytics/                # 分析ダッシュボード（Streamlit。別アプリ。詳しくは analytics/README.md）
+├── scripts/                  # テスト実行（run_tests.py）・Codex レビュー（codex_review.sh）とそのテスト
+├── supabase/schema.sql       # DB のテーブル定義（SQL Editor で実行する元の定義。変更の履歴は backend/migrations/）
+├── .streamlit/               # Streamlit Community Cloud 用の設定（analytics 用。リポジトリ直下に置く決まり）
+├── .claude/agents/           # Claude の担当定義（Codex と共有する運用ルール）
+├── CLAUDE.md / AGENTS.md     # 開発ルール（Claude / Codex）
+├── .env                      # バックエンド用（SUPABASE_SERVICE_ROLE_KEY 等。コミットしない）
+└── doc/                      # 設計書（RD / BD / DD / PM / TEST / OP）
 ```
 
 ---
