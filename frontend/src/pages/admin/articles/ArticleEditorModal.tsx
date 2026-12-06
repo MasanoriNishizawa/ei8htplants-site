@@ -117,7 +117,7 @@ export default function ArticleEditorModal({
                     background: selected ? '#f0f7f0' : '#fff',
                   }}>
                     <input type="checkbox" checked={selected} onChange={() => onToggleProduct(product.id)} style={{ flexShrink: 0 }} />
-                    {product.image_urls[0] && <img src={product.image_urls[0]} alt="" style={{ width: 36, height: 36, objectFit: 'cover', flexShrink: 0 }} />}
+                    {product.image_urls[0] && <img loading="lazy" decoding="async" src={product.image_urls[0]} alt="" style={{ width: 36, height: 36, objectFit: 'cover', flexShrink: 0 }} />}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={{ margin: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{product.name}</p>
                       <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{formatYen(product.price)}{product.stock === 0 && <span style={{ color: '#c0392b', marginLeft: 8 }}>売り切れ</span>}</p>

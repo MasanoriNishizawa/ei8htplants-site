@@ -57,7 +57,7 @@ export default function Footer() {
           {/* ロゴ（トップへ）と Instagram のリンク */}
           <div style={{ minWidth: 180 }}>
             <Link to="/">
-              <img src={TEXT_LOGO} alt="ei8ht plants" style={{ height: 22, display: 'block', marginBottom: 24, opacity: 0.7 }} />
+              <img loading="lazy" decoding="async" src={TEXT_LOGO} alt="ei8ht plants" style={{ height: 22, display: 'block', marginBottom: 24, opacity: 0.7 }} />
             </Link>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {IG_LINKS.map(({ href, label }) => (

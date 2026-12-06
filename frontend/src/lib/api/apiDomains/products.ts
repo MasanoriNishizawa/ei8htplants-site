@@ -72,5 +72,24 @@ export function createProductsApi(request: JsonRequest, authRequest: AuthJsonReq
      */
     updateStock: (id: string, stock: number) =>
       authRequest<Product>(`/products/${id}/stock`, { method: 'PATCH', body: JSON.stringify({ stock }) }),
+    /**
+     * 売り切れ商品の再入荷通知を登録する（ログイン不要）。
+     * 1. 商品 ID・メールアドレス・表示言語を JSON 本文にする
+     * 2. 認証不要で POST /restock-subscriptions を呼び、{ ok } を返す
+     * @param body - 商品 ID・メールアドレス・通知メールの言語
+     * @returns 登録結果
+     */
+    subscribeRestock: (body: { product_id: string; email: string; lang: 'ja' | 'en' }) =>
+      request<{ ok: boolean }>('/restock-subscriptions', { method: 'POST', body: JSON.stringify(body) }),
+    /**
+     * 再入荷通知の確認リンク（メール内）の token を送り、登録を確定する（二重オプトインの最後の段階）。
+     * 1. token を { token } の JSON 本文にする
+     * 2. 認証不要で POST /restock-subscriptions/confirm を呼ぶ（GET では確定しない＝メールの先読み対策）
+     * 無効・期限切れの token はバックエンドが 404 を返し、ここでは例外になる
+     * @param token - 確認メールのリンクに付いていた token
+     * @returns 登録結果と、登録した商品の名前
+     */
+    confirmRestock: (token: string) =>
+      request<{ ok: boolean; product_name: string }>('/restock-subscriptions/confirm', { method: 'POST', body: JSON.stringify({ token }) }),
   }
 }

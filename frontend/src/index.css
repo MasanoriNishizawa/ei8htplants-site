@@ -1254,7 +1254,8 @@ textarea,
   .home-hero-blob,
   .home-marquee-track,
   .scroll-hint-line,
-  .hue-blob {
+  .hue-blob,
+  .hue-blob-1, .hue-blob-2, .hue-blob-3, .hue-blob-4, .hue-blob-5 {
     animation: none;
   }
   /* マーキーを止めたときは横にスクロールして写真を見られるようにする（.home-marquee-viewport は外枠） */
@@ -1789,4 +1790,37 @@ body {
     z-index: 1;
     box-shadow: -8px 0 8px -8px rgba(0, 0, 0, 0.25);
   }
+}
+
+/* ---- 動きを減らす設定: 全体のアニメーション・トランジション・スムーススクロールを最小化する ---- */
+/* 全要素: アニメーションとトランジションをほぼ 0 秒にし、繰り返しを 1 回にする。html: 滑らかなスクロールを止める */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- キーボードフォーカスの表示（マウス操作では出さず、キーボード操作のときだけ出す） ---- */
+/* 明るい背景でも濃い背景でも見えるよう、白の輪郭線と、その外側の濃色の線（box-shadow）の 2 色のリングにする。
+   濃い背景（#263d4a・#172532・#1e3272・#1c1c1c など）では白の輪郭線が、明るい背景では外側の濃色の線が見える。
+   インラインスタイルで outline:none が付いた入力欄にも効くよう !important を付ける */
+/* a / button / input / select / textarea / summary / tabindex 付き要素: 2px の白い輪郭線 + 外側に 2px の濃色の線 */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--c-blue, #1e3272) !important;
+}
+/* overflow:hidden の親の中の要素（スライダー・ページ画像編集の PC/スマホ切り替え・ブランド帯・ギャラリーの項目の中など）では外側の線が切れるため、2 色とも要素の内側に描く
+   （白の輪郭線を内側に寄せ、濃色の線は内側の影にする。外側の白 2px → 内側の濃色 2px の並びになる） */
+[style*="overflow: hidden"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.habitat-hero :is(a, button):focus-visible,
+.page-editor-viewports :is(button):focus-visible,
+.brand-strip :is(a, button):focus-visible,
+.gallery-item :is(a, button):focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--c-blue, #1e3272) !important;
 }

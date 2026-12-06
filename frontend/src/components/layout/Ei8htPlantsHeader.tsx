@@ -17,7 +17,7 @@ export default function Ei8htPlantsHeader() {
   return (
     <header className="ep-brand-header">
       {/* ブランド用の固定ヘッダー。デスクトップナビとスマートフォン用メニューを切り替えて表示する */}
-      <Link to="/ei8htplants" className="ep-brand-header-logo" aria-label="ei8ht plants ブランドホーム">
+      <Link to="/ei8htplants" className="ep-brand-header-logo" aria-label={lang === 'ja' ? 'ei8ht plants ブランドホーム' : 'ei8ht plants brand home'}>
         <img src={TEXT_LOGO} alt="ei8ht plants" />
       </Link>
       {/* 広い画面で表示するブランドページと系列サイトへのナビゲーション */}
@@ -33,7 +33,7 @@ export default function Ei8htPlantsHeader() {
       </nav>
       {/* 狭い画面で使う開閉式ナビ。内部リンクを選ぶとメニューを閉じる */}
       <details className="ep-brand-header-mobile">
-        <summary aria-label="ブランドメニューを開く">Menu</summary>
+        <summary aria-label={lang === 'ja' ? 'ブランドメニューを開く' : 'Open brand menu'}>Menu</summary>
         <nav aria-label="ei8ht plants">
           <Link to="/ei8htplants" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Home</Link>
           <Link to="/ei8htplants/about" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Our Story</Link>

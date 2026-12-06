@@ -151,7 +151,7 @@ export default function AdminDocs() {
     /** 見つかった見出しの要素 */
     const el = Array.from(contentRef.current?.querySelectorAll('[id]') ?? []).find((n) => n.id === anchor)
     if (!el) return false
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
     return true
   }
 

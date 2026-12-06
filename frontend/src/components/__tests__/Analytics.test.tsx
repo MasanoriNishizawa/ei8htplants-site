@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
 import Analytics from '../Analytics'
+import PageMeta from '../PageMeta'
+import { LangProvider } from '../../lib/lang/lang'
 import * as analytics from '../../lib/analytics'
 
 // 外部（Google）には接続しないよう、タグの読み込みと送信を偽物に差し替える
@@ -210,5 +212,34 @@ describe('Analytics', () => {
     renderApp('/')
     fireEvent.click(screen.getByText('ショップへ'))
     expect(analytics.setAnalyticsDisabled).not.toHaveBeenCalled()
+  })
+
+  it('遷移後のページの PageMeta が付けたタイトルを、ページビューの page_title として送る', () => {
+    vi.mocked(analytics.isAnalyticsEnabled).mockReturnValue(true)
+    // Analytics を Routes より前に置く（StoreLayout と同じ並び）。各ページは PageMeta でタイトルを出す
+    render(
+      <LangProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <Analytics />
+          <Routes>
+            <Route path="/" element={<><PageMeta title="トップ" /><Link to="/shop">ショップへ</Link></>} />
+            <Route path="/shop" element={<><PageMeta title="ショップ一覧" /><Link to="/">トップへ</Link></>} />
+          </Routes>
+        </MemoryRouter>
+      </LangProvider>,
+    )
+    // 1. 最初のページ
+    const first = vi.mocked(analytics.trackPageView).mock.calls
+    expect(first[first.length - 1][2]).toContain('トップ')
+    // 2. 遷移後は、前のページのタイトルではなく、遷移後のタイトル
+    fireEvent.click(screen.getByText('ショップへ'))
+    const calls = vi.mocked(analytics.trackPageView).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[1][0]).toBe('/shop')
+    expect(calls[1][2]).toContain('ショップ一覧')
+    expect(calls[1][2]).not.toContain('トップ')
+    // 3. 戻っても同様
+    fireEvent.click(screen.getByText('トップへ'))
+    expect(vi.mocked(analytics.trackPageView).mock.calls[2][2]).toContain('トップ')
   })
 })

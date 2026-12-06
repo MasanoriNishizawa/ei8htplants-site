@@ -166,7 +166,7 @@ export default function AdminEventImages() {
                     >
                       {/* 正方形のサムネイル。クリックで元画像を新しいタブで開く */}
                       <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ display: 'block', aspectRatio: '1 / 1', background: '#f4f4f8', borderRadius: 2, overflow: 'hidden' }}>
-                        <img
+                        <img decoding="async"
                           src={item.url}
                           alt={item.caption ?? `${event.name} ${index}`}
                           loading="lazy"

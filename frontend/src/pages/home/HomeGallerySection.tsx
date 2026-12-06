@@ -45,7 +45,7 @@ export default function HomeGallerySection({
             <div key={`${round}-${img.id}`} aria-hidden={round === 1 ? true : undefined} style={{ width: 'clamp(160px, 18vw, 260px)', aspectRatio: '1/1', overflow: 'hidden', flexShrink: 0 }}>
               {/* 各画像を正方形で切り抜き、列内で縮まないようにする */}
               {/* 画像は枠いっぱいに表示し、読み込みを遅延させる。二周目の代替テキストは空にする */}
-              <img src={img.url} alt={round === 1 ? '' : (img.alt ?? '')} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              <img decoding="async" src={img.url} alt={round === 1 ? '' : (img.alt ?? '')} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             </div>
           )))}
         </div>

@@ -77,7 +77,7 @@ export default function Gallery() {
               aria-label={img.alt ? t(`${img.alt} を拡大表示`, `Enlarge: ${img.alt}`) : t(`写真 ${i + 1} を拡大表示`, `Enlarge photo ${i + 1}`)}
               onClick={() => setLightboxIdx(i)}
             >
-              <img src={img.url} alt={img.alt ?? ''} loading="lazy" />
+              <img decoding="async" src={img.url} alt={img.alt ?? ''} loading="lazy" />
             </button>
           ))}
         </div>

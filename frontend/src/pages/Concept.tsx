@@ -45,7 +45,7 @@ export default function Concept() {
 
   return (
     <>
-      <PageMeta title="Concept" description="ei8ht plants のブランドコンセプト。植物の提供・仕立てる楽しさの提案・暮らしに添える一鉢の3ラインをご紹介します。" />
+      <PageMeta title="Concept" description={t('ei8ht plants のブランドコンセプト。植物の提供・仕立てる楽しさの提案・暮らしに添える一鉢の3ラインをご紹介します。', 'The brand concept of ei8ht plants: three lines offering distinctive plants, the joy of composing your own landscape, and a single potted plant to bring into everyday life.')} />
       {/* ページの見出し */}
       <div style={{ textAlign: 'center', padding: '80px 20px', background: '#f5f5f7', borderBottom: '1px solid #dddde8' }}>
         <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 300, letterSpacing: 6, textTransform: 'uppercase', margin: 0 }}>Concept</h1>

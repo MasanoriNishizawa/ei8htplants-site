@@ -60,7 +60,7 @@ export default function EventSiteImageInput({
     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
       <label style={{ ...thumb, opacity: uploading ? 0.5 : 1 }}>
         {value && !value.startsWith('blob:') ? (
-          <img src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <img loading="lazy" decoding="async" src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
           <span style={{ fontSize: 24, color: '#aaa' }}>{uploading ? '…' : '+'}</span>
         )}

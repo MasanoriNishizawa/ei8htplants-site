@@ -5,12 +5,13 @@
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from ..auth import optional_auth, require_auth
 from ..db import admin_supabase
 from ..db_utils import execute_or_404, fetch_one_or_404, first_or_404
+from ..services.restock_notify import notify_restock
 
 # 変数の内容: router: この API 群のルーター。
 # main.py から登録する、このモジュールの FastAPI エンドポイントをまとめるルーター。
@@ -72,6 +73,40 @@ class StockPatch(BaseModel):
 
     # 新しい在庫数。0 以上
     stock: int = Field(ge=0)
+
+
+def _previous_stock(product_id: str) -> Optional[int]:
+    """更新前の在庫数を返す（再入荷の判定用。取れない・商品が無いときは None）。
+
+    Args:
+        product_id: 商品の ID
+
+    Returns:
+        在庫数。取得に失敗した（ID の形が不正など）・商品が無いときは None
+    """
+    # 1. 在庫だけ取得する。失敗しても更新本体は止めない（None なら通知しない）。
+    try:
+        # 変数の内容: rows: 該当商品の行（0 件か 1 件）。
+        rows = admin_supabase.table('products').select('stock').eq('id', product_id).execute().data
+    except Exception:
+        return None
+    # 2. 整数でない値（想定外の形）は不明として扱う。
+    stock = rows[0].get('stock') if rows else None
+    return stock if isinstance(stock, int) else None
+
+
+def _schedule_restock_notice(tasks: BackgroundTasks, product_id: str, before: Optional[int], after: int) -> None:
+    """在庫が 0 から 1 以上に変わったときだけ、再入荷メールの送信を応答の後に予約する。
+
+    Args:
+        tasks: 応答後に実行する処理の入れ物
+        product_id: 商品の ID
+        before: 更新前の在庫数（不明なら None）
+        after: 更新後の在庫数
+    """
+    # 1. 0 → 1 以上の遷移のときだけ予約する（送信の失敗は notify_restock の中で処理され、更新を失敗させない）。
+    if before is not None and before <= 0 and after > 0:
+        tasks.add_task(notify_restock, product_id)
 
 
 @router.get('')
@@ -140,12 +175,13 @@ def create_product(body: ProductBody, _=Depends(require_auth)) -> dict:
 
 
 @router.put('/{product_id}')
-def update_product(product_id: str, body: ProductBody, _=Depends(require_auth)) -> dict:
+def update_product(product_id: str, body: ProductBody, tasks: BackgroundTasks, _=Depends(require_auth)) -> dict:
     """商品情報を更新する（管理者のみ）。
 
     Args:
         product_id: 商品の ID
         body: 商品の内容
+        tasks: 再入荷メールの送信を応答の後に行うための入れ物
         _: 認証確認のために注入される値（この関数内では使用しません）。
 
     Returns:
@@ -154,8 +190,13 @@ def update_product(product_id: str, body: ProductBody, _=Depends(require_auth)) 
     Raises:
         HTTPException(404): 商品が存在しない場合
     """
-    # 1. ID に一致する商品を更新し、更新行が無ければ 404 にする。
-    return first_or_404(execute_or_404(admin_supabase.table('products').update(body.model_dump()).eq('id', product_id)))
+    # 1. 再入荷の判定のため、更新前の在庫数を控える。
+    before = _previous_stock(product_id)
+    # 2. ID に一致する商品を更新し、更新行が無ければ 404 にする。
+    row = first_or_404(execute_or_404(admin_supabase.table('products').update(body.model_dump()).eq('id', product_id)))
+    # 3. 在庫が 0 から 1 以上になったら再入荷通知を予約する。
+    _schedule_restock_notice(tasks, product_id, before, body.stock)
+    return row
 
 
 @router.delete('/{product_id}')
@@ -179,12 +220,13 @@ def delete_product(product_id: str, _=Depends(require_auth)) -> dict:
 
 
 @router.patch('/{product_id}/stock')
-def update_stock(product_id: str, body: StockPatch, _=Depends(require_auth)) -> dict:
+def update_stock(product_id: str, body: StockPatch, tasks: BackgroundTasks, _=Depends(require_auth)) -> dict:
     """商品の在庫数だけを更新する（管理者のみ）。
 
     Args:
         product_id: 商品の ID
         body: 新しい在庫数
+        tasks: 再入荷メールの送信を応答の後に行うための入れ物
         _: 認証確認のために注入される値（この関数内では使用しません）。
 
     Returns:
@@ -193,5 +235,10 @@ def update_stock(product_id: str, body: StockPatch, _=Depends(require_auth)) -> 
     Raises:
         HTTPException(404): 商品が存在しない場合
     """
-    # 1. 商品の在庫数だけを更新する（管理者のみ）。
-    return first_or_404(execute_or_404(admin_supabase.table('products').update({'stock': body.stock}).eq('id', product_id)))
+    # 1. 再入荷の判定のため、更新前の在庫数を控える。
+    before = _previous_stock(product_id)
+    # 2. 商品の在庫数だけを更新する（管理者のみ）。
+    row = first_or_404(execute_or_404(admin_supabase.table('products').update({'stock': body.stock}).eq('id', product_id)))
+    # 3. 在庫が 0 から 1 以上になったら再入荷通知を予約する。
+    _schedule_restock_notice(tasks, product_id, before, body.stock)
+    return row

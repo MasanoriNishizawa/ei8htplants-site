@@ -67,7 +67,7 @@ export default function ArticlesList({
               {/* 1枚目の画像（無ければ灰色の四角） */}
               <td style={{ padding: '10px 14px' }}>
                 {article.image_urls[0]
-                  ? <img src={article.image_urls[0]} alt="" style={{ width: 48, height: 48, objectFit: 'cover', display: 'block', border: '1px solid #dddde8' }} />
+                  ? <img loading="lazy" decoding="async" src={article.image_urls[0]} alt="" style={{ width: 48, height: 48, objectFit: 'cover', display: 'block', border: '1px solid #dddde8' }} />
                   : <div style={{ width: 48, height: 48, background: '#f5f5f8', border: '1px solid #dddde8' }} />}
               </td>
               <td style={{ padding: '10px 14px', maxWidth: 240 }}>

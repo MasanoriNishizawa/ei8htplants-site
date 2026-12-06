@@ -300,7 +300,7 @@ export default function EventSite() {
                   {pc.lineup.map((item, i) => (
                     <div key={i} style={{ background: '#f5f5f8', borderRadius: 4, overflow: 'hidden', border: '1px solid #dddde8' }}>
                       {item.image_url && (
-                        <img src={item.image_url} alt={item.title} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', display: 'block' }} />
+                        <img loading="lazy" decoding="async" src={item.image_url} alt={item.title} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', display: 'block' }} />
                       )}
                       <div style={{ padding: '12px 14px' }}>
                         <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--c-ink)', marginBottom: 4 }}>{item.title}</div>
@@ -320,7 +320,7 @@ export default function EventSite() {
                   {pc.guests.map((guest, i) => (
                     <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', background: '#f5f5f8', borderRadius: 4, padding: '16px 12px', border: '1px solid #dddde8' }}>
                       {guest.image_url ? (
-                        <img src={guest.image_url} alt={guest.name} style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', marginBottom: 10, border: '1px solid #dddde8' }} />
+                        <img loading="lazy" decoding="async" src={guest.image_url} alt={guest.name} style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', marginBottom: 10, border: '1px solid #dddde8' }} />
                       ) : (
                         <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#e4e4ee', marginBottom: 10, border: '1px solid #dddde8' }} />
                       )}
@@ -352,7 +352,7 @@ export default function EventSite() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10, textAlign: 'left' }}>
                     {pc.archive.gallery.map((url, i) => (
                       <div key={i} style={{ aspectRatio: '1/1', overflow: 'hidden', borderRadius: 4 }}>
-                        <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img loading="lazy" decoding="async" src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       </div>
                     ))}
                   </div>

@@ -166,6 +166,13 @@ cancel_limiter = RateLimiter(PUBLIC_WRITE_LIMIT, PUBLIC_WRITE_WINDOW)
 # 注文作成 API の IP ごとの受付回数を記録する制限器。
 order_limiter = RateLimiter(PUBLIC_WRITE_LIMIT, PUBLIC_WRITE_WINDOW)
 
+# 再入荷通知の登録 API の IP ごとの受付回数を記録する制限器。
+restock_limiter = RateLimiter(PUBLIC_WRITE_LIMIT, PUBLIC_WRITE_WINDOW)
+
+# 再入荷通知の確認メールを、同じ宛先（小文字にそろえたメール）へ送る回数の制限器。
+# キーは IP ではなく宛先のメールアドレス。同じ宛先を複数商品に登録して何通も送らせるのを防ぐ（プロセス内の記録）
+restock_mail_limiter = RateLimiter(3, 600)
+
 
 def reset_all() -> None:
     """公開の書き込み API の回数制限の記録をすべて消す（テストの前に呼ぶ）。
@@ -175,5 +182,5 @@ def reset_all() -> None:
     """
     # 1. 公開書き込み API ごとの回数制限記録を順に初期化する。
     # 変数の内容: limiter: 対象の回数制限インスタンス。
-    for limiter in (contact_limiter, reserve_limiter, cancel_limiter, order_limiter):
+    for limiter in (contact_limiter, reserve_limiter, cancel_limiter, order_limiter, restock_limiter, restock_mail_limiter):
         limiter.reset()

@@ -273,6 +273,9 @@ describe('AdminDocs の本文のリンク', () => {
 })
 
 describe('AdminDocs の実文書本文表示', () => {
+  // REAL_DOC_TIMEOUT: 実文書は設計書の追記で大きくなり、全体実行の負荷が高いと既定の15秒を超えることがあるため、この4件だけ上限を60秒にする。
+  const REAL_DOC_TIMEOUT = 60000
+
   beforeEach(() => {
     vi.mocked(api.docs.tree).mockReset()
     vi.mocked(api.docs.content).mockReset()
@@ -310,17 +313,17 @@ describe('AdminDocs の実文書本文表示', () => {
 
   it('モジュール構成の実本文をMarkdownとして表示する', async () => {
     await expectRealDocRendered(REAL_DOCS[0])
-  })
+  }, REAL_DOC_TIMEOUT)
 
   it('フロントエンドロジックの実本文をMarkdownとして表示する', async () => {
     await expectRealDocRendered(REAL_DOCS[1])
-  })
+  }, REAL_DOC_TIMEOUT)
 
   it('プロジェクト全体リファクタリング計画の実本文をMarkdownとして表示する', async () => {
     await expectRealDocRendered(REAL_DOCS[2])
-  })
+  }, REAL_DOC_TIMEOUT)
 
   it('バックエンドロジック設計書の実本文をMarkdownとして表示する', async () => {
     await expectRealDocRendered(REAL_DOCS[3])
-  })
+  }, REAL_DOC_TIMEOUT)
 })

@@ -195,7 +195,7 @@ export default function BlockEditor({ blocks, onChange }: Props) {
                 <div style={{ border: '1px solid #dddde8', padding: 12, background: '#fafafa' }}>
                   {block.url ? (
                     <div style={{ position: 'relative', display: 'inline-block' }}>
-                      <img src={block.url} alt="" style={{ maxWidth: '100%', maxHeight: 200, display: 'block', objectFit: 'contain' }} />
+                      <img loading="lazy" decoding="async" src={block.url} alt="" style={{ maxWidth: '100%', maxHeight: 200, display: 'block', objectFit: 'contain' }} />
                       <button
                         type="button"
                         aria-label="この画像を外す"

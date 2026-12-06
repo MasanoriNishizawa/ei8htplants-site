@@ -110,7 +110,7 @@ export default function Home() {
 
       {/* ─── HERO ─── */}
       <section className={`home-hero${loaded ? ' is-loaded' : ''}`}>
-        {heroSrc && <img className="home-hero-photo" src={heroSrc} alt="手のひらに載った小さな植物" fetchPriority="high" />}
+        {heroSrc && <img className="home-hero-photo" src={heroSrc} alt={t('手のひらに載った小さな植物', 'A small plant resting in the palm of a hand')} fetchPriority="high" />}
         {/* 編集モードのときだけ、ヒーロー全体（背景の写真）の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
         <PageImageSlotTarget slotKey={OFFICIAL_HERO_SLOT.key} empty={!heroSrc} />
         <div className="home-hero-wash" aria-hidden="true" />

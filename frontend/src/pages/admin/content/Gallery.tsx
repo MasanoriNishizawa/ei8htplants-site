@@ -156,7 +156,7 @@ export default function AdminGallery() {
       <form onSubmit={add} style={{ display: 'flex', gap: 12, marginBottom: 32, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={{ width: 88, height: 88, borderRadius: 4, border: '1px solid #dddde8', overflow: 'hidden', flexShrink: 0, cursor: uploading ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f8', opacity: uploading ? 0.5 : 1 }}>
           {url ? (
-            <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img loading="lazy" decoding="async" src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
             <span style={{ fontSize: 24, color: '#aaa' }}>{uploading ? '…' : '+'}</span>
           )}
@@ -191,7 +191,7 @@ export default function AdminGallery() {
           const idx = images.indexOf(img)
           return (
           <div key={img.id} style={{ position: 'relative', borderRadius: 4, overflow: 'hidden', aspectRatio: '1/1', background: '#f0f0f5' }}>
-            <img
+            <img loading="lazy" decoding="async"
               src={img.url}
               alt={img.alt ?? ''}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}

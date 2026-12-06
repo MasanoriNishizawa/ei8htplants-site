@@ -164,7 +164,7 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
           {content.entries.map((entry) => (
             <article className="hue-subpage-entry" key={entry.label[0]} data-hue-reveal="rise">
               <figure className="hue-subpage-entry-image" style={{ '--photo-index': entry.image } as React.CSSProperties}>
-                {images[entry.image] && <img src={images[entry.image]} alt={t(entry.title[0], entry.title[1])} loading="lazy" />}
+                {images[entry.image] && <img decoding="async" src={images[entry.image]} alt={t(entry.title[0], entry.title[1])} loading="lazy" />}
                 <span>0{entry.image + 1}</span>
                 {/* 編集モードのときだけ、写真の上に枠を重ねる。見出しの写真と同じなら2つ目以降の枠にする */}
                 <PageImageSlotTarget slotKey={hueSlotKey(entry.image)} empty={!images[entry.image]} secondary={entry.image === heroIndex} className="page-edit-target--center" />
@@ -185,7 +185,7 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
         <Link to={next.href}><small>{t('次に読む', 'NEXT')}</small>{t(next.ja, next.en)} <span>→</span></Link>
       </nav>
       <section className="hue-subpage-follow">
-        <img src={BRAND.hue.logo} alt="HUE by ei8ht plants" />
+        <img loading="lazy" decoding="async" src={BRAND.hue.logo} alt="HUE by ei8ht plants" />
         <p>{t('植物と暮らす日々の風景を、Instagramで。', 'Find HUE plants and everyday scenes on Instagram.')}</p>
         <a href={BRAND.hue.instagramUrl} target="_blank" rel="noreferrer">{BRAND.hue.instagramHandle} ↗</a>
       </section>

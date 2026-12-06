@@ -29,8 +29,8 @@ export interface Product {
   display_order: number
   /** カテゴリー（未設定は null） */
   category: ProductCategory | null
-  /** 登録した日時（ISO 形式） */
-  created_at: string
+  /** 登録した日時（ISO 形式）。DB の列は NULL を許すので null のことがある */
+  created_at: string | null
 }
 
 /** 商品の作成・更新で送る内容 */

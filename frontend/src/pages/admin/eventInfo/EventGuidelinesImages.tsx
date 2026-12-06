@@ -80,7 +80,7 @@ export default function EventGuidelinesImages({
                   style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: '1px solid #dddde8', borderRadius: 4, background: '#f4f4f8', overflow: 'hidden', cursor: 'zoom-in' }}
                 >
                   {/* サムネイル枠いっぱいに画像を切り抜いて表示する */}
-                  <img
+                  <img decoding="async"
                     src={url}
                     alt={`出店要項の画像 ${index + 1}`}
                     loading="lazy"

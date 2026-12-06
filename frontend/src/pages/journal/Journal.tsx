@@ -133,7 +133,7 @@ export default function Journal() {
                     {/* 画像 */}
                     <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '16/9', position: 'relative' }} className="journal-featured-img">
                       {featured.image_urls[0] ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={featured.image_urls[0]}
                           alt={featured.title}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.8s ease' }}
@@ -186,7 +186,7 @@ export default function Journal() {
                         {/* 画像 */}
                         <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '3/2', marginBottom: 20, position: 'relative' }}>
                           {article.image_urls[0] ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={article.image_urls[0]}
                               alt={article.title}
                               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.6s ease' }}

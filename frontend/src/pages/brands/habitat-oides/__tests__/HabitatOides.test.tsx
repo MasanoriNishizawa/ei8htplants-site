@@ -331,6 +331,13 @@ describe('HabitatOides トップページ', () => {
       expect(counterText()).toBe('01 / 02')
     })
 
+    it('コラボ欄の動画が再生を止められる（pause が呼ばれる）', async () => {
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+      await renderPage()
+      expect(pause).toHaveBeenCalled()
+      pause.mockRestore()
+    })
+
     it('画像は最初から表示済み（is-visible）になり、パララックスのずれもかからない', async () => {
       await renderPage()
       for (const reveal of screen.getAllByTestId('habitat-reveal')) {
@@ -340,6 +347,40 @@ describe('HabitatOides トップページ', () => {
       expect(screen.getByTestId('habitat-floating-item-habitat-object-01').style.transform).toBe('')
     })
   })
+  describe('動きを減らす設定が途中で切り替わるとき', () => {
+    it('動きを減らさない設定のままなら動画を止めない', async () => {
+      stubReducedMotion(false)
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+      await renderPage()
+      expect(pause).not.toHaveBeenCalled()
+      pause.mockRestore()
+    })
+
+    it('表示中に動きを減らす設定が true になると、動画が pause() される', async () => {
+      /** change イベントの登録先（設定が切り替わったと通知するために保存する）と、今の設定値 */
+      const listeners: Array<() => void> = []
+      let matches = false
+      vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+        get matches() { return matches && query.includes('prefers-reduced-motion') },
+        media: query,
+        addEventListener: (_: string, fn: () => void) => { listeners.push(fn) },
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        onchange: null,
+        dispatchEvent: vi.fn(),
+      })))
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+      await renderPage()
+      expect(pause).not.toHaveBeenCalled()
+      // 設定が true に変わったことを通知する
+      matches = true
+      await act(async () => { listeners.forEach((fn) => fn()) })
+      expect(pause).toHaveBeenCalled()
+      pause.mockRestore()
+    })
+  })
+
   describe('管理画面のプレビュー（編集モード）のとき', () => {
     /**
      * 編集モードの値を作る。

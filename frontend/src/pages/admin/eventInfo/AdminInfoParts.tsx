@@ -121,7 +121,7 @@ export function ImageViewer({ urls, index, onChange, onClose }: {
 
       {/* 中央: 画像。残りの高さに収まるよう contain で縮小する。画像以外の余白をタップすると閉じる */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px 0' }}>
-        <img
+        <img loading="lazy" decoding="async"
           src={urls[index]}
           alt={`出店要項の画像 ${index + 1}`}
           onClick={(e) => e.stopPropagation()}

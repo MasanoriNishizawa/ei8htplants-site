@@ -671,6 +671,24 @@ export const handlers = [
     return HttpResponse.json({ fee: 800 })
   }),
 
+  // 再入荷通知の登録（保存はせず成功を返す。メールアドレスの形式が明らかに違うときは 422）
+  http.post('/api/restock-subscriptions', async ({ request }) => {
+    /** 再入荷通知フォームから送られた内容 */
+    const body = (await request.json()) as { product_id?: string; email?: string }
+    if (!body.product_id || !body.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) {
+      return HttpResponse.json({ detail: 'invalid email' }, { status: 422 })
+    }
+    return HttpResponse.json({ ok: true })
+  }),
+
+  // 再入荷通知の確認（token が 'valid' なら成功、それ以外（'invalid' など）は 404）
+  http.post('/api/restock-subscriptions/confirm', async ({ request }) => {
+    /** 確認ページから送られた token */
+    const body = (await request.json()) as { token?: string }
+    if (body.token === 'valid') return HttpResponse.json({ ok: true, product_name: 'モックの鉢' })
+    return notFound()
+  }),
+
   // お問い合わせの送信（何もせず成功を返す）
   http.post('/api/contact', () => {
     return HttpResponse.json({ ok: true })

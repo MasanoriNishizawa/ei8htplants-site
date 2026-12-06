@@ -677,7 +677,7 @@ function SlotPanel({ slot, pageId, hueFallbackSrc, sharedNote, draftUrl, savedUr
 
       {/* 今の画像のプレビュー（透過画像が分かるよう、格子の背景に置く） */}
       <div className={`page-editor-panel-preview${shownSrc ? '' : ' page-editor-panel-preview--empty'}`}>
-        {shownSrc ? <img src={shownSrc} alt={`${slot.label} の今の画像`} /> : <span>画像なし</span>}
+        {shownSrc ? <img loading="lazy" decoding="async" src={shownSrc} alt={`${slot.label} の今の画像`} /> : <span>画像なし</span>}
       </div>
       <p className="page-editor-panel-source">
         {sourceNote}

@@ -76,12 +76,12 @@ export default function OurBrands() {
                 rel="noopener noreferrer"
                 style={{ background: brand.bg }}
               >
-                {image && <img className="our-brand-card-photo" src={image} alt="" loading="lazy" />}
+                {image && <img decoding="async" className="our-brand-card-photo" src={image} alt="" loading="lazy" />}
                 <span className="our-brand-card-shade" aria-hidden="true" />
                 {!image && <span className="our-brand-card-orbit" aria-hidden="true" />}
                 <span className="our-brand-number">0{index + 1}</span>
                 <div className="our-brand-card-content">
-                  <img className="our-brand-logo" src={brand.logo} alt="" />
+                  <img loading="lazy" decoding="async" className="our-brand-logo" src={brand.logo} alt="" />
                   <p>{t(brand.descriptorJa, brand.descriptorEn)}</p>
                   <h3>{brand.name}</h3>
                   <span className="our-brand-description">{t(brand.descJa, brand.descEn)}</span>

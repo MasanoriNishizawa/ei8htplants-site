@@ -9,6 +9,12 @@ import { useT } from '../../lib/lang/lang'
 import PageMeta from '../../components/PageMeta'
 import ShareButtons from '../../components/ShareButtons'
 import { formatYen } from '../../lib/format'
+import { useFavorites } from '../../hooks/useFavorites'
+import FavoriteButton from '../../components/shop/FavoriteButton'
+import RestockForm from '../../components/shop/RestockForm'
+
+/** 「残りわずか」とみなす在庫数の上限（一覧と同じ） */
+const LOW_STOCK_MAX = 3
 
 
 /** ページの背景色（生成り） */
@@ -33,6 +39,8 @@ export default function ShopProduct() {
   const [added, setAdded] = useState(false)
   // カートへの追加と、カートの中身
   const { add, items } = useCart()
+  // お気に入り（端末内）
+  const { isFavorite, toggle: toggleFavorite } = useFavorites()
   // 「すぐに購入する」で購入手続きへ移るため
   const navigate = useNavigate()
 
@@ -151,12 +159,17 @@ export default function ShopProduct() {
             <span style={{ fontFamily: SERIF, fontSize: 22, color: '#1c1c1c' }}>{formatYen(product.price)}</span>
             <span style={{ fontFamily: SANS, fontSize: 11, color: '#aaa' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
             {soldOut && <span style={{ fontFamily: SANS, fontSize: 12, color: '#c0392b', marginLeft: 8 }}>{t('売り切れ', 'Sold out')}</span>}
+            {!soldOut && product.stock <= LOW_STOCK_MAX && <span style={{ fontFamily: SANS, fontSize: 12, color: '#c0392b', marginLeft: 8 }}>{t('残りわずか', 'Low stock')}</span>}
+            {/* お気に入りのハート（右端） */}
+            <span style={{ marginLeft: 'auto' }}>
+              <FavoriteButton active={isFavorite(product.id)} onToggle={() => toggleFavorite(product.id)} productName={product.name} size={36} />
+            </span>
           </div>
 
           {/* メイン画像（最初のimageブロック、またはimage_urls[0]） */}
           {heroUrl && (
             <div style={{ marginBottom: 40, background: '#f0ede8', overflow: 'hidden', aspectRatio: '16/10' }}>
-              <img src={heroUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              <img fetchPriority="high" src={heroUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             </div>
           )}
 
@@ -168,7 +181,7 @@ export default function ShopProduct() {
                 if (i === heroImgIdx) return null
                 return block.url ? (
                   <div key={i} style={{ marginBottom: 32, background: '#f0ede8', overflow: 'hidden', aspectRatio: '4/3' }}>
-                    <img src={block.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <img loading="lazy" decoding="async" src={block.url} alt={t(`${product.name} の写真`, `Photo of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   </div>
                 ) : null
               }
@@ -190,7 +203,7 @@ export default function ShopProduct() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginBottom: 12 }}>
                 {product.image_urls.slice(1).map((url, i) => (
                   <div key={i} style={{ background: '#f0ede8', overflow: 'hidden', aspectRatio: '1/1' }}>
-                    <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <img loading="lazy" decoding="async" src={url} alt={t(`${product.name} の写真 ${i + 2}`, `Photo ${i + 2} of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   </div>
                 ))}
               </div>
@@ -259,6 +272,9 @@ export default function ShopProduct() {
                 </div>
               </>
             )}
+
+            {/* 売り切れのときは再入荷通知フォームを出す */}
+            {soldOut && <RestockForm productId={product.id} />}
 
             {/* 配送説明 */}
             <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid #e8e3da' }}>

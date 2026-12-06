@@ -54,7 +54,7 @@ export default function Collaborations() {
               {/* 画像（マウスを乗せると少し拡大する） */}
               {item.image_url && (
                 <div style={{ width: '100%', aspectRatio: '16/9', overflow: 'hidden', background: '#f0f0f5' }}>
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={item.image_url}
                     alt={item.title}
                     style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.6s ease' }}

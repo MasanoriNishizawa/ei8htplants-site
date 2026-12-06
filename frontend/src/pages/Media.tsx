@@ -68,7 +68,7 @@ function VideoCard({ item }: { item: MediaAppearance }) {
       }}>
         {/* サムネイルを枠いっぱいに切り抜き、ホバー時に拡大する画像 */}
         {thumb && (
-          <img
+          <img loading="lazy" decoding="async"
             src={thumb}
             alt={item.title}
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s cubic-bezier(.22,1,.36,1)' }}

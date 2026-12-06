@@ -49,6 +49,7 @@ const Shop = lazy(() => import('./pages/shop/Shop'))
 const ShopProduct = lazy(() => import('./pages/shop/ShopProduct'))
 const Checkout = lazy(() => import('./pages/shop/Checkout'))
 const OrderComplete = lazy(() => import('./pages/shop/OrderComplete'))
+const RestockConfirm = lazy(() => import('./pages/shop/RestockConfirm'))
 
 // 管理画面（/admin 以下）のレイアウトとページ。ページを読み込む関数は先読みと共用するため adminPages.ts にまとめている
 const AdminLayout = lazy(() => import('./pages/admin/layout/AdminLayout'))
@@ -213,6 +214,7 @@ export default function App() {
             <Route path="/official/journal/:id" element={<JournalArticle />} />
             <Route path="/official/checkout" element={<Checkout />} />
             <Route path="/official/order/complete" element={<OrderComplete />} />
+            <Route path="/official/restock-confirm" element={<RestockConfirm />} />
             {['shop', 'journal', 'checkout', 'order'].map((path) => (
               <Route key={path} path={`/${path}/*`} element={<LegacyOfficialRedirect />} />
             ))}

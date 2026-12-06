@@ -88,7 +88,7 @@ export default function HabitatOidesWorkshop() {
             {/* 写真の枠（正方形に切り抜く）。編集モードのときだけ position: relative にして、重ねる枠の位置の基準にする */}
             <div style={{ aspectRatio: '1/1', borderRadius: 4, overflow: 'hidden', background: '#e8e0d4', position: editMode ? 'relative' : undefined }}>
               {mainPhotoSrc && (
-                <img
+                <img loading="lazy" decoding="async"
                   src={mainPhotoSrc}
                   alt={t('ハビタットスタイルのワークショップ', 'Habitat Style Workshop')}
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}

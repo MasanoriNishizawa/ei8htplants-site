@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import PageMeta from '../../../components/PageMeta'
 import { useT } from '../../../lib/lang/lang'
@@ -43,8 +44,15 @@ export default function HabitatOides() {
   const editMode = usePageImageEditMode()
   // 動きを減らす設定が有効か（有効ならスプラッシュ・パララックス・自動切り替え・出方の演出を止める）
   const prefersReduced = usePrefersReducedMotion()
+  // コラボ欄の動画要素（動きを減らす設定に切り替わったとき再生を止めるために使う）
+  const collabVideoRef = useRef<HTMLVideoElement>(null)
   // 動きを止めるか（動きを減らす設定のときと、編集モードのとき）
   const reduced = prefersReduced || editMode
+  // 動きを減らす設定になったら、再生中の動画を止める（autoPlay は読み込み時にしか効かないため）。
+  // 設定が元に戻っても自動では再生しない（再生は利用者が操作する）
+  useEffect(() => {
+    if (prefersReduced) collabVideoRef.current?.pause()
+  }, [prefersReduced])
   // 最初の演出の段階（このタブで1回だけ。出さないとき・編集モードのときは最初から done）
   const splashPhase = useHabitatSplashPhase(editMode)
   // 管理画面で保存した画像 URL（編集モードなら草稿）から、枠ごとの表示画像を返す関数
@@ -168,7 +176,19 @@ export default function HabitatOides() {
             <p>{t('作り手や素材との出会いから生まれる、Habitat Oides のコラボレーションをご紹介します。', 'Discover collaborations shaped by the people, makers, and materials we meet along the way.')}</p>
             <Link className="habitat-text-link habitat-text-link--light" to="/official/collaborations">{t('これまでの取り組み', 'View collaborations')} <span>↗</span></Link>
           </div>
-          <video src="/collab.mp4" autoPlay loop muted playsInline aria-label="Habitat Oides collaboration film" />
+          {/* 動画は先頭の情報だけ先読みし、再生前は poster を出す。動きを減らす設定のときは自動再生せず、操作用のコントロールを出す */}
+          <video
+            ref={collabVideoRef}
+            src="/collab.mp4"
+            preload="metadata"
+            poster="/collab-poster.jpg"
+            autoPlay={!prefersReduced}
+            controls={prefersReduced}
+            loop
+            muted
+            playsInline
+            aria-label="Habitat Oides collaboration film"
+          />
         </div>
       </section>
 

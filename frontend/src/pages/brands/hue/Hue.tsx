@@ -238,7 +238,7 @@ export default function Hue() {
           {/* 写真1枚ずつの切り抜き。編集モードでは hue-photo-shape--edit を付け、重ねる枠の位置の基準にする（index.css） */}
           {paletteImages.map((url, index) => (
             <div className={`hue-photo-shape${editMode ? ' hue-photo-shape--edit' : ''}`} key={index} data-hue-reveal="photo" style={{ '--photo-index': index } as React.CSSProperties}>
-              {url && <img src={url} alt={t(`HUE by ei8ht plants の植物 ${index + 1}`, `HUE by ei8ht plants plant ${index + 1}`)} loading="lazy" />}
+              {url && <img decoding="async" src={url} alt={t(`HUE by ei8ht plants の植物 ${index + 1}`, `HUE by ei8ht plants plant ${index + 1}`)} loading="lazy" />}
               {/* 編集モードのときだけ、写真の上に枠を重ねる（この並びの枠が本体） */}
               <PageImageSlotTarget slotKey={hueSlotKey(index)} empty={!url} className="page-edit-target--center" />
             </div>
@@ -255,7 +255,7 @@ export default function Hue() {
                     <p className="hue-story-body">{story.body}</p>
                   </div>
                   <figure className={`hue-story-visual hue-story-visual--${index + 1}${story.image ? '' : ' hue-story-visual--empty'}`}>
-                    {story.image && <img src={story.image} alt={story.caption} loading="lazy" />}
+                    {story.image && <img decoding="async" src={story.image} alt={story.caption} loading="lazy" />}
                     <figcaption>{story.caption}</figcaption>
                     <span className="hue-story-visual-index">0{index + 1}</span>
                     {/* 編集モードのときだけ、同じ写真の2つ目の枠を重ねる */}
@@ -284,7 +284,7 @@ export default function Hue() {
           {readingLinks.map((item) => (
             <Link className="hue-reading-card" to={item.href} key={item.href}>
               <figure className="hue-reading-image">
-                {item.image && <img src={item.image} alt="" loading="lazy" />}
+                {item.image && <img decoding="async" src={item.image} alt="" loading="lazy" />}
                 <span>{item.index}</span>
                 {/* 編集モードのときだけ、同じ写真の2つ目の枠を重ねる（リンクの中なので span の枠） */}
                 <PageImageSlotTarget slotKey={item.slotKey} empty={!item.image} secondary className="page-edit-target--center" />
@@ -298,7 +298,7 @@ export default function Hue() {
       </section>
 
       <section className="hue-follow" data-hue-reveal="rise">
-        <img src={BRAND.hue.logo} alt="HUE by ei8ht plants" />
+        <img loading="lazy" decoding="async" src={BRAND.hue.logo} alt="HUE by ei8ht plants" />
         <p className="hue-overline">{t('暮らしに、植物をひとつ。', 'A PLANT FOR YOUR DAYS')}</p>
         <h2>{t('植物と暮らす日々を。', 'Live with plants, every day.')}</h2>
         <p>{t('HUE の植物や日々の風景は Instagram でご覧いただけます。', 'Find HUE plants and everyday scenes on Instagram.')}</p>

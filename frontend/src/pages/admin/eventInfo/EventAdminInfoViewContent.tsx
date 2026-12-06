@@ -184,7 +184,7 @@ export default function EventAdminInfoViewContent({
                         aria-label={`出店要項の画像 ${i + 1} を拡大表示`}
                         style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: '1px solid #dddde8', borderRadius: 4, background: '#f4f4f8', overflow: 'hidden', cursor: 'zoom-in', minWidth: 0 }}
                       >
-                        <img
+                        <img decoding="async"
                           src={url}
                           alt={`出店要項の画像 ${i + 1}`}
                           loading="lazy"

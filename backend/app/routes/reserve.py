@@ -24,6 +24,7 @@ from ..db import admin_supabase, supabase
 from ..db_utils import execute_or_404, fetch_one_or_404, fetch_one_or_none, first_or_404
 from ..mail import esc, send_mail
 from ..rate_limit import cancel_limiter, client_ip, reserve_limiter
+from ..services.calendar_ics import build_ics, ics_attachment
 from ..services.reservation_mail_content import _html_wrap, _row, _rows_table
 from ..services.reservation_capacity import count_session_reservations
 from ..services.reservation_policy import (
@@ -531,7 +532,7 @@ def create_reservation(body: ReserveBody, request: Request) -> dict:
             # イベント情報を読めず受付メールを送れなかった
             raise RuntimeError('mail context unavailable')
         # 変数の内容: resend_email_id: Resend が返すメール ID。
-        resend_email_id = _send_confirmation(body, data['cancel_token'], mail_event, time_label)
+        resend_email_id = _send_confirmation(body, data['cancel_token'], mail_event, time_label, (row or {}).get('id'))
         if resend_email_id:
             update['resend_email_id'] = resend_email_id
     # 変数の内容: e: except で捕捉した処理例外。
@@ -667,7 +668,9 @@ _CONFIRM_TEXTS: dict[str, dict[str, str]] = {
 }
 
 
-def _send_confirmation(body: ReserveBody, cancel_token: str, event: Optional[dict], time_label: str) -> str | None:
+def _send_confirmation(
+    body: ReserveBody, cancel_token: str, event: Optional[dict], time_label: str, reservation_id: Optional[str] = None,
+) -> str | None:
     """予約者に受付確認メールを送信し、ResendのメールIDを返す。
 
     body.lang が 'en' の場合は英語メール、それ以外は日本語メールを送る。
@@ -679,6 +682,9 @@ def _send_confirmation(body: ReserveBody, cancel_token: str, event: Optional[dic
         cancel_token: メール本文に埋め込むキャンセル用トークン
         event: events の行（name・start_date・location）。None なら送らない
         time_label: 予約した時間の表示名（無ければ ''）
+        reservation_id: 予約の ID。.ics の UID に使う（cron のリマインドと同じ UID になる）。
+            キャンセル用トークンは .ics に入れない（カレンダー共有で漏れるとキャンセルされるため）。
+            None のときはランダムな UUID にする
 
     Returns:
         送信成功時は Resend が発行したメールID、未設定時は None
@@ -735,15 +741,31 @@ def _send_confirmation(body: ReserveBody, cancel_token: str, event: Optional[dic
         f'{t["participants"]}: {body.participants}{t["participants_unit"]}\n\n'
         f'{t["cancel_text"]}: {cancel_url}\n\nHabitat Oides\n{SITE_ORIGIN}'
     )
-    # 4. 送る
+    # 4. カレンダー追加用の .ics を作る（予約日があればその日、無ければ開催初日。日本時間）。
+    #    作れなければ（日付が読めないなど）添付なしで送る
+    # 変数の内容: ics: .ics の中身（作れなければ None）。
+    ics = build_ics(
+        # 予約 ID 由来の UID（cancel_token は入れない）。ID が無いときだけランダム値にする
+        uid=f'{reservation_id or uuid.uuid4()}@habitatoides.com',
+        summary=event['name'],
+        day=body.preferred_date or event['start_date'],
+        time_label=time_label,
+        location=event['location'] or '',
+        description=f'Habitat Oides\n{SITE_ORIGIN}',
+    )
+    # 5. 送る
     # 変数の内容: email_id: Resend が発行した送信メール ID。
-    email_id = send_mail(HABITAT_RESEND_API_KEY, {
+    # 変数の内容: payload: Resend に渡す内容（.ics があるときだけ attachments を付ける）。
+    payload = {
         'from': HABITAT_SENDER,
         'to': [body.email],
         'subject': t['subject'].format(event=event['name']),
         'html': _html_wrap(content),
         'text': text,
-    })
+    }
+    if ics:
+        payload['attachments'] = ics_attachment(ics)
+    email_id = send_mail(HABITAT_RESEND_API_KEY, payload)
     logger.info('予約の受付メールを送信しました（resend id: %s）', email_id)
     return email_id
 

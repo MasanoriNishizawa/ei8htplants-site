@@ -102,7 +102,7 @@ export default function HomeBrandShowcase() {
             {/* 背景写真（広げると少し拡大する。飾りなので読み上げない） */}
             {img && (
               <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-                <img
+                <img loading="lazy" decoding="async"
                   src={img}
                   alt=""
                   style={{
@@ -130,7 +130,7 @@ export default function HomeBrandShowcase() {
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 padding: '15%',
               }}>
-                <img
+                <img loading="lazy" decoding="async"
                   src={card.logo}
                   alt={card.shortName}
                   style={{
@@ -171,7 +171,7 @@ export default function HomeBrandShowcase() {
               transform: isActive ? 'translateY(0)' : 'translateY(16px)',
               transition: isMobile ? 'none' : 'opacity 0.5s cubic-bezier(.22,1,.36,1) 0.15s, transform 0.5s cubic-bezier(.22,1,.36,1) 0.15s',
             }}>
-              <img
+              <img loading="lazy" decoding="async"
                 src={card.logo}
                 alt={card.shortName}
                 style={{

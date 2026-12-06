@@ -128,7 +128,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
             onClick={() => setLightboxIdx(imgIdx)}
             style={{ display: 'block', width: '100%', height: '100%', padding: 0, border: 'none', background: 'none', cursor: 'zoom-in' }}
           >
-            <img
+            <img loading="lazy" decoding="async"
               src={images[imgIdx].url}
               alt={event.name}
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}

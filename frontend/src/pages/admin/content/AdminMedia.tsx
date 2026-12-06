@@ -212,7 +212,7 @@ export default function AdminMedia() {
                 border: '1px solid #dddde8', borderRadius: 6,
               }}>
                 {thumb && (
-                  <img src={thumb} alt="" style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />
+                  <img loading="lazy" decoding="async" src={thumb} alt="" style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />
                 )}
                 {/* タイトル・公開日・説明（長いものは1行で省略） */}
                 <div style={{ flex: 1, minWidth: 0 }}>

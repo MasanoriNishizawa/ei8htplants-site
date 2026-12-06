@@ -44,7 +44,7 @@ export default function EventImagesField({
           const isUploading = isBlob && uploadingIdx !== null
           return (
             <div key={i} style={{ position: 'relative', width: 88, height: 88, flexShrink: 0 }}>
-              <img
+              <img loading="lazy" decoding="async"
                 src={url}
                 alt=""
                 style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 4, border: '1px solid #dddde8', opacity: isUploading ? 0.5 : 1, display: 'block' }}

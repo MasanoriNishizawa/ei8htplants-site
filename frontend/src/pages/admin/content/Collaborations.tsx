@@ -229,7 +229,7 @@ export default function AdminCollaborations() {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <label style={{ width: 88, height: 88, borderRadius: 4, border: '1px solid #dddde8', overflow: 'hidden', flexShrink: 0, cursor: uploading ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f8', opacity: uploading ? 0.5 : 1 }}>
             {form.image_url && !form.image_url.startsWith('blob:') ? (
-              <img src={form.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img loading="lazy" decoding="async" src={form.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               <span aria-hidden="true" style={{ fontSize: 24, color: '#aaa' }}>{uploading ? '…' : '+'}</span>
             )}
@@ -262,7 +262,7 @@ export default function AdminCollaborations() {
         {items.map((item) => (
           <div key={item.id} style={{ display: 'grid', gridTemplateColumns: item.image_url ? '80px 1fr auto' : '1fr auto', gap: 16, alignItems: 'start', padding: '16px 20px', background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4 }}>
             {item.image_url && (
-              <img src={item.image_url} alt={item.title} style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 2 }} />
+              <img loading="lazy" decoding="async" src={item.image_url} alt={item.title} style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 2 }} />
             )}
             <div>
               <div style={{ fontWeight: 500, marginBottom: 4 }}>{item.title}</div>

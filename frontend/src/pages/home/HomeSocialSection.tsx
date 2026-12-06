@@ -49,7 +49,7 @@ export default function HomeSocialSection() {
             rel="noopener noreferrer"
             style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: 'clamp(90px, 12vw, 140px)', height: 'clamp(90px, 12vw, 140px)', overflow: 'hidden' }}
           >
-            <img
+            <img loading="lazy" decoding="async"
               src={src}
               alt={t(`${brand} の Instagram`, `${brand} on Instagram`)}
               style={{

@@ -220,4 +220,10 @@
   .habitat-hero-slide { transition: none; }
   /* パララックスで動かさないので、transform の準備も外す */
   .habitat-floating-item { will-change: auto; }
+  /* スプラッシュの幕・文字の上昇・本文のフェードインを止める（スプラッシュ自体は JS 側でも出さない） */
+  .habitat-splash--leaving .habitat-splash-curtain,
+  .habitat-splash--leaving .habitat-splash-line > *,
+  .habitat-home[data-splash="leaving"] > :not(.habitat-splash) { animation: none; }
+  /* ブランドサイン・浮遊オブジェクトの画像の動きを最小化する */
+  .habitat-brand-sign, .habitat-brand-sign img, .habitat-floating-item { transition: none; animation: none; }
 }

@@ -56,7 +56,7 @@ export function useSectionSpy(ids: readonly string[]): SectionSpy {
     (id: string) => (e: React.MouseEvent) => {
       // 既定のアンカー移動（瞬間移動・URL に # が付く）を止めて、滑らかにスクロールする
       e.preventDefault()
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+      document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     },
     [],
   )

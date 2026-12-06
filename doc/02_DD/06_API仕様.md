@@ -63,7 +63,7 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 
 ### 回数制限の送り元 IP（2026-10-23 変更）
 
-公開の書き込み API は、送り元の IP ごとに回数を数え、超えたら `429`（`送信回数の上限に達しました。しばらく待ってから再試行してください。`）を返す（`backend/app/rate_limit.py`）。お問い合わせ（`POST /api/contact`）・WS予約（`POST /api/reserve`）・予約のキャンセル（`POST /api/reserve/cancel`）・注文（`POST /api/orders`）はそれぞれの API ごとに 1 分間 5 回まで、AI チャット（`POST /api/chat`）は 1 分間 10 回まで。本番は Cloudflare → Render の中継を通るため、送り元の IP は `client_ip()` で次の順に決める。
+公開の書き込み API は、送り元の IP ごとに回数を数え、超えたら `429`（`送信回数の上限に達しました。しばらく待ってから再試行してください。`）を返す（`backend/app/rate_limit.py`）。お問い合わせ（`POST /api/contact`）・WS予約（`POST /api/reserve`）・予約のキャンセル（`POST /api/reserve/cancel`）・注文（`POST /api/orders`）・再入荷通知の登録と確認（`POST /api/restock-subscriptions`・`POST /api/restock-subscriptions/confirm`。2 つで 1 つの数え方を共有。2026-12-06 追加）はそれぞれの API ごとに 1 分間 5 回まで、AI チャット（`POST /api/chat`）は 1 分間 10 回まで。本番は Cloudflare → Render の中継を通るため、送り元の IP は `client_ip()` で次の順に決める。
 
 1. `CF-Connecting-IP`（Cloudflare が付ける、利用者の IP）
 2. `X-Forwarded-For` の**右端**（Render の中継が付け足す「接続してきた相手」の IP）。先頭は利用者が自由に書けるので使わない
@@ -899,7 +899,7 @@ DB に保存したあと、管理者への通知（件名 `[ei8ht plants] お問
    - 日程の保存と予約の保存が重なったときは、DB が1つずつ順番に通す。日程の保存が先に終わってその日が実施日でなくなっていれば、予約は `400`「この日はワークショップを実施していません」になる（DB の例外 `P0412`）
    - 保存のとき DB のトリガー `check_reservation_session` がもう一度確かめる。枠がその日に使えなければ `400`「この時間枠は選んだ日には使えません」、枠が無い・別のイベントの枠なら `400`「ワークショップの時間枠が正しくありません」（DB の例外 `P0410`・`P0411` を 400 に変える）
 4. キャンセルトークン（`secrets.token_urlsafe(16)`。英数字と `-` `_` の約22文字。2026-10-22 から。それまでは8桁の数字）を作って `cancel_token` に保存
-5. `_send_confirmation()` で予約受付メールを送信（キャンセルリンク含む。`lang` で日本語/英語を切り替え）。送れなければ `email_failed: true`
+5. `_send_confirmation()` で予約受付メールを送信（キャンセルリンク含む。`lang` で日本語/英語を切り替え）。送れなければ `email_failed: true`。2026-12-06 から、カレンダー追加用の `.ics`（`workshop.ics`）を添付する（予約日、無ければ開始日の、時間枠の時間（日本時間）。時間が読めなければ終日の予定。日付が読めなければ添付なしで送る。作り方は `services/calendar_ics.py`）
 6. `_send_admin_notification()` で管理者へ通知メールを送信
 
 **レスポンス `200`**: 作成されたレコード（statusは"pending"。`cancel_token` を含む。メールを送れたら `resend_email_id`、送るときにエラーになったら `email_failed: true` も入る）
@@ -1297,7 +1297,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 ### PUT /api/products/{product_id}
 
-商品の更新（POST と同じ形の全項目で上書き）。
+商品の更新（POST と同じ形の全項目で上書き）。在庫が 0 以下から 1 以上になったときの再入荷メールは、`PATCH …/stock` と同じ（下の説明を参照）。
 
 **認証**: Bearer JWT 必須
 **レスポンス `200`**: 更新後の商品  
@@ -1314,11 +1314,79 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 ### PATCH /api/products/{product_id}/stock
 
-在庫数だけを更新する。
+在庫数だけを更新する。2026-12-06 から、在庫が **0 以下から 1 以上に変わったとき**、その商品の再入荷通知に登録した人（未通知の人）へ再入荷のメールを送る（`PUT /api/products/{product_id}` で在庫を同じように変えたときも同じ）。メールは管理画面への応答のあとに送るので、送れなくても更新は成功する。更新前の在庫が取れないとき・在庫が 0 のまま・1 以上から 1 以上・1 以上から 0 のときは送らない。
 
 **認証**: Bearer JWT 必須
 **リクエストボディ**: `{"stock": 5}`
 **レスポンス `200`**: 更新後の商品
+
+---
+
+### POST /api/restock-subscriptions（2026-12-06 追加）
+
+売り切れの商品について、再入荷のお知らせを受け取る登録をし、本人確認の**確認メール**を送る。商品ページ（売り切れのとき）の「再入荷を知らせる」フォームから呼ぶ。認証不要。
+
+再入荷のお知らせは**二重オプトイン**で、この API で登録しただけでは送らない。確認メールのリンクを開いて `POST /api/restock-subscriptions/confirm` で確認された登録にだけ送る（他人のアドレスで勝手に登録されるのを防ぐため）。
+
+**リクエストボディ**
+
+```json
+{
+  "product_id": "uuid",              // required。公開中の商品の ID
+  "email": "taro@example.com",       // required, EmailStr（形式と 254 文字まで）
+  "lang": "ja"                       // optional, "ja" | "en"。省略時は "ja"（メールの言語）
+}
+```
+
+**処理**:
+1. 回数制限（同じ送り元 IP から 1 分間に 5 回まで。確認 API と共通の数え方。超えたら `429`）
+2. 公開中（`is_published = true`）の商品を探す。無い・非公開・ID の形が違うときは `404`
+3. 在庫が 1 以上なら受け付けない（`409`）。在庫が空（`null`）の商品は売り切れ扱い
+4. 同じ商品×メール（小文字にそろえる）の登録を探して、次のように分ける
+   - 無い: 確認トークンを作り（ハッシュだけ保存）、確認メールを送る
+   - あるが未確認: 前回の確認メールから 10 分以上たっていれば、新しいトークンに差し替えて確認メールを再送する（古いリンクは無効になる）。10 分以内なら何もしない。同時の再登録で 2 通送らないよう、前回の送信日時を条件に更新して権利を取る
+   - 確認済みで、まだ通知していない（`notified_at` が空）: **何も変えない**（言語も変えない。他人が同じアドレスで登録しても、状態を変えられないようにするため）
+   - 確認済みで、すでに通知した（`notified_at` あり）: 次の入荷でまた通知してよいかを本人に確かめるため、新たな確認を必須にする。確認の印（`confirmed_at`）を空に戻し、新しいトークンのハッシュに差し替えて確認メールを送る（10 分以内は何もしない。前のリンクは無効）
+5. 確認メールは、宛先（小文字にそろえたメールアドレス）ごとに **10 分に 3 通まで**。超えたら送らず、保存もせず、応答は同じ `{"ok": true}`（同じ宛先を複数の商品に登録して何通も送らせる使い方を防ぐ。数えるのはサーバーのメモリ上で、サーバーの再起動や複数台構成では数え直しになる。データベースでの確実な枠の確保は将来の改善候補）
+
+**レスポンス `200`**: `{"ok": true}`。新規・重複・確認済み・未確認・10 分以内の再登録・**確認メールの送信失敗**のどれでも同じ応答（メールアドレスが登録済みかどうかを外から推測されないため。送信失敗はログに残し、次の再登録ですぐ再送できるよう送信日時を戻す）
+
+**エラー**
+
+| ステータス | detail | いつ |
+|---|---|---|
+| `404` | `Not found` | 商品が無い・非公開・ID の形が違う |
+| `409` | `Product is in stock` | 商品に在庫がある（売り切れでない） |
+| `422` | 項目ごとのエラーの配列 | メールアドレスの形が違う・`lang` が `ja` `en` 以外 |
+| `429` | `送信回数の上限に達しました。しばらく待ってから再試行してください。` | 同じ送り元 IP から 1 分間に 6 回目以降 |
+| `500` | `Internal error`（固定） | 保存に失敗した。DB の例外の詳細にメールアドレスが含まれうるため、本文には出さず、ログには例外の型とコードだけ残す |
+
+### POST /api/restock-subscriptions/confirm（2026-12-06 追加）
+
+確認メールのリンクの token で、再入荷通知の登録を確認済みにする。認証不要。確認メールのリンクは確認ページ `/official/restock-confirm?token=…` を開き、ページの「再入荷通知を登録する」ボタンを押したときにだけ、この API に POST する（GET でも、ページを開いただけでも確認しない。メールソフトのリンク検査・先読みで勝手に確認されないため）。
+
+**リクエストボディ**: `{"token": "確認メールのリンクの token"}`（1〜200 文字）
+
+**処理**:
+1. 回数制限（同じ送り元 IP から 1 分間に 5 回まで。登録 API と共通。token の総当たり対策。超えたら `429`）
+2. token を SHA-256 にして、`confirm_token_hash` が一致する登録を探す。無ければ `404`
+3. 「ハッシュが一致し、かつ未確認」の行だけを更新して確認日時（`confirmed_at`）を入れ、**同じ更新で通知済みの印（`notified_at`）を空にする**（通知済みの商品を再登録して新しいリンクで確認すると、次の入荷でもう一度通知される。確認済みの行に同じリンクをもう一度送っても、通知の状態は変わらない）。更新される行が無かったときは、同じハッシュで確認済みの行があれば成功（同じリンクを何度開いても同じ応答）、なければ `404`（確認メールの再送でトークンが差し替わったあとの旧リンクは、確認できない）
+4. 商品名を取って返す（商品が消えていれば空文字）
+
+**レスポンス `200`**: `{"ok": true, "product_name": "商品名"}`
+
+**エラー**
+
+| ステータス | detail | いつ |
+|---|---|---|
+| `404` | `Not found` | token が不明（確認メールの再送で作り直されて古くなったリンクを含む） |
+| `422` | 項目ごとのエラーの配列 | token が空・200 文字を超える |
+| `429` | `送信回数の上限に達しました。しばらく待ってから再試行してください。` | 同じ送り元 IP から 1 分間に 6 回目以降 |
+| `500` | `Internal error`（固定） | 取得・保存に失敗した（詳細はログに型とコードだけ残す） |
+
+- 確認トークンに**有効期限は無い**。古くなるのは、確認メールを送り直して新しいトークンに差し替わったときだけ
+- 確認済みの登録にだけ再入荷のメールを送る。再入荷のメールは、管理者が在庫を 0 から 1 以上にしたときに送る（上の `PATCH /api/products/{product_id}/stock`）。確認済みで未通知の登録がなくなるまで、1 回に 1000 件ずつ、最大 20 回（最大 2 万件）繰り返して送る
+- 送るとき、`RESEND_API_KEY` が未設定・商品が非公開のときは送らず、登録は残る。1 人に送れなかったときは、その人の通知済みの印を戻して次回に回し、ほかの人へは送り続ける
 
 ---
 
@@ -1660,6 +1728,63 @@ GET の2つ（一括・1件）は、ほかの認証のいらない GET と違っ
 
 ---
 
+## Cron（定期処理。2026-12-06 追加）
+
+Render の Cron Job が、決まった時刻に呼ぶ API。管理者のログインではなく、環境変数 `CRON_SECRET` の合言葉で守る。設定の手順は [運用・保守マニュアル](../05_OP/02_運用・保守マニュアル.md) の「5-6」。
+
+**認証（2つ共通）**: リクエストヘッダー `Authorization: Bearer <CRON_SECRET の値>`。合言葉は、文字を1つずつ比べる時間の差から推測されないよう、一定の時間で比べる。
+
+| ステータス | detail | いつ |
+|---|---|---|
+| `401` | `Unauthorized` | ヘッダーが無い・`Bearer ` で始まらない・合言葉が違う |
+| `503` | `Cron is not configured` | サーバーに `CRON_SECRET` が入っていない（誰でも呼べる状態にならないよう、動かさない） |
+
+**クエリパラメータ（2つ共通）**: `dry_run`（boolean、既定 `false`）。`true` ならメールを送らず、結果（件数・集計）だけを返す。メールの設定が無くても動く（初回の試し用）。
+
+### POST /api/cron/reservation-reminders
+
+日本時間の明日に参加する予約の人へ、前日リマインドのメールを送る。1日1回（日本時間 18時）呼ぶ。
+
+**処理**:
+1. 明日が開催期間に入るイベントを探し、そのイベントの予約のうち、キャンセル済み（`status` が `cancelled`）でなく、リマインド未送信（`reminder_sent_at` が空）のものを読む
+2. 参加日が明日の予約だけに絞る。予約日（`preferred_date`）が無い予約は、イベントの開始日を参加日とみなす。メールアドレスが無い予約と、当日参加（`is_walkin`。ダミーの宛先）は送らない
+3. 1件ずつ、先に `reminder_sent_at` に現在時刻を書いて「送る権利」を取る（未送信で、かつキャンセルされていない行だけを更新するので、同時に2回呼ばれても片方だけが送り、読んだあとにキャンセルされた予約にも送らない）。書けなかった予約は飛ばす
+4. メールを送る。予約の言語（`lang`）が `en` なら英語、それ以外は日本語。本文は予約内容の表（イベント名・参加日・時間・会場・人数）とキャンセルのリンク（予約の合言葉がある予約だけ）。カレンダー追加用の `.ics` を添付する（予定の ID は予約の ID から作り、受付メールと同じ。キャンセルの合言葉は `.ics` に入れない）
+5. 送れなかったら `reminder_sent_at` を空に戻し、次の呼び出しで再送する
+
+**レスポンス `200`**
+
+```json
+{ "date": "2026-12-07", "targets": 3, "sent": 3, "failed": 0, "dry_run": false }
+```
+
+`date` は対象の日付（日本時間の明日）、`targets` は対象の件数、`sent` は送れた件数、`failed` は送れなかった件数。`dry_run=true` のときは `sent`・`failed` が 0 で、送信済みの印も付けない。
+
+**そのほかのエラー**: `503`（`Mail is not configured`。`HABITAT_RESEND_API_KEY` が未設定。`dry_run=true` のときは出ない）
+
+### POST /api/cron/weekly-summary
+
+直近7日間の注文・予約の集計を、管理者（`CONTACT_TO_EMAIL`）へメールで送る。週1回（月曜の日本時間 9時）呼ぶ。キャンセルは数えない。
+
+**処理**: 現在から7日前までに作られた注文（キャンセルを除く）の件数と合計金額、ワークショップ予約（キャンセルを除く）の件数と延べ人数を集計し、`RESEND_API_KEY` のキーで ei8ht plants 名義のメールを送る。
+
+**レスポンス `200`**
+
+```json
+{
+  "period": { "start": "2026-11-29", "end": "2026-12-06" },
+  "summary": { "orders": 4, "sales": 52000, "reservations": 6, "participants": 11 },
+  "sent": true,
+  "dry_run": false
+}
+```
+
+`period` は日本時間の日付、`sales` は円（税込・送料込）。`dry_run=true` のときは `sent` が `false` で、メールを送らない。
+
+**そのほかのエラー**: `503`（`Mail is not configured`。`RESEND_API_KEY` か `CONTACT_TO_EMAIL` が未設定。`dry_run=true` のときは出ない）、`502`（`Weekly summary failed`。集計・メールの送信に失敗）
+
+---
+
 ## Media Appearances（出演情報）
 
 | メソッド | パス | 認証 | 内容 |
@@ -1879,6 +2004,8 @@ api.products.create(body)                → POST   /api/products  (auth)
 api.products.update(id, body)            → PUT    /api/products/{id}  (auth)
 api.products.delete(id)                  → DELETE /api/products/{id}  (auth)
 api.products.updateStock(id, stock)      → PATCH  /api/products/{id}/stock  (auth)
+api.products.subscribeRestock(body)      → POST   /api/restock-subscriptions  ← 2026-12-06 追加
+api.products.confirmRestock(token)       → POST   /api/restock-subscriptions/confirm  ← 2026-12-06 追加
 api.orders.create(body)                  → POST   /api/orders
 api.orders.list()                        → GET    /api/orders  (auth)
 api.orders.get(id)                       → GET    /api/orders/{id}  (auth)
@@ -1930,4 +2057,4 @@ api.uploadVideo(file)                    → POST   /api/upload/video  (auth)  �
 
 2026-10-21 から、`getAccessToken()` は Supabase のプログラム（`lib/supabase.ts`）を呼ばれたときに初めて読み込む（`await import('./supabase')`）。公開ページだけを見る人が読み込まないようにして、最初の表示を速くするため。
 
-*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
+*最終更新: 2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
