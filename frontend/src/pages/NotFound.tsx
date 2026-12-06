@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import PageMeta from '../components/PageMeta'
-import { useT } from '../lib/lang'
+import { useT } from '../lib/lang/lang'
 
 /**
  * 存在しない URL を開いたときのページ（App.tsx の path="*"）。公開サイトのレイアウトの中に出す。

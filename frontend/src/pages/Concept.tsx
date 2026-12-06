@@ -1,6 +1,6 @@
 import PageMeta from '../components/PageMeta'
-import { useT } from '../lib/lang'
-import { BRAND_SITE_URLS } from '../lib/siteHost'
+import { useT } from '../lib/lang/lang'
+import { BRAND_SITE_URLS } from '../lib/brand/siteHost'
 
 /**
  * 紹介する 3 つのライン（name: ライン名、subtitle: 英語の副題、teaser: 紹介文の日英、to: ブランドページのパス）

@@ -1,5 +1,5 @@
 import type { CSSProperties, KeyboardEvent } from 'react'
-import type { Article, ArticleBody, Product } from '../../../lib/api'
+import type { Article, ArticleBody, Product } from '../../../lib/api/api'
 import BlockEditor from '../../../components/BlockEditor'
 import type { Block } from '../../../lib/blocks'
 import { formatYen } from '../../../lib/format'

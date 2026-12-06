@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId } from 'react'
-import type { PageContent } from '../../../lib/api'
+import type { PageContent } from '../../../lib/api/api'
 import EventSiteImageInput from './EventSiteImageInput'
 
 /** ゲスト・出展者一覧の1件を API の保存形式のまま表す型 */

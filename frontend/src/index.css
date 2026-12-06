@@ -1426,7 +1426,7 @@ textarea,
 /* 管理画面「ページ画像の編集」のプレビュー（編集モード）だけ: 重ねる枠（.page-edit-target・position:absolute）が
    写真の切り抜きの中に収まるよう、切り抜きを位置の基準にする。公開ページではこのクラスを付けないので見た目は変わらない */
 .hue-photo-shape--edit { position: relative; }
-/* ---- 管理画面「ページ画像の編集」（pages/admin/PageEditor.tsx） ---- */
+/* ---- 管理画面「ページ画像の編集」（pages/admin/pageEditor/PageEditor.tsx） ---- */
 /* ブランドのタブの並び: 下に線を引き、タブを横に並べる（狭い幅では折り返す） */
 .page-editor-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid #dddde8; }
 /* タブ1つ: 文字のリンク。選んでいるタブは濃い色の下線と太字にする */

@@ -9,8 +9,8 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import EventPreview from '../EventPreview'
-import type { Event } from '../../lib/api'
-import { LangProvider } from '../../lib/lang'
+import type { Event } from '../../lib/api/api'
+import { LangProvider } from '../../lib/lang/lang'
 
 /**
  * EventPreview を MemoryRouter でラップしてレンダリングするヘルパー

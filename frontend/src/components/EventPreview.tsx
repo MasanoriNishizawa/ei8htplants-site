@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Event, PageContent } from '../lib/api'
+import type { Event, PageContent } from '../lib/api/api'
 import ImageLightbox from './ImageLightbox'
-import { useLang, useT, type Lang } from '../lib/lang'
+import { useLang, useT, type Lang } from '../lib/lang/lang'
 import { WEEKDAYS_JA, formatDateRange, parseLocalDate } from '../lib/localDate'
-import { BRAND_INSTAGRAM } from '../lib/brands'
+import { BRAND_INSTAGRAM } from '../lib/brand/brands'
 import { SWIPE_THRESHOLD_PX } from '../lib/constants'
-import { formatWorkshopDates, isPartialWorkshopSchedule, workshopDates } from '../lib/wsDates'
+import { formatWorkshopDates, isPartialWorkshopSchedule, workshopDates } from '../lib/reserve/wsDates'
 
 /**
  * daily_times が設定されているとき、日毎の時間を 1 行の文字列に整形して返す。全日同じ時間なら時間だけ返す

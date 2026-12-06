@@ -10,7 +10,7 @@ tools: Bash, Read, Write, Edit, TodoWrite
 
 - `backend/app/routes/*.py`（API）
 - `backend/app/models/*.py`（入力の形）
-- `backend/app/supabase_client.py`（DB クライアント）
+- `backend/app/db.py`（DB クライアント）
 - `backend/app/main.py`（ルーター登録）
 - フロントエンド（`frontend/`）は担当外。画面の変更が必要なら、必要な API の形を報告に書く
 
@@ -19,7 +19,7 @@ tools: Bash, Read, Write, Edit, TodoWrite
 - **ルート**: このリポジトリのルート
 - **フレームワーク**: FastAPI + Python
 - **DB**: Supabase（PostgreSQL）、supabase-py 経由
-- **クライアント**: `backend/app/supabase_client.py` — 既存のクライアントを使う。新しく作らない
+- **クライアント**: `backend/app/db.py` — 既存のクライアントを使う。新しく作らない
 - **ルート**: `backend/app/routes/`
 - **メイン**: `backend/app/main.py`
 

@@ -15,7 +15,7 @@ tools: Bash, Read, Write, Edit, TodoWrite
 - **ルート**: このリポジトリのルート
 - **フロントテスト（Vitest）**: `frontend/src/**/__tests__/**/*.test.{ts,tsx}`
 - **E2E テスト（Playwright）**: `frontend/e2e/*.spec.ts`（MSW モックサーバーで実行）
-- **バックエンドテスト（pytest）**: `backend/tests/test_*.py`
+- **バックエンドテスト（pytest）**: `backend/tests/<機能フォルダ>/test_*.py`（機能フォルダ: admin・chat・content・orders・reservations・security・seo・spa）
 
 ## テストの仕組み
 
@@ -39,7 +39,7 @@ tools: Bash, Read, Write, Edit, TodoWrite
 
 ### バックエンド（pytest）
 
-- `backend/tests/test_*.py` に書く
+- `backend/tests/<機能フォルダ>/test_*.py`（機能フォルダ: admin・chat・content・orders・reservations・security・seo・spa） に書く
 - ルートレベルでモック: `patch('app.routes.<モジュール名>.supabase', mock_sb)` — `app.db.supabase` へのパッチは効かない（ローカル参照のため）
 - `tests/conftest.py` が Supabase をインポート時点でモックしており、本番への接続は発生しない
 - 確かめること: ステータスコード・レスポンスの形・フィルタリングの正しさ
@@ -67,9 +67,9 @@ tools: Bash, Read, Write, Edit, TodoWrite
 cd .
 # 関連するテストだけ（--vitest・--e2e は frontend/ から、--pytest は backend/ から見たパス）
 python scripts/run_tests.py --note "何を変えたか" \
-  --vitest src/pages/admin/__tests__/PriceCalc.test.tsx \
+  --vitest src/pages/admin/priceCalc/__tests__/PriceCalc.test.tsx \
   --e2e e2e/admin-unsaved-pages.spec.ts \
-  --pytest tests/test_price_calc_entries.py
+  --pytest tests/admin/test_price_calc_entries.py
 # 全体に関わる変更のときだけ、何も絞らずに全部
 python scripts/run_tests.py --note "何を変えたか"
 ```

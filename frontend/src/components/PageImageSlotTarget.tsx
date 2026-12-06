@@ -1,11 +1,11 @@
-import { findPageImageSlot } from '../lib/pageImageSlots'
-import { usePageImageEdit } from '../lib/pageImageEdit'
+import { findPageImageSlot } from '../lib/pageImages/pageImageSlots'
+import { usePageImageEdit } from '../lib/pageImages/pageImageEdit'
 // 編集モードの枠（hover の枠線・ラベル）の CSS。編集モードでしか要素を出さないので、公開ページの見た目には影響しない
 import './pageImageSlotTarget.css'
 
 /** PageImageSlotTarget の引数 */
 interface PageImageSlotTargetProps {
-  /** 枠のキー（例: 'ei8ht-hero'）。ラベルは lib/pageImageSlots.ts の定義から引く */
+  /** 枠のキー（例: 'ei8ht-hero'）。ラベルは lib/pageImages/pageImageSlots.ts の定義から引く */
   slotKey: string
   /** true なら画像のない枠（ラベルを常に出して、空いている枠だと分かるようにする） */
   empty?: boolean

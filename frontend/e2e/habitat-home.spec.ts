@@ -5,7 +5,7 @@ import { test, expect, type Page } from './fixtures'
 // 右下のサインは管理画面で差し替えず、プロジェクト内の sign.svg（HABITAT_SIGN_SRC）だけで出すので、
 // サインの画像の応答はテストごとに route で決める（ファイルの有無に左右されないようにする）。
 
-/** サインの画像の公開パス（frontend/src/lib/habitatMotionSlots.ts の HABITAT_SIGN_SRC と同じ） */
+/** サインの画像の公開パス（frontend/src/lib/pageImages/habitatMotionSlots.ts の HABITAT_SIGN_SRC と同じ） */
 const SIGN_PATH = '/img/habitatOides/motion/sign/sign.svg'
 
 /** サインの画像があるときに返す、テスト用の小さな SVG */

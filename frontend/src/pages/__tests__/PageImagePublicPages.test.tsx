@@ -20,20 +20,20 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
-import { api } from '../../lib/api'
-import { TEXT_LOGO } from '../../lib/brands'
-import { BRAND_SHOWCASES } from '../../lib/brandShowcase'
-import { PageImageEditContext, type PageImageEditValue } from '../../lib/pageImageEdit'
-import Ei8htPlantsAbout from '../brands/Ei8htPlantsAbout'
-import HabitatOidesWorkshop from '../brands/HabitatOidesWorkshop'
-import HueEditorialPage from '../brands/HueEditorialPage'
-import Home from '../Home'
-import HomeBrandShowcase from '../HomeBrandShowcase'
+import { api } from '../../lib/api/api'
+import { TEXT_LOGO } from '../../lib/brand/brands'
+import { BRAND_SHOWCASES } from '../../lib/brand/brandShowcase'
+import { PageImageEditContext, type PageImageEditValue } from '../../lib/pageImages/pageImageEdit'
+import Ei8htPlantsAbout from '../brands/ei8htplants/Ei8htPlantsAbout'
+import HabitatOidesWorkshop from '../brands/habitat-oides/HabitatOidesWorkshop'
+import HueEditorialPage from '../brands/hue/HueEditorialPage'
+import Home from '../home/Home'
+import HomeBrandShowcase from '../home/HomeBrandShowcase'
 import OurBrands from '../OurBrands'
 
 // 公開ページが使う api の関数だけをモックする（中身は beforeEach で決める）
-vi.mock('../../lib/api', async (importActual) => {
-  const actual = await importActual<typeof import('../../lib/api')>()
+vi.mock('../../lib/api/api', async (importActual) => {
+  const actual = await importActual<typeof import('../../lib/api/api')>()
   return {
     ...actual,
     api: {

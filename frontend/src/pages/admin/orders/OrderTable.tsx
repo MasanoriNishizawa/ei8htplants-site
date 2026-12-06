@@ -1,6 +1,6 @@
 import { formatYen } from '../../../lib/format'
 import { formatJstDate } from '../../../lib/localDate'
-import type { Order } from '../../../lib/api'
+import type { Order } from '../../../lib/api/api'
 import { ORDER_INPUT_STYLE, STATUS_LABELS } from './orderPresentation'
 
 /** 注文一覧を表示するために親から受け取る値と操作 */

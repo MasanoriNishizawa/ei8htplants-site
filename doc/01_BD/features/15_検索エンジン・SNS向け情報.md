@@ -28,7 +28,7 @@
 
 ## 実装ファイル
 
-- `backend/app/routes/seo.py`（ページごとの情報を決めて `index.html` に入れる・`robots.txt`・`sitemap.xml`）
+- `backend/app/routes/seo/__init__.py`（ページごとの情報を決めて `index.html` に入れる・`robots.txt`・`sitemap.xml`）
 - `backend/app/main.py`（`serve_spa` から `seo.render_spa_index` を呼ぶ。`seo.router` を登録）
 - `frontend/src/components/PageMeta.tsx`（画面ができてから JavaScript で入れる側。値はサーバーと同じにしている）
 
@@ -148,4 +148,4 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 - [FT-27 ブランド別ドメインとサイト表示](16_ブランド別ドメインとサイト表示.md)
 - 公開後の確かめ方は [OP-02 運用・保守マニュアル](../../05_OP/02_運用・保守マニュアル.md) の「SNS のプレビューと検索エンジン向けの確認」
 
-*最終更新: 2026-12-06（HUE・Habitat Oides の紹介文を新しい位置づけに書き換え）／2026-12-06（末尾のスラッシュ・大文字小文字の違う URL の制限を追記）／2026-12-06（ei8htplants.com の URL の入れ替え: canonical・ページのタイトルと説明・構造化データ・サイトマップの URL を新しい構成に直した。旧 `/official`・`/about`・`/plants` はサイトマップから外した）*
+*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（HUE・Habitat Oides の紹介文を新しい位置づけに書き換え）／2026-12-06（末尾のスラッシュ・大文字小文字の違う URL の制限を追記）／2026-12-06（ei8htplants.com の URL の入れ替え: canonical・ページのタイトルと説明・構造化データ・サイトマップの URL を新しい構成に直した。旧 `/official`・`/about`・`/plants` はサイトマップから外した）*

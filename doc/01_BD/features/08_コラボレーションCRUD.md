@@ -14,7 +14,7 @@
 ## 実装ファイル
 
 - `frontend/src/pages/Collaborations.tsx`
-- `frontend/src/pages/admin/Collaborations.tsx`
+- `frontend/src/pages/admin/content/Collaborations.tsx`
 - `backend/app/routes/collaborations.py`
 
 ## API
@@ -88,4 +88,4 @@ confirm('削除しますか？')
 - `image_url` がなく `video_url` がある場合：autoplay/loop/muted の video 表示
 - `partner_name`・`event_date`・`description` は存在する場合のみ表示
 
-*最終更新: 2026-10-22（画像・動画はファイルを選んでアップロードする形に直した）*
+*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-10-22（画像・動画はファイルを選んでアップロードする形に直した）*

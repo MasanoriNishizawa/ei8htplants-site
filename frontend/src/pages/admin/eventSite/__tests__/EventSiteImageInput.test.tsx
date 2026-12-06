@@ -9,11 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import EventSiteImageInput from '../EventSiteImageInput'
-import { api } from '../../../../lib/api'
+import { api } from '../../../../lib/api/api'
 
 // 実 API へ接続せず、アップロード関数だけを置き換える
-vi.mock('../../../../lib/api', async (importActual) => {
-  const actual = await importActual<typeof import('../../../../lib/api')>()
+vi.mock('../../../../lib/api/api', async (importActual) => {
+  const actual = await importActual<typeof import('../../../../lib/api/api')>()
   return { ...actual, api: { ...actual.api, upload: vi.fn() } }
 })
 

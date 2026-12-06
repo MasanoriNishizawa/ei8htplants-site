@@ -13,11 +13,11 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import SITE_ORIGIN
 from .router_registry import register_routers
-from .spa_files import create_dist_file_response
-from .spa_pwa import create_brand_pwa_response
-from .spa_cache import resolve_cache_control_headers
-from .spa_redirects import resolve_spa_redirect
-from .spa_normalization import normalize_spa_host, normalize_spa_path
+from .spa.files import create_dist_file_response
+from .spa.pwa import create_brand_pwa_response
+from .spa.cache import resolve_cache_control_headers
+from .spa.redirects import resolve_spa_redirect
+from .spa.normalization import normalize_spa_host, normalize_spa_path
 from .utils.errors import error_summary
 from .routes import seo
 
@@ -176,7 +176,7 @@ if os.path.isdir(DIST):
         """静的ファイルがあればそれを、無ければ SPA の index.html を返す。
 
         index.html には、SNS のクローラー（JavaScript を実行しない）向けに、パスに応じた
-        タイトル・説明・OGP・構造化データを入れて返す（routes/seo.py）。メタ情報の作成に
+        タイトル・説明・OGP・構造化データを入れて返す（routes/seo/__init__.py）。メタ情報の作成に
         失敗したときは、これまでどおり index.html をそのまま返す。
 
         Args:

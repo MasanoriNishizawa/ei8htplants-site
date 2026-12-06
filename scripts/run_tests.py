@@ -8,9 +8,9 @@
 
 関連するテストだけを流す（CLAUDE.md の「どのテストを流すか」の表に従って選ぶ）:
     python scripts/run_tests.py --note "..." \
-        --vitest src/lib/__tests__/priceCalc.test.ts src/pages/admin/__tests__/PriceCalc.test.tsx \
+        --vitest src/lib/__tests__/priceCalc.test.ts src/pages/admin/priceCalc/__tests__/PriceCalc.test.tsx \
         --e2e e2e/admin-unsaved-pages.spec.ts \
-        --pytest tests/test_price_calc_entries.py
+        --pytest tests/admin/test_price_calc_entries.py
     - --vitest・--e2e は frontend/ から見たパス（Vitest・Playwright のファイル名の絞り込み）
     - --pytest は backend/ から見たパス、--analytics は分析ダッシュボードのテストも流す
     - --vitest・--e2e・--pytest・--analytics のどれかを指定すると「絞った実行」になり、指定しなかったテストは流さない（ログに「省略（関連なし）」と残る）

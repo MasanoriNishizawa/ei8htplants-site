@@ -68,11 +68,11 @@ ei8ht plants の植物のライン（`/ei8htplants/plants`）は、差し替え�
 
 | ファイル | 内容 |
 |---|---|
-| `frontend/src/pages/admin/PageEditor.tsx` | 編集画面（タブ・表示幅の切り替え・枠の一覧・プレビュー・パネル・保存） |
-| `frontend/src/pages/admin/PagePreview.tsx` | プレビュー（公開ページの部品をそのまま「編集モード」で出す） |
-| `frontend/src/lib/pageImageSlots.ts` | 4サイトの「ブランド → ページ → 枠」の一覧（ページ名・公開時の URL・枠）、同じ枠を使うページの調べ方、画像の決まり方 |
-| `frontend/src/lib/pageImageEdit.ts` | 編集モードの値の受け渡しと、編集画面とプレビューの間でやりとりする連絡の形 |
-| `frontend/src/lib/usePageImageAssets.ts` | 公開ページが、保存した画像（編集モードでは編集中の画像）を読む共通の処理 |
+| `frontend/src/pages/admin/pageEditor/PageEditor.tsx` | 編集画面（タブ・表示幅の切り替え・枠の一覧・プレビュー・パネル・保存） |
+| `frontend/src/pages/admin/pageEditor/PagePreview.tsx` | プレビュー（公開ページの部品をそのまま「編集モード」で出す） |
+| `frontend/src/lib/pageImages/pageImageSlots.ts` | 4サイトの「ブランド → ページ → 枠」の一覧（ページ名・公開時の URL・枠）、同じ枠を使うページの調べ方、画像の決まり方 |
+| `frontend/src/lib/pageImages/pageImageEdit.ts` | 編集モードの値の受け渡しと、編集画面とプレビューの間でやりとりする連絡の形 |
+| `frontend/src/lib/pageImages/usePageImageAssets.ts` | 公開ページが、保存した画像（編集モードでは編集中の画像）を読む共通の処理 |
 | `frontend/src/components/PageImageSlotTarget.tsx`・`pageImageSlotTarget.css` | プレビューの画像の上に重ねる、クリックで選べる透明な枠 |
 
 ## 使用機能（FT紐付け）
@@ -251,6 +251,6 @@ HUE の「枠の一覧」には、今のページに出ている写真だけが�
 
 ## テスト
 
-`frontend/src/pages/admin/__tests__/PageEditor.test.tsx`・`PagePreview.test.tsx`（画面）、`frontend/src/lib/__tests__/pageImageSlots.test.ts`（枠の一覧と画像の決まり方）、`frontend/e2e/page-image-editor.spec.ts`（ブラウザでの操作）、`frontend/src/pages/admin/__tests__/LegacyImageRoutes.test.tsx`（廃止した2つの URL から移ること）。テスト ID は [テストケース一覧](../../../04_TEST/07_テストケース一覧.md) を参照。
+`frontend/src/pages/admin/pageEditor/__tests__/PageEditor.test.tsx`・`PagePreview.test.tsx`（画面）、`frontend/src/lib/pageImages/__tests__/pageImageSlots.test.ts`（枠の一覧と画像の決まり方）、`frontend/e2e/page-image-editor.spec.ts`（ブラウザでの操作）、`frontend/src/pages/admin/layout/__tests__/LegacyImageRoutes.test.tsx`（廃止した2つの URL から移ること）。テスト ID は [テストケース一覧](../../../04_TEST/07_テストケース一覧.md) を参照。
 
-*最終更新: 2026-12-06（植物のページの URL を直した）／2026-12-06（公開時の URL の表示を、ei8ht plants は `/ei8htplants`・`/ei8htplants/about`、公式サイトのトップページは `/` に直した）／2026-11-10（ブラウザの「戻る」「進む」の制限を直したので、移る先ごとの動きの表に書き換えた。プレビューをページごとに作り直すことを追加）／2026-11-05（画像を変える管理画面をこの画面だけにし、旧 URL の転送を追加。ページの選択欄・ページごとの枠・複数のページで使う枠の案内・公式サイトのブランドの帯の広がり方・対象外の画像・ブラウザの「戻る」の制限を追加。画面図を直した）／2026-11-02（Habitat Oides の右下のサインを差し替えの対象から外した。枠は11個になり、プレビューのサインに枠を重ねないこと、「画像を外す」の下の説明が2種類になったことを反映）／2026-11-02（新規作成）*
+*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（植物のページの URL を直した）／2026-12-06（公開時の URL の表示を、ei8ht plants は `/ei8htplants`・`/ei8htplants/about`、公式サイトのトップページは `/` に直した）／2026-11-10（ブラウザの「戻る」「進む」の制限を直したので、移る先ごとの動きの表に書き換えた。プレビューをページごとに作り直すことを追加）／2026-11-05（画像を変える管理画面をこの画面だけにし、旧 URL の転送を追加。ページの選択欄・ページごとの枠・複数のページで使う枠の案内・公式サイトのブランドの帯の広がり方・対象外の画像・ブラウザの「戻る」の制限を追加。画面図を直した）／2026-11-02（Habitat Oides の右下のサインを差し替えの対象から外した。枠は11個になり、プレビューのサインに枠を重ねないこと、「画像を外す」の下の説明が2種類になったことを反映）／2026-11-02（新規作成）*

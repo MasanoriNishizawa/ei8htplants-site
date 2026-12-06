@@ -11,7 +11,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { MOCK_EVENTS } from '../data'
-import type { Reservation, WsSession } from '../../lib/api'
+import type { Reservation, WsSession } from '../../lib/api/api'
 
 /**
  * モックの API を呼んで、ステータスと JSON の本文を返す

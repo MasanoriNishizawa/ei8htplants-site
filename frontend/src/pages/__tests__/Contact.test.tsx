@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import Contact from '../Contact'
-import { api } from '../../lib/api'
+import { api } from '../../lib/api/api'
 
-vi.mock('../../lib/api', () => ({
+vi.mock('../../lib/api/api', () => ({
   api: {
     contact: {
       send: vi.fn(),

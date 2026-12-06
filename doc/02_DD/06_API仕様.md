@@ -78,9 +78,9 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 
 画面は、次のサーバーの説明（`detail`）の文字を見て、利用者への案内を出し分けている。文言を変えるときは画面も合わせて直す（[DD-07](07_エラーハンドリング.md) の「サーバーの文言に合わせて出し分けている箇所」）。
 
-- `POST /api/reserve` の `400` の4種: `このイベントの予約受付は終了しています`・`この日の予約受付は終了しています`・`予約日がイベントの開催期間外です`・`ワークショップの時間枠が正しくありません`（画面 `pages/Reserve.tsx`）
+- `POST /api/reserve` の `400` の4種: `このイベントの予約受付は終了しています`・`この日の予約受付は終了しています`・`予約日がイベントの開催期間外です`・`ワークショップの時間枠が正しくありません`（画面 `pages/reserve/Reserve.tsx`）
   - 2026-11-13 に5種を足した: `この日はワークショップを実施していません`・`この時間枠は選んだ日には使えません`・`時間枠を選んでください`・`予約日を選んでください`・`このワークショップは予約不要です。当日会場へお越しください。`。見分ける文言の一覧は今は `lib/reserve/errorMessage.ts` にある
-- `POST /api/orders` の `500`「…お支払いは完了しています…」と `502`「決済の結果を確認できませんでした…」（画面 `pages/Checkout.tsx`。取り違えると二重払いにつながる）
+- `POST /api/orders` の `500`「…お支払いは完了しています…」と `502`「決済の結果を確認できませんでした…」（画面 `pages/shop/Checkout.tsx`。取り違えると二重払いにつながる）
 
 ---
 
@@ -1545,7 +1545,7 @@ POST と同じ形の全項目で上書きする。初めて公開する（今ま
 
 使えるキーは合計28個。2026-11-05 は使えるキーを増やしただけで、API のパス・リクエストの形・レスポンスの形・認証・URL の確かめ方は変えていない。ei8ht plants の定数は、トップページ以外のキーも入るようになったため、同日に `EI8HT_HOME_KEYS` から `EI8HT_PAGE_KEYS` に名前を変えた。
 
-キーの一覧は `backend/app/routes/site_assets.py` の `EDITABLE_KEYS`（`HUE_COLOR_KEYS`・`HABITAT_MOTION_KEYS`・`HABITAT_PAGE_KEYS`・`EI8HT_PAGE_KEYS`・`OFFICIAL_PAGE_KEYS` を合わせたもの）。画面側の枠の一覧（`frontend/src/lib/habitatMotionSlots.ts`・`pageImageSlots.ts`）と同じキーにする。
+キーの一覧は `backend/app/routes/site_assets.py` の `EDITABLE_KEYS`（`HUE_COLOR_KEYS`・`HABITAT_MOTION_KEYS`・`HABITAT_PAGE_KEYS`・`EI8HT_PAGE_KEYS`・`OFFICIAL_PAGE_KEYS` を合わせたもの）。画面側の枠の一覧（`frontend/src/lib/pageImages/habitatMotionSlots.ts`・`pageImageSlots.ts`）と同じキーにする。
 
 Habitat Oides の右下のサインは、管理画面からは差し替えず、プロジェクト内のファイル（`/img/habitatOides/motion/sign/sign.svg`）だけで出す（2026-11-02 変更）。以前のキー `habitat-sign` は使えるキーから外したので、`GET`・`PUT /api/site-assets/habitat-sign` は `404`（`{"detail": "Site asset not found"}`）になる。データベースに以前の行が残っていても、どの API からも返さない。
 
@@ -1835,7 +1835,7 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 
 ---
 
-## APIクライアント (`lib/api.ts`) との対応
+## APIクライアント (`lib/api/api.ts`) との対応
 
 ```
 api.upload(file)                         → POST   /api/upload  (multipart/form-data, auth)
@@ -1930,4 +1930,4 @@ api.uploadVideo(file)                    → POST   /api/upload/video  (auth)  �
 
 2026-10-21 から、`getAccessToken()` は Supabase のプログラム（`lib/supabase.ts`）を呼ばれたときに初めて読み込む（`await import('./supabase')`）。公開ページだけを見る人が読み込まないようにして、最初の表示を速くするため。
 
-*最終更新: 2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
+*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*

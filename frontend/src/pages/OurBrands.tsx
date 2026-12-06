@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import PageMeta from '../components/PageMeta'
-import { useT } from '../lib/lang'
-import { BRAND_SHOWCASES } from '../lib/brandShowcase'
-import { api } from '../lib/api'
-import { usePageImageAssets } from '../lib/usePageImageAssets'
-import { OFFICIAL_BRAND_SLOT_KEYS } from '../lib/pageImageSlots'
+import { useT } from '../lib/lang/lang'
+import { BRAND_SHOWCASES } from '../lib/brand/brandShowcase'
+import { api } from '../lib/api/api'
+import { usePageImageAssets } from '../lib/pageImages/usePageImageAssets'
+import { OFFICIAL_BRAND_SLOT_KEYS } from '../lib/pageImages/pageImageSlots'
 import PageImageSlotTarget from '../components/PageImageSlotTarget'
 
 /**
  *  ei8ht plantsが展開する3ブランドを紹介する一覧ページ。
- *  カードの写真は、管理画面「ページ画像の編集」で保存した URL（official-brand-*）→ lib/brandShowcase.ts の img の順で出す。
+ *  カードの写真は、管理画面「ページ画像の編集」で保存した URL（official-brand-*）→ lib/brand/brandShowcase.ts の img の順で出す。
  *  HUE は img がないので、未保存なら今までどおり HUE の写真（hue-color-01）を出す。
  *  管理画面のプレビュー（編集モード）では、カードの上に枠を重ねる（hover で写真が拡大する動きはプレビューの CSS で止める）。
  * @returns ei8ht plants グループのブランド一覧ページの React 要素。

@@ -1,4 +1,4 @@
-// 公開 AI チャット（pages/Chat.tsx）の会話履歴を、API（POST /api/chat）に送る形に整える処理。
+// 公開 AI チャット（pages/chat/Chat.tsx）の会話履歴を、API（POST /api/chat）に送る形に整える処理。
 // サーバー（backend/app/routes/chat.py）の入力チェックに合わない履歴を送ると 422 になるため、
 // 送る前にここで件数・文字数・並び順を整える。テストしやすいよう画面から分けている
 

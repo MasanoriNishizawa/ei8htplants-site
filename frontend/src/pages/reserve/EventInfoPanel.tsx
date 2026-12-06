@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
-import type { Event } from '../../lib/apiTypes'
+import type { Event } from '../../lib/api/apiTypes'
 import { formatYen } from '../../lib/format'
 import { WS_FEE_YEN } from '../../lib/constants'
-import { useLang } from '../../lib/lang'
-import { formatWorkshopDates, isPartialWorkshopSchedule, workshopDates } from '../../lib/wsDates'
+import { useLang } from '../../lib/lang/lang'
+import { formatWorkshopDates, isPartialWorkshopSchedule, workshopDates } from '../../lib/reserve/wsDates'
 
 /** 予約ページから受け取る翻訳関数の型 */
 type Translate = <T>(ja: T, en: T) => T

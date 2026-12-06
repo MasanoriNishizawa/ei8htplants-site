@@ -1,8 +1,8 @@
-import { api, type MediaAppearance } from '../lib/api'
+import { api, type MediaAppearance } from '../lib/api/api'
 import PageMeta from '../components/PageMeta'
-import LoadError from '../components/LoadError'
+import LoadError from '../components/loadError/LoadError'
 import { useApi } from '../hooks/useApi'
-import { useLang, useT } from '../lib/lang'
+import { useLang, useT } from '../lib/lang/lang'
 import { parseLocalDate } from '../lib/localDate'
 
 /** 見出し用（明朝体）の書体 */

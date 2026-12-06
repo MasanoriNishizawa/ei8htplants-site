@@ -10,9 +10,9 @@ Habitat Oides 専用ドメインの独立ホームページ。ei8ht plants の�
 
 ## 実装ファイル
 
-`frontend/src/pages/brands/HabitatOides.tsx`
+`frontend/src/pages/brands/habitat-oides/HabitatOides.tsx`
 
-動きの演出の部品（2026-11-02 追加）: `frontend/src/pages/brands/habitatMotion/`（スプラッシュ・スライダー・サイン・画像の出方・縦書きの見出し・動くオブジェクトと、その CSS `habitatMotion.css`）。画像の枠の一覧: `frontend/src/lib/habitatMotionSlots.ts`
+動きの演出の部品（2026-11-02 追加）: `frontend/src/pages/brands/habitat-oides/motion/`（スプラッシュ・スライダー・サイン・画像の出方・縦書きの見出し・動くオブジェクトと、その CSS `habitatMotion.css`）。画像の枠の一覧: `frontend/src/lib/pageImages/habitatMotionSlots.ts`
 
 ## 使用機能（FT紐付け）
 
@@ -72,7 +72,7 @@ Habitat Oides 専用ドメインの独立ホームページ。ei8ht plants の�
 
 ## 動きの演出（2026-11-02 追加）
 
-参考サイト（`https://www.garni.co.jp/`）と同じ種類の動きを入れた。動きの部分のスタイルは `frontend/src/pages/brands/habitatMotion/habitatMotion.css`、部品は同じフォルダの `Habitat〜.tsx` にある（このページを開いたときだけ読み込む）。
+参考サイト（`https://www.garni.co.jp/`）と同じ種類の動きを入れた。動きの部分のスタイルは `frontend/src/pages/brands/habitat-oides/motion/habitatMotion.css`、部品は同じフォルダの `Habitat〜.tsx` にある（このページを開いたときだけ読み込む）。
 
 | 演出 | 場所 | 動き |
 |---|---|---|
@@ -131,7 +131,7 @@ Habitat Oides 専用ドメインの独立ホームページ。ei8ht plants の�
 枠ごとに、次の順で最初に見つかったものを出す。
 
 1. 管理画面（[PG-A24 ページ画像の編集](../admin/24_PageEditor.md)）で保存した画像
-2. プロジェクト内に置いた画像（動きの11枠は `frontend/src/lib/habitatMotionSlots.ts`、写真2枠は `frontend/src/lib/pageImageSlots.ts` の各枠の `localSrc` に書いたパス）。動きの11枠では「一番上の画像 01」だけに、今までのヒーローの写真 `/img/habitatOides/habitat_oides_hero.jpg` を入れている。写真2枠には、今までと同じ写真 `/img/habitatOides/habitat_oides_workshop_main.jpg` を入れている
+2. プロジェクト内に置いた画像（動きの11枠は `frontend/src/lib/pageImages/habitatMotionSlots.ts`、写真2枠は `frontend/src/lib/pageImages/pageImageSlots.ts` の各枠の `localSrc` に書いたパス）。動きの11枠では「一番上の画像 01」だけに、今までのヒーローの写真 `/img/habitatOides/habitat_oides_hero.jpg` を入れている。写真2枠には、今までと同じ写真 `/img/habitatOides/habitat_oides_workshop_main.jpg` を入れている
 3. どちらもないとき（動きの11枠）: 大きさだけ確保した**薄い点線の枠**（空の枠）を出す。画像を入れる場所を確保しておくため、公開ページでもあえて出している。文字は出さない
 
 ページを開くと、Habitat Oides の保存済みの画像を1回でまとめて読む（`GET /api/site-assets?prefix=habitat-`。Workshop ページの1枠も含めて14件）。読み込めなかったときも止めずに、2 → 3 の順で出す。
@@ -149,7 +149,7 @@ Habitat Oides 専用ドメインの独立ホームページ。ei8ht plants の�
    | 一番上の画像 | `frontend/public/img/habitatOides/motion/hero/hero-01.jpg`〜`hero-05.jpg` |
    | 動くオブジェクト | `frontend/public/img/habitatOides/motion/objects/object-01.png`〜`object-06.png`（背景を透過した PNG） |
 
-2. `frontend/src/lib/habitatMotionSlots.ts` の `HABITAT_MOTION_SLOTS` の、その枠の `localSrc` に公開 URL を書く（例: `localSrc: '/img/habitatOides/motion/hero/hero-02.jpg'`）。まだ画像がない枠は `null` のまま
+2. `frontend/src/lib/pageImages/habitatMotionSlots.ts` の `HABITAT_MOTION_SLOTS` の、その枠の `localSrc` に公開 URL を書く（例: `localSrc: '/img/habitatOides/motion/hero/hero-02.jpg'`）。まだ画像がない枠は `null` のまま
 3. 拡張子を変えたとき（jpg → webp など）は、`localSrc` のパスも合わせて書き換える
 4. フロントエンドをビルドして公開する。管理画面で画像を保存していない枠に、その画像が出る（管理画面で保存した画像のほうが優先）
 
@@ -160,7 +160,7 @@ Habitat Oides 専用ドメインの独立ホームページ。ei8ht plants の�
 
 右下のサインは変えることがないため、管理画面（[PG-A24](../admin/24_PageEditor.md)）には出さず、プロジェクト内のファイルだけで出す（2026-11-02 変更）。変えるときの手順（開発者向け）。
 
-1. 背景を透過した SVG の画像を、ファイル名 `sign.svg` で `frontend/public/img/habitatOides/motion/sign/` に置く（公開サイトでは `/img/habitatOides/motion/sign/sign.svg`。このパスは `frontend/src/lib/habitatMotionSlots.ts` の `HABITAT_SIGN_SRC` に決めてあるので、コードを書き換える必要はない）
+1. 背景を透過した SVG の画像を、ファイル名 `sign.svg` で `frontend/public/img/habitatOides/motion/sign/` に置く（公開サイトでは `/img/habitatOides/motion/sign/sign.svg`。このパスは `frontend/src/lib/pageImages/habitatMotionSlots.ts` の `HABITAT_SIGN_SRC` に決めてあるので、コードを書き換える必要はない）
 2. フロントエンドをビルドして公開する
 
 - ファイルがない、または読み込めないときは、サインは何も出さない（空の枠も出さない）
@@ -174,7 +174,7 @@ Habitat Oides 専用ドメインの独立ホームページ。ei8ht plants の�
 
 - **初めて `sign.svg` を置くとき**: ファイルがない間の「見つからない」（404）という応答は保存させないので、デプロイが終わればすぐに出る
 - **すでに置いてある `sign.svg` を、同じ名前のまま別の画像に入れ替えるとき**: 見つかった画像は長く保存させるので、見る人の画面では、しばらく古いサインが出ることがある（ブラウザで最大1日、CDN ではさらに長く残ることがある）
-- **すぐに入れ替えたいとき**: ファイル名を変えて置き（例: `sign-2.svg`）、`frontend/src/lib/habitatMotionSlots.ts` の `HABITAT_SIGN_SRC` も新しいファイル名に書き換えてから、フロントエンドをビルドして公開する。URL が変わるので、保存されていた古いサインは使われない
+- **すぐに入れ替えたいとき**: ファイル名を変えて置き（例: `sign-2.svg`）、`frontend/src/lib/pageImages/habitatMotionSlots.ts` の `HABITAT_SIGN_SRC` も新しいファイル名に書き換えてから、フロントエンドをビルドして公開する。URL が変わるので、保存されていた古いサインは使われない
 
 ## 管理画面「ページ画像の編集」のプレビューでの表示（2026-11-02 追加）
 
@@ -193,4 +193,4 @@ Habitat Oides 専用ドメインの独立ホームページ。ei8ht plants の�
 | 「View all collaborations →」 | `/collaborations`（habitatoides.com 内） |
 | 「@habitatoides →」 | Instagram（外部リンク） |
 
-*最終更新: 2026-12-06（ヘッダーの「Official Site」の行き先を `https://ei8htplants.com/` にした）／2026-11-05（「私たちの考え方」の写真・ワークショップの欄の写真を管理画面で差し替えられる枠にし、枠を13個にした。画像の設定の参照先を PG-A24 にした（PG-A23 は廃止））／2026-11-02（「右下のサインを変えるとき」に、サインが画面に出るまでの時間（初めて置くとき・同じ名前で入れ替えるとき・すぐに入れ替えたいとき）を追加）／2026-11-02（右下のサインを管理画面の枠から外し、プロジェクト内の sign.svg だけで出すようにした。画像の枠を11個にし、「右下のサインを変えるとき」を追加。プレビューでのサインの表示を直した）／2026-11-02（トップページの動きの演出（スプラッシュ・3秒ごとのスライダー・右下のサイン・画像の出方・縦書きの見出し・動くオブジェクト）、動きを減らす設定のとき、公式サイトの中での位置、画像の12枠と出る画像の決まり方、プロジェクト内に画像を置く手順、管理画面のプレビューでの表示を追加）／2026-10-26（「仕立てる」をテーマにした日本語コピー・ナビゲーションを反映）／2026-10-26（独立ホームの内容・ビジュアル、専用ヘッダー／フッターを反映）／2026-10-26（Habitat Oides 独立ドメインのURLとページ内リンクを反映）／2026-10-23（画面図の罫線をそろえた）*
+*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（ヘッダーの「Official Site」の行き先を `https://ei8htplants.com/` にした）／2026-11-05（「私たちの考え方」の写真・ワークショップの欄の写真を管理画面で差し替えられる枠にし、枠を13個にした。画像の設定の参照先を PG-A24 にした（PG-A23 は廃止））／2026-11-02（「右下のサインを変えるとき」に、サインが画面に出るまでの時間（初めて置くとき・同じ名前で入れ替えるとき・すぐに入れ替えたいとき）を追加）／2026-11-02（右下のサインを管理画面の枠から外し、プロジェクト内の sign.svg だけで出すようにした。画像の枠を11個にし、「右下のサインを変えるとき」を追加。プレビューでのサインの表示を直した）／2026-11-02（トップページの動きの演出（スプラッシュ・3秒ごとのスライダー・右下のサイン・画像の出方・縦書きの見出し・動くオブジェクト）、動きを減らす設定のとき、公式サイトの中での位置、画像の12枠と出る画像の決まり方、プロジェクト内に画像を置く手順、管理画面のプレビューでの表示を追加）／2026-10-26（「仕立てる」をテーマにした日本語コピー・ナビゲーションを反映）／2026-10-26（独立ホームの内容・ビジュアル、専用ヘッダー／フッターを反映）／2026-10-26（Habitat Oides 独立ドメインのURLとページ内リンクを反映）／2026-10-23（画面図の罫線をそろえた）*

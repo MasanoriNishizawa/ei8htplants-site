@@ -1,14 +1,14 @@
 /**
  * lib/finance.ts（イベントの収支の計算）のテスト
  * 計算の細かい確認は api.test.ts（移動前からある）で行っているため、ここでは
- * - lib/api.ts からの再 export が同じ関数であること（移動しても既存の import が壊れない）
+ * - lib/api/api.ts からの再 export が同じ関数であること（移動しても既存の import が壊れない）
  * - WS ありのイベントの計算・会計年度の境界
  * を確かめる
  */
 import { describe, it, expect } from 'vitest'
 import { computeFinances, fiscalYear } from '../finance'
-import * as apiModule from '../api'
-import type { EventFinances } from '../api'
+import * as apiModule from '../api/api'
+import type { EventFinances } from '../api/api'
 
 /** すべて 0 の収支（各テストで必要な項目だけ上書きする） */
 const BASE: EventFinances = {

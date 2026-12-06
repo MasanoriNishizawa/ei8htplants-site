@@ -1,5 +1,5 @@
 import { formatYen } from '../../../lib/format'
-import type { OrderDetail } from '../../../lib/api'
+import type { OrderDetail } from '../../../lib/api/api'
 import { ORDER_ERROR_BOX_STYLE, STATUS_LABELS, StatusBadge } from './orderPresentation'
 
 /** 注文詳細モーダルへ親から渡す表示値と操作 */

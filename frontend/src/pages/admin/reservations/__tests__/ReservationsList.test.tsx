@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import ReservationsList from '../ReservationsList'
-import type { ReservationWithTime } from '../../reservationPrint'
+import type { ReservationWithTime } from '../reservationPrint'
 import { formatJstDate } from '../../../../lib/localDate'
 
 /** 全イベント一覧で表示する予約。表示項目を一意にしてカード・表の双方を確認する */

@@ -1,14 +1,14 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useEffect, lazy, Suspense } from 'react'
-import { CartProvider } from './lib/cart'
-import { LangProvider } from './lib/lang'
-import Layout from './components/Layout'
-import StoreLayout from './components/StoreLayout'
-import PageLoading from './components/PageLoading'
-import LoadErrorBoundary from './components/LoadErrorBoundary'
-import Home from './pages/Home'
-import { adminPageLoaders } from './pages/admin/adminPages'
-import { siteForHost } from './lib/siteHost'
+import { CartProvider } from './lib/cart/cart'
+import { LangProvider } from './lib/lang/lang'
+import Layout from './components/layout/Layout'
+import StoreLayout from './components/layout/StoreLayout'
+import PageLoading from './components/loadError/PageLoading'
+import LoadErrorBoundary from './components/loadError/LoadErrorBoundary'
+import Home from './pages/home/Home'
+import { adminPageLoaders } from './pages/admin/pageEditor/adminPages'
+import { siteForHost } from './lib/brand/siteHost'
 
 /**
  * ページ遷移時にスクロール位置をトップに戻すユーティリティコンポーネント（画面には何も出さない）
@@ -30,28 +30,28 @@ function ScrollToTop() {
  */
 
 // 公開サイト（ブランドサイト・ショップ）のページ
-const Events = lazy(() => import('./pages/Events'))
+const Events = lazy(() => import('./pages/events/Events'))
 const Gallery = lazy(() => import('./pages/Gallery'))
 const Concept = lazy(() => import('./pages/Concept'))
 const Contact = lazy(() => import('./pages/Contact'))
 const Stockists = lazy(() => import('./pages/Stockists'))
 const Collaborations = lazy(() => import('./pages/Collaborations'))
-const Ei8htPlants = lazy(() => import('./pages/brands/Ei8htPlants'))
-const Ei8htPlantsAbout = lazy(() => import('./pages/brands/Ei8htPlantsAbout'))
-const Ei8htPlantsPlants = lazy(() => import('./pages/brands/Ei8htPlantsPlants'))
-const HabitatOides = lazy(() => import('./pages/brands/HabitatOides'))
+const Ei8htPlants = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlants'))
+const Ei8htPlantsAbout = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlantsAbout'))
+const Ei8htPlantsPlants = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlantsPlants'))
+const HabitatOides = lazy(() => import('./pages/brands/habitat-oides/HabitatOides'))
 const OurBrands = lazy(() => import('./pages/OurBrands'))
-const HabitatOidesWorkshop = lazy(() => import('./pages/brands/HabitatOidesWorkshop'))
-const Hue = lazy(() => import('./pages/brands/Hue'))
-const Reserve = lazy(() => import('./pages/Reserve'))
-const CancelReservation = lazy(() => import('./pages/CancelReservation'))
-const Shop = lazy(() => import('./pages/Shop'))
-const ShopProduct = lazy(() => import('./pages/ShopProduct'))
-const Checkout = lazy(() => import('./pages/Checkout'))
-const OrderComplete = lazy(() => import('./pages/OrderComplete'))
+const HabitatOidesWorkshop = lazy(() => import('./pages/brands/habitat-oides/HabitatOidesWorkshop'))
+const Hue = lazy(() => import('./pages/brands/hue/Hue'))
+const Reserve = lazy(() => import('./pages/reserve/Reserve'))
+const CancelReservation = lazy(() => import('./pages/reserve/CancelReservation'))
+const Shop = lazy(() => import('./pages/shop/Shop'))
+const ShopProduct = lazy(() => import('./pages/shop/ShopProduct'))
+const Checkout = lazy(() => import('./pages/shop/Checkout'))
+const OrderComplete = lazy(() => import('./pages/shop/OrderComplete'))
 
 // 管理画面（/admin 以下）のレイアウトとページ。ページを読み込む関数は先読みと共用するため adminPages.ts にまとめている
-const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'))
+const AdminLayout = lazy(() => import('./pages/admin/layout/AdminLayout'))
 const AdminDashboard = lazy(adminPageLoaders.Dashboard)
 const AdminEvents = lazy(adminPageLoaders.Events)
 const AdminEventForm = lazy(adminPageLoaders.EventForm)
@@ -83,11 +83,11 @@ const AdminEventImages = lazy(adminPageLoaders.EventImages)
 const AdminNotFound = lazy(adminPageLoaders.NotFound)
 
 // 公開サイトのその他のページ（チャット・メディア・ジャーナル・イベントページ・規約）
-const Chat = lazy(() => import('./pages/Chat'))
+const Chat = lazy(() => import('./pages/chat/Chat'))
 const Media = lazy(() => import('./pages/Media'))
-const Journal = lazy(() => import('./pages/Journal'))
-const JournalArticle = lazy(() => import('./pages/JournalArticle'))
-const EventSite = lazy(() => import('./pages/EventSite'))
+const Journal = lazy(() => import('./pages/journal/Journal'))
+const JournalArticle = lazy(() => import('./pages/journal/JournalArticle'))
+const EventSite = lazy(() => import('./pages/events/EventSite'))
 const LegalPage = lazy(() => import('./pages/LegalPage'))
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'))
 // 存在しない URL 用のページ

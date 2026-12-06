@@ -1,5 +1,5 @@
-import { BRAND } from '../lib/brands'
-import { siteForHost } from '../lib/siteHost'
+import { BRAND } from '../lib/brand/brands'
+import { siteForHost } from '../lib/brand/siteHost'
 
 /** サイト名（タイトルの末尾と og:site_name に使う） */
 const DEFAULT_SITE = BRAND.ei8htPlants.name

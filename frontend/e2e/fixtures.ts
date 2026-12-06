@@ -12,7 +12,7 @@
 //   「準備ができた」とは次の 2 つがそろった状態:
 //     1. #root に画面が描画されている（main.tsx は MSW の Service Worker の起動を待ってから描画するので、
 //        描画されていれば API はモックに届く）
-//     2. 画面ごとに分けたファイルの読み込み中の表示（components/PageLoading.tsx の「読み込み中...」）が出ていない
+//     2. 画面ごとに分けたファイルの読み込み中の表示（components/loadError/PageLoading.tsx の「読み込み中...」）が出ていない
 //   さらに、その時点で応答待ちの API（最初の画面のデータ。MSW のモックが返す）が無くなるまで待つ。
 //   そのあとの表示の中身（値・件数など）は、各テストの expect（既定 5 秒）で確かめる。
 import { test as base, type Page, type Request } from '@playwright/test'

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import ReservationDetailSheet from '../ReservationDetailSheet'
-import type { ReservationWithTime } from '../../reservationPrint'
+import type { ReservationWithTime } from '../reservationPrint'
 
 /** 詳細シートの基本表示と任意項目を確認する予約データ */
 const RESERVATION = {

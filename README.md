@@ -48,13 +48,18 @@ ei8htplants-site/
 ├── frontend/                 # React SPA（ビルド結果の dist/ もコミットして Render が配信）
 │   ├── src/
 │   │   ├── sites/            # ホスト名ごとのサイト設定とルート（ei8htplants / habitat-oides / hue）
-│   │   ├── pages/
-│   │   │   ├── admin/        # 管理画面（認証必須）
-│   │   │   ├── brands/       # ブランドページ（ei8ht plants・Habitat Oides・HUE）
-│   │   │   ├── reserve/      # WS 予約フォームの部品
-│   │   │   └── *.tsx         # 公開ページ（Home・Shop・Journal・Concept など）
-│   │   ├── components/       # 共通部品（Header・Footer・PageMeta・EventPreview・BlockEditor など）
-│   │   ├── lib/              # API クライアント（api.ts・apiDomains/）・カート・ブランド情報・画像の枠の定義など
+│   │   ├── pages/            # 画面（機能ごとのフォルダ。テストは各フォルダの __tests__/）
+│   │   │   ├── admin/        # 管理画面（認証必須）。articles・chat・content・dashboard・docs・eventInfo・eventSite・events・finances・layout・orders・pageEditor・priceCalc・products・reservations・shared
+│   │   │   ├── brands/       # ブランドページ。ei8htplants・habitat-oides（motion/ に動きの部品）・hue
+│   │   │   ├── home/         # 公式ホーム
+│   │   │   ├── shop/         # Shop・商品・注文手続き・注文完了
+│   │   │   ├── journal/      # Journal・記事
+│   │   │   ├── reserve/      # WS 予約フォーム・予約キャンセル
+│   │   │   ├── chat/         # AI チャット
+│   │   │   ├── events/       # イベント一覧・イベントサイト
+│   │   │   └── *.tsx         # そのほかの公開ページ（Concept・Contact・Gallery・Stockists など）
+│   │   ├── components/       # 共通部品。layout/（ヘッダー・フッター）・checkout/（注文手続きの部品）・loadError/（読み込み失敗の案内）・BlockEditor・PageMeta など
+│   │   ├── lib/              # api/（API クライアント・apiDomains/・apiTypes/）・cart/（checkout/ を含む）・lang/・brand/・pageImages/（画像の枠の定義）・reserve/ ほか
 │   │   ├── hooks/            # 共通フック（useApi など）
 │   │   ├── mocks/            # テスト用の API モック（MSW）
 │   │   └── test/             # Vitest の共通設定
@@ -69,12 +74,12 @@ ei8htplants-site/
 │   │   ├── config.py         # 環境変数（ルートの .env を読む）
 │   │   ├── auth.py / db.py   # 管理 API の認証（Supabase JWT）・Supabase クライアント
 │   │   ├── mail.py           # メール送信（Resend）
-│   │   ├── spa_*.py          # SPA の配信・キャッシュ・転送（URL の入れ替えなど）
-│   │   ├── routes/           # 各 API（events・reserve・orders・products・articles・chat・site_assets など）。seo_*.py は検索エンジン向け情報
+│   │   ├── spa/              # SPA の配信・キャッシュ・転送（URL の入れ替えなど）
+│   │   ├── routes/           # 各 API（events・reserve・orders・products・articles・chat・site_assets など）。seo/ は検索エンジン向け情報
 │   │   ├── services/         # 予約の定員・方針・メール文面などの業務ロジック
 │   │   └── utils/            # 日付・ID・書式・キャッシュなどの共通関数
 │   ├── migrations/           # Supabase SQL マイグレーション（002〜024。手で SQL Editor に貼って実行する）
-│   ├── tests/                # pytest
+│   ├── tests/                # pytest（機能ごとのフォルダ: seo・spa・reservations・orders・chat・admin・security・content）
 │   └── requirements.txt
 │
 ├── analytics/                # 分析ダッシュボード（Streamlit。別アプリ。詳しくは analytics/README.md）

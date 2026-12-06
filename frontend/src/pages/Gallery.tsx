@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { api } from '../lib/api'
+import { api } from '../lib/api/api'
 import PageMeta from '../components/PageMeta'
 import ImageLightbox from '../components/ImageLightbox'
-import LoadError from '../components/LoadError'
+import LoadError from '../components/loadError/LoadError'
 import { useApi } from '../hooks/useApi'
-import { useT } from '../lib/lang'
-import { BRANDS } from '../lib/brands'
+import { useT } from '../lib/lang/lang'
+import { BRANDS } from '../lib/brand/brands'
 
 /**
  *  ブランド別フィルターとライトボックス（拡大表示）を備えたギャラリーページ

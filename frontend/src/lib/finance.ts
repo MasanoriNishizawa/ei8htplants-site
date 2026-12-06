@@ -2,9 +2,9 @@
  * イベントの収支の計算（純粋関数）
  *
  * 管理画面の「収支」（EventFinance・Finances）・「WS 集計」・「手伝い支払い」で使う。
- * 以前は lib/api.ts にあったが、API 呼び出しと計算を分けるためここへ移した（api.ts からも再 export している）
+ * 以前は lib/api/api.ts にあったが、API 呼び出しと計算を分けるためここへ移した（api.ts からも再 export している）
  */
-import type { EventFinances } from './api'
+import type { EventFinances } from './api/api'
 import { parseLocalDate } from './localDate'
 import {
   FUEL_EFFICIENCY_KM_PER_L,

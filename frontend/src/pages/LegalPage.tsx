@@ -1,4 +1,4 @@
-import { useT } from '../lib/lang'
+import { useT } from '../lib/lang/lang'
 import PageMeta from '../components/PageMeta'
 
 /** 見出しに使う明朝体 */

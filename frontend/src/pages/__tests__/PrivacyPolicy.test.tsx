@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import PrivacyPolicy, { GA_OPTOUT_URL, GOOGLE_PARTNER_URL } from '../PrivacyPolicy'
-import Footer from '../../components/Footer'
-import { LangProvider, useLang } from '../../lib/lang'
+import Footer from '../../components/layout/Footer'
+import { LangProvider, useLang } from '../../lib/lang/lang'
 
 /**
  *  テスト用に言語を切り替えるボタン

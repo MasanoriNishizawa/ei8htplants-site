@@ -15,8 +15,8 @@ import {
   MOCK_SESSIONS,
   MOCK_RESERVATIONS,
 } from './data'
-import { PAGE_IMAGE_BRANDS } from '../lib/pageImageSlots'
-import { hasWsDateSelection, isWorkshopDay, workshopDates } from '../lib/wsDates'
+import { PAGE_IMAGE_BRANDS } from '../lib/pageImages/pageImageSlots'
+import { hasWsDateSelection, isWorkshopDay, workshopDates } from '../lib/reserve/wsDates'
 import { todayJst } from '../lib/localDate'
 import type {
   Article,
@@ -45,7 +45,7 @@ import type {
   StockistBody,
   WsSession,
   WsSessionInput,
-} from '../lib/api'
+} from '../lib/api/api'
 
 /**
  * 保存（PUT）された管理情報。イベントID → 管理情報

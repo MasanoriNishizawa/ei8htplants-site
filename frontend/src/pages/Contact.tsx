@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
-import { api } from '../lib/api'
+import { api } from '../lib/api/api'
 import PageMeta from '../components/PageMeta'
-import { useT } from '../lib/lang'
-import { httpStatusOf } from '../lib/httpError'
+import { useT } from '../lib/lang/lang'
+import { httpStatusOf } from '../lib/api/httpError'
 
 /** 名前の最大文字数（サーバーの上限と同じ） */
 const NAME_MAX = 100

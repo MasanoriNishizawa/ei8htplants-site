@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId } from 'react'
-import type { EventSiteLineupItem } from '../../../lib/apiTypes/events'
+import type { EventSiteLineupItem } from '../../../lib/api/apiTypes/events'
 import EventSiteImageInput from './EventSiteImageInput'
 
 /** ラインナップ入力欄の共通の見た目。親画面の既存入力欄と同じ設定を使う */

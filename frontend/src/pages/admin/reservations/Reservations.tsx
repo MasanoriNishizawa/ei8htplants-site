@@ -1,0 +1,360 @@
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { api, type Event, type WsSession } from '../../../lib/api/api'
+import { todayJst } from '../../../lib/localDate'
+import { isWorkshopDay } from '../../../lib/reserve/wsDates'
+import { failMessage, statusOf } from '../shared/errorMessage'
+import { buildReservationPrintHtml, type ReservationWithTime } from './reservationPrint'
+import ReservationsList from './ReservationsList'
+import ReservationDetailSheet from './ReservationDetailSheet'
+import WalkinReservationModal from './WalkinReservationModal'
+
+/** 画面上部に表示する一覧読み込み・状態変更エラーの帯 */
+const errorBoxStyle: React.CSSProperties = {
+  color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px',
+  background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0',
+}
+
+/**
+ * 印刷用ウィンドウを開き、純粋なHTML生成関数の結果を表示する。
+ * @param rows - 印刷対象の予約一覧
+ * @param eventName - 印刷タイトルに使うイベント名
+ * @param sessionsData - セッションIDからセッション情報を引くマップ
+ * @param event - 日付・時間枠で分類するイベント。nullならフラット表示
+ * @returns 戻り値なし。ポップアップが開けない場合は何も書き込まない
+ */
+function printReservations(
+  rows: ReservationWithTime[],
+  eventName: string,
+  sessionsData: Map<string, WsSession>,
+  event: Event | null,
+) {
+  // 1. ポップアップを先に開き、ブロックされた場合は画面を変更しない。
+  /** 印刷用に開いたウィンドウ */
+  const win = window.open('', '_blank')
+  if (!win) return
+
+  // 2. 生成済みの印刷 HTML を書き込み、ブラウザーへ描画を依頼する。
+  win.document.write(buildReservationPrintHtml(rows, eventName, sessionsData, event, new Date()))
+  win.document.close()
+}
+
+/**
+ * 全イベント横断の WS 予約一覧。イベント絞り込み・ステータス更新・印刷（PDF）・当日参加の追加に対応するページ
+ * URL: /admin/reservations（?event_id= でイベントを、?past=1 で過去のタブを最初から選べる）
+ * @returns タブ・絞り込み・予約の一覧（スマホはカード、PC は表）と、詳細・当日参加のモーダル
+ */
+export default function AdminReservations() {
+  /** URL のクエリ（event_id・past） */
+  const [searchParams] = useSearchParams()
+  /** 全イベントの予約（時間ラベル付き） */
+  const [rows, setRows] = useState<ReservationWithTime[]>([])
+  /** イベント ID → イベント名 */
+  const [eventsMap, setEventsMap] = useState<Map<string, string>>(new Map())
+  /** イベント ID → イベントの情報（印刷の日付・セッション分けに使う） */
+  const [eventsDataMap, setEventsDataMap] = useState<Map<string, Event>>(new Map())
+  /** セッション ID → セッションの情報 */
+  const [sessionsData, setSessionsData] = useState<Map<string, WsSession>>(new Map())
+  /** 一覧を読み込み中か */
+  const [loading, setLoading] = useState(true)
+  /** ステータスを変更中の予約の id（その行の select を無効にする） */
+  const [updating, setUpdating] = useState<string | null>(null)
+  /** 今後開催のワークショップありのイベント */
+  const [upcomingWorkshopEvents, setUpcomingWorkshopEvents] = useState<Event[]>([])
+  /** 過去のワークショップありのイベント */
+  const [pastWorkshopEvents, setPastWorkshopEvents] = useState<Event[]>([])
+  /** 「過去の開催」タブを表示中か（URL の ?past=1 で初期値を決める） */
+  const [isPast, setIsPast] = useState(searchParams.get('past') === '1')
+  /** 詳細（スライドアップ）に出している予約（null なら閉じている） */
+  const [selectedRow, setSelectedRow] = useState<ReservationWithTime | null>(null)
+  /** 当日参加の追加モーダルを開いているか */
+  const [showWalkin, setShowWalkin] = useState(false)
+  /** 当日参加のイベント id */
+  const [walkinEventId, setWalkinEventId] = useState('')
+  /** 当日参加モーダルへ渡す参加日（今日。YYYY-MM-DD） */
+  const [walkinDate, setWalkinDate] = useState('')
+  /** 一覧の読み込み・ステータス変更の失敗の文言（画面の上に出す。空なら出さない） */
+  const [pageError, setPageError] = useState('')
+  /** 絞り込み中のイベントの id（'all' はタブのすべての WS イベント。URL の event_id があれば初期値にする） */
+  const [eventFilter, setEventFilter] = useState<string>(searchParams.get('event_id') ?? 'all')
+  /**
+   * 画面を開いたときに URL に event_id があったかどうか。読み込みは最初の 1 回だけなので、
+   * そのときの値を ref に控えて effect から読む（URL が後で変わっても読み込み直さない）
+   */
+  const hadEventIdParam = useRef(!!searchParams.get('event_id'))
+
+  /*
+   * 画面を開いたときに一度だけ読み込む
+   * 1. 予約・今後のイベント・過去のイベントをまとめて取得する
+   * 2. イベントの対応表と、WS ありのイベントの一覧を作る
+   * 3. URL に event_id が無ければ、今日がワークショップの実施日の WS イベントで絞り込む
+   * 4. 予約があるイベントの時間枠を取得し、予約に時間ラベルを付ける
+   */
+  useEffect(() => {
+    // 1. まとめて取得
+    Promise.all([
+      api.reserve.list(),
+      api.events.list(false),
+      api.events.list(true),
+    ]).then(async ([reservations, upcoming, past]) => {
+      // 2. 対応表
+      /** 今後と過去のすべてのイベント */
+      const allEvents: Event[] = [...upcoming, ...past]
+      /** イベント ID → イベント名 */
+      const eMap = new Map<string, string>(allEvents.map((e) => [e.id, e.name]))
+      /** イベント ID → イベント */
+      const edMap = new Map<string, Event>(allEvents.map((e) => [e.id, e]))
+      setEventsMap(eMap)
+      setEventsDataMap(edMap)
+      /** 今後の WS ありのイベント */
+      const upcomingWs = upcoming.filter((e) => e.has_workshop)
+      /** 過去の WS ありのイベント */
+      const pastWs = past.filter((e) => e.has_workshop)
+      setUpcomingWorkshopEvents(upcomingWs)
+      setPastWorkshopEvents(pastWs)
+
+      // 3. URL に event_id 指定がなければ、今日がWS実施日のイベントで自動絞り込み
+      if (!hadEventIdParam.current) {
+        /** 今日の日付（日本時間） */
+        const today = todayJst()
+        /** 今日がワークショップの実施日の WS イベント（複数あれば最初の1つ。実施する日を選んでいるイベントは、その日だけ） */
+        const todayEvent = upcomingWs.find((e) => isWorkshopDay(e, today))
+        if (todayEvent) setEventFilter(todayEvent.id)
+      }
+
+      // 4. session_id を持つ予約が存在するイベントのセッション情報を非同期で一括取得する。
+      // 1イベントの取得に失敗しても一覧は出したいので、イベントごとに失敗を受け止める（その分の時間は preferred_time で表示）
+      /** 時間枠を取りに行くイベントの id（重複なし） */
+      const eventIds = [...new Set(reservations.filter((r) => r.session_id).map((r) => r.event_id))]
+      /** セッション ID → セッション */
+      const sMap = new Map<string, WsSession>()
+      /** どれか1つでも時間枠の取得に失敗したか */
+      let sessionFailed = false
+      await Promise.all(eventIds.map(async (eid) => {
+        try {
+          /** このイベントの時間枠 */
+          const sessions = await api.events.getSessions(eid)
+          sessions.forEach((s) => sMap.set(s.id, s))
+        } catch {
+          sessionFailed = true
+        }
+      }))
+      setSessionsData(sMap)
+      setRows(reservations.map((r) => ({ ...r, session_time: r.session_id ? sMap.get(r.session_id)?.time_label : undefined })))
+      if (sessionFailed) setPageError('一部のイベントの時間枠を読み込めませんでした。時間の表示や印刷の枠分けが不完全な場合があります')
+    }).catch((e: unknown) => {
+      // 予約・イベントの一覧自体が取れなかったときは「予約はありません」と区別できるようにエラーを出す
+      setPageError(failMessage('予約一覧の読み込みに失敗しました', e))
+    }).finally(() => setLoading(false))
+  }, [])
+
+  /**
+   * 予約のステータスを変更する
+   * 画面の値はサーバーが受け付けたあとにだけ書き換える。失敗したら元の値のまま（select も元の値に戻る）にしてエラーを出す
+   * （満席で戻せない 409 は専用の文言にする）
+   * @param id - 予約の id
+   * @param status - 新しいステータス
+   * @returns 戻り値なし。
+   */
+  const updateStatus = async (id: string, status: string) => {
+    // 1. 対象行を処理中にし、前回のエラーを消す。
+    setUpdating(id)
+    setPageError('')
+    try {
+      // 2. サーバーが更新を受け付けた場合だけ一覧と詳細を同期する。
+      /** サーバーが更新したあとの予約 */
+      const updated = await api.reserve.updateStatus(id, status)
+      setRows((prev) => prev.map((r) => r.id === id ? { ...r, ...updated } : r))
+      setSelectedRow((prev) => prev?.id === id ? { ...prev, ...updated } : prev)
+    } catch (e) {
+      // 3. 失敗時は表示を変えず、満席エラーと通常エラーを分けて案内する。
+      setPageError(statusOf(e) === 409
+        ? failMessage('満席のため受付済に戻せません。元の状態のままです', e)
+        : failMessage('ステータスの変更に失敗しました。元の状態のままです', e))
+    } finally {
+      // 4. 成否にかかわらず処理中表示を解除する。
+      setUpdating(null)
+    }
+  }
+
+  /**
+   * 当日参加モーダルを開く。今日開催のイベントが1つだけなら自動で選択し、初期日とイベントを渡す。
+   * @returns 戻り値なし。
+   */
+  const openWalkin = () => {
+    /** 今日の日付（日本時間。モーダルが参加日の初めの値を決めるのに使う） */
+    const today = todayJst()
+    /** 最初から選んでおくイベントの id（決められなければ空） */
+    let autoEventId = ''
+    // 1. 過去タブでは絞り込み対象、今後タブでは本日開催イベント数から初期選択を決める。
+    if (isPast) {
+      // 過去タブ: 絞り込み済みのイベントを使う。「全て」なら選ばない（今後のイベントは選択肢に無いので自動で選ばない）
+      autoEventId = eventFilter !== 'all' ? eventFilter : ''
+    } else {
+      // 今後タブ: 本日開催のWSイベントを自動特定
+      /** 今日がワークショップの実施日の WS イベント */
+      const todayEvents = upcomingWorkshopEvents.filter((e) => isWorkshopDay(e, today))
+      autoEventId = todayEvents.length === 1 ? todayEvents[0].id : ''
+    }
+    // 2. 初期日とイベントを親 state に保存してからモーダルを表示する。
+    setWalkinDate(today)
+    setWalkinEventId(autoEventId)
+    setShowWalkin(true)
+  }
+
+  /**
+   * 追加に成功した当日参加を一覧へ反映し、モーダルを閉じる
+   * @param created - サーバーが作成した予約（時間ラベル付き）
+   * @returns 戻り値なし。
+   */
+  const onWalkinCreated = (created: ReservationWithTime) => {
+    // 1. 成功応答だけ一覧へ追加し、2. モーダルを閉じる。
+    setRows((prev) => [...prev, created])
+    setShowWalkin(false)
+  }
+
+  /**
+   * 当日参加モーダルを閉じる
+   * @returns 戻り値なし。
+   */
+  const closeWalkin = () => {
+    setShowWalkin(false)
+  }
+
+  /** いまのタブで絞り込みに出すワークショップのイベント */
+  const workshopEvents = isPast ? pastWorkshopEvents : upcomingWorkshopEvents
+  /** いまのタブのワークショップのイベントの id */
+  const wsEventIds = new Set(workshopEvents.map((e) => e.id))
+  /**
+   * 絞り込んで並べた予約（印刷もこの内容を使う）
+   * 特定イベント選択時は event_id で直接絞り込み、all 時のみ wsEventIds でタブのWS予約に限定する。
+   * 並びは希望日 → 希望時間（preferred_time）の順
+   */
+  const filtered = (eventFilter !== 'all'
+    ? rows.filter((r) => r.event_id === eventFilter)
+    : rows.filter((r) => wsEventIds.has(r.event_id)))
+    .slice()
+    .sort((a, b) => {
+      // 希望日を先に比較し、同日なら希望時間の昇順で予約を並べる。
+      const dateA = a.preferred_date ?? ''
+      // 希望日が未入力の予約は空文字として比較する。
+      const dateB = b.preferred_date ?? ''
+      if (dateA !== dateB) return dateA < dateB ? -1 : 1
+      /** 希望時間が未入力の予約も同じ順序で比較できるよう空文字にそろえた値 */
+      const timeA = a.preferred_time ?? ''
+      // 希望時間が未入力の予約は空文字として比較する。
+      const timeB = b.preferred_time ?? ''
+      return timeA < timeB ? -1 : timeA > timeB ? 1 : 0
+    })
+  /** 絞り込んだ予約のうちキャンセル以外 */
+  const nonCancelled = filtered.filter((r) => r.status !== 'cancelled')
+  /** キャンセル以外の参加人数の合計 */
+  const totalPeople = nonCancelled.reduce((s, r) => s + r.participants, 0)
+  /** 印刷のタイトルに使う名前 */
+  const selectedEventName = eventFilter === 'all' ? 'WS予約一覧' : (eventsMap.get(eventFilter) ?? 'イベント')
+
+  /**
+   * 「今後の開催」「過去の開催」のタブを切り替える（絞り込みと詳細は初期化）
+   * @param past - 過去のタブにするか
+   * @returns 戻り値なし。
+   */
+  const switchTab = (past: boolean) => {
+    // 1. タブを切り替え、2. タブ固有の絞り込みと詳細表示を初期化する。
+    setIsPast(past)
+    setEventFilter('all')
+    setSelectedRow(null)
+  }
+
+  return (
+    <div>
+      {/* 「今後の開催」「過去の開催」のタブ */}
+      <div style={{ display: 'flex', gap: 0, marginBottom: 24, borderBottom: '2px solid #dddde8' }}>
+        {/* 選択中のタブだけ下線と文字色を変える */}
+        {[{ label: '今後の開催', past: false }, { label: '過去の開催', past: true }].map(({ label, past }) => (
+          <button key={label} onClick={() => switchTab(past)}
+            style={{ padding: '10px 20px', background: 'none', border: 'none', borderBottom: `2px solid ${isPast === past ? '#1c2417' : 'transparent'}`, marginBottom: -2, cursor: 'pointer', fontSize: 14, fontFamily: 'inherit', color: isPast === past ? '#1c2417' : 'var(--c-muted)', fontWeight: isPast === past ? 500 : 400 }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {/* 見出しと、イベントの絞り込み・当日参加の追加・印刷 */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 28, fontWeight: 300, margin: 0 }}>WS予約一覧</h2>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {workshopEvents.length > 0 && (
+            <select
+              aria-label="イベントで絞り込み"
+              value={eventFilter}
+              onChange={(e) => setEventFilter(e.target.value)}
+              style={{ padding: '8px 12px', border: '1px solid #dddde8', borderRadius: 4, fontSize: 13, background: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--c-body)' }}
+            >
+              <option value="all">すべてのイベント</option>
+              {[...workshopEvents].reverse().map((ev) => (
+                <option key={ev.id} value={ev.id}>{ev.name}</option>
+              ))}
+            </select>
+          )}
+          {/* 当日参加の追加（過去の開催のタブでも、参加日を選んであとから記録できる） */}
+          <button
+            onClick={openWalkin}
+            style={{ padding: '8px 18px', border: 'none', borderRadius: 4, fontSize: 13, background: '#2d3a24', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}
+          >
+            当日参加を追加
+          </button>
+          {filtered.length > 0 && (
+            <button
+              onClick={() => printReservations(filtered, selectedEventName, sessionsData, eventFilter === 'all' ? null : (eventsDataMap.get(eventFilter) ?? null))}
+              style={{ padding: '8px 20px', border: '1px solid #dddde8', borderRadius: 4, fontSize: 13, background: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--c-body)' }}
+            >
+              PDF で印刷
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 読み込み・ステータス変更の失敗 */}
+      {pageError && <p role="alert" style={errorBoxStyle}>{pageError}</p>}
+
+      {/* 件数と人数の合計（イベント別の予約画面と同じく、キャンセルは除く） */}
+      {filtered.length > 0 && (
+        <div style={{ marginBottom: 16, fontSize: 13, color: 'var(--c-muted)' }}>
+          全{nonCancelled.length}件 / {totalPeople}名
+        </div>
+      )}
+
+      {loading ? <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p> : (
+        <ReservationsList
+          reservations={filtered}
+          showEventColumn={eventFilter === 'all'}
+          eventsMap={eventsMap}
+          updatingId={updating}
+          onSelectReservation={setSelectedRow}
+          onStatusUpdate={updateStatus}
+        />
+      )}
+
+      {/* スライドアップ詳細（スマホのカードを押すと下から出る。暗い背景を押すと閉じる） */}
+      {selectedRow && (
+        <ReservationDetailSheet
+          reservation={selectedRow}
+          eventName={eventFilter === 'all' ? eventsMap.get(selectedRow.event_id) ?? '-' : undefined}
+          updating={updating === selectedRow.id}
+          onClose={() => setSelectedRow(null)}
+          onStatusChange={(status) => updateStatus(selectedRow.id, status)}
+        />
+      )}
+
+      {/* 当日参加モーダルの入力と API 処理は専用コンポーネントへ委譲する */}
+      {showWalkin && (
+        <WalkinReservationModal
+          events={isPast ? pastWorkshopEvents : upcomingWorkshopEvents}
+          eventsDataMap={eventsDataMap}
+          initialEventId={walkinEventId}
+          initialDate={walkinDate}
+          onClose={closeWalkin}
+          onCreated={onWalkinCreated}
+        />
+      )}
+    </div>
+  )
+}

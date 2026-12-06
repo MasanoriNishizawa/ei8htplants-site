@@ -1,4 +1,4 @@
-import { useT } from '../lib/lang'
+import { useT } from '../lib/lang/lang'
 import PageMeta from '../components/PageMeta'
 
 // 見出しの書体（特定商取引法のページと同じ）

@@ -145,7 +145,7 @@ test.describe('画面ごとの読み込みにしたあとの公開ページの�
     // historyGuard.ts は「戻る」「進む」の確認のリスナー（React に依存しない小さなファイル）で、React Router より先に
     // popstate を受けるため main.tsx が描画の前に読み込む（2026-11-06 変更。未保存の画面が無いあいだは何もしない）ので除く
     // allowedAdminFiles: 公開ページでも読み込んでよい pages/admin/ のファイル
-    const allowedAdminFiles = ['/src/pages/admin/adminPages.ts', '/src/pages/admin/historyGuard.ts']
+    const allowedAdminFiles = ['/src/pages/admin/pageEditor/adminPages.ts', '/src/pages/admin/layout/historyGuard.ts']
     expect(requested.filter((p) => p.startsWith('/src/pages/admin/') && !allowedAdminFiles.includes(p))).toEqual([])
     expect(requested.filter((p) => p === '/src/lib/supabase.ts')).toEqual([])
   })

@@ -10,9 +10,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import Layout from '../../components/Layout'
+import Layout from '../../components/layout/Layout'
 import NotFound from '../NotFound'
-import { LangProvider } from '../../lib/lang'
+import { LangProvider } from '../../lib/lang/lang'
 
 /**
  * 公開サイトのレイアウトの中で、指定した URL を開く

@@ -110,9 +110,9 @@ ei8ht plants / Habitat Oides / HUE by ei8ht plants の公式サイト・管理�
 - 関連するテストを流す例（パスは `--vitest`・`--e2e` が `frontend/` から、`--pytest` が `backend/` から見たもの）:
   ```bash
   python scripts/run_tests.py --note "何を変えたか" \
-    --vitest src/lib/__tests__/priceCalc.test.ts src/pages/admin/__tests__/PriceCalc.test.tsx \
+    --vitest src/lib/__tests__/priceCalc.test.ts src/pages/admin/priceCalc/__tests__/PriceCalc.test.tsx \
     --e2e e2e/admin-unsaved-pages.spec.ts \
-    --pytest tests/test_price_calc_entries.py
+    --pytest tests/admin/test_price_calc_entries.py
   ```
 - 全部を流す（全体に関わる変更のとき）: `python scripts/run_tests.py --note "何を変えたか"`（何も絞らない）
 - 何を流したかは報告に書く。迷ったら広めに選ぶ

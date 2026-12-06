@@ -7,11 +7,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import Gallery from '../Gallery'
-import { api } from '../../lib/api'
-import type { GalleryImage } from '../../lib/api'
+import { api } from '../../lib/api/api'
+import type { GalleryImage } from '../../lib/api/api'
 
 // api モジュール全体をモックし、本番 API への接続を完全に遮断する
-vi.mock('../../lib/api', () => ({
+vi.mock('../../lib/api/api', () => ({
   api: {
     gallery: {
       // list は各テストで mockResolvedValue で上書きする

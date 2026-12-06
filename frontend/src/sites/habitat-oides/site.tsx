@@ -1,12 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
-import BrandSiteLayout, { type BrandSiteConfig } from '../../components/BrandSiteLayout'
-import PageLoading from '../../components/PageLoading'
-import { BRAND } from '../../lib/brands'
+import BrandSiteLayout, { type BrandSiteConfig } from '../../components/layout/BrandSiteLayout'
+import PageLoading from '../../components/loadError/PageLoading'
+import { BRAND } from '../../lib/brand/brands'
 
 // 各ページを必要になった時点で読み込み、ブランドサイトの初期表示を軽くする
-const HabitatOides = lazy(() => import('../../pages/brands/HabitatOides'))
-const HabitatOidesWorkshop = lazy(() => import('../../pages/brands/HabitatOidesWorkshop'))
+const HabitatOides = lazy(() => import('../../pages/brands/habitat-oides/HabitatOides'))
+const HabitatOidesWorkshop = lazy(() => import('../../pages/brands/habitat-oides/HabitatOidesWorkshop'))
 const Collaborations = lazy(() => import('../../pages/Collaborations'))
 
 /**

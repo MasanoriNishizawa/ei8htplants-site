@@ -1,5 +1,5 @@
 // MSW のモック（handlers.ts）が返す固定のデータ。Vitest と E2E（`npm run mock:e2e`）で、本物のバックエンドの代わりに使う
-import type { Event, EventFinances, EventAdminInfo, AdminInfoDashboardItem, GalleryImage, Stockist, Product, Reservation, WsSession } from '../lib/api'
+import type { Event, EventFinances, EventAdminInfo, AdminInfoDashboardItem, GalleryImage, Stockist, Product, Reservation, WsSession } from '../lib/api/api'
 
 /** 設計書の目次（GET /api/docs/tree）の 1 項目（type: ファイルかフォルダか、name: 表示名、path: doc/ からのパス、children: フォルダの中身） */
 type DocTreeNode = { type: 'file' | 'dir'; name: string; path: string; children?: DocTreeNode[] }

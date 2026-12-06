@@ -2,7 +2,7 @@
 
 ## 概要
 
-`frontend/src/lib/api.ts` に定義された、バックエンドAPI呼び出し共通ヘルパーと TypeScript 型定義。全ページ・全Admin画面から参照する。
+`frontend/src/lib/api/api.ts` に定義された、バックエンドAPI呼び出し共通ヘルパーと TypeScript 型定義。全ページ・全Admin画面から参照する。
 
 ## 使用ページ
 
@@ -10,7 +10,7 @@
 
 ## 実装ファイル
 
-`frontend/src/lib/api.ts`
+`frontend/src/lib/api/api.ts`
 
 ## コアヘルパー
 

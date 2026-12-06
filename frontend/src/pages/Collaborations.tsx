@@ -1,9 +1,9 @@
-import { api, type Collaboration } from '../lib/api'
+import { api, type Collaboration } from '../lib/api/api'
 import PageMeta from '../components/PageMeta'
 import ShareButtons from '../components/ShareButtons'
-import LoadError from '../components/LoadError'
+import LoadError from '../components/loadError/LoadError'
 import { useApi } from '../hooks/useApi'
-import { useLang, useT } from '../lib/lang'
+import { useLang, useT } from '../lib/lang/lang'
 import { parseLocalDate } from '../lib/localDate'
 
 /**

@@ -1,4 +1,4 @@
-import { ApiError } from '../api'
+import { ApiError } from '../api/api'
 
 /** 現在の表示言語に合わせる翻訳関数 */
 type Translate = <T>(ja: T, en: T) => T

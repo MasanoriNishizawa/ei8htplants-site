@@ -1,0 +1,229 @@
+import { SKIP_ADMIN_AUTH, DEV_SKIP_AUTH_TOKEN } from '../devAuth'
+import { createChatApi } from './apiDomains/chat'
+import { createEventsApi } from './apiDomains/events'
+import { createGalleryApi } from './apiDomains/gallery'
+import { createStockistsApi } from './apiDomains/stockists'
+import { createSiteAssetsApi } from './apiDomains/siteAssets'
+import { createContactApi } from './apiDomains/contact'
+import { createShippingApi } from './apiDomains/shipping'
+import { createChatLogsApi } from './apiDomains/chatLogs'
+import { createCollaborationsApi } from './apiDomains/collaborations'
+import { createMediaAppearancesApi } from './apiDomains/mediaAppearances'
+import { createDocsApi } from './apiDomains/docs'
+import { createPotArtistsApi } from './apiDomains/potArtists'
+import { createPriceCalcEntriesApi } from './apiDomains/priceCalcEntries'
+import { createChatQaApi } from './apiDomains/chatQa'
+import { createArticlesApi } from './apiDomains/articles'
+import { createDashboardStatsApi } from './apiDomains/dashboardStats'
+import { createProductsApi } from './apiDomains/products'
+import { createOrdersApi } from './apiDomains/orders'
+import { createReserveApi } from './apiDomains/reserve'
+import { createUploadsApi } from './apiDomains/uploads'
+
+/** API の URL の頭（同じオリジンの /api。開発中は Vite のプロキシでバックエンドへ送る） */
+const BASE = '/api'
+
+/**
+ * 現在のパスが管理画面かどうかを判定する（管理画面ではキャッシュを無効化するために使用）
+ * @returns 管理画面なら true
+ */
+function isAdminPage() {
+  return typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+}
+
+/**
+ * API が失敗（2xx 以外）を返したときに投げるエラー
+ * message はこれまでどおり「404 file not found」の形（ステータス + 詳細）。
+ * 画面ではステータスで文言を出し分けられるよう、status と detail（FastAPI の detail をそのまま）も持つ
+ */
+export class ApiError extends Error {
+  /** HTTP のステータスコード */
+  status: number
+  /** 応答の detail（文字列、または 422 の入力チェックでは項目ごとのエラーの配列。無ければ null） */
+  detail: unknown
+  /** 応答の本文全体（JSON で読めたときだけ。409 の conflicts など detail 以外の項目を読むのに使う。無ければ null） */
+  body: unknown
+
+  /**
+   * @param status - HTTP のステータスコード
+   * @param message - 表示用の文言（「ステータス 詳細」の形）
+   * @param detail - 応答の detail
+   * @param body - 応答の本文全体（省略時は null）
+   */
+  constructor(status: number, message: string, detail: unknown, body: unknown = null) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.detail = detail
+    this.body = body
+  }
+}
+
+/**
+ * 共通の fetch。成功（2xx）の Response をそのまま返し、失敗時は「ステータス 詳細」の形の ApiError を投げる
+ * 1. 管理画面では no-store を付け、ブラウザのキャッシュで古い内容を見せないようにする
+ * 2. JSON を送るときだけ Content-Type: application/json を付ける。
+ *    FormData（ファイルのアップロード）はブラウザが境界文字列つきの Content-Type を付けるので付けない
+ * 3. 失敗したら、本文の detail（FastAPI のエラー）があれば「404 detail」、無ければ「404 Not Found」の形で投げる
+ * @param path - API パス（例: '/events'）
+ * @param options - fetch のオプション
+ * @returns 成功した Response
+ */
+async function fetchOk(path: string, options?: RequestInit): Promise<Response> {
+  // 呼び出し側の追加ヘッダーと、それ以外の fetch 設定を分ける
+  const { headers: optHeaders, ...restOptions } = options ?? {}
+  // 2. FormData を送るかどうか
+  const isFormData = typeof FormData !== 'undefined' && restOptions.body instanceof FormData
+  // 1. 2. キャッシュの指定とヘッダーを付けて送る
+  // API サーバーから返る HTTP 応答
+  const res = await fetch(`${BASE}${path}`, {
+    ...(isAdminPage() ? { cache: 'no-store' } : {}),
+    headers: { ...(isFormData ? {} : { 'Content-Type': 'application/json' }), ...optHeaders },
+    ...restOptions,
+  })
+  // 3. 失敗の整形
+  if (!res.ok) {
+    // 例外の文（初めはステータスと既定の説明）
+    let msg = `${res.status} ${res.statusText}`
+    // サーバーが返した detail（無ければ null）
+    let detail: unknown = null
+    // 応答の本文全体（JSON で読めたときだけ）
+    let errorBody: unknown = null
+    try {
+      // FastAPI が返した detail を持つ JSON 本文
+      const body: { detail?: unknown } = await res.json()
+      errorBody = body
+      if (body.detail) {
+        detail = body.detail
+        msg = `${res.status} ${typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)}`
+      }
+    } catch { /* 本文が JSON でなければステータスだけを使う */ }
+    throw new ApiError(res.status, msg, detail, errorBody)
+  }
+  return res
+}
+
+/**
+ * 認証不要の JSON リクエスト
+ * @param path - API パス（例: '/events'）
+ * @param options - fetch のオプション
+ * @returns 応答の JSON
+ */
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  // 成功応答を取得して JSON に変換する
+  const res = await fetchOk(path, options)
+  return res.json()
+}
+
+/**
+ * Authorization ヘッダーに付けるアクセストークンを取得する
+ * 1. Supabase のログインセッションがあれば、その JWT を返す
+ * 2. セッションが無く、開発用のログイン省略モード（SKIP_ADMIN_AUTH）なら、ダミーのトークンを返す
+ *    （E2E では MSW がリクエストを受けるので、ここで 401 を投げると MSW まで届かないため）。
+ *    SKIP_ADMIN_AUTH は本番ビルドでは常に false なので、本番でこの分岐に入ることはない
+ * 3. どちらでもなければ「401 Unauthorized」を投げる（fetch はしない）
+ * @returns アクセストークン
+ */
+async function getAccessToken(): Promise<string> {
+  // Supabase のクライアント（約 200KB）はログインが必要な呼び出しでだけ使うので、ここで初めて読み込む。
+  // 先頭で import すると、公開サイトだけを見る人も最初に読み込むことになり表示が遅くなるため
+  const { supabase } = await import('../supabase')
+  // Supabase が保持している現在のログインセッション
+  const { data } = await (supabase?.auth.getSession() ?? Promise.resolve({ data: { session: null } }))
+  // 1. ログイン中ならそのトークン
+  const token = data.session?.access_token
+  if (token) return token
+  // 2. 開発用のログイン省略モード
+  if (SKIP_ADMIN_AUTH) return DEV_SKIP_AUTH_TOKEN
+  // 3. どちらでもない
+  throw new Error('401 Unauthorized')
+}
+
+/**
+ * ログインのトークンを Authorization ヘッダーに付けて送る（成功の Response を返す）
+ * @param path - API パス
+ * @param options - fetch のオプション
+ * @returns 成功した Response
+ */
+async function authFetchOk(path: string, options?: RequestInit): Promise<Response> {
+  // Authorization ヘッダーに使う現在のログイントークン
+  const token = await getAccessToken()
+  return fetchOk(path, {
+    ...options,
+    headers: { Authorization: `Bearer ${token}`, ...options?.headers },
+  })
+}
+
+/**
+ * Supabase セッションから JWT を取得して Authorization ヘッダーに付与する認証済みリクエスト
+ * @param path - API パス
+ * @param options - fetch のオプション
+ * @returns 応答の JSON
+ */
+async function authRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  // 認証済みの成功応答
+  const res = await authFetchOk(path, options)
+  return res.json()
+}
+
+/**
+ * 認証済みで、応答をテキストのまま受け取るリクエスト（設計書の Markdown 本文など）
+ * @param path - API パス
+ * @returns 応答の本文（テキスト）
+ */
+async function authRequestText(path: string): Promise<string> {
+  // 認証済みの成功応答
+  const res = await authFetchOk(path)
+  return res.text()
+}
+
+/** バックエンドへの API 呼び出しをまとめたオブジェクト */
+export const api = {
+  /** ダッシュボードの統計カード用データ */
+  ...createDashboardStatsApi(request, authRequest),
+  /** 画像・動画の Storage アップロード操作 */
+  ...createUploadsApi(authFetchOk),
+  /** 公開サイトの管理画像 */
+  siteAssets: createSiteAssetsApi(request, authRequest),
+  /** イベント（公開の一覧・1 件と、管理画面の作成・更新・削除・収支・時間枠・イベントページ・管理情報） */
+  events: createEventsApi(request, authRequest),
+  /** ギャラリーの画像 */
+  gallery: createGalleryApi(request, authRequest),
+  /** 取扱店 */
+  stockists: createStockistsApi(request, authRequest),
+  /** お問い合わせ（公開フォームの送信と、管理画面の一覧・既読・返信） */
+  contact: createContactApi(request, authRequest),
+  /** ワークショップの予約（公開フォームの送信・キャンセルと、管理画面の一覧・状態の変更・当日参加の登録） */
+  reserve: createReserveApi(request, authRequest, (...args) => fetch(...args), BASE),
+  /** ショップの商品 */
+  products: createProductsApi(request, authRequest),
+  /** 送料 */
+  shipping: createShippingApi(request),
+  /** 注文（公開の注文確定と、管理画面の一覧・詳細・状態変更） */
+  orders: createOrdersApi(request, authRequest),
+  /** Journal の記事 */
+  articles: createArticlesApi(request, authRequest),
+  /** コラボレーション事例 */
+  collaborations: createCollaborationsApi(request, authRequest),
+  /** 鉢の作家（管理画面の価格計算） */
+  potArtists: createPotArtistsApi(request, authRequest),
+  /** 価格計算の記録（管理者のみ） */
+  priceCalcEntries: createPriceCalcEntriesApi(authRequest),
+  /** メディア掲載 */
+  mediaAppearances: createMediaAppearancesApi(request, authRequest),
+  /** AI チャット用の Q&A（管理画面の「チャットQ&A」） */
+  chatQa: createChatQaApi(authRequest),
+  /** AI チャットの会話ログ（管理者のみ。新しい順で最大 200 件） */
+  chatLogs: createChatLogsApi(authRequest),
+  /** 設計書（doc/ の Markdown）の閲覧（管理者のみ） */
+  docs: createDocsApi(authRequest, authRequestText),
+  /** 公開サイトの AI チャット（認証不要） */
+  chat: createChatApi((input, init) => fetch(input, init)),
+}
+
+export type * from './apiTypes'
+export { PRODUCT_CATEGORIES } from './apiTypes'
+
+// 収支の計算（fiscalYear・computeFinances）は lib/finance.ts に移した。
+// 以前からの import（テストなど）を壊さないよう、ここからも書き出す
+export { fiscalYear, computeFinances, type ComputedFinances } from '../finance'

@@ -10,7 +10,7 @@ tools: Bash, Read, Write, Edit, TodoWrite
 
 - `frontend/src/pages/*`（公開ページ・管理画面）
 - `frontend/src/components/*`
-- `frontend/src/lib/api.ts`（API 呼び出し）
+- `frontend/src/lib/api/api.ts`（API 呼び出し）
 - バックエンド（`backend/`）は担当外。API が足りなければ、必要な API の形を報告に書く
 
 ## プロジェクト情報
@@ -18,7 +18,7 @@ tools: Bash, Read, Write, Edit, TodoWrite
 - **ルート**: このリポジトリのルート
 - **フレームワーク**: React 19 + TypeScript + Vite
 - **ルーティング**: React Router v7
-- **API**: `frontend/src/lib/api.ts` — バックエンド呼び出しはすべてここ経由
+- **API**: `frontend/src/lib/api/api.ts` — バックエンド呼び出しはすべてここ経由
 - **i18n**: `useT()` フック → `t(ja, en)` で日英両対応。共通コンポーネントで日本語のみのハードコードをしない
 - **スタイル**: インラインスタイル + CSS 変数（`var(--c-ink)`・`var(--c-body)`・`var(--c-muted)`・`var(--c-border)`・`var(--c-surface)`・`var(--c-green)`・`var(--c-blue)`）
 - **管理画面**: `frontend/src/pages/admin/`

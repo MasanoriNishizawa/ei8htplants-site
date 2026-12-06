@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api } from '../../../lib/api'
+import { api } from '../../../lib/api/api'
 
 /**
  * イベント公開ページ編集で使う単画像の選択・アップロード入力。

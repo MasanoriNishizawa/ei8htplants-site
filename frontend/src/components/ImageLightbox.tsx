@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
-import { useT } from '../lib/lang'
+import { useT } from '../lib/lang/lang'
 import { SWIPE_THRESHOLD_PX } from '../lib/constants'
 
 /** ImageLightbox に渡す値 */

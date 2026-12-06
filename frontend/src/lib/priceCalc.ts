@@ -1,5 +1,5 @@
 /*
- * 管理画面「販売価格計算」（pages/admin/PriceCalc.tsx）の計算（純粋関数）
+ * 管理画面「販売価格計算」（pages/admin/priceCalc/PriceCalc.tsx）の計算（純粋関数）
  *
  * 推奨販売価格は「原価率が目標原価率（既定は MAX_COST_RATE = 40%）以下になる、キリの良い値」にする。
  * 目安 = 原価 ÷ 目標原価率 を、100 円単位（PRICE_UNIT）で切り上げる。

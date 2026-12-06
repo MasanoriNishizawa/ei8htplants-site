@@ -1,6 +1,6 @@
-import { STATUS_OPTIONS } from '../../../lib/reservationConstants'
+import { STATUS_OPTIONS } from '../../../lib/reserve/reservationConstants'
 import { formatJstDate } from '../../../lib/localDate'
-import type { ReservationWithTime } from '../reservationPrint'
+import type { ReservationWithTime } from './reservationPrint'
 
 /** 全イベント予約詳細の表示に必要なデータと、親画面へ返す操作 */
 interface ReservationDetailSheetProps {

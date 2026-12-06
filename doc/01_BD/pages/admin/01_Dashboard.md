@@ -12,8 +12,8 @@ Admin画面のダッシュボード。上から順に、件数のカード（未
 
 ## 実装ファイル
 
-- `frontend/src/pages/admin/Dashboard.tsx`（画面）
-- `frontend/src/pages/admin/dashboardFormat.ts`（「出店料の支払い」「今後の搬入予定」の絞り込み・並べ替え・日付の表示。2026-10-21 追加）
+- `frontend/src/pages/admin/dashboard/Dashboard.tsx`（画面）
+- `frontend/src/pages/admin/dashboard/dashboardFormat.ts`（「出店料の支払い」「今後の搬入予定」の絞り込み・並べ替え・日付の表示。2026-10-21 追加）
 
 ## 使用機能（FT紐付け）
 
@@ -208,7 +208,7 @@ Admin画面のダッシュボード。上から順に、件数のカード（未
 | 出店料の支払いが0件 | 未払いの出店料はありません |
 | 今後の搬入予定が0件 | 今日から60日以内に始まるイベントはありません |
 
-データは `GET /api/events/admin-info/dashboard` から読む（[DD-06 API仕様](../../../02_DD/06_API仕様.md)）。絞り込み・並べ替えは `frontend/src/pages/admin/dashboardFormat.ts`。
+データは `GET /api/events/admin-info/dashboard` から読む（[DD-06 API仕様](../../../02_DD/06_API仕様.md)）。絞り込み・並べ替えは `frontend/src/pages/admin/dashboard/dashboardFormat.ts`。
 
 ## ナビゲーションカード
 
@@ -230,4 +230,4 @@ Admin画面のダッシュボード。上から順に、件数のカード（未
 `AdminLayout` がセッション確認・ログインフォーム・サイドバー・ログアウトを担当。  
 詳細は [FT-01 認証](../../features/01_認証.md) を参照。
 
-*最終更新: 2026-10-23（画面図の罫線をそろえた）*
+*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-10-23（画面図の罫線をそろえた）*

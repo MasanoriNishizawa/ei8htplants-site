@@ -1,12 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
-import BrandSiteLayout, { type BrandSiteConfig } from '../../components/BrandSiteLayout'
-import PageLoading from '../../components/PageLoading'
-import { BRAND } from '../../lib/brands'
+import BrandSiteLayout, { type BrandSiteConfig } from '../../components/layout/BrandSiteLayout'
+import PageLoading from '../../components/loadError/PageLoading'
+import { BRAND } from '../../lib/brand/brands'
 
 // HUE のトップと読みものページは、必要になった時点で個別に読み込む
-const Hue = lazy(() => import('../../pages/brands/Hue'))
-const HueEditorialPage = lazy(() => import('../../pages/brands/HueEditorialPage'))
+const Hue = lazy(() => import('../../pages/brands/hue/Hue'))
+const HueEditorialPage = lazy(() => import('../../pages/brands/hue/HueEditorialPage'))
 
 /** HUE 専用ドメインで使うブランド名・ロゴ・ナビゲーションなどの表示設定 */
 export const hueSite: BrandSiteConfig = {

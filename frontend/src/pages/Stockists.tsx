@@ -1,11 +1,11 @@
-import { api, type Stockist } from '../lib/api'
+import { api, type Stockist } from '../lib/api/api'
 import PageMeta from '../components/PageMeta'
-import LoadError from '../components/LoadError'
+import LoadError from '../components/loadError/LoadError'
 import { useApi } from '../hooks/useApi'
-import { useT } from '../lib/lang'
-import { BRAND } from '../lib/brands'
+import { useT } from '../lib/lang/lang'
+import { BRAND } from '../lib/brand/brands'
 
-/** ブランドのラベルの背景色（bg）と文字色（color）。lib/brands の BRAND のキーごと */
+/** ブランドのラベルの背景色（bg）と文字色（color）。lib/brand/brands の BRAND のキーごと */
 const BRAND_LABEL_COLORS: Record<keyof typeof BRAND, { bg: string; color: string }> = {
   ei8htPlants: { bg: '#e8f0e8', color: '#2d4a2d' },
   habitatOides: { bg: '#dde4f5', color: '#1e3272' },

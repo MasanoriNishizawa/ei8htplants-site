@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { WsSession } from '../../lib/api'
+import type { WsSession } from '../../lib/api/api'
 
 /** 翻訳関数。日本語と英語の表示値を受け取り、現在の言語の値を返す */
 type Translate = <T>(ja: T, en: T) => T

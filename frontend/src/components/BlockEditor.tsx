@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../lib/api'
+import { api } from '../lib/api/api'
 import type { Block } from '../lib/blocks'
 
 /** BlockEditor に渡す値 */

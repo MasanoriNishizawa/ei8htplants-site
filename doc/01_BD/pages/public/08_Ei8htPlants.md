@@ -13,7 +13,7 @@ ei8ht plants ブランドページ。アガベ専門ラインのコンセプト�
 
 ## 実装ファイル
 
-`frontend/src/pages/brands/Ei8htPlants.tsx`（トップ）、`Ei8htPlantsAbout.tsx`、`Ei8htPlantsPlants.tsx`
+`frontend/src/pages/brands/ei8htplants/Ei8htPlants.tsx`（トップ）、`Ei8htPlantsAbout.tsx`、`Ei8htPlantsPlants.tsx`
 
 ## 使用機能（FT紐付け）
 
@@ -53,13 +53,13 @@ ei8ht plants ブランドページ。アガベ専門ラインのコンセプト�
 | 枠の名前 | キー | 場所 | 推奨サイズ（管理画面に出る説明） | プロジェクト内の画像 |
 |---|---|---|---|---|
 | メインの写真 | `ei8ht-hero` | ヒーローの写真（PC では画面の左半分、スマホでは横長に切り抜く） | 縦長〜正方形に近い 1600×1800px 程度（JPEG / WebP） | `/img/ei8htPlants/ei8htplants_hero.jpg` |
-| ロゴ（文字） | `ei8ht-wordmark` | トップページの見出しの上と、About の本文の下の文字のロゴ（同じ枠なので、変えると両方のページで変わる） | 背景を透過した横長の PNG / WebP。高さ 96px 程度（表示は高さ 48px まで） | `/img/text-logo-ei8htplants.png`（今までの文字のロゴ。`lib/brands.ts` の `TEXT_LOGO`） |
+| ロゴ（文字） | `ei8ht-wordmark` | トップページの見出しの上と、About の本文の下の文字のロゴ（同じ枠なので、変えると両方のページで変わる） | 背景を透過した横長の PNG / WebP。高さ 96px 程度（表示は高さ 48px まで） | `/img/text-logo-ei8htplants.png`（今までの文字のロゴ。`lib/brand/brands.ts` の `TEXT_LOGO`） |
 | About のメインの写真 | `ei8ht-about-hero` | About の一番上の右側（スマホでは文章の下）。枠いっぱいに切り抜く（2026-11-05 追加） | 横長 1600×1100px 程度（JPEG / WebP） | `/img/ei8htPlants/ei8htplants_hero.jpg`（今までの写真） |
 
 - 出る画像は、管理画面で保存した画像 → プロジェクト内の画像の順で決まる。管理画面で何も保存していなければ、今までと同じ写真・ロゴが出る
 - ページを開くと、3枠の保存済みの画像を1回でまとめて読む（`GET /api/site-assets?prefix=ei8ht-`）。読み込めなかったときは、プロジェクト内の画像を出す
 - 写真の説明（代替テキスト）は今までどおり（トップページは「手のオブジェに載る小さなアガベ」、About は「手の形をしたオブジェに載る植物」）、ロゴは「ei8ht plants」のまま
-- 実装: `frontend/src/lib/pageImageSlots.ts`（枠の一覧）・`frontend/src/lib/usePageImageAssets.ts`（画像の読み込み）
+- 実装: `frontend/src/lib/pageImages/pageImageSlots.ts`（枠の一覧）・`frontend/src/lib/pageImages/usePageImageAssets.ts`（画像の読み込み）
 
 ## CSS クラス
 
@@ -76,4 +76,4 @@ ei8ht plants ブランドページ。アガベ専門ラインのコンセプト�
 | Official Site | `/`（公式ホーム。2026-12-06 から。それまでは `/official`） |
 | 他ブランド | 各ブランドの専用ドメイン（新しいタブ） |
 
-*最終更新: 2026-12-06（植物のページの URL を直した）／2026-12-06（URL の入れ替え: ブランドページを `/ei8htplants` 配下に移し、旧 `/about`・`/plants` の転送、Official Site のリンク先を `/` にした。ページのタイトル（ブラウザのタブの題名）は、日本語表示でも「Our Story」「Plants」にそろえた。トップは題名なし）／2026-11-05（About のメインの写真と本文の下の文字ロゴも、管理画面「ページ画像の編集」で差し替えられるようにした）／2026-11-02（トップページのメインの写真とロゴを、管理画面「ページ画像の編集」で差し替えられるようにした）／2026-10-27（ブランドトップを `/` に移し、複数ページと公式サイト `/official` を反映）*
+*最終更新: 2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（植物のページの URL を直した）／2026-12-06（URL の入れ替え: ブランドページを `/ei8htplants` 配下に移し、旧 `/about`・`/plants` の転送、Official Site のリンク先を `/` にした。ページのタイトル（ブラウザのタブの題名）は、日本語表示でも「Our Story」「Plants」にそろえた。トップは題名なし）／2026-11-05（About のメインの写真と本文の下の文字ロゴも、管理画面「ページ画像の編集」で差し替えられるようにした）／2026-11-02（トップページのメインの写真とロゴを、管理画面「ページ画像の編集」で差し替えられるようにした）／2026-10-27（ブランドトップを `/` に移し、複数ページと公式サイト `/official` を反映）*

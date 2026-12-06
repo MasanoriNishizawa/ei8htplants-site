@@ -1,7 +1,7 @@
-import { STATUS_LABELS, STATUS_COLORS, STATUS_OPTIONS } from '../../../lib/reservationConstants'
+import { STATUS_LABELS, STATUS_COLORS, STATUS_OPTIONS } from '../../../lib/reserve/reservationConstants'
 import { formatJstDate } from '../../../lib/localDate'
-import { clickableProps } from '../a11y'
-import type { ReservationWithTime } from '../reservationPrint'
+import { clickableProps } from '../layout/a11y'
+import type { ReservationWithTime } from './reservationPrint'
 
 /** PC 表の見出し。イベント列は全イベント表示時だけ先頭に追加する */
 const HEADERS = ['受付日', 'お名前', 'メール', '電話', '希望日', '予約時間', '人数', '持込', '備考', 'ステータス']

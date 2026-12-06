@@ -7,11 +7,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import Media from '../Media'
-import { api } from '../../lib/api'
-import type { MediaAppearance } from '../../lib/api'
+import { api } from '../../lib/api/api'
+import type { MediaAppearance } from '../../lib/api/api'
 
 // APIモジュールをモックし、公開掲載一覧の取得をテスト内のデータに固定する。
-vi.mock('../../lib/api', () => ({
+vi.mock('../../lib/api/api', () => ({
   api: {
     mediaAppearances: {
       list: vi.fn(),
