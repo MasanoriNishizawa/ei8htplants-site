@@ -90,8 +90,8 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     await page.reload()
     for (const [index, description] of [
       'アガベや塊根植物など、個性的なフォルムを持つビザールプランツ。',
-      '植物と石、砂、鉢を重ねて、自生地の景色を仕立てる。',
-      '葉の色とフォルムを楽しみ、植物を暮らしの景色に迎える。',
+      '植物と石、砂、鉢を重ねて仕立てた作品と、自分で仕立てる楽しさを。',
+      '植物を陶器の鉢に仕立てて、暮らしに植物を添える。',
     ].entries()) {
       await expect(cards.nth(index).getByText('View Brand')).toBeVisible()
       await expect(cards.nth(index).locator('img').last()).toBeVisible()

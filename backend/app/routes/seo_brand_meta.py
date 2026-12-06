@@ -32,7 +32,7 @@ _BRAND_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
     'Habitat Oides': {
         '/': (
             'Habitat Oides',
-            '植物の生息環境を再現するハビタットスタイルの専門ライン。ワークショップも開催しています。',
+            '植物の生息環境を再現したハビタットスタイルの作品と、自分で仕立てるワークショップをご提案するラインです。',
             '/img/habitatOides/habitat_oides_hero.jpg',
         ),
         '/workshop': (
@@ -47,7 +47,7 @@ _BRAND_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
         ),
         '/habitatoides': (
             'Habitat Oides',
-            '植物の生息環境を再現するハビタットスタイルの専門ライン。ワークショップも開催しています。',
+            '植物の生息環境を再現したハビタットスタイルの作品と、自分で仕立てるワークショップをご提案するラインです。',
             '/img/habitatOides/habitat_oides_hero.jpg',
         ),
         '/habitatoides/workshop': (
@@ -59,22 +59,22 @@ _BRAND_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
     'HUE by ei8ht plants': {
         '/': (
             'HUE by ei8ht plants',
-            'HUE は、色彩と形を楽しむオーナメントプランツのラインです。',
+            'HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。',
             '/img/logo-hue.png',
         ),
         '/hue': (
             'HUE by ei8ht plants',
-            'HUE は、色彩と形を楽しむオーナメントプランツのラインです。',
+            'HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。',
             '/img/logo-hue.png',
         ),
         '/about': (
             'HUEについて',
-            '植物を、部屋に置くものとしてだけでなく、日々を一緒に過ごす存在として。HUEは葉の色やかたちに目を向け、暮らしの景色になる一鉢を紹介します。',
+            '植物を、部屋に置くものとしてだけでなく、日々を一緒に過ごす存在として。HUEは、植物を陶器の鉢に仕立て、暮らしに植物を添えるお手伝いをします。',
             '/img/logo-hue.png',
         ),
         '/choose': (
             '一鉢の選び方',
-            '名前や育て方を調べる前に、まずは心に留まった葉の色やかたちを見つける。HUEの一鉢選びは、そんな小さな好みから始まります。',
+            '名前や育て方を調べる前に、まずは心に留まった一鉢を見つける。植物と鉢の組み合わせを眺めて、好きなものから選べます。',
             '/img/logo-hue.png',
         ),
         '/living': (

@@ -19,17 +19,17 @@ const LINES = [
     name: 'Habitat Oides',
     subtitle: 'Habitat Style Materials & Plants',
     teaser: {
-      ja: '自生地の風景を、一つの鉢の中に。石・砂と植物が織りなすハビタットスタイルの世界観と、ワークショップをご提案します。',
-      en: 'Bringing wild landscapes into a single pot. We offer habitat-style compositions with stone, sand, and plants — and workshops to create your own.',
+      ja: '自生地の風景を、一つの鉢の中に仕立てた作品と、自分で仕立てるワークショップをご提案します。',
+      en: 'Habitat-style pieces composed of stone, sand, and plants, plus workshops to make your own.',
     },
     to: BRAND_SITE_URLS['habitat-oides'],
   },
   {
     name: 'HUE by ei8ht plants',
-    subtitle: 'Color Plants Selection',
+    subtitle: 'Plants for Everyday Life',
     teaser: {
-      ja: '葉の色彩と造形美に着目したオーナメントプランツライン。暮らしの空間に彩りと生命感を添える一鉢をお届けします。',
-      en: 'An ornamental plant line focused on foliage color and sculptural form. Each piece brings color and life to your living space.',
+      ja: '暮らしに植物を添えるお手伝い。植物を陶器の鉢に仕立て、そのまま暮らしに取り込める一鉢をお届けします。',
+      en: 'Helping you bring plants into daily life. Plants set in ceramic pots, ready to fit into your home as they arrive.',
     },
     to: BRAND_SITE_URLS.hue,
   },
@@ -45,7 +45,7 @@ export default function Concept() {
 
   return (
     <>
-      <PageMeta title="Concept" description="ei8ht plants のブランドコンセプト。ビザールプランツ・ハビタットスタイル・オーナメントプランツの3ラインをご紹介します。" />
+      <PageMeta title="Concept" description="ei8ht plants のブランドコンセプト。植物の提供・仕立てる楽しさの提案・暮らしに添える一鉢の3ラインをご紹介します。" />
       {/* ページの見出し */}
       <div style={{ textAlign: 'center', padding: '80px 20px', background: '#f5f5f7', borderBottom: '1px solid #dddde8' }}>
         <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 300, letterSpacing: 6, textTransform: 'uppercase', margin: 0 }}>Concept</h1>

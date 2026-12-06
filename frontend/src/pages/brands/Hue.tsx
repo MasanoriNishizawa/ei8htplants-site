@@ -16,7 +16,7 @@ import PageImageSlotTarget from '../../components/PageImageSlotTarget'
 const hueSlotKey = (index: number) => HUE_PAGE_SLOTS[index]?.key ?? `hue-color-${String(index + 1).padStart(2, '0')}`
 
 /**
- * HUE 専用サイトを描画し、色とフォルムから植物を楽しむブランド体験を提供する。
+ * HUE 専用サイトを描画し、植物を陶器の鉢に仕立てて暮らしに添えるブランド体験を提供する。
  * 管理画面「ページ画像の編集」のプレビュー（編集モード）では、動きを「動きを減らす設定」と同じ止めた状態にし、
  * 6枚の色写真の上に枠（PageImageSlotTarget）を重ねる。写真の並びの枠が本体で、同じ写真を使う3章・カードの枠は2つ目以降の枠にする。
  * @returns HUE ブランドトップの React 要素。
@@ -146,25 +146,25 @@ export default function Hue() {
   // トップページの横移動ストーリーで表示する3つの章
   const stories = [
     {
-      label: t('光 / 葉', 'LIGHT / LEAF'),
-      title: t(<>朝の光で、<br />葉の表情に気づく。</>, <>Notice a leaf in the morning light.</>),
-      body: t('窓辺の光が変わるたび、葉の色も違って見える。昨日は見過ごした小さな変化が、植物と暮らす楽しみになります。', 'As the light shifts by the window, foliage takes on a different tone. Small changes become part of the pleasure of living with a plant.'),
+      label: t('植物 / 暮らし', 'PLANT / LIFE'),
+      title: t(<>窓辺に、<br />植物を迎える。</>, <>Welcome a plant by the window.</>),
+      body: t('いつもの窓辺に一鉢あるだけで、部屋の空気が少しやわらぎます。日々の変化も、植物と暮らす楽しみのひとつです。', 'One potted plant by the usual window can soften a room. Small changes through the day are part of living with it.'),
       image: paletteImages[0],
       slotKey: hueSlotKey(0),
-      caption: t('朝の光と葉の色', 'MORNING LIGHT / FOLIAGE'),
+      caption: t('窓辺の一鉢', 'A PLANT BY THE WINDOW'),
     },
     {
-      label: t('かたち / 成長', 'FORM / GROWTH'),
-      title: t(<>伸びる線を、<br />ゆっくり眺める。</>, <>Follow the shape as it grows.</>),
-      body: t('新しい葉の重なりや、枝が描く線。植物が育つ時間を眺めると、部屋の中にもゆるやかなリズムが生まれます。', 'A new leaf, the line of a branch. Watching a plant grow brings a slower rhythm into the room.'),
+      label: t('育てる / 成長', 'GROW / GROWTH'),
+      title: t(<>育つ時間を、<br />ゆっくり眺める。</>, <>Watch it grow, slowly.</>),
+      body: t('新しい葉に気づく日が、暮らしの小さな楽しみになります。植物のペースで、ゆっくり付き合います。', 'Noticing a new leaf becomes a small pleasure of the day. Take it slowly, at the plant’s own pace.'),
       image: paletteImages[2],
       slotKey: hueSlotKey(2),
-      caption: t('葉が描くかたち', 'THE SHAPE OF GROWTH'),
+      caption: t('育つ時間', 'GROWING TIME'),
     },
     {
       label: t('鉢 / 居場所', 'POT / PLACE'),
-      title: t(<>一鉢から、<br />部屋の景色をつくる。</>, <>Let one plant shape a room.</>),
-      body: t('お気に入りの鉢と、いつもの家具。その組み合わせの中に植物を迎えると、見慣れた場所に自分らしい景色ができます。', 'Bring a plant together with a favorite pot and familiar furniture. A personal scene begins to take shape.'),
+      title: t(<>陶器の鉢に仕立てた、<br />一鉢。</>, <>One plant,<br />set in a ceramic pot.</>),
+      body: t('植物と鉢を、ひとつの組み合わせに。届いたらそのまま、いつもの部屋に迎えられます。', 'Plant and pot, as one piece. Ready to place in your everyday room as it arrives.'),
       image: paletteImages[4],
       slotKey: hueSlotKey(4),
       caption: t('暮らしになじむ一鉢', 'A PLANT IN ITS PLACE'),
@@ -174,26 +174,26 @@ export default function Hue() {
   const readingLinks = [
     { href: '/about', label: t('HUEについて', 'ABOUT HUE'), title: t('植物と暮らす、HUEのこと。', 'A life with plants, in the HUE way.'), image: paletteImages[1], slotKey: hueSlotKey(1), index: '01' },
     { href: '/choose', label: t('一鉢の選び方', 'CHOOSING A PLANT'), title: t('好き、から始める一鉢選び。', 'Start with what you love.'), image: paletteImages[3], slotKey: hueSlotKey(3), index: '02' },
-    { href: '/living', label: t('植物のある部屋', 'PLANTS AT HOME'), title: t('一鉢から、部屋の景色をつくる。', 'Let one plant shape a room.'), image: paletteImages[5], slotKey: hueSlotKey(5), index: '03' },
+    { href: '/living', label: t('植物のある部屋', 'PLANTS AT HOME'), title: t('一鉢から、植物のある部屋に。', 'One plant, and a room with plants.'), image: paletteImages[5], slotKey: hueSlotKey(5), index: '03' },
   ]
 
   return (
     <div className="hue-home" ref={homeRef}>
       <PageMeta
         title="HUE by ei8ht plants"
-        description={t('葉の色彩とフォルムを楽しむ、インテリアのためのオーナメントプランツ。', 'An ornamental plant line celebrating foliage color and sculptural form.')}
+        description={t('HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。', 'Plants set in ceramic pots, ready to bring into your everyday life. HUE by ei8ht plants.')}
         ogImage="/img/logo-hue.png"
       />
 
-      {/* HUE の色彩表現とブランドメッセージを伝えるヒーロー */}
+      {/* HUE のブランドメッセージ（暮らしに植物を添える一鉢）を伝えるヒーロー */}
       <section className="hue-editorial-hero" aria-labelledby="hue-title" ref={heroRef}>
         <div className="hue-hero-copy" data-hue-reveal="rise">
-          <p className="hue-overline">{t('植物と暮らす、HUEのある暮らし', 'A BOTANICAL COLOR STUDY')} <span>NO. 01</span></p>
+          <p className="hue-overline">{t('暮らしに植物を添える', 'A PLANT FOR EVERYDAY LIFE')} <span>NO. 01</span></p>
           <h1 id="hue-title">{t(<>植物と、<br /><em>暮らす。</em></>, <>Live with<br /><em>plants.</em></>)}</h1>
-          <p className="hue-hero-jp">{t('好きな一鉢と、日々を重ねる。', 'Make room for a plant in everyday life.')}</p>
+          <p className="hue-hero-jp">{t('暮らしに植物を添える、一鉢。', 'A plant in a pot, to share your everyday life.')}</p>
           <p className="hue-hero-description">{t(
-            '葉の色やかたちを楽しみながら、植物と暮らす。部屋になじみ、日々の景色になる一鉢をご紹介します。',
-            'Live with plants chosen for the color and shape of their leaves. Find a plant that settles naturally into your everyday space.',
+            '植物を、陶器の鉢に仕立てて。届いたらそのまま暮らしに迎えられる一鉢で、植物のある毎日のお手伝いをします。',
+            'Plants set in ceramic pots. Each one is ready to welcome into your home, as a small help for living with plants.',
           )}</p>
           <a className="hue-discover-link" href="#point-of-view">{t('HUEの考え方', 'Discover HUE')} <span>↓</span></a>
         </div>
@@ -206,24 +206,24 @@ export default function Hue() {
           <div className="hue-art-leaf hue-art-leaf--one" />
           <div className="hue-art-leaf hue-art-leaf--two" />
           <div className="hue-art-mark">HUE</div>
-          <span className="hue-art-caption">{t('色 / かたち / 暮らし', 'COLOR / FORM / LIFE')}</span>
+          <span className="hue-art-caption">{t('植物 / 鉢 / 暮らし', 'PLANT / POT / LIFE')}</span>
         </div>
-        <span className="hue-hero-side-note">{t('植物と暮らす — ei8ht plants', 'ORNAMENTAL PLANTS — EI8HT PLANTS')}</span>
+        <span className="hue-hero-side-note">{t('植物と暮らす — ei8ht plants', 'LIVING WITH PLANTS — EI8HT PLANTS')}</span>
       </section>
 
       {/* 植物と暮らすことへの HUE の考え方 */}
       <section id="point-of-view" className="hue-point-of-view">
         <div className="hue-section-label"><span>01</span><span>{t('植物と暮らす', 'OUR POINT OF VIEW')}</span></div>
         <div className="hue-point-grid">
-          <h2 data-hue-reveal="rise">{t(<>一鉢の植物が、<br /><em>暮らしの景色になる。</em></>, <>Not just a plant.<br /><em>A point of color.</em></>)}</h2>
+          <h2 data-hue-reveal="rise">{t(<>一鉢の植物が、<br /><em>暮らしの景色になる。</em></>, <>One potted plant can become<br /><em>part of how you live.</em></>)}</h2>
           <div data-hue-reveal="rise">
             <p>{t(
-              '窓辺に置いた一鉢を眺める。新しい葉に気づく。植物があると、いつもの部屋や時間が少し違って見えてきます。HUEは、色と形を楽しみながら暮らしに迎えられる植物を紹介します。',
-              'A single leaf or the curve of a branch can change how a room feels. HUE looks closely at color and shape, bringing plants into the way we live.',
+              '窓辺に置いた一鉢を眺める。新しい葉に気づく。植物があると、いつもの部屋や時間が少し違って見えてきます。HUEは、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをします。',
+              'A single plant by the window can change how a room feels. HUE sets plants in ceramic pots, to help you bring plants into your life.',
             )}</p>
             <p>{t(
-              '飾って終わりではなく、育てながら一緒に過ごす。自分らしい一鉢から、植物との日々が始まります。',
-              'More than decoration, a plant becomes part of the days you share. Begin with one that feels like you.',
+              '植物と鉢をひとつの組み合わせとして、そのまま暮らしに取り込める状態でお届けします。自分らしい一鉢から、植物との日々が始まります。',
+              'Plant and pot come together as one piece, ready to fit into your life as it arrives. Begin with one that feels like you.',
             )}</p>
           </div>
         </div>
@@ -231,9 +231,9 @@ export default function Hue() {
 
       {/* 写真とスクロール連動のパネルで色・形・暮らしを紹介する */}
       <section className="hue-color-study" aria-labelledby="hue-color-title">
-        <div className="hue-section-label" data-hue-reveal="rise"><span>02</span><span>{t('植物のある暮らし', 'COLOR / FORM / SPACE')}</span></div>
-        <h2 id="hue-color-title" data-hue-reveal="rise">{t('一鉢から、暮らしを選ぶ。', 'Choose by feeling.')}</h2>
-        <p className="hue-color-intro" data-hue-reveal="rise">{t('朝の光に葉の色を見つける。部屋に似合う形を選ぶ。植物と過ごす日々を、自分らしく。', 'Notice the leaves in morning light. Find a shape that feels at home. Live with plants in your own way.')}</p>
+        <div className="hue-section-label" data-hue-reveal="rise"><span>02</span><span>{t('植物のある暮らし', 'PLANTS / POTS / HOME')}</span></div>
+        <h2 id="hue-color-title" data-hue-reveal="rise">{t('一鉢から、暮らしに植物を。', 'Start your life with plants, one pot at a time.')}</h2>
+        <p className="hue-color-intro" data-hue-reveal="rise">{t('部屋に合う鉢を選ぶ。植物と過ごす日々を、自分らしく。', 'Choose a pot that suits your room. Live with plants in your own way.')}</p>
         <div className="hue-photo-grid" aria-label={t('HUE by ei8ht plants の植物写真', 'Plant photos from HUE by ei8ht plants')}>
           {/* 写真1枚ずつの切り抜き。編集モードでは hue-photo-shape--edit を付け、重ねる枠の位置の基準にする（index.css） */}
           {paletteImages.map((url, index) => (
@@ -299,8 +299,8 @@ export default function Hue() {
 
       <section className="hue-follow" data-hue-reveal="rise">
         <img src={BRAND.hue.logo} alt="HUE by ei8ht plants" />
-        <p className="hue-overline">{t('暮らしに、もうひとつの彩りを', 'A LITTLE MORE COLOR')}</p>
-        <h2>{t('植物と暮らす日々を。', 'Bring your space to life.')}</h2>
+        <p className="hue-overline">{t('暮らしに、植物をひとつ。', 'A PLANT FOR YOUR DAYS')}</p>
+        <h2>{t('植物と暮らす日々を。', 'Live with plants, every day.')}</h2>
         <p>{t('HUE の植物や日々の風景は Instagram でご覧いただけます。', 'Find HUE plants and everyday scenes on Instagram.')}</p>
         <a href={BRAND.hue.instagramUrl} target="_blank" rel="noreferrer">{BRAND.hue.instagramHandle} <span>↗</span></a>
       </section>

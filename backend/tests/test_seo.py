@@ -526,15 +526,15 @@ class TestBrandDomainMeta:
     """ブランド専用ドメインのメタ情報選択を純関数で固定する。"""
 
     @pytest.mark.parametrize('site_name,origin,path,title,description,image,canonical', [
-        ('Habitat Oides', 'https://habitatoides.com', '/', 'Habitat Oides', '植物の生息環境を再現するハビタットスタイルの専門ライン。ワークショップも開催しています。', '/img/habitatOides/habitat_oides_hero.jpg', '/'),
+        ('Habitat Oides', 'https://habitatoides.com', '/', 'Habitat Oides', '植物の生息環境を再現したハビタットスタイルの作品と、自分で仕立てるワークショップをご提案するラインです。', '/img/habitatOides/habitat_oides_hero.jpg', '/'),
         ('Habitat Oides', 'https://habitatoides.com', '/workshop', 'Habitat Style Workshop | Habitat Oides', 'ハビタットスタイルのワークショップ。植物の生息環境を意識したレイアウトを自分の手で制作できます。', '/img/habitatOides/habitat_oides_workshop_main.jpg', '/workshop'),
         ('Habitat Oides', 'https://habitatoides.com', '/collaborations', 'Collaborations | Habitat Oides', 'Habitat Oides のコラボレーション作品・活動記録。', '/img/habitatOides/habitat_oides_hero.jpg', '/collaborations'),
-        ('Habitat Oides', 'https://habitatoides.com', '/habitatoides', 'Habitat Oides', '植物の生息環境を再現するハビタットスタイルの専門ライン。ワークショップも開催しています。', '/img/habitatOides/habitat_oides_hero.jpg', '/'),
+        ('Habitat Oides', 'https://habitatoides.com', '/habitatoides', 'Habitat Oides', '植物の生息環境を再現したハビタットスタイルの作品と、自分で仕立てるワークショップをご提案するラインです。', '/img/habitatOides/habitat_oides_hero.jpg', '/'),
         ('Habitat Oides', 'https://habitatoides.com', '/habitatoides/workshop', 'Habitat Style Workshop | Habitat Oides', 'ハビタットスタイルのワークショップ。植物の生息環境を意識したレイアウトを自分の手で制作できます。', '/img/habitatOides/habitat_oides_workshop_main.jpg', '/workshop'),
-        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/', 'HUE by ei8ht plants', 'HUE は、色彩と形を楽しむオーナメントプランツのラインです。', '/img/logo-hue.png', '/'),
-        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/hue', 'HUE by ei8ht plants', 'HUE は、色彩と形を楽しむオーナメントプランツのラインです。', '/img/logo-hue.png', '/'),
-        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/about', 'HUEについて | HUE by ei8ht plants', '植物を、部屋に置くものとしてだけでなく、日々を一緒に過ごす存在として。HUEは葉の色やかたちに目を向け、暮らしの景色になる一鉢を紹介します。', '/img/logo-hue.png', '/about'),
-        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/choose', '一鉢の選び方 | HUE by ei8ht plants', '名前や育て方を調べる前に、まずは心に留まった葉の色やかたちを見つける。HUEの一鉢選びは、そんな小さな好みから始まります。', '/img/logo-hue.png', '/choose'),
+        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/', 'HUE by ei8ht plants', 'HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。', '/img/logo-hue.png', '/'),
+        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/hue', 'HUE by ei8ht plants', 'HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。', '/img/logo-hue.png', '/'),
+        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/about', 'HUEについて | HUE by ei8ht plants', '植物を、部屋に置くものとしてだけでなく、日々を一緒に過ごす存在として。HUEは、植物を陶器の鉢に仕立て、暮らしに植物を添えるお手伝いをします。', '/img/logo-hue.png', '/about'),
+        ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/choose', '一鉢の選び方 | HUE by ei8ht plants', '名前や育て方を調べる前に、まずは心に留まった一鉢を見つける。植物と鉢の組み合わせを眺めて、好きなものから選べます。', '/img/logo-hue.png', '/choose'),
         ('HUE by ei8ht plants', 'https://huebyei8htplants.com', '/living', '植物のある部屋 | HUE by ei8ht plants', '植物を迎えると、目に入る景色や部屋で過ごす時間が少し変わります。飾り方に決まりはありません。好きなものと並べながら、自分の居場所をつくっていきます。', '/img/logo-hue.png', '/living'),
     ])
     def test_公開パスと別名パスのタイトル説明画像とcanonicalを返す(

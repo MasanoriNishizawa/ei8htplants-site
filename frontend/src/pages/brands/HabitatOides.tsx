@@ -67,7 +67,7 @@ export default function HabitatOides() {
 
       <PageMeta
         title="Habitat Oides"
-        description={t('植物の自生地に宿る景色の美しさを、鉢の中に再現する。植物・石・砂を組み合わせたハビタットスタイルを提案します。', 'Habitat Oides brings the landscapes plants call home into a single pot, combining plants, stone, and sand.')}
+        description={t('植物の自生地に宿る景色の美しさを、鉢の中に再現する。ハビタットスタイルの作品と、自分で仕立てる体験を提案します。', 'Habitat Oides brings the landscapes plants call home into a single pot. We offer habitat-style pieces and hands-on experiences to make your own.')}
         ogImage="/img/habitatOides/habitat_oides_hero.jpg"
       />
 

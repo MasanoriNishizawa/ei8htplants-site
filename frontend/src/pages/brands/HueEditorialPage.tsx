@@ -20,27 +20,27 @@ const PAGE_COPY = {
     title: ['HUEについて', 'ABOUT HUE'],
     headline: ['植物と暮らす、\nHUEのこと。', 'A life with plants,\nin the HUE way.'],
     intro: [
-      '植物を、部屋に置くものとしてだけでなく、日々を一緒に過ごす存在として。HUEは葉の色やかたちに目を向け、暮らしの景色になる一鉢を紹介します。',
-      'More than an object in a room, a plant is something we share our days with. HUE looks closely at foliage, form, and the small ways plants change a space.',
+      '植物を、部屋に置くものとしてだけでなく、日々を一緒に過ごす存在として。HUEは、植物を陶器の鉢に仕立て、暮らしに植物を添えるお手伝いをします。',
+      'More than an object in a room, a plant is something we share our days with. HUE sets plants in ceramic pots, to help you bring plants into your life.',
     ],
     sectionTitle: ['HUEが大切にしていること', 'WHAT MATTERS TO HUE'],
     entries: [
-      { label: ['01 / 色', '01 / COLOR'], title: ['葉の色を見つける', 'Notice the color'], body: ['光の向きや時間で変わる葉の色。いつもの部屋にある、小さな発見を楽しみます。', 'Foliage shifts with the light and the hour. We make room for small discoveries in familiar spaces.'], image: 0 },
-      { label: ['02 / かたち', '02 / FORM'], title: ['育つかたちを眺める', 'Follow the form'], body: ['葉の重なりや枝の線。植物それぞれが持つかたちと、育つ時間に目を向けます。', 'Leaves overlap and stems find their own lines. We pay attention to each plant’s form as it grows.'], image: 2 },
-      { label: ['03 / 居場所', '03 / PLACE'], title: ['部屋の景色に迎える', 'Make a place for it'], body: ['鉢や家具との組み合わせを考えながら、自分らしい場所に植物を迎えます。', 'A plant becomes part of a room through the pots, furniture, and personal details around it.'], image: 4 },
+      { label: ['01 / 植物', '01 / PLANTS'], title: ['暮らしに添える植物を選ぶ', 'Choose plants for everyday life'], body: ['ビザールプランツも含め、毎日の暮らしに添えやすい植物を選びます。', 'We choose plants, including bizarre plants, that suit everyday life.'], image: 0 },
+      { label: ['02 / 鉢', '02 / POT'], title: ['陶器の鉢に仕立てる', 'Set it in a ceramic pot'], body: ['植物に合わせて陶器の鉢を選び、植え込んで一鉢に仕立てます。植物と鉢の組み合わせを楽しめます。', 'We pair each plant with a ceramic pot and plant it, so plant and pot come together as one piece.'], image: 2 },
+      { label: ['03 / 暮らし', '03 / LIFE'], title: ['そのまま暮らしに迎える', 'Welcome it as it is'], body: ['届いたらそのまま、いつもの暮らしに取り込める状態の一鉢です。家具や部屋との相性も、ゆっくり楽しめます。', 'Each piece is ready to fit into your life as it arrives. Enjoy how it sits with your furniture and room.'], image: 4 },
     ],
   },
   choose: {
     title: ['一鉢の選び方', 'CHOOSING A PLANT'],
     headline: ['好き、から始める\n一鉢選び。', 'Start with what\nyou love.'],
     intro: [
-      '名前や育て方を調べる前に、まずは心に留まった葉の色やかたちを見つける。HUEの一鉢選びは、そんな小さな好みから始まります。',
-      'Before looking up names or care, notice the leaf color or shape that caught your eye. Choosing a HUE plant can start with a simple preference.',
+      '名前や育て方を調べる前に、まずは心に留まった一鉢を見つける。植物と鉢の組み合わせを眺めて、好きなものから選べます。',
+      'Before looking up names or care, notice the one that caught your eye. Look at plant and pot together, and choose from what you like.',
     ],
     sectionTitle: ['選ぶときの3つの視点', 'THREE WAYS TO LOOK'],
     entries: [
-      { label: ['01 / 葉の色', '01 / FOLIAGE'], title: ['好きな色合いを見つける', 'Find a tone you like'], body: ['明るい葉、深い緑、やわらかな斑。部屋にある色や、毎日眺めたい色から考えてみます。', 'Fresh greens, deeper shades, gentle variegation. Begin with a color already in your room or one you would enjoy seeing each day.'], image: 0 },
-      { label: ['02 / シルエット', '02 / SILHOUETTE'], title: ['かたちの違いを楽しむ', 'Explore different shapes'], body: ['葉が広がる姿や、すっと伸びる線。写真を見比べて、惹かれる輪郭を探します。', 'A spreading canopy or a tall, quiet line. Compare silhouettes and notice which one draws you in.'], image: 2 },
+      { label: ['01 / 植物', '01 / PLANT'], title: ['気になる植物を見つける', 'Find a plant you like'], body: ['葉の色や姿、雰囲気。心に留まったところから選んで大丈夫です。', 'A leaf color, a shape, a mood. Start with whatever caught your eye.'], image: 0 },
+      { label: ['02 / 鉢', '02 / POT'], title: ['鉢との組み合わせで選ぶ', 'Choose by the pairing'], body: ['陶器の鉢の質感や色との組み合わせから、惹かれる一鉢を探します。', 'Look at the texture and color of the ceramic pot together with the plant, and find the one that draws you in.'], image: 2 },
       { label: ['03 / 飾る場所', '03 / YOUR SPACE'], title: ['置きたい場所を思い浮かべる', 'Picture its place'], body: ['窓辺や棚の上など、迎えたい場所を思い浮かべると、大きさや鉢のイメージも見えてきます。', 'Picture a windowsill, a shelf, or another place you have in mind. It can help you imagine scale and pot style.'], image: 4 },
     ],
   },
@@ -54,7 +54,7 @@ const PAGE_COPY = {
     sectionTitle: ['部屋になじませるヒント', 'A FEW IDEAS FOR YOUR SPACE'],
     entries: [
       { label: ['01 / 光', '01 / LIGHT'], title: ['光の入る場所を眺める', 'Notice where light falls'], body: ['朝と夕方で変わる光の位置を眺めてみる。植物の姿が一日の中で違って見える場所を探します。', 'Watch how light moves through the room. Find a place where the plant’s presence changes through the day.'], image: 1 },
-      { label: ['02 / 高さ', '02 / HEIGHT'], title: ['目線に変化をつくる', 'Change the view'], body: ['床や棚、テーブルの上。置く高さが変わると、葉の見え方や部屋の印象も変わります。', 'Floor, shelf, or tabletop: changing the height shifts how you see the leaves and the room around them.'], image: 3 },
+      { label: ['02 / 高さ', '02 / HEIGHT'], title: ['目線に変化をつくる', 'Change the view'], body: ['床や棚、テーブルの上。置く高さが変わると、植物の見え方や部屋の印象も変わります。', 'Floor, shelf, or tabletop: changing the height shifts how you see the plant and the room around it.'], image: 3 },
       { label: ['03 / 組み合わせ', '03 / TOGETHER'], title: ['鉢や家具と並べてみる', 'Bring pieces together'], body: ['鉢の質感や家具の色と合わせてみる。植物が部屋の中に自然となじむ組み合わせを見つけます。', 'Consider the pot’s texture and nearby furniture. Find a combination that feels at home in your space.'], image: 5 },
     ],
   },
@@ -150,7 +150,7 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
         </div>
         <figure className="hue-subpage-hero-image" data-hue-reveal="art">
           {heroImage && <img src={heroImage} alt={t('HUE by ei8ht plants の植物', 'A plant from HUE by ei8ht plants')} />}
-          <figcaption>{t('色 / かたち / 暮らし', 'COLOR / FORM / LIFE')}</figcaption>
+          <figcaption>{t('植物 / 鉢 / 暮らし', 'PLANT / POT / LIFE')}</figcaption>
           {/* 編集モードのときだけ、写真の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
           <PageImageSlotTarget slotKey={hueSlotKey(heroIndex)} empty={!heroImage} className="page-edit-target--center" />
         </figure>

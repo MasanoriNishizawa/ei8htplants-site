@@ -37,7 +37,7 @@ STATIC_PAGES: dict[str, StaticPage] = {
     '/official/brands': StaticPage('Our Brands', '植物との向き合い方から生まれた、ei8ht plants の3つのブランドをご紹介します。'),
     '/official/events': StaticPage('Events', 'ei8ht plants のイベント・出展情報。ワークショップ予約も受け付けています。'),
     '/official/gallery': StaticPage('Gallery', 'ei8ht plants、Habitat Oides、HUE の植物ギャラリー。'),
-    '/official/concept': StaticPage('Concept', 'ei8ht plants のブランドコンセプト。ビザールプランツ・ハビタットスタイル・オーナメントプランツの3ラインをご紹介します。'),
+    '/official/concept': StaticPage('Concept', 'ei8ht plants のブランドコンセプト。植物の提供・仕立てる楽しさの提案・暮らしに添える一鉢の3ラインをご紹介します。'),
     '/official/contact': StaticPage('Contact', 'ei8ht plants へのお問い合わせはこちらから。'),
     '/official/stockists': StaticPage('Stockists', 'ei8ht plants 取扱店一覧。'),
     '/official/collaborations': StaticPage(
@@ -46,14 +46,14 @@ STATIC_PAGES: dict[str, StaticPage] = {
     ),
     '/official/media': StaticPage('Media', 'ei8ht plants のメディア出演情報をまとめています。'),
     '/habitatoides': StaticPage(
-        'Habitat Oides', '植物の生息環境を再現するハビタットスタイルの専門ライン。ワークショップも開催しています。',
+        'Habitat Oides', '植物の生息環境を再現したハビタットスタイルの作品と、自分で仕立てるワークショップをご提案するラインです。',
         f'{SITE_ORIGIN}/img/habitatOides/habitat_oides_hero.jpg',
     ),
     '/habitatoides/workshop': StaticPage(
         'Habitat Style Workshop', 'ハビタットスタイルのワークショップ。植物の生息環境を意識したレイアウトを自分の手で制作できます。',
         f'{SITE_ORIGIN}/img/habitatOides/habitat_oides_workshop_main.jpg',
     ),
-    '/hue': StaticPage('HUE by ei8ht plants', 'HUE は、色彩と形を楽しむオーナメントプランツのラインです。'),
+    '/hue': StaticPage('HUE by ei8ht plants', 'HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。'),
     '/official/legal': StaticPage('特定商取引法に基づく表示', 'ei8ht plants 特定商取引法に基づく表示'),
     '/official/privacy': StaticPage('プライバシーポリシー', 'ei8ht plants のプライバシーポリシー（個人情報の取り扱い・アクセス解析について）'),
     '/official/chat': StaticPage('AI コンシェルジュ', '植物の育て方・管理のご相談や、ワークショップ・予約に関するご質問にAIがお答えします。'),
