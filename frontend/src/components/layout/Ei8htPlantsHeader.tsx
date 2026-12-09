@@ -27,7 +27,7 @@ export default function Ei8htPlantsHeader() {
         <Link to="/ei8htplants/plants">Plants</Link>
         <a href={BRAND_SITE_URLS['habitat-oides']} target="_blank" rel="noopener noreferrer">Habitat Oides</a>
         <a href={BRAND_SITE_URLS.hue} target="_blank" rel="noopener noreferrer">HUE by ei8ht plants</a>
-        <Link to="/official/shop">Shop</Link>
+        <Link to="/ei8htplants/shop">Shop</Link>
         <Link to="/" className="ep-brand-header-official">Official Site <span aria-hidden="true">↗</span></Link>
         <button type="button" className="ep-brand-header-language" onClick={toggle} aria-label={languageAccessibleLabel}>{languageLabel}</button>
       </nav>
@@ -40,7 +40,7 @@ export default function Ei8htPlantsHeader() {
           <Link to="/ei8htplants/plants" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Plants</Link>
           <a href={BRAND_SITE_URLS['habitat-oides']} target="_blank" rel="noopener noreferrer">Habitat Oides</a>
           <a href={BRAND_SITE_URLS.hue} target="_blank" rel="noopener noreferrer">HUE by ei8ht plants</a>
-          <Link to="/official/shop" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Shop</Link>
+          <Link to="/ei8htplants/shop" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Shop</Link>
           <Link to="/" className="ep-brand-header-official">Official Site ↗</Link>
           <button type="button" className="ep-brand-header-language" onClick={toggle} aria-label={languageAccessibleLabel}>{languageLabel}</button>
         </nav>

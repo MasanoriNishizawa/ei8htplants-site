@@ -89,7 +89,7 @@ export default function Ei8htPlants() {
         </div>
         <div className="ep-home-store-action">
           <p>{t('植物のラインから個性を知り、オンラインストアで現在の出会いをご覧ください。', 'Explore our plant lines, then see what is available in the online store.')}</p>
-          <Link className="ep-home-primary" to="/official/shop">{t('オンラインストアへ', 'Visit the online store')} <span aria-hidden="true">↗</span></Link>
+          <Link className="ep-home-primary" to="/ei8htplants/shop">{t('オンラインストアへ', 'Visit the online store')} <span aria-hidden="true">↗</span></Link>
         </div>
         <span className="ep-home-store-mark" aria-hidden="true" />
       </section>

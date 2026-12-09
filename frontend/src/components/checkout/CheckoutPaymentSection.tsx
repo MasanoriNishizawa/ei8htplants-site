@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router-dom'
+import ContactLink from '../shop/ContactLink'
 import { formatYen } from '../../lib/format'
 
 /** 注文ボタンの表示状態（送信中だけ loading） */
@@ -67,8 +67,8 @@ export default function CheckoutPaymentSection({
       <div style={{ background: '#f9f9f7', border: '1px solid #e8e3da', padding: '14px 18px', marginBottom: 16 }}>
         <p style={{ fontFamily: sans, fontSize: 12, color: '#555', margin: 0, lineHeight: 2 }}>
           {t(
-            <>ご注文確定後のキャンセル・返品はお承りしておりません。<br />商品の不良・破損があった場合のみ、到着後7日以内に<Link to="/official/contact" style={{ color: '#1c1c1c' }}>お問い合わせページ</Link>よりご連絡ください。</>,
-            <>Cancellations and returns are not accepted after an order is placed.<br />If an item arrives damaged or defective, please <Link to="/official/contact" style={{ color: '#1c1c1c' }}>contact us</Link> within 7 days of receipt.</>
+            <>ご注文確定後のキャンセル・返品はお承りしておりません。<br />商品の不良・破損があった場合のみ、到着後7日以内に<ContactLink style={{ color: '#1c1c1c' }}>お問い合わせページ</ContactLink>よりご連絡ください。</>,
+            <>Cancellations and returns are not accepted after an order is placed.<br />If an item arrives damaged or defective, please <ContactLink style={{ color: '#1c1c1c' }}>contact us</ContactLink> within 7 days of receipt.</>
           )}
         </p>
       </div>

@@ -1233,10 +1233,11 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 | パラメータ | 型 | デフォルト | 説明 |
 |---|---|---|---|
 | `all` | boolean | `false` | `true` で非公開の商品も含めた全件。`false` は公開中（`is_published = true`）だけ |
+| `brand` | string | なし | 指定すると、そのブランドを「表示するブランド」（`brands`）に含む商品だけ返す。値は `ei8htplants`・`habitat-oides`・`hue` のどれか。これ以外の値（空文字 `brand=` も含む）は `422`。省くと絞り込まない（2026-12-09 追加）。ブランド別ショップはこれで自分のブランドの商品だけを取る |
 
 **認証**: `all=false` は不要。**2026-10-22 から `all=true` はログイン（Bearer JWT）が必要**（それまでは誰でも全件を取れた）
 
-**レスポンス `200`**
+**レスポンス `200`**（`brands` は 2026-12-09 追加。商品を出すブランドの一覧で、既存の商品はすべて `["ei8htplants"]`）
 
 ```json
 [
@@ -1251,6 +1252,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
     "is_published": true,
     "display_order": 0,
     "category": "アガベ",
+    "brands": ["ei8htplants"],
     "created_at": "2026-09-15T00:00:00+09:00"
   }
 ]
@@ -1287,9 +1289,12 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
   "tags": [],                  // optional
   "is_published": false,       // optional, default false
   "display_order": 0,          // optional, default 0
-  "category": "アガベ"          // optional。アガベ・塊根植物・灌木・サボテン・観葉植物・ハビタットスタイル・ハビタットスタイル資材・園芸資材・鉢 のどれか
+  "category": "アガベ",         // optional。アガベ・塊根植物・灌木・サボテン・観葉植物・ハビタットスタイル・ハビタットスタイル資材・園芸資材・鉢 のどれか
+  "brands": ["ei8htplants"]    // optional（2026-12-09 追加）。商品を出すブランド。ei8htplants・habitat-oides・hue から 1 つ以上。省くと ["ei8htplants"]
 }
 ```
+
+**`brands` の決まり（2026-12-09 追加）**: 同じブランドを重ねて送ると 1 つにまとめる（並びは送った順）。空の配列・上の 3 つ以外の値は `422`。
 
 **レスポンス `200`**: 作成された商品
 
@@ -1297,7 +1302,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 ### PUT /api/products/{product_id}
 
-商品の更新（POST と同じ形の全項目で上書き）。在庫が 0 以下から 1 以上になったときの再入荷メールは、`PATCH …/stock` と同じ（下の説明を参照）。
+商品の更新（POST と同じ形の全項目で上書き）。ただし `brands` を省いたときは、保存済みのブランドをそのまま残す（上書きしない。2026-12-09 追加。`brands` を送ったときは送った内容で上書き、空の配列は `422`）。在庫が 0 以下から 1 以上になったときの再入荷メールは、`PATCH …/stock` と同じ（下の説明を参照）。
 
 **認証**: Bearer JWT 必須
 **レスポンス `200`**: 更新後の商品  
@@ -1998,7 +2003,7 @@ api.reserve.cancel(token)                → POST   /api/reserve/cancel  (Respon
 api.collaborations.list()                → GET    /api/collaborations
 api.collaborations.add(body)             → POST   /api/collaborations  (auth)
 api.collaborations.delete(id)            → DELETE /api/collaborations/{id}  (auth)
-api.products.list(all?)                  → GET    /api/products[?all=true]
+api.products.list(all?, brand?)           → GET    /api/products[?all=true][&brand=<キー>]  ← brand は 2026-12-09 追加
 api.products.get(id)                     → GET    /api/products/{id}
 api.products.create(body)                → POST   /api/products  (auth)
 api.products.update(id, body)            → PUT    /api/products/{id}  (auth)
@@ -2057,4 +2062,4 @@ api.uploadVideo(file)                    → POST   /api/upload/video  (auth)  �
 
 2026-10-21 から、`getAccessToken()` は Supabase のプログラム（`lib/supabase.ts`）を呼ばれたときに初めて読み込む（`await import('./supabase')`）。公開ページだけを見る人が読み込まないようにして、最初の表示を速くするため。
 
-*最終更新: 2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
+*最終更新: 2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*

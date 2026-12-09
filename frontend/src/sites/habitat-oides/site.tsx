@@ -2,12 +2,19 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
 import BrandSiteLayout, { type BrandSiteConfig } from '../../components/layout/BrandSiteLayout'
 import PageLoading from '../../components/loadError/PageLoading'
+import { ShopScopeRoute, HABITAT_OIDES_SHOP_SCOPE } from '../../lib/shop/shopScope'
 import { BRAND } from '../../lib/brand/brands'
 
 // 各ページを必要になった時点で読み込み、ブランドサイトの初期表示を軽くする
 const HabitatOides = lazy(() => import('../../pages/brands/habitat-oides/HabitatOides'))
 const HabitatOidesWorkshop = lazy(() => import('../../pages/brands/habitat-oides/HabitatOidesWorkshop'))
 const Collaborations = lazy(() => import('../../pages/Collaborations'))
+
+// ブランド別ショップの画面（公式ショップと同じ部品を、ブランドのスコープで使う）
+const Shop = lazy(() => import('../../pages/shop/Shop'))
+const ShopProduct = lazy(() => import('../../pages/shop/ShopProduct'))
+const Checkout = lazy(() => import('../../pages/shop/Checkout'))
+const OrderComplete = lazy(() => import('../../pages/shop/OrderComplete'))
 
 /**
  * Habitat Oides ドメイン上の旧 HUE パスを HUE の専用ドメインへ転送する。
@@ -50,6 +57,8 @@ export const habitatOidesSite: BrandSiteConfig = {
     { href: '/#world', label: 'Concept', labelJa: '世界観' },
     { href: '/#workshop', label: 'Workshop', labelJa: 'ワークショップ' },
     { href: '/collaborations', label: 'Collaboration', labelJa: 'コラボレーション' },
+    // ブランドのショップ
+    { href: '/shop', label: 'Shop', labelJa: 'ショップ' },
   ],
 }
 
@@ -66,6 +75,13 @@ export default function HabitatOidesSite() {
       <Route path="hue/*" element={<HueDomainRedirect />} />
       <Route path="habitatoides" element={<Navigate to="/" replace />} />
       <Route path="habitatoides/workshop" element={<Navigate to="/workshop" replace />} />
+      {/* ブランドのショップ。商品の取得・カート・購入手続き・完了までこのドメインの中で閉じる */}
+      <Route element={<ShopScopeRoute scope={HABITAT_OIDES_SHOP_SCOPE} />}>
+        <Route path="shop" element={<Suspense fallback={<PageLoading />}><Shop /></Suspense>} />
+        <Route path="shop/checkout" element={<Suspense fallback={<PageLoading />}><Checkout /></Suspense>} />
+        <Route path="shop/order/complete" element={<Suspense fallback={<PageLoading />}><OrderComplete /></Suspense>} />
+        <Route path="shop/:id" element={<Suspense fallback={<PageLoading />}><ShopProduct /></Suspense>} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Routes>

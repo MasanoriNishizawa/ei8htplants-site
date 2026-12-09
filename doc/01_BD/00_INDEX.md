@@ -33,8 +33,8 @@
 | PG-11 | [HUE](pages/public/11_Hue.md) | `huebyei8htplants.com/`・`/about`・`/choose`・`/living` | FT-27 |
 | PG-12 | [Reserve](pages/public/12_Reserve.md) | `/official/reserve` | FT-06 |
 | PG-13 | [予約キャンセル](pages/public/13_CancelReservation.md) | `/official/cancel` | FT-06 |
-| PG-14 | [Shop](pages/public/14_Shop.md) | `/official/shop` | FT-13 |
-| PG-15 | [ShopProduct](pages/public/15_ShopProduct.md) | `/official/shop/:id` | FT-13 |
+| PG-14 | [Shop](pages/public/14_Shop.md) | `/official/shop`（2026-12-09 から、ブランド別: `ei8htplants.com/ei8htplants/shop`・`habitatoides.com/shop`・`huebyei8htplants.com/shop`） | FT-13, FT-27 |
+| PG-15 | [ShopProduct](pages/public/15_ShopProduct.md) | `/official/shop/:id`（ブランド別ショップの `…/shop/:id` も同じ画面） | FT-13, FT-27 |
 | PG-16 | [Checkout](pages/public/16_Checkout.md) | `/official/checkout` | FT-13 |
 | PG-17 | [OrderComplete](pages/public/17_OrderComplete.md) | `/official/order/complete` | FT-13 |
 | PG-18 | [Journal](pages/public/18_Journal.md) | `/official/journal` | FT-14 |
@@ -105,7 +105,7 @@ PG-01〜PG-07・PG-12〜PG-25 の公式サイトページは `Layout`（ショ�
 | FT-10 | [取扱店管理](features/10_取扱店管理.md) | 一覧・追加・編集モーダル・削除・ブランドチップ | PG-06, PG-A04 |
 | FT-11 | [予約ステータス管理](features/11_予約ステータス管理.md) | ステータスバッジ・インライン更新・当日参加の登録・印刷 | PG-A05, PG-A12 |
 | FT-12 | [イベント管理](features/12_イベント管理.md) | イベントCRUD・画像管理・ブランド選択・収支・サイト編集・管理情報（出店要項を含む。2026-10-16 に確認画面を追加）・画像ダウンロード（2026-10-16 追加）・ワークショップの実施日と日ごとの時間枠（2026-11-13 追加） | PG-A02, PG-A11〜PG-A13 |
-| FT-13 | ショップ／EC（機能設計書は未作成） | カート・決済(Square)・注文・商品カテゴリーフィルター・一覧の並び替えと絞り込み・お気に入り（端末内）・残りわずか表示・売り切れ商品の再入荷通知（登録 → 確認メール → リンクで確認の二重オプトイン。2026-12-06 追加。ページ設計は PG-14・PG-15・PG-25） | PG-14〜PG-17, PG-19, PG-A08, PG-A09 |
+| FT-13 | ショップ／EC（機能設計書は未作成） | カート・決済(Square)・注文・商品カテゴリーフィルター・一覧の並び替えと絞り込み・お気に入り（端末内）・残りわずか表示・売り切れ商品の再入荷通知（登録 → 確認メール → リンクで確認の二重オプトイン。2026-12-06 追加。ページ設計は PG-14・PG-15・PG-25）・商品の「表示するブランド」とブランド別ショップ（2026-12-09 追加。Habitat Oides・HUE・ei8ht plants の各ドメインでそのブランドの商品だけを売る。FT-27 も参照）・商品の本文の画像の切り抜き（今のサイズ／正方形） | PG-14〜PG-17, PG-19, PG-A08, PG-A09 |
 | FT-14 | ジャーナル（機能設計書は未作成） | 記事一覧・タグフィルター・ブロックエディタ・関連商品リンク | PG-18, PG-19, PG-A10 |
 | FT-15 | ファイルアップロード（機能設計書は未作成） | 画像(images bucket)・動画(videos bucket) Supabase Storage 保存 | 管理画面全般（PG-A24 の画像の差し替えを含む） |
 | FT-23 | 収支（機能設計書は未作成） | イベントごとの収支の入力・全体の収支・手伝いの支払い集計・ワークショップ集計 | PG-A11, PG-A14〜PG-A16 |
@@ -152,4 +152,4 @@ FT-16〜FT-22 は使っていない（欠番）。
 | PG-A09 | PG-A12 |
 | PG-13（`/chat`） | PG-22 |
 
-*最終更新: 2026-12-06（FT-06 に .ics 添付と前日リマインド、FT-13 に並び替え・お気に入り・再入荷通知を追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（ei8htplants.com の URL の入れ替え: PG-01・PG-08 の URL を直した）／2026-11-13（FT-12 にワークショップの実施日と日ごとの時間枠を追加）／2026-11-05（PG-A23 と「サイト画像」を廃止して PG-A24 に一本化。PG-A24 の URL にページを追加し、公式サイトに対応）／2026-11-02（管理ページ PG-A23 Habitat Oides 画像・PG-A24 ページ画像の編集を追加）／2026-10-26（3ブランドのドメイン別ページURLとFT-27を追加）／2026-10-22（存在しない URL のページ（公開サイト・管理画面）を追記）／2026-10-22（PG-15〜PG-17・PG-19〜PG-24、PG-A15〜PG-A22 のページ設計書を追加。FT-23・FT-24 を索引に追加。旧 ID の対照表を追加）*
+*最終更新: 2026-12-09（FT-13 にブランド別ショップ・表示するブランド・画像の切り抜きを追記）／2026-12-06（FT-06 に .ics 添付と前日リマインド、FT-13 に並び替え・お気に入り・再入荷通知を追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（ei8htplants.com の URL の入れ替え: PG-01・PG-08 の URL を直した）／2026-11-13（FT-12 にワークショップの実施日と日ごとの時間枠を追加）／2026-11-05（PG-A23 と「サイト画像」を廃止して PG-A24 に一本化。PG-A24 の URL にページを追加し、公式サイトに対応）／2026-11-02（管理ページ PG-A23 Habitat Oides 画像・PG-A24 ページ画像の編集を追加）／2026-10-26（3ブランドのドメイン別ページURLとFT-27を追加）／2026-10-22（存在しない URL のページ（公開サイト・管理画面）を追記）／2026-10-22（PG-15〜PG-17・PG-19〜PG-24、PG-A15〜PG-A22 のページ設計書を追加。FT-23・FT-24 を索引に追加。旧 ID の対照表を追加）*

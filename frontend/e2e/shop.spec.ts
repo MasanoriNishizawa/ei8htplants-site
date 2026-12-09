@@ -139,3 +139,140 @@ test.describe('Shop', () => {
     await expect(page.getByRole('button', { name: '再入荷通知を登録する' })).toHaveCount(0)
   })
 })
+
+// ブランド別ショップ（ei8ht plants）。モックの商品のうち brands に ei8htplants を含むものだけが並ぶ
+test.describe('ブランド別ショップ（/ei8htplants/shop）', () => {
+  test('/ei8htplants/shop が開き、ei8ht plants の商品が表示され、詳細へのリンクもブランドのパスになる', /**
+     * 「/ei8htplants/shop」を開き、ei8htplants の商品が並び、商品の詳細リンクが /ei8htplants/shop/ 配下であることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. ブランドのショップを開き、ei8htplants の商品が表示されることを確認する。
+    await page.goto('/ei8htplants/shop')
+    await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
+    // 2. 商品を押すと、公式ではなくブランドのパスの詳細へ移ることを確認する。
+    await page.getByText('Habitat Style Pot S').first().click()
+    await expect(page).toHaveURL(/\/ei8htplants\/shop\//)
+    await expect(page.getByRole('heading', { name: 'Habitat Style Pot S' })).toBeVisible()
+  })
+
+  test('ei8ht plants ブランドページの「オンラインストアへ」と Header の Shop が /ei8htplants/shop を指す', /**
+     * 「/ei8htplants」を開き、「オンラインストアへ」と Header の「Shop」のリンク先が /ei8htplants/shop であることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. ブランドホームを開く
+    await page.goto('/ei8htplants')
+    // 2. 本文の案内リンクとヘッダーのナビのリンク先を確認する（公式の /official/shop ではない）
+    await expect(page.getByRole('link', { name: /オンラインストアへ|Visit the online store/ }).first()).toHaveAttribute('href', '/ei8htplants/shop')
+    await expect(page.getByRole('navigation', { name: 'ei8ht plants' }).getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/ei8htplants/shop')
+  })
+
+  test('ei8ht plants のショップから購入手続きへ進むと /ei8htplants/shop/checkout が開く', /**
+     * 「/ei8htplants/shop/checkout」を直接開いても画面が表示される（ルートが存在する）ことを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. 購入手続きを開く（カートが空でも 404 にならず、URL がそのまま残る）
+    await page.goto('/ei8htplants/shop/checkout')
+    await expect(page).toHaveURL(/\/ei8htplants\/shop\/checkout/)
+    await expect(page.getByText('404')).toHaveCount(0)
+  })
+})
+
+test.describe('ブランド別ショップのカートとチャットボタン', () => {
+  test('/ei8htplants/shop で商品を追加し、カートボタンを実際に押すと /ei8htplants/shop/checkout へ進める', /**
+     * 商品詳細で「カートに入れる」を押し、右下のカートボタンをクリックして購入手続きへ進めることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. ブランドのショップの商品詳細を開き、カートに入れる
+    await page.goto('/ei8htplants/shop/p-1')
+    await page.getByRole('button', { name: /カートに入れる/ }).click()
+    // 2. 右下のカートボタンが出て、チャットボタンに隠れず実際にクリックできる（クリックが別要素に遮られると失敗する）
+    const cart = page.getByRole('link', { name: /カート \(1\)/ })
+    await expect(cart).toBeVisible()
+    await cart.click()
+    // 3. ブランド配下の購入手続きへ進む
+    await expect(page).toHaveURL(/\/ei8htplants\/shop\/checkout/)
+  })
+
+  test('/ei8htplants/shop 配下ではチャットボタンが出ず、ブランドホームでは出る', /**
+     * ショップ一覧・詳細ではチャットボタン（/official/chat へのリンク）が無く、/ei8htplants では有ることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    /** チャットボタン（チャットページへのリンク） */
+    const chat = page.locator('a[href="/official/chat"].chat-fab')
+    // 1. ショップ一覧
+    await page.goto('/ei8htplants/shop')
+    await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
+    await expect(chat).toHaveCount(0)
+    // 2. 商品詳細
+    await page.goto('/ei8htplants/shop/p-1')
+    await expect(page.getByRole('heading', { name: 'Habitat Style Pot S' })).toBeVisible()
+    await expect(chat).toHaveCount(0)
+    // 3. 比較用: ブランドホームには出る
+    await page.goto('/ei8htplants')
+    await expect(chat).toHaveCount(1)
+  })
+})
+
+// モックの API（MSW）が本番と同じく、ブランド指定を検証すること
+test.describe('モックの GET /api/products の brand', () => {
+  /**
+   * 指定の brand で GET /api/products を呼び、ステータスと件数を返す。
+   * @param page ページ（同じオリジンの MSW が応答する）
+   * @param brand brand クエリの値
+   * @returns ステータスコードと、200 のときの商品 id の一覧
+   */
+  async function fetchByBrand(page: import('@playwright/test').Page, brand: string) {
+    return page.evaluate(async (b) => {
+      const res = await fetch(`/api/products?brand=${encodeURIComponent(b)}`)
+      const body = res.ok ? ((await res.json()) as { id: string }[]) : []
+      return { status: res.status, ids: body.map((p) => p.id) }
+    }, brand)
+  }
+
+  test('3 つのブランド以外の値は 422、hue は hue の商品だけを返す', /**
+     * brand=hue は 200 で p-2 だけ、brand=unknown は 422 になることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべてのアサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. MSW が動いているページを開く
+    await page.goto('/official/shop')
+    await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
+    // 2. 不正なブランドは 422
+    expect((await fetchByBrand(page, 'unknown')).status).toBe(422)
+    // 3. 正しいブランドはそのブランドの商品だけ
+    const hue = await fetchByBrand(page, 'hue')
+    expect(hue.status).toBe(200)
+    expect(hue.ids).toEqual(['p-2'])
+  })
+
+  test('brand= が空文字なら 422、brand を省くと全件を返す', /**
+     * ?brand=（空文字）は 422、クエリ省略は全商品（3 件）が返ることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべてのアサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. MSW が動いているページを開く
+    await page.goto('/official/shop')
+    await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
+    // 2. 空文字は 422
+    expect((await fetchByBrand(page, '')).status).toBe(422)
+    // 3. クエリ省略は全件（brands を持たない商品も含めた全部）
+    const all = await page.evaluate(async () => {
+      const res = await fetch('/api/products')
+      return { status: res.status, ids: ((await res.json()) as { id: string }[]).map((p) => p.id) }
+    })
+    expect(all.status).toBe(200)
+    expect(all.ids).toEqual(expect.arrayContaining(['p-1', 'p-2', 'p-sold-out']))
+  })
+})

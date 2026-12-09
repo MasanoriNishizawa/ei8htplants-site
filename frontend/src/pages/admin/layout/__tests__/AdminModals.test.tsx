@@ -31,8 +31,8 @@ vi.mock('../../../../lib/api/api', async (importActual) => {
 
 /** 関連商品の候補 2 件 */
 const PRODUCTS: Product[] = [
-  { id: 'p1', name: '鉢 S', description: null, price: 3800, stock: 5, image_urls: [], tags: [], is_published: true, display_order: 1, category: null, created_at: '2026-01-01T00:00:00Z' },
-  { id: 'p2', name: '鉢 M', description: null, price: 5200, stock: 3, image_urls: [], tags: [], is_published: true, display_order: 2, category: null, created_at: '2026-01-01T00:00:00Z' },
+  { id: 'p1', name: '鉢 S', description: null, price: 3800, stock: 5, image_urls: [], tags: [], is_published: true, display_order: 1, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z' },
+  { id: 'p2', name: '鉢 M', description: null, price: 5200, stock: 3, image_urls: [], tags: [], is_published: true, display_order: 2, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z' },
 ] as Product[]
 
 /** 関連商品が 2 つ付いた記事 */

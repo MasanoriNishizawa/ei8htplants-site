@@ -12,11 +12,13 @@ export type {
   AdminInfoDashboardItem,
 } from './apiTypes/events'
 
-export { PRODUCT_CATEGORIES } from './apiTypes/commerce'
+export { PRODUCT_CATEGORIES, PRODUCT_BRANDS } from './apiTypes/commerce'
 export type {
   ProductCategory,
+  ProductBrand,
   Product,
   ProductBody,
+  ProductUpdateBody,
   OrderPayload,
   Order,
   OrderItem,

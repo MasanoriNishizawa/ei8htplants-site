@@ -40,12 +40,14 @@ import type {
   PriceCalcEntryBody,
   Product,
   ProductBody,
+  ProductBrand,
   Reservation,
   Stockist,
   StockistBody,
   WsSession,
   WsSessionInput,
 } from '../lib/api/api'
+import { PRODUCT_BRANDS } from '../lib/api/api'
 
 /**
  * 保存（PUT）された管理情報。イベントID → 管理情報
@@ -611,8 +613,14 @@ export const handlers = [
   }),
 
   // 商品の一覧（モックでは ?all=true の有無にかかわらず全件）
-  http.get('/api/products', () => {
-    return HttpResponse.json(store.products)
+  // ?brand=<key> のときはそのブランドの商品だけ返す（未指定は全件）
+  http.get('/api/products', ({ request }) => {
+    // 絞り込むブランド（クエリに無ければ null。空文字のクエリも「付いている」ものとして扱う）
+    const brand = new URL(request.url).searchParams.get('brand')
+    // 3 つのブランド以外の値は本番と同じく 422 を返す
+    if (brand !== null && !PRODUCT_BRANDS.includes(brand as ProductBrand)) return HttpResponse.json({ detail: 'invalid brand' }, { status: 422 })
+    const rows = brand !== null ? store.products.filter((p) => (p.brands ?? []).includes(brand as ProductBrand)) : store.products
+    return HttpResponse.json(rows)
   }),
 
   // 商品 1 件（無ければ 404）
@@ -628,7 +636,7 @@ export const handlers = [
     // 新商品の入力内容
     const body = (await request.json()) as ProductBody
     // 応答とモックストアに登録する商品レコード
-    const created: Product = { ...body, id: newMockId('product'), description: body.description ?? null, created_at: nowIso() }
+    const created: Product = { ...body, brands: body.brands ?? ['ei8htplants'], id: newMockId('product'), description: body.description ?? null, created_at: nowIso() }
     store.products.push(created)
     return HttpResponse.json(created)
   }),

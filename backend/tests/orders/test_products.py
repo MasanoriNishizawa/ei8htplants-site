@@ -359,3 +359,101 @@ class TestUpdateStock:
 
         assert resp.status_code == 200
         assert resp.json()['stock'] == 20
+
+
+class TestProductBrands:
+    """商品のブランド（brands）の検証・保存・絞り込みのテスト。"""
+
+    def _post(self, brands=None, mock_sb=None):
+        """商品作成を呼ぶ（brands 未指定なら送らない）。
+
+        Args:
+            brands: 送る brands。None なら項目ごと省く
+            mock_sb: 差し替える admin_supabase
+
+        Returns:
+            レスポンス
+        """
+        # 1. 最小の入力に brands を足して POST する。
+        payload = {'name': '新商品', 'price': 100}
+        if brands is not None:
+            payload['brands'] = brands
+        app.dependency_overrides[require_auth] = _auth_override
+        try:
+            with patch('app.routes.products.admin_supabase', mock_sb or MagicMock()):
+                return TestClient(app).post('/api/products', json=payload)
+        finally:
+            app.dependency_overrides.pop(require_auth, None)
+
+    def test_未指定はei8htplantsになり保存される(self):
+        """brands を省くと ['ei8htplants'] で保存されること。"""
+        mock_sb = MagicMock()
+        mock_sb.table.return_value.insert.return_value.execute.return_value.data = [PUBLISHED_PRODUCT]
+        assert self._post(mock_sb=mock_sb).status_code == 200
+        assert mock_sb.table.return_value.insert.call_args[0][0]['brands'] == ['ei8htplants']
+
+    def test_重複は除いて保存される(self):
+        """重複したキーは 1 つにまとめて保存されること。"""
+        mock_sb = MagicMock()
+        mock_sb.table.return_value.insert.return_value.execute.return_value.data = [PUBLISHED_PRODUCT]
+        assert self._post(['hue', 'ei8htplants', 'hue'], mock_sb).status_code == 200
+        assert mock_sb.table.return_value.insert.call_args[0][0]['brands'] == ['hue', 'ei8htplants']
+
+    def test_空と不正なキーは422(self):
+        """空配列・許可されないキーは 422 になること。"""
+        assert self._post([]).status_code == 422
+        assert self._post(['unknown']).status_code == 422
+
+    def test_更新でも保存される(self):
+        """PUT で brands が更新内容に含まれること。"""
+        mock_sb = MagicMock()
+        mock_sb.table.return_value.update.return_value.eq.return_value.execute.return_value.data = [PUBLISHED_PRODUCT]
+        app.dependency_overrides[require_auth] = _auth_override
+        try:
+            with patch('app.routes.products.admin_supabase', mock_sb), patch('app.routes.products._previous_stock', return_value=1):
+                resp = TestClient(app).put('/api/products/p1', json={'name': 'x', 'price': 1, 'brands': ['habitat-oides']})
+        finally:
+            app.dependency_overrides.pop(require_auth, None)
+        assert resp.status_code == 200
+        assert mock_sb.table.return_value.update.call_args[0][0]['brands'] == ['habitat-oides']
+
+    def test_更新でbrands省略なら更新内容に含まれない(self):
+        """PUT で brands を省くと、保存済みの値を上書きしないこと。"""
+        mock_sb = MagicMock()
+        mock_sb.table.return_value.update.return_value.eq.return_value.execute.return_value.data = [PUBLISHED_PRODUCT]
+        app.dependency_overrides[require_auth] = _auth_override
+        try:
+            with patch('app.routes.products.admin_supabase', mock_sb), patch('app.routes.products._previous_stock', return_value=1):
+                resp = TestClient(app).put('/api/products/p1', json={'name': 'x', 'price': 1})
+        finally:
+            app.dependency_overrides.pop(require_auth, None)
+        assert resp.status_code == 200
+        assert 'brands' not in mock_sb.table.return_value.update.call_args[0][0]
+
+    def test_brand指定で包含条件が付く(self):
+        """?brand=hue で brands に hue を含む条件が付き、公開条件も維持されること。"""
+        mock_sb = MagicMock()
+        q = mock_sb.table.return_value.select.return_value.order.return_value
+        q.eq.return_value = q
+        q.contains.return_value = q
+        q.execute.return_value.data = [PUBLISHED_PRODUCT]
+        with patch('app.routes.products.admin_supabase', mock_sb):
+            resp = TestClient(app).get('/api/products?brand=hue')
+        assert resp.status_code == 200
+        q.eq.assert_called_once_with('is_published', True)
+        q.contains.assert_called_once_with('brands', ['hue'])
+
+    def test_brand未指定は絞り込まない(self):
+        """brand 未指定なら contains を呼ばないこと。"""
+        mock_sb = MagicMock()
+        q = mock_sb.table.return_value.select.return_value.order.return_value
+        q.eq.return_value = q
+        q.execute.return_value.data = []
+        with patch('app.routes.products.admin_supabase', mock_sb):
+            assert TestClient(app).get('/api/products').status_code == 200
+        q.contains.assert_not_called()
+
+    def test_不正なbrandは422(self):
+        """?brand に許可されないキーを渡すと 422 になること。"""
+        with patch('app.routes.products.admin_supabase', MagicMock()):
+            assert TestClient(app).get('/api/products?brand=foo').status_code == 422

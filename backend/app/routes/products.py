@@ -23,6 +23,26 @@ VALID_CATEGORIES = {
     '観葉植物', 'ハビタットスタイル', 'ハビタットスタイル資材', '園芸資材', '鉢',
 }
 
+# 商品を出せるブランドのキー（フロントの SiteKey と同じ）
+VALID_BRANDS = ('ei8htplants', 'habitat-oides', 'hue')
+
+
+def _create_payload(body: 'ProductBody') -> dict:
+    """作成用の保存内容を作る。brands が省略されていれば ['ei8htplants'] にする。
+
+    Args:
+        body: 受け取った商品の入力
+
+    Returns:
+        DB に insert する辞書
+    """
+    # 1. 入力を辞書にする。
+    data = body.model_dump()
+    # 2. brands の省略時は既定のブランドにする。
+    if data.get('brands') is None:
+        data['brands'] = ['ei8htplants']
+    return data
+
 
 class ProductBody(BaseModel):
     """商品の作成・更新の入力。"""
@@ -45,6 +65,36 @@ class ProductBody(BaseModel):
     display_order: int = 0
     # カテゴリー（VALID_CATEGORIES のどれか。未設定は None）
     category: Optional[str] = None
+    # 商品を出すブランドのキー（VALID_BRANDS のどれか。重複は除く。1 つ以上必須）
+    # 省略（None）のとき: 作成では ['ei8htplants']、更新では保存済みの値を維持する（更新内容に含めない）
+    brands: Optional[list[str]] = None
+
+    @field_validator('brands')
+    @classmethod
+    def _check_brands(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+        """ブランドのキーを検証し、重複を除く（入力順は保つ）。
+
+        Args:
+            v: 送られてきたブランドのキーの一覧
+
+        Returns:
+            重複を除いたブランドのキーの一覧
+
+        Raises:
+            ValueError: 空の場合、または許可されないキーを含む場合（422 になる）
+        """
+        # 0. 省略（None）はそのまま通す。既定値の扱いは作成・更新の各処理で決める。
+        if v is None:
+            return None
+        # 1. 許可されたキー以外が含まれていないか確かめる。
+        if any(b not in VALID_BRANDS for b in v):
+            raise ValueError('brands contains an invalid key')
+        # 2. 重複を除く（dict は入力順を保つ）。
+        unique = list(dict.fromkeys(v))
+        # 3. 1 つ以上必須。
+        if not unique:
+            raise ValueError('brands must have at least one')
+        return unique
 
     @field_validator('category')
     @classmethod
@@ -110,11 +160,12 @@ def _schedule_restock_notice(tasks: BackgroundTasks, product_id: str, before: Op
 
 
 @router.get('')
-def list_products(all: bool = False, is_admin: bool = Depends(optional_auth)) -> list[dict]:
+def list_products(all: bool = False, brand: Optional[str] = None, is_admin: bool = Depends(optional_auth)) -> list[dict]:
     """商品の一覧を表示順で返す。
 
     Args:
         all: True なら非公開も含む全件（管理者のみ）
+        brand: 指定すると、そのブランドを brands に含む商品だけ返す（VALID_BRANDS のどれか）
         is_admin: 管理者としてログインしているか（optional_auth が決める）
 
     Returns:
@@ -122,7 +173,10 @@ def list_products(all: bool = False, is_admin: bool = Depends(optional_auth)) ->
 
     Raises:
         HTTPException(401): all=True なのにログインしていない場合
+        HTTPException(422): brand が許可されないキーの場合
     """
+    if brand is not None and brand not in VALID_BRANDS:
+        raise HTTPException(status_code=422, detail='brand is not valid')
     if all and not is_admin:
         raise HTTPException(status_code=401, detail='Unauthorized')
     # 1. 管理者用クライアントで一覧クエリを作る。
@@ -131,7 +185,10 @@ def list_products(all: bool = False, is_admin: bool = Depends(optional_auth)) ->
     if not all:
         # 管理用クライアントは RLS を通らないので、公開中だけの条件をアプリで付ける
         q = q.eq('is_published', True)
-    # 2. 公開条件または全件条件に合う商品を取得して返す。
+    if brand is not None:
+        # ブランド指定時は brands 配列にそのキーを含む商品だけに絞る（配列の包含）
+        q = q.contains('brands', [brand])
+    # 2. 公開条件・ブランド条件に合う商品を取得して返す。
     return q.execute().data
 
 
@@ -171,7 +228,7 @@ def create_product(body: ProductBody, _=Depends(require_auth)) -> dict:
         作成した商品の行
     """
     # 1. 入力内容を商品テーブルに登録し、作成行を返す。
-    return admin_supabase.table('products').insert(body.model_dump()).execute().data[0]
+    return admin_supabase.table('products').insert(_create_payload(body)).execute().data[0]
 
 
 @router.put('/{product_id}')
@@ -193,7 +250,7 @@ def update_product(product_id: str, body: ProductBody, tasks: BackgroundTasks, _
     # 1. 再入荷の判定のため、更新前の在庫数を控える。
     before = _previous_stock(product_id)
     # 2. ID に一致する商品を更新し、更新行が無ければ 404 にする。
-    row = first_or_404(execute_or_404(admin_supabase.table('products').update(body.model_dump()).eq('id', product_id)))
+    row = first_or_404(execute_or_404(admin_supabase.table('products').update(body.model_dump(exclude={'brands'}) if body.brands is None else body.model_dump()).eq('id', product_id)))
     # 3. 在庫が 0 から 1 以上になったら再入荷通知を予約する。
     _schedule_restock_notice(tasks, product_id, before, body.stock)
     return row

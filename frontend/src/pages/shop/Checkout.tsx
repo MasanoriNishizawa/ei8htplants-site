@@ -10,6 +10,7 @@ import CheckoutOrderSummary from '../../components/checkout/CheckoutOrderSummary
 import CheckoutCustomerFields, { type CheckoutCustomerFieldValues } from '../../components/checkout/CheckoutCustomerFields'
 import CheckoutPaymentSection from '../../components/checkout/CheckoutPaymentSection'
 import { formatYen } from '../../lib/format'
+import { useShopScope } from '../../lib/shop/shopScope'
 
 /** Square のアプリケーション ID（.env の VITE_SQUARE_APP_ID。公開してよい値）。空なら決済フォームを読み込まない */
 const SQUARE_APP_ID = import.meta.env.VITE_SQUARE_APP_ID ?? ''
@@ -92,6 +93,8 @@ export default function Checkout() {
   const { items, clear, syncProducts, remove } = useCart()
   // 注文が済んだら完了ページへ移るため
   const navigate = useNavigate()
+  // どのブランドのショップとして動いているか（戻り先・完了ページのパス）
+  const scope = useShopScope()
   // label と入力欄を結び付ける id の先頭部分（ページ内で重ならないようにする）
   const uid = useId()
   // Square のカード入力欄（読み込めたら入る）
@@ -261,7 +264,7 @@ export default function Checkout() {
         {/* 全部が売り切れでカートが空になったときも、理由が分かるようにお知らせを出す */}
         {noticeBox && <div style={{ maxWidth: 560, margin: '0 auto', textAlign: 'left' }}>{noticeBox}</div>}
         <p style={{ color: 'var(--c-muted)', marginBottom: 20 }}>{t('カートに商品がありません。', 'Your cart is empty.')}</p>
-        <Link to="/official/shop" style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
+        <Link to={scope.shopPath} style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
       </div>
     )
   }
@@ -332,7 +335,7 @@ export default function Checkout() {
       })
       // 4. カートを空にして完了ページへ
       clear()
-      navigate('/official/order/complete', { state: { orderId: order_id, customerName: form.name, customerEmail: form.email } })
+      navigate(scope.completePath, { state: { orderId: order_id, customerName: form.name, customerEmail: form.email } })
     } catch (err: unknown) {
       setErrorMsg(orderErrorMessage(err, t))
       setStatus('idle')

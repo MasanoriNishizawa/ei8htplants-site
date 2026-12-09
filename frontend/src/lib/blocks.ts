@@ -9,7 +9,10 @@
 export type Block =
   | { type: 'heading'; value: string }
   | { type: 'text'; value: string }
-  | { type: 'image'; url: string }
+  | { type: 'image'; url: string; shape?: ImageShape }
+
+/** 画像の切り抜きの形（default: 今のサイズのまま、square: 正方形）。未指定は default として扱う */
+export type ImageShape = 'default' | 'square'
 
 /**
  * 本文ブロックから、空でない画像 URL を元の並び順で取り出す
@@ -30,10 +33,27 @@ export function blockImageUrls(blocks: Block[]): string[] {
 export function isBlock(v: unknown): v is Block {
   if (typeof v !== 'object' || v === null) return false
   // 種類ごとに必要な項目（見出し・テキストは value、画像は url）が文字列かを見る
+  // shape は任意の項目なので、壊れた値（'default' / 'square' 以外）でも画像ブロックとして受け入れ、使う側で default 扱いにする
   const { type, value, url } = v as { type?: unknown; value?: unknown; url?: unknown }
   if (type === 'heading' || type === 'text') return typeof value === 'string'
   if (type === 'image') return typeof url === 'string'
   return false
+}
+
+/**
+ * 画像ブロックの shape が不正な値なら取り除く（default 扱いにする）。ほかのブロックはそのまま返す
+ * @param block - 型ガードを通ったブロック
+ * @returns shape が 'default' / 'square' のどちらかのときだけ shape を残したブロック
+ */
+function normalizeShape(block: Block): Block {
+  // 1. 画像以外のブロックは何もせずそのまま返す
+  if (block.type !== 'image') return block
+  // 2. shape が正しい値ならそのまま残す
+  /** 保存データの shape（壊れた値のことがあるので unknown で見る） */
+  const shape: unknown = block.shape
+  if (shape === 'default' || shape === 'square') return block
+  // 3. 不正値・未指定は shape を持たない画像ブロックにする
+  return { type: 'image', url: block.url }
 }
 
 /**
@@ -73,7 +93,7 @@ export function parseBlocks(content: string | null | undefined): Block[] {
   try {
     // JSON として読めた場合は配列の要素を型ガードで絞る
     const parsed: unknown = JSON.parse(content)
-    if (Array.isArray(parsed)) return parsed.filter(isBlock)
+    if (Array.isArray(parsed)) return parsed.filter(isBlock).map(normalizeShape)
   } catch { /* JSON でなければ昔の形式として読む */ }
   // 2. レガシー: ## 見出しテキストをブロックに変換
   // 変換したブロックを入れる配列

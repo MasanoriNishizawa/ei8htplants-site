@@ -8,6 +8,8 @@ interface Props {
   blocks: Block[]
   /** ブロック配列が変わったときに新しい配列を受け取る（呼び出し側の setState をそのまま渡せる） */
   onChange: (blocks: Block[]) => void
+  /** 画像の「切り抜き」（正方形など）の選択を出すか。商品フォームだけ true にする。既定 false（記事は従来どおり） */
+  enableImageShape?: boolean
 }
 
 /** 見出し・本文の入力欄の共通の見た目 */
@@ -28,9 +30,10 @@ type UploadState = 'uploading' | 'failed'
  * 管理画面だけで使うので、表示の文字は日本語だけにしている
  * @param blocks - 現在のブロック配列
  * @param onChange - ブロック配列変更時のコールバック
+ * @param enableImageShape - 切り抜きの選択とプレビューの比率を有効にするか（既定 false）
  * @returns エディタの要素
  */
-export default function BlockEditor({ blocks, onChange }: Props) {
+export default function BlockEditor({ blocks, onChange, enableImageShape = false }: Props) {
   // いちばん新しい blocks。画像のアップロードを待っているあいだに本文が打たれても、
   // アップロード完了時に古い blocks で上書きして入力を消さないよう、完了時はこちらを使う
   const blocksRef = useRef(blocks)
@@ -126,7 +129,7 @@ export default function BlockEditor({ blocks, onChange }: Props) {
       setUpload(target, null)
       if (idx < 0) return
       // URL を保存した画像ブロック。アップロード開始時のブロックを置き換える
-      const replaced: ImageBlock = { type: 'image', url }
+      const replaced: ImageBlock = { ...(target.type === 'image' && target.shape ? { shape: target.shape } : {}), type: 'image', url }
       onChange(latest.map((b, k) => (k === idx ? replaced : b)))
     } catch {
       // 4. 失敗の表示
@@ -195,7 +198,13 @@ export default function BlockEditor({ blocks, onChange }: Props) {
                 <div style={{ border: '1px solid #dddde8', padding: 12, background: '#fafafa' }}>
                   {block.url ? (
                     <div style={{ position: 'relative', display: 'inline-block' }}>
-                      <img loading="lazy" decoding="async" src={block.url} alt="" style={{ maxWidth: '100%', maxHeight: 200, display: 'block', objectFit: 'contain' }} />
+                      {/* プレビュー: 正方形のときは 1:1 の枠に cover で切り抜いて見せる（公開側の商品詳細と同じ比率）。今のサイズのときは従来どおり */}
+                      <img
+                        loading="lazy" decoding="async" src={block.url} alt=""
+                        style={enableImageShape && block.shape === 'square'
+                          ? { width: 200, maxWidth: '100%', aspectRatio: '1 / 1', display: 'block', objectFit: 'cover' }
+                          : { maxWidth: '100%', maxHeight: 200, display: 'block', objectFit: 'contain' }}
+                      />
                       <button
                         type="button"
                         aria-label="この画像を外す"
@@ -226,6 +235,25 @@ export default function BlockEditor({ blocks, onChange }: Props) {
                         }}
                       />
                     </label>
+                  )}
+                  {/* 切り抜きの選択（画像があるときだけ。画像 1 枚ごとに選べる。商品詳細の表示比率に使う） */}
+                  {enableImageShape && block.url && (
+                    <fieldset style={{ border: 'none', padding: 0, margin: '10px 0 0', minWidth: 0 }}>
+                      <legend style={{ fontSize: 11, color: '#999', letterSpacing: 1, padding: 0, marginBottom: 4 }}>切り抜き</legend>
+                      <div style={{ display: 'flex', gap: 16 }}>
+                        {([['default', '今のサイズ'], ['square', '正方形']] as const).map(([value, label]) => (
+                          <label key={value} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, cursor: 'pointer', color: '#555' }}>
+                            <input
+                              type="radio"
+                              name={`image-shape-${i}`}
+                              checked={(block.shape ?? 'default') === value}
+                              onChange={() => update(i, { shape: value } as Partial<Block>)}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
                   )}
                 </div>
               )}

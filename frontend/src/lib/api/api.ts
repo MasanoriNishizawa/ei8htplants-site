@@ -222,7 +222,7 @@ export const api = {
 }
 
 export type * from './apiTypes'
-export { PRODUCT_CATEGORIES } from './apiTypes'
+export { PRODUCT_CATEGORIES, PRODUCT_BRANDS } from './apiTypes'
 
 // 収支の計算（fiscalYear・computeFinances）は lib/finance.ts に移した。
 // 以前からの import（テストなど）を壊さないよう、ここからも書き出す

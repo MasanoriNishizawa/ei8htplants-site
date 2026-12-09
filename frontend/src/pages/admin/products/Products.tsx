@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, type Product, type ProductBody, type ProductCategory, PRODUCT_CATEGORIES } from '../../../lib/api/api'
+import { PRODUCT_BRAND_LABELS } from './productBrandLabels'
+import { api, type Product, type ProductBody, type ProductCategory, type ProductBrand, PRODUCT_CATEGORIES, PRODUCT_BRANDS } from '../../../lib/api/api'
 import BlockEditor from '../../../components/BlockEditor'
 import { blockImageUrls, type Block, parseBlocks, serializeBlocks } from '../../../lib/blocks'
 import { confirmDiscard, dirtySnapshotJson, useEscapeToClose, useUnsavedChanges } from '../layout/UnsavedChanges'
@@ -29,6 +30,8 @@ function snapshotOf(form: ProductBody, blocks: Block[], tagInput: string): strin
 const BLANK: ProductBody = {
   name: '', description: '', price: 0, stock: 0,
   image_urls: [], tags: [], is_published: false, display_order: 0, category: null,
+  // 新規の既定は ei8ht plants のショップに出す
+  brands: ['ei8htplants'],
 }
 
 /**
@@ -104,7 +107,7 @@ export default function AdminProducts() {
    */
   const openEdit = (p: Product) => openModal(
     p,
-    { name: p.name, description: p.description ?? '', price: p.price, stock: p.stock, image_urls: p.image_urls, tags: p.tags ?? [], is_published: p.is_published, display_order: p.display_order, category: p.category ?? null },
+    { name: p.name, description: p.description ?? '', price: p.price, stock: p.stock, image_urls: p.image_urls, tags: p.tags ?? [], is_published: p.is_published, display_order: p.display_order, category: p.category ?? null, brands: p.brands?.length ? p.brands : ['ei8htplants'] },
     parseBlocks(p.description),
   )
   /**
@@ -135,6 +138,18 @@ export default function AdminProducts() {
     setTagInput('')
   }
   /**
+   * 表示するブランドのチェックを切り替える（入っていれば外し、無ければ足す。並びは PRODUCT_BRANDS の順に保つ）
+   * @param brand - 切り替えるブランド
+   * @returns 戻り値なし。
+   */
+  const toggleBrand = (brand: ProductBrand) => {
+    // 1. チェックの入れ外しを反映した一覧を作る
+    /** 切り替え後のブランド一覧 */
+    const next = form.brands.includes(brand) ? form.brands.filter((b) => b !== brand) : [...form.brands, brand]
+    // 2. 並びを PRODUCT_BRANDS の順に揃えてフォームへ入れる（保存内容が選んだ順で変わらないように）
+    set('brands', PRODUCT_BRANDS.filter((b) => next.includes(b)))
+  }
+  /**
    * タグを外す
    * @param t - 外すタグ
    * @returns 戻り値なし。
@@ -158,6 +173,11 @@ export default function AdminProducts() {
    * @returns 戻り値なし。
    */
   const handleSave = async () => {
+    // 0. ブランドが 1 つも選ばれていなければ保存しない（どのショップにも出ない商品になるため）
+    if (form.brands.length === 0) {
+      setSaveError('表示するブランドを 1 つ以上選んでください。')
+      return
+    }
     setSaving(true)
     setSaveError('')
     // 1. 画像 URL の同期
@@ -215,6 +235,7 @@ export default function AdminProducts() {
       const updated = await api.products.update(p.id, {
         name: p.name, description: p.description, price: p.price, stock: p.stock, image_urls: p.image_urls,
         tags: p.tags ?? [], is_published: !p.is_published, display_order: p.display_order, category: p.category,
+        // brands は送らない（省略するとサーバーは保存済みのブランドを保つ。一覧の古い値で上書きしない）
       })
       setProducts((prev) => prev.map((x) => x.id === updated.id ? updated : x))
     } catch (e) {
@@ -280,7 +301,7 @@ export default function AdminProducts() {
             <div style={{ marginBottom: 20 }}>
               {/* ブロックエディタは複数の入力欄の集まりなので、label ではなく見出しの文字にする */}
               <p style={{ display: 'block', fontSize: 11, color: '#999', letterSpacing: 1, margin: '0 0 10px' }}>本文・画像</p>
-              <BlockEditor blocks={blocks} onChange={setBlocks} />
+              <BlockEditor blocks={blocks} onChange={setBlocks} enableImageShape />
             </div>
             <fieldset style={{ border: 'none', padding: 0, margin: '0 0 20px', minWidth: 0 }}>
               <legend style={{ display: 'block', fontSize: 11, color: '#999', letterSpacing: 1, marginBottom: 10, padding: 0 }}>カテゴリー</legend>
@@ -306,6 +327,25 @@ export default function AdminProducts() {
                   </label>
                 ))}
               </div>
+            </fieldset>
+
+            {/* 表示するブランド（チェックを入れたブランドのショップに並ぶ。1 つ以上必須） */}
+            <fieldset style={{ border: 'none', padding: 0, margin: '0 0 20px', minWidth: 0 }}>
+              <legend style={{ display: 'block', fontSize: 11, color: '#999', letterSpacing: 1, marginBottom: 10, padding: 0 }}>表示するブランド（1 つ以上）</legend>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
+                {PRODUCT_BRANDS.map((brand) => (
+                  <label key={brand} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer', color: 'var(--c-body)' }}>
+                    <input
+                      type="checkbox"
+                      name="brands"
+                      checked={form.brands.includes(brand)}
+                      onChange={() => toggleBrand(brand)}
+                    />
+                    {PRODUCT_BRAND_LABELS[brand]}
+                  </label>
+                ))}
+              </div>
+              {form.brands.length === 0 && <p role="alert" style={{ margin: '8px 0 0', fontSize: 12, color: '#c0392b' }}>ブランドを 1 つ以上選んでください。</p>}
             </fieldset>
 
             {/* タグ（付いているタグの一覧と、追加の入力欄） */}

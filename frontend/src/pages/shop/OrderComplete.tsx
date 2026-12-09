@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useT } from '../../lib/lang/lang'
 import PageMeta from '../../components/PageMeta'
+import ContactLink from '../../components/shop/ContactLink'
+import { useShopScope } from '../../lib/shop/shopScope'
 
 /** 見出しに使う明朝体 */
 const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
@@ -13,6 +15,8 @@ const SANS = "'Noto Sans JP', sans-serif"
  * @returns 注文確認の画面
  */
 export default function OrderComplete() {
+  // どのブランドのショップとして動いているか（戻り先・お問い合わせの行き先）
+  const scope = useShopScope()
   // 現在の表示言語に合わせて文言を選ぶ翻訳関数
   const t = useT()
   // Checkout から navigate で渡された値
@@ -71,8 +75,8 @@ export default function OrderComplete() {
             </p>
             <p style={{ fontFamily: SANS, fontSize: 13, color: '#717171', lineHeight: 2, margin: 0 }}>
               {t(
-                <>発送が完了しましたら、改めてメールでお知らせいたします。<br />ご不明な点は <Link to="/official/contact" style={{ color: '#717171' }}>お問い合わせフォーム</Link> よりご連絡ください。</>,
-                <>We will notify you by email once your order has shipped.<br />If you have any questions, please <Link to="/official/contact" style={{ color: '#717171' }}>contact us</Link>.</>
+                <>発送が完了しましたら、改めてメールでお知らせいたします。<br />ご不明な点は <ContactLink style={{ color: '#717171' }}>お問い合わせフォーム</ContactLink> よりご連絡ください。</>,
+                <>We will notify you by email once your order has shipped.<br />If you have any questions, please <ContactLink style={{ color: '#717171' }}>contact us</ContactLink>.</>
               )}
             </p>
           </div>
@@ -80,7 +84,7 @@ export default function OrderComplete() {
           {/* ショップ・トップへ戻るボタン */}
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link
-              to="/official/shop"
+              to={scope.shopPath}
               style={{
                 padding: '13px 32px', background: '#1c1c1c', color: '#fff',
                 textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
@@ -89,7 +93,7 @@ export default function OrderComplete() {
               {t('ショップに戻る', 'Back to Shop')}
             </Link>
             <Link
-              to="/"
+              to={scope.homePath}
               style={{
                 padding: '13px 32px', border: '1px solid #e8e3da', color: '#717171',
                 textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',

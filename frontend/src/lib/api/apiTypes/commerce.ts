@@ -7,6 +7,12 @@ export const PRODUCT_CATEGORIES = [
 /** 商品のカテゴリーの値 */
 export type ProductCategory = typeof PRODUCT_CATEGORIES[number]
 
+/** 商品を出すブランド（ショップのブランドの値。商品の brands に入る） */
+export const PRODUCT_BRANDS = ['ei8htplants', 'habitat-oides', 'hue'] as const
+
+/** 商品を出すブランドの値 */
+export type ProductBrand = typeof PRODUCT_BRANDS[number]
+
 /** ショップの商品 1 件 */
 export interface Product {
   /** 商品の ID */
@@ -29,6 +35,8 @@ export interface Product {
   display_order: number
   /** カテゴリー（未設定は null） */
   category: ProductCategory | null
+  /** 商品を出すブランド（1 つ以上。それぞれのブランドのショップに並ぶ） */
+  brands: ProductBrand[]
   /** 登録した日時（ISO 形式）。DB の列は NULL を許すので null のことがある */
   created_at: string | null
 }
@@ -53,7 +61,15 @@ export interface ProductBody {
   display_order: number
   /** カテゴリー */
   category: ProductCategory | null
+  /** 商品を出すブランド（1 つ以上必須） */
+  brands: ProductBrand[]
 }
+
+/**
+ * 商品の更新（PUT）で送る内容。brands は省略できる（省略するとバックエンドは保存済みのブランドを保つ）。
+ * 公開切り替えのように、ブランドを変えない更新で古い brands を送って上書きしないために使う
+ */
+export type ProductUpdateBody = Omit<ProductBody, 'brands'> & Partial<Pick<ProductBody, 'brands'>>
 
 /** 注文の確定で送る内容（Square のカードのトークンと配送先） */
 export interface OrderPayload {

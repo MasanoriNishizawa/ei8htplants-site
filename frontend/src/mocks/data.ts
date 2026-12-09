@@ -370,6 +370,7 @@ export const MOCK_PRODUCTS: Product[] = [
     is_published: true,
     display_order: 1,
     category: null,
+    brands: ['ei8htplants', 'habitat-oides'],
     created_at: '2026-01-01T00:00:00Z',
   },
   {
@@ -383,6 +384,7 @@ export const MOCK_PRODUCTS: Product[] = [
     is_published: true,
     display_order: 2,
     category: null,
+    brands: ['ei8htplants', 'hue'],
     created_at: '2026-01-01T00:00:00Z',
   },
   // 品切れ商品（stock=0）。shop.spec.ts の在庫切れ表示テスト用
@@ -397,6 +399,7 @@ export const MOCK_PRODUCTS: Product[] = [
     is_published: true,
     display_order: 3,
     category: null,
+    brands: ['ei8htplants'],
     created_at: '2026-01-01T00:00:00Z',
   },
 ]

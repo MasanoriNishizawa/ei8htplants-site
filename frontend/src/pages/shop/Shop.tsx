@@ -10,6 +10,7 @@ import ShareButtons from '../../components/ShareButtons'
 import { formatYen } from '../../lib/format'
 import { useFavorites } from '../../hooks/useFavorites'
 import FavoriteButton from '../../components/shop/FavoriteButton'
+import { useShopScope } from '../../lib/shop/shopScope'
 
 /** 並び替えの種類（recommended は API が返す並び＝おすすめ順） */
 type SortKey = 'recommended' | 'newest' | 'priceAsc' | 'priceDesc'
@@ -41,6 +42,8 @@ const SECTION_LABEL: React.CSSProperties = {
 export default function Shop() {
   // 現在の表示言語に合わせて文言を選ぶ翻訳関数
   const t = useT()
+  // どのブランドのショップとして動いているか（商品の絞り込みと各リンクの行き先）
+  const scope = useShopScope()
   // 5 件目以降の記事（バックログ）を開いているか
   const [backlogOpen, setBacklogOpen] = useState(false)
   // 選んでいるカテゴリー（null はすべて）
@@ -78,8 +81,9 @@ export default function Shop() {
 
   // 商品と記事をまとめて取る。失敗は error に入り、「販売中の商品はありません」とは分けて案内する
   const { data, loading, error, reload } = useApi(
-    () => Promise.all([api.products.list(), api.articles.list()]),
-    [],
+    // ブランド別ショップではそのブランドの商品だけを取り、ジャーナル記事は取らない（公式ショップ専用）
+    () => Promise.all([api.products.list(false, scope.brand ?? undefined), scope.showJournal ? api.articles.list() : Promise.resolve<Article[]>([])]),
+    [scope.brand, scope.showJournal],
   )
   // 商品と記事（取得前・失敗時は空）
   const products: Product[] = data?.[0] ?? []
@@ -110,7 +114,7 @@ export default function Shop() {
 
   return (
     <>
-      <PageMeta title="Shop" description="ei8ht plants オンラインストア" />
+      <PageMeta title="Shop" description={`${scope.shopName} オンラインストア`} />
 
       <div style={{ background: 'var(--c-bg)', minHeight: '100vh' }}>
         <div style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(32px, 5vw, 56px) clamp(16px, 3vw, 40px) 80px' }}>
@@ -242,7 +246,7 @@ export default function Shop() {
 
                 {/* ショップのページのシェアボタン */}
                 <div style={{ marginTop: 48, paddingTop: 32, borderTop: '1px solid var(--c-border)' }}>
-                  <ShareButtons url={`${window.location.origin}/official/shop`} text="ei8ht plants Shop" />
+                  <ShareButtons url={`${window.location.origin}${scope.shopPath}`} text={scope.shareLabel} />
                 </div>
               </section>
             </>
@@ -254,7 +258,7 @@ export default function Shop() {
       {cartCount > 0 && (
         <div style={{ position: 'fixed', bottom: 28, right: 28, zIndex: 100 }}>
           <Link
-            to="/official/checkout"
+            to={scope.checkoutPath}
             style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '11px 22px', fontFamily: SANS, fontSize: 11, letterSpacing: '1px', boxShadow: '0 4px 20px rgba(0,0,0,0.18)' }}
           >
             Cart &nbsp;{cartCount}
@@ -310,10 +314,12 @@ function ArticleCard({ article }: { article: Article }) {
 function ProductCard({ product, favorite, onToggleFavorite }: { product: Product; favorite: boolean; onToggleFavorite: () => void }) {
   // 現在の表示言語に合わせて文言を選ぶ翻訳関数
   const t = useT()
+  // 商品ページへのリンクの行き先を決めるショップのスコープ
+  const scope = useShopScope()
   return (
     // 外側の枠: ハートボタンをリンクの外（兄弟）に置くための基準（リンクの中にボタンを入れ子にしない）
     <div style={{ position: 'relative' }}>
-    <Link to={`/official/shop/${product.id}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+    <Link to={`${scope.shopPath}/${product.id}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
       <div
         onMouseEnter={(e) => {
           // 商品カード内の画像を取得し、ポインターが入ったときに少し拡大する

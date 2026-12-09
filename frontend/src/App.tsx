@@ -4,6 +4,7 @@ import { CartProvider } from './lib/cart/cart'
 import { LangProvider } from './lib/lang/lang'
 import Layout from './components/layout/Layout'
 import StoreLayout from './components/layout/StoreLayout'
+import { ShopScopeRoute, EI8HTPLANTS_SHOP_SCOPE } from './lib/shop/shopScope'
 import PageLoading from './components/loadError/PageLoading'
 import LoadErrorBoundary from './components/loadError/LoadErrorBoundary'
 import Home from './pages/home/Home'
@@ -173,6 +174,13 @@ export default function App() {
             <Route path="/ei8htplants" element={<Ei8htPlants />} />
             <Route path="/ei8htplants/about" element={<Ei8htPlantsAbout />} />
             <Route path="/ei8htplants/plants" element={<Ei8htPlantsPlants />} />
+            {/* ei8ht plants ブランドのショップ（ブランドの商品だけ。購入手続き・完了もブランドのパス配下。既存の /official/checkout 等は別に残す） */}
+            <Route element={<ShopScopeRoute scope={EI8HTPLANTS_SHOP_SCOPE} />}>
+              <Route path="/ei8htplants/shop" element={<Shop />} />
+              <Route path="/ei8htplants/shop/checkout" element={<Checkout />} />
+              <Route path="/ei8htplants/shop/order/complete" element={<OrderComplete />} />
+              <Route path="/ei8htplants/shop/:id" element={<ShopProduct />} />
+            </Route>
             <Route path="/habitatoides" element={<HabitatOides />} />
             <Route path="/habitatoides/workshop" element={<HabitatOidesWorkshop />} />
             <Route path="/hue" element={<Hue />} />

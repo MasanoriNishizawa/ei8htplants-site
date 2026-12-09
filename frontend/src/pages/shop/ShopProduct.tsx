@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
+import { useShopScope } from '../../lib/shop/shopScope'
 import { api, type Product } from '../../lib/api/api'
 import { parseBlocks, blocksToText } from '../../lib/blocks'
 import { useCart } from '../../lib/cart/cart'
@@ -43,6 +44,8 @@ export default function ShopProduct() {
   const { isFavorite, toggle: toggleFavorite } = useFavorites()
   // 「すぐに購入する」で購入手続きへ移るため
   const navigate = useNavigate()
+  // どのブランドのショップとして動いているか（ブランド外の商品の扱いと各リンクの行き先）
+  const scope = useShopScope()
 
   // URL の id で商品を取る。別の商品へ移ったら読み込み中に戻り、前の商品の応答が後から届いても捨てる（useApi）。
   // ページの先頭へのスクロールは App.tsx の ScrollToTop が行う
@@ -52,7 +55,8 @@ export default function ShopProduct() {
     { enabled: !!id },
   )
   // 表示する商品（見つからなければ null）
-  const product = data
+  // ブランド別ショップでは、そのブランドに属さない商品は「見つかりません」として扱う
+  const product = data && (!scope.brand || (data.brands ?? []).includes(scope.brand)) ? data : null
 
   // 別の商品へ移ったら数量を 1 に戻す
   useEffect(() => { setQty(1) }, [id])
@@ -87,7 +91,7 @@ export default function ShopProduct() {
   const handleBuyNow = () => {
     if (!product) return
     add(product, qty)
-    navigate('/official/checkout')
+    navigate(scope.checkoutPath)
   }
 
   // 読み込み中
@@ -107,7 +111,7 @@ export default function ShopProduct() {
     return (
       <div style={{ background: BG, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         <p style={{ fontFamily: SERIF, fontSize: 18, color: '#999', fontWeight: 300 }}>{t('商品が見つかりません。', 'Product not found.')}</p>
-        <Link to="/official/shop" style={{ fontFamily: SANS, color: '#1c1c1c', fontSize: 13, letterSpacing: 1 }}>{t('ショップに戻る', 'Back to Shop')}</Link>
+        <Link to={scope.shopPath} style={{ fontFamily: SANS, color: '#1c1c1c', fontSize: 13, letterSpacing: 1 }}>{t('ショップに戻る', 'Back to Shop')}</Link>
       </div>
     )
   }
@@ -124,6 +128,7 @@ export default function ShopProduct() {
   /** 商品説明内で先頭に見つかった画像ブロック */
   const heroBlock = allBlocks[heroImgIdx]
   /** 説明内の画像を優先し、無い場合は商品の代表画像を使うヒーロー画像 URL */
+  // ヒーロー画像の比率: 画像ブロックが「正方形」の指定なら 1/1、それ以外（未指定・商品の代表画像）は従来の 16/10 を使う
   const heroUrl: string | null = heroBlock?.type === 'image' ? heroBlock.url : (product.image_urls[0] ?? null)
 
   return (
@@ -135,7 +140,7 @@ export default function ShopProduct() {
         {/* パンくず */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
           <div style={{ maxWidth: 720, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 12, color: '#aaa' }}>
-        <Link to="/official/shop" style={{ color: '#aaa', textDecoration: 'none' }}>Shop</Link>
+        <Link to={scope.shopPath} style={{ color: '#aaa', textDecoration: 'none' }}>Shop</Link>
             <span>/</span>
             <span style={{ color: '#717171' }}>{product.name}</span>
           </div>
@@ -168,7 +173,7 @@ export default function ShopProduct() {
 
           {/* メイン画像（最初のimageブロック、またはimage_urls[0]） */}
           {heroUrl && (
-            <div style={{ marginBottom: 40, background: '#f0ede8', overflow: 'hidden', aspectRatio: '16/10' }}>
+            <div style={{ marginBottom: 40, background: '#f0ede8', overflow: 'hidden', aspectRatio: heroBlock?.type === 'image' && heroBlock.shape === 'square' ? '1/1' : '16/10' }}>
               <img fetchPriority="high" src={heroUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             </div>
           )}
@@ -180,7 +185,7 @@ export default function ShopProduct() {
                 // 大きな写真に使った画像は本文では繰り返さない。URL の無い画像ブロックも出さない
                 if (i === heroImgIdx) return null
                 return block.url ? (
-                  <div key={i} style={{ marginBottom: 32, background: '#f0ede8', overflow: 'hidden', aspectRatio: '4/3' }}>
+                  <div key={i} style={{ marginBottom: 32, background: '#f0ede8', overflow: 'hidden', aspectRatio: block.shape === 'square' ? '1/1' : '4/3' }}>
                     <img loading="lazy" decoding="async" src={block.url} alt={t(`${product.name} の写真`, `Photo of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   </div>
                 ) : null
@@ -291,9 +296,9 @@ export default function ShopProduct() {
         {/* シェアボタンとショップに戻るリンク */}
         <div style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
           <div style={{ marginBottom: 24 }}>
-          <ShareButtons url={`${window.location.origin}/official/shop/${id}`} text={`${product.name} | ei8ht plants Shop`} />
+          <ShareButtons url={`${window.location.origin}${scope.shopPath}/${id}`} text={`${product.name} | ${scope.shareLabel}`} />
           </div>
-          <Link to="/official/shop" style={{ fontFamily: SANS, fontSize: 13, color: '#aaa', textDecoration: 'none', letterSpacing: 1 }}>
+          <Link to={scope.shopPath} style={{ fontFamily: SANS, fontSize: 13, color: '#aaa', textDecoration: 'none', letterSpacing: 1 }}>
             {t('← Shop 一覧に戻る', '← Back to Shop')}
           </Link>
         </div>
@@ -302,7 +307,7 @@ export default function ShopProduct() {
         {cartCount > 0 && (
           <div style={{ position: 'fixed', bottom: 32, right: 32, zIndex: 100 }}>
             <Link
-              to="/official/checkout"
+              to={scope.checkoutPath}
               style={{
                 display: 'flex', alignItems: 'center', gap: 12,
                 background: '#1c1c1c', color: '#fff', textDecoration: 'none',

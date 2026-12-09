@@ -1,4 +1,4 @@
-import type { Product, ProductBody } from '../apiTypes'
+import type { Product, ProductBody, ProductUpdateBody, ProductBrand } from '../apiTypes'
 
 /** 認証不要の JSON API 呼び出しを受け取る型 */
 type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
@@ -21,11 +21,20 @@ export function createProductsApi(request: JsonRequest, authRequest: AuthJsonReq
      * 商品一覧を取得する。
      * 1. all が true なら認証付きで ?all=true を付けた一覧 URL を呼び出す
      * 2. それ以外は認証不要で公開商品一覧の URL を呼び出す
+     * 3. brand を渡したときは ?brand=<key> を付け、そのブランドの商品だけを取得する（未指定は全件）
      * @param all - true なら非公開商品も含む全件を取得する
+     * @param brand - 絞り込むブランド（省略すると全ブランドの商品）
      * @returns 商品一覧
      */
-    list: (all = false) =>
-      all ? authRequest<Product[]>('/products?all=true') : request<Product[]>('/products'),
+    list: (all = false, brand?: ProductBrand) => {
+      /** 付けるクエリ文字列の項目（all・brand） */
+      const query = new URLSearchParams()
+      if (all) query.set('all', 'true')
+      if (brand) query.set('brand', brand)
+      /** クエリがあるときだけ付ける「?...」 */
+      const qs = query.toString() ? `?${query.toString()}` : ''
+      return all ? authRequest<Product[]>(`/products${qs}`) : request<Product[]>(`/products${qs}`)
+    },
     /**
      * 商品を 1 件取得する。
      * 1. 受け取った ID を既存どおり URL に補間する
@@ -51,7 +60,7 @@ export function createProductsApi(request: JsonRequest, authRequest: AuthJsonReq
      * @param body - 更新する商品の内容
      * @returns 更新された商品
      */
-    update: (id: string, body: ProductBody) =>
+    update: (id: string, body: ProductUpdateBody) =>
       authRequest<Product>(`/products/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
     /**
      * 管理画面から商品を削除する。

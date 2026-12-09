@@ -49,7 +49,7 @@ export default function Ei8htPlantsPlants() {
       <section className="ep-editorial-endcap ep-plants-endcap">
         <span>02 / FIND YOUR PLANT</span>
         <h2>{t('今出会える植物を探す。', 'Find your next plant.')}</h2>
-        <Link to="/official/shop">{t('オンラインストアへ', 'Visit the online store')} <span>↗</span></Link>
+        <Link to="/ei8htplants/shop">{t('オンラインストアへ', 'Visit the online store')} <span>↗</span></Link>
       </section>
     </div>
   )

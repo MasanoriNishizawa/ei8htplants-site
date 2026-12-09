@@ -119,3 +119,36 @@ describe('blockImageUrls', () => {
     expect(blockImageUrls(blocks)).toEqual([])
   })
 })
+
+describe('画像ブロックの shape（切り抜き）', () => {
+  it('shape が square / default の画像ブロックを、シリアライズして読み込み直しても shape が残る', () => {
+    // 1. shape 付きの画像ブロックを保存用の文字列にして、もう一度読み込む
+    const blocks: Block[] = [
+      { type: 'image', url: '/a.jpg', shape: 'square' },
+      { type: 'image', url: '/b.jpg', shape: 'default' },
+    ]
+    // 2. 読み込んだ結果が元と同じで、shape が失われていない
+    expect(parseBlocks(serializeBlocks(blocks))).toEqual(blocks)
+  })
+
+  it('shape を持たない昔の画像ブロックは、shape なしのまま読み込まれる（default 扱い）', () => {
+    expect(parseBlocks('[{"type":"image","url":"/old.jpg"}]')).toEqual([{ type: 'image', url: '/old.jpg' }])
+  })
+
+  it('shape が不正な値（circle・数値・null）の画像ブロックは、画像は残して shape だけ取り除かれる', () => {
+    const json = JSON.stringify([
+      { type: 'image', url: '/x.jpg', shape: 'circle' },
+      { type: 'image', url: '/y.jpg', shape: 1 },
+      { type: 'image', url: '/z.jpg', shape: null },
+    ])
+    expect(parseBlocks(json)).toEqual([
+      { type: 'image', url: '/x.jpg' },
+      { type: 'image', url: '/y.jpg' },
+      { type: 'image', url: '/z.jpg' },
+    ])
+  })
+
+  it('shape が不正でも isBlock は画像ブロックとして受け入れる（画面を落とさない）', () => {
+    expect(isBlock({ type: 'image', url: '/x.jpg', shape: 'circle' })).toBe(true)
+  })
+})

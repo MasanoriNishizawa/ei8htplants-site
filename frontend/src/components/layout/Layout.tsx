@@ -13,6 +13,8 @@ import Ei8htPlantsHeader from './Ei8htPlantsHeader'
 function ChatFab() {
   // 今のページのパス（チャットページではボタンを出さない）
   const { pathname } = useLocation()
+  // ショップ配下ではボタンを出さない（右下のカートボタン z-index 100 に重なって押せなくなるため。公式の /official/shop は StoreLayout でもともと出ない）
+  if (pathname === '/ei8htplants/shop' || pathname.startsWith('/ei8htplants/shop/')) return null
   if (pathname === '/official/chat') return null
   return (
     <>

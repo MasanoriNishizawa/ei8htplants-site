@@ -1,5 +1,6 @@
 import type { Product } from '../../../lib/api/api'
 import { formatYen } from '../../../lib/format'
+import { PRODUCT_BRAND_LABELS } from './productBrandLabels'
 
 /** 商品一覧の表示に必要な値と、行ごとの操作を親画面へ渡すための型 */
 interface ProductListProps {
@@ -43,7 +44,7 @@ export default function ProductList({
         <thead>
           <tr style={{ borderBottom: '2px solid #dddde8', textAlign: 'left' }}>
             {/* 「操作」の列はスマホでは右端に固定する（index.css の .admin-sticky-col。横にスクロールしても編集・削除が見える） */}
-            {['画像', '商品名', 'カテゴリー', '価格', '在庫', '状態', '操作'].map((heading) => (
+            {['画像', '商品名', 'ブランド', 'カテゴリー', '価格', '在庫', '状態', '操作'].map((heading) => (
               <th
                 key={heading}
                 className={heading === '操作' ? 'admin-sticky-col' : undefined}
@@ -64,6 +65,8 @@ export default function ProductList({
                 ) : <div style={{ width: 48, height: 48, background: '#f5f5f8', border: '1px solid #dddde8' }} />}
               </td>
               <td style={{ padding: '10px 14px' }}>{product.name}</td>
+              {/* 表示するブランド（小さく並べる） */}
+              <td style={{ padding: '10px 14px', fontSize: 11, color: 'var(--c-muted)' }}>{(product.brands ?? []).map((b) => PRODUCT_BRAND_LABELS[b]).join(' / ') || '—'}</td>
               <td style={{ padding: '10px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{product.category ?? '—'}</td>
               <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(product.price)}</td>
               <td style={{ padding: '10px 14px', color: product.stock === 0 ? '#c0392b' : '#1c2417' }}>{product.stock}</td>

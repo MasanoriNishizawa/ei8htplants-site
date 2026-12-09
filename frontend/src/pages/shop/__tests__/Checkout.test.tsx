@@ -42,7 +42,7 @@ vi.mock('../../../lib/api/api', async (importActual) => {
 /** カートに入れる商品 */
 const PRODUCT: Product = {
   id: 'p-1', name: '鉢 S', description: null, price: 3800, stock: 5, image_urls: [], tags: [],
-  is_published: true, display_order: 1, category: null, created_at: '2026-01-01T00:00:00Z',
+  is_published: true, display_order: 1, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z',
 } as Product
 
 /** stubEnv のあとに読み込む Checkout の部品 */

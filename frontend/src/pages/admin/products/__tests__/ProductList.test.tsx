@@ -11,14 +11,14 @@ import ProductList from '../ProductList'
 const publishedProduct: Product = {
   id: 'product-1', name: '斑入りの鉢', description: null, price: 12800, stock: 0,
   image_urls: ['https://example.com/plant.jpg'], tags: [], is_published: true,
-  display_order: 1, category: '観葉植物', created_at: '2026-01-01T00:00:00Z',
+  display_order: 1, category: '観葉植物', brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z',
 }
 
 /** 画像とカテゴリーが未設定の非公開商品。 */
 const draftProduct: Product = {
   id: 'product-2', name: '素焼きの鉢', description: null, price: 3500, stock: 4,
   image_urls: [], tags: [], is_published: false,
-  display_order: 2, category: null, created_at: '2026-01-02T00:00:00Z',
+  display_order: 2, category: null, brands: ['ei8htplants'], created_at: '2026-01-02T00:00:00Z',
 }
 
 /**
@@ -68,6 +68,19 @@ describe('ProductList の商品一覧表示と操作', () => {
     expect(within(draftRow).getByText('¥3,500')).toBeInTheDocument()
     expect(within(draftRow).getByText('4')).toBeInTheDocument()
     expect(within(draftRow).getByRole('button', { name: /非公開/ })).toHaveTextContent('非公開')
+  })
+
+  it('「ブランド」列に、商品のブランド名を「 / 」でつないで表示する', () => {
+    // 1. 2 ブランドの商品と、ブランドが空の商品（古いデータ）を並べる
+    renderProductList({ products: [
+      { ...publishedProduct, brands: ['habitat-oides', 'hue'] },
+      { ...draftProduct, brands: [] },
+    ] })
+    // 2. 見出しと、各行の表示を確かめる（空なら「—」。カテゴリー未設定の「—」と合わせて 2 つ）
+    expect(screen.getByRole('columnheader', { name: 'ブランド' })).toBeInTheDocument()
+    const rows = screen.getAllByRole('row')
+    expect(within(rows[1]).getByText('Habitat Oides / HUE')).toBeInTheDocument()
+    expect(within(rows[2]).getAllByText('—')).toHaveLength(2)
   })
 
   it('読み込み中は案内を表示し、商品表と空一覧の案内を表示しない', () => {

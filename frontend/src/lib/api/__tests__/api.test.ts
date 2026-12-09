@@ -670,7 +670,7 @@ describe('api.products', () => {
     // 1. 作成する商品の入力とAPI応答を用意する。
     const body = {
       name: '新しい商品', price: 1200, stock: 3, image_urls: [], tags: [],
-      is_published: false, display_order: 1, category: null,
+      is_published: false, display_order: 1, category: null, brands: ['ei8htplants' as const],
     }
     const response = { id: 'prod-new', ...body }
     mockFetch = makeMockFetch(response)
@@ -692,7 +692,7 @@ describe('api.products', () => {
     // 1. 更新する商品の入力とAPI応答を用意する。
     const body = {
       name: '更新商品', price: 2400, stock: 5, image_urls: ['/product.jpg'], tags: ['植物'],
-      is_published: true, display_order: 2, category: '観葉植物' as const,
+      is_published: true, display_order: 2, category: '観葉植物' as const, brands: ['ei8htplants' as const],
     }
     const response = { id: 'prod-1', ...body }
     mockFetch = makeMockFetch(response)
