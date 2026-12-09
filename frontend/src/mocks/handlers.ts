@@ -47,7 +47,8 @@ import type {
   WsSession,
   WsSessionInput,
 } from '../lib/api/api'
-import { PRODUCT_BRANDS } from '../lib/api/api'
+// api.ts を経由せず apiTypes から値を読み込む（api.ts が先に読まれるとテストで devAuth のモックが効かなくなるため）
+import { PRODUCT_BRANDS } from '../lib/api/apiTypes'
 
 /**
  * 保存（PUT）された管理情報。イベントID → 管理情報

@@ -68,3 +68,25 @@ describe('ArticleEditorModal の表示と親への通知', () => {
     expect(callbacks.onRequestClose).toHaveBeenCalledOnce()
   })
 })
+
+describe('ArticleEditorModal のスマホ向けの設定', () => {
+  it('背景・枠・ボタン行にスマホ用の className が付き、開いている間は body が固定され、閉じる（アンマウント）と戻る', () => {
+    document.body.style.overflow = ''
+    /** 戻り値の unmount でモーダルを閉じる */
+    const { unmount } = (() => {
+      const form: ArticleBody = { title: 't', content: '', image_urls: [], tags: [], product_ids: [], is_published: true, display_order: 0 }
+      return render(<ArticleEditorModal
+        editing={{ id: 'a1', title: 't' } as Article} form={form} blocks={[]} tagInput="" products={products}
+        saving={false} saveError="" errorBoxStyle={{}} onFieldChange={vi.fn()} onBlocksChange={vi.fn()} onTagInputChange={vi.fn()}
+        onAddTag={vi.fn()} onRemoveTag={vi.fn()} onToggleProduct={vi.fn()} onRequestClose={vi.fn()} onSave={vi.fn()}
+      />)
+    })()
+    const dlg = screen.getByRole('dialog', { name: '記事編集' })
+    expect(dlg).toHaveClass('admin-modal-box')
+    expect(dlg.parentElement).toHaveClass('admin-modal-overlay')
+    expect(dlg.querySelector('.admin-modal-actions')).not.toBeNull()
+    expect(document.body.style.overflow).toBe('hidden')
+    unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
+})

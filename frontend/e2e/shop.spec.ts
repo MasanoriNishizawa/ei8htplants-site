@@ -223,6 +223,129 @@ test.describe('ブランド別ショップのカートとチャットボタン',
   })
 })
 
+// Habitat Oides・HUE のショップは ei8htplants.com 上の /habitatoides/shop・/hue/shop に一本化した（カートを全ブランドで共有するため）
+// モックの商品: p-1（Habitat Style Pot S）は ei8htplants と habitat-oides、p-2（Habitat Style Pot M）は ei8htplants と hue
+test.describe('ブランド別ショップ（ei8htplants.com 上の /habitatoides/shop・/hue/shop）', () => {
+  test('/habitatoides/shop が開き、Habitat Oides の商品だけが表示され、詳細リンクも /habitatoides/shop 配下になる', /**
+     * 「/habitatoides/shop」を開き、p-1 だけが並び（HUE の p-2 は出ない）、商品を押すと /habitatoides/shop/p-1 へ進めることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. ブランドのショップを開き、habitat-oides の商品だけが表示されることを確認する。
+    await page.goto('/habitatoides/shop')
+    await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
+    await expect(page.getByText('Habitat Style Pot M')).toHaveCount(0)
+    // 2. 商品を押すと、ブランドのパスの詳細へ移る。
+    await page.getByText('Habitat Style Pot S').first().click()
+    await expect(page).toHaveURL(/\/habitatoides\/shop\/p-1$/)
+    await expect(page.getByRole('heading', { name: 'Habitat Style Pot S' })).toBeVisible()
+  })
+
+  test('/hue/shop が開き、HUE の商品だけが表示され、詳細リンクも /hue/shop 配下になる', /**
+     * 「/hue/shop」を開き、p-2 だけが並び（Habitat Oides の p-1 は出ない）、商品を押すと /hue/shop/p-2 へ進めることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. ブランドのショップを開き、hue の商品だけが表示されることを確認する。
+    await page.goto('/hue/shop')
+    await expect(page.getByText('Habitat Style Pot M')).toBeVisible()
+    await expect(page.getByText('Habitat Style Pot S')).toHaveCount(0)
+    // 2. 商品を押すと、ブランドのパスの詳細へ移る。
+    await page.getByText('Habitat Style Pot M').first().click()
+    await expect(page).toHaveURL(/\/hue\/shop\/p-2$/)
+    await expect(page.getByRole('heading', { name: 'Habitat Style Pot M' })).toBeVisible()
+  })
+
+  test('別ブランドの商品の詳細（/habitatoides/shop/p-2）は「見つかりません」になる', /**
+     * HUE の商品 p-2 を Habitat Oides のショップの URL で開くと、商品が見つからない表示になりカート追加ボタンが出ないことを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    await page.goto('/habitatoides/shop/p-2')
+    await expect(page.getByText('商品が見つかりません。')).toBeVisible()
+    await expect(page.getByRole('button', { name: /カートに入れる/ })).toHaveCount(0)
+  })
+
+  for (const [base, id, name] of [['/habitatoides/shop', 'p-1', 'Habitat Style Pot S'], ['/hue/shop', 'p-2', 'Habitat Style Pot M']] as const) {
+    test(`${base} で商品を追加し、カートボタンを実際に押すと ${base}/checkout へ進める`, /**
+       * 商品詳細で「カートに入れる」を押し、右下のカートボタンをクリックして、そのブランドの購入手続きへ進めることを確認する。
+       * @param page 操作・検証対象の Playwright ページ。
+       * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+       */
+      async ({ page }) => {
+      // 1. 商品詳細を開き、カートに入れる
+      await page.goto(`${base}/${id}`)
+      await expect(page.getByRole('heading', { name })).toBeVisible()
+      await page.getByRole('button', { name: /カートに入れる/ }).click()
+      // 2. 右下のカートボタンを実際に押せる（別の要素に遮られると失敗する）
+      const cart = page.getByRole('link', { name: /カート \(1\)/ })
+      await expect(cart).toBeVisible()
+      await cart.click()
+      // 3. ブランド配下の購入手続きへ進む
+      await expect(page).toHaveURL(new RegExp(`${base}/checkout$`))
+      await expect(page.getByText('404')).toHaveCount(0)
+    })
+  }
+
+  test('/habitatoides/shop・/hue/shop の購入手続きと注文完了のルートが存在する（404 にならない）', /**
+     * 4 本のルート（checkout・order/complete をブランドごと）を直接開き、URL が残り 404 の表示が出ないことを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    for (const path of ['/habitatoides/shop/checkout', '/habitatoides/shop/order/complete', '/hue/shop/checkout', '/hue/shop/order/complete']) {
+      await page.goto(path)
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect(page.getByRole('heading', { name: 'ページが見つかりません' })).toHaveCount(0)
+    }
+  })
+
+  test('/hue/shop で入れたカートは、/habitatoides/shop に移っても残る（カートは全ブランドで共有）', /**
+     * HUE のショップで p-2 をカートに入れ、Habitat Oides のショップを開き直しても、カートボタンの数が 1 のまま残ることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. HUE のショップで商品をカートに入れる
+    await page.goto('/hue/shop/p-2')
+    await page.getByRole('button', { name: /カートに入れる/ }).click()
+    await expect(page.getByRole('link', { name: /カート \(1\)/ })).toBeVisible()
+    // 2. Habitat Oides のショップへ移る（ページを開き直す）。カートの数が残っている
+    await page.goto('/habitatoides/shop')
+    await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
+    // 一覧ページのカートボタンは英語表記（Cart 1）で出るため、日本語表記（カート (1)）との両方を許す
+    const cart = page.getByRole('link', { name: /カート \(1\)|Cart 1/ })
+    await expect(cart).toBeVisible()
+    // 3. そのカートボタンは Habitat Oides の購入手続きへ進む
+    await cart.click()
+    await expect(page).toHaveURL(/\/habitatoides\/shop\/checkout$/)
+  })
+
+  test('ブランド別ショップ（/habitatoides/shop・/hue/shop）の配下ではチャットボタンが出ない', /**
+     * 4 つの画面（各ブランドの一覧・詳細）でチャットボタン（/official/chat へのリンク）が無いことを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    /** チャットボタン（チャットページへのリンク） */
+    const chat = page.locator('a[href="/official/chat"].chat-fab')
+    for (const [path, name] of [
+      ['/habitatoides/shop', 'Habitat Style Pot S'], ['/habitatoides/shop/p-1', 'Habitat Style Pot S'],
+      ['/hue/shop', 'Habitat Style Pot M'], ['/hue/shop/p-2', 'Habitat Style Pot M'],
+    ] as const) {
+      await page.goto(path)
+      await expect(page.getByText(name).first()).toBeVisible()
+      await expect(chat).toHaveCount(0)
+    }
+    // 比較用: ブランドのホーム（/habitatoides・/hue）には出る
+    await page.goto('/habitatoides')
+    await expect(chat).toHaveCount(1)
+  })
+})
+
 // モックの API（MSW）が本番と同じく、ブランド指定を検証すること
 test.describe('モックの GET /api/products の brand', () => {
   /**

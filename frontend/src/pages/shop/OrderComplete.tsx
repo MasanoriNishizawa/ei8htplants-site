@@ -92,16 +92,30 @@ export default function OrderComplete() {
             >
               {t('ショップに戻る', 'Back to Shop')}
             </Link>
-            <Link
-              to={scope.homePath}
-              style={{
+            {/* トップへ。ブランドのスコープは専用ドメインの正規 URL へ直接移動し、それ以外はサイト内リンク */}
+            {scope.homeExternal ? (
+              <a
+                href={scope.homePath}
+                style={{
                 padding: '13px 32px', border: '1px solid #e8e3da', color: '#717171',
                 textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
                 background: '#fff',
               }}
-            >
-              {t('トップへ', 'Home')}
-            </Link>
+              >
+                {t('トップへ', 'Home')}
+              </a>
+            ) : (
+              <Link
+                to={scope.homePath}
+                style={{
+                padding: '13px 32px', border: '1px solid #e8e3da', color: '#717171',
+                textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
+                background: '#fff',
+              }}
+              >
+                {t('トップへ', 'Home')}
+              </Link>
+            )}
           </div>
         </div>
       </div>

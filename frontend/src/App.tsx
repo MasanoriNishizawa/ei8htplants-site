@@ -4,7 +4,7 @@ import { CartProvider } from './lib/cart/cart'
 import { LangProvider } from './lib/lang/lang'
 import Layout from './components/layout/Layout'
 import StoreLayout from './components/layout/StoreLayout'
-import { ShopScopeRoute, EI8HTPLANTS_SHOP_SCOPE } from './lib/shop/shopScope'
+import { ShopScopeRoute, EI8HTPLANTS_SHOP_SCOPE, HABITAT_OIDES_SHOP_SCOPE, HUE_SHOP_SCOPE } from './lib/shop/shopScope'
 import PageLoading from './components/loadError/PageLoading'
 import LoadErrorBoundary from './components/loadError/LoadErrorBoundary'
 import Home from './pages/home/Home'
@@ -183,7 +183,21 @@ export default function App() {
             </Route>
             <Route path="/habitatoides" element={<HabitatOides />} />
             <Route path="/habitatoides/workshop" element={<HabitatOidesWorkshop />} />
+            {/* Habitat Oides のショップ（カートを全ブランドで共有するため ei8htplants.com に置く。checkout・order/complete を :id より先に定義） */}
+            <Route element={<ShopScopeRoute scope={HABITAT_OIDES_SHOP_SCOPE} />}>
+              <Route path="/habitatoides/shop" element={<Shop />} />
+              <Route path="/habitatoides/shop/checkout" element={<Checkout />} />
+              <Route path="/habitatoides/shop/order/complete" element={<OrderComplete />} />
+              <Route path="/habitatoides/shop/:id" element={<ShopProduct />} />
+            </Route>
             <Route path="/hue" element={<Hue />} />
+            {/* HUE のショップ（Habitat Oides と同じ作り） */}
+            <Route element={<ShopScopeRoute scope={HUE_SHOP_SCOPE} />}>
+              <Route path="/hue/shop" element={<Shop />} />
+              <Route path="/hue/shop/checkout" element={<Checkout />} />
+              <Route path="/hue/shop/order/complete" element={<OrderComplete />} />
+              <Route path="/hue/shop/:id" element={<ShopProduct />} />
+            </Route>
 
             {/* 公式サイトのホームは /。それ以外のページは /official 配下にまとめる（予約メールのリンクなどを守るため） */}
             <Route path="/" element={<Home />} />

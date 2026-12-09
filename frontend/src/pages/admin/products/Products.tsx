@@ -6,6 +6,7 @@ import { blockImageUrls, type Block, parseBlocks, serializeBlocks } from '../../
 import { confirmDiscard, dirtySnapshotJson, useEscapeToClose, useUnsavedChanges } from '../layout/UnsavedChanges'
 import { failMessage } from '../shared/errorMessage'
 import ProductList from './ProductList'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
 
 /** エラーの帯の見た目（一覧の上・編集モーダルで共通の赤い帯） */
@@ -45,6 +46,8 @@ export default function AdminProducts() {
   const [loading, setLoading] = useState(true)
   /** 編集中の商品（'new' なら新規作成、null ならモーダルを閉じている） */
   const [editing, setEditing] = useState<Product | null | 'new'>(null)
+  // 編集モーダルのオーバーレイ要素への参照（スマホで背景スクロール停止・キーボード対応に使う）
+  const modalOverlayRef = useMobileModal(editing !== null)
   /** 編集モーダルのフォームの値 */
   const [form, setForm] = useState<ProductBody>(BLANK)
   /** 保存中か */
@@ -278,8 +281,10 @@ export default function AdminProducts() {
 
       {/* 編集モーダル（暗い背景を押すと、変更があれば確認してから閉じる） */}
       {editing !== null && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={closeByBackdrop}>
-          <div role="dialog" aria-modal="true" aria-labelledby="product-modal-title" style={{ background: '#fff', maxWidth: 600, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 32 }} onClick={(e) => e.stopPropagation()}>
+        <div ref={modalOverlayRef} className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={closeByBackdrop}>
+          {/* スマホ幅だけ、上寄せ・スクロール・ボタン固定にする CSS（PC は変わらない） */}
+          <MobileModalStyle />
+          <div className="admin-modal-box" role="dialog" aria-modal="true" aria-labelledby="product-modal-title" style={{ background: '#fff', maxWidth: 600, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 32 }} onClick={(e) => e.stopPropagation()}>
             <h3 id="product-modal-title" style={{ margin: '0 0 24px', fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontWeight: 300, fontSize: 22 }}>
               {editing === 'new' ? '商品追加' : '商品編集'}
             </h3>
@@ -382,7 +387,7 @@ export default function AdminProducts() {
             {/* 保存の失敗 */}
             {saveError && <p role="alert" style={errorBoxStyle}>{saveError}</p>}
 
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+            <div className="admin-modal-actions" style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
               <button onClick={closeByBackdrop} style={{ padding: '10px 20px', border: '1px solid #dddde8', background: '#fff', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>キャンセル</button>
               <button onClick={handleSave} disabled={saving} style={{ padding: '10px 24px', background: 'var(--c-ink)', color: '#fff', border: 'none', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {saving ? '保存中...' : '保存'}

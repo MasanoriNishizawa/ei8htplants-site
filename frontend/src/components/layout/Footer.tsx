@@ -4,7 +4,7 @@ import { BRAND, BRANDS, TEXT_LOGO } from '../../lib/brand/brands'
 import { BRAND_SITE_URLS } from '../../lib/brand/siteHost'
 
 /** 特定商取引法のリンクを出すページのパス（ショップ・チェックアウト・注文完了とその下の階層） */
-const SHOP_PATHS = ['/official/shop', '/official/checkout', '/official/order', '/ei8htplants/shop']
+const SHOP_PATHS = ['/official/shop', '/official/checkout', '/official/order', '/ei8htplants/shop', '/habitatoides/shop', '/hue/shop']
 
 /** 「Pages」の列に並べるサイト内のリンク（to: パス、label: 表示名） */
 const NAV_LINKS = [

@@ -1,1 +1,0 @@
-import{J as e,j as n,L as a}from"./index-CWXA69PC.js";function s({style:r,children:o}){const t=e();return t.contactExternal?n.jsx("a",{href:t.contactUrl,target:"_blank",rel:"noopener noreferrer",style:r,children:o}):n.jsx(a,{to:t.contactUrl,style:r,children:o})}export{s as C};

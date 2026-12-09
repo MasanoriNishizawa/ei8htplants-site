@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from 'react'
 import { Outlet } from 'react-router-dom'
 import type { ProductBrand } from '../api/api'
+import { BRAND_SITE_URLS } from '../brand/siteHost'
 
 /**
  * ショップ画面（一覧・商品詳細・チェックアウト・注文完了）が「どのブランドの店として」
@@ -18,7 +19,7 @@ export interface ShopScope {
   completePath: string
   /** シェアボタンに添えるショップ名（共有文言に使う） */
   shareLabel: string
-  /** ブランドのドメインの外（公式サイト）にある画面へのリンクか。true なら <a href> で開く */
+  /** お問い合わせが別ドメインにあるか。ショップを ei8htplants.com に一本化したため、現在は全スコープで false（<a href> で開く分岐は残してある） */
   contactExternal: boolean
   /** お問い合わせページの URL またはパス */
   contactUrl: string
@@ -26,8 +27,10 @@ export interface ShopScope {
   showJournal: boolean
   /** 画面の見出しに使うショップ名（PageMeta・共有文言用） */
   shopName: string
-  /** トップへ戻るリンクの行き先 */
+  /** トップへ戻るリンクの行き先。homeExternal が true のときは絶対 URL（ブランドの専用ドメインの正規 URL） */
   homePath: string
+  /** トップが別ドメイン（ブランドの専用ドメイン）にあるか。true なら <a href> で直接移動する（ei8htplants.com 上の /habitatoides・/hue 経由の 301 を避ける） */
+  homeExternal: boolean
 }
 
 /** 公式ショップ（/official/shop。全ブランドの商品）の値。Provider が無い場所の既定値にもなる */
@@ -42,6 +45,7 @@ export const OFFICIAL_SHOP_SCOPE: ShopScope = {
   showJournal: true,
   shopName: 'ei8ht plants',
   homePath: '/',
+  homeExternal: false,
 }
 
 /** ei8ht plants ブランドのショップ（ei8htplants.com/ei8htplants/shop）の値。購入手続きもブランドのパス配下に置き、戻り先がブランドの中で閉じるようにする */
@@ -55,26 +59,32 @@ export const EI8HTPLANTS_SHOP_SCOPE: ShopScope = {
   homePath: '/ei8htplants',
 }
 
-/** Habitat Oides のドメイン（habitatoides.com/shop）の値。遷移はすべてそのドメインの中で閉じる */
+/** Habitat Oides のショップ（ei8htplants.com/habitatoides/shop）の値。カートを全ブランドで共有するため ei8htplants.com に一本化しており、お問い合わせも同じドメインの中で開く */
 export const HABITAT_OIDES_SHOP_SCOPE: ShopScope = {
+  ...OFFICIAL_SHOP_SCOPE,
   brand: 'habitat-oides',
-  shopPath: '/shop',
-  checkoutPath: '/shop/checkout',
-  completePath: '/shop/order/complete',
+  shopPath: '/habitatoides/shop',
+  checkoutPath: '/habitatoides/shop/checkout',
+  completePath: '/habitatoides/shop/order/complete',
   shareLabel: 'Habitat Oides Shop',
-  contactExternal: true,
-  contactUrl: 'https://ei8htplants.com/official/contact',
   showJournal: false,
   shopName: 'Habitat Oides',
-  homePath: '/',
+  homePath: BRAND_SITE_URLS['habitat-oides'],
+  homeExternal: true,
 }
 
-/** HUE のドメイン（huebyei8htplants.com/shop）の値。遷移はすべてそのドメインの中で閉じる */
+/** HUE のショップ（ei8htplants.com/hue/shop）の値。Habitat Oides と同じ作りで、パスだけ /hue 配下 */
 export const HUE_SHOP_SCOPE: ShopScope = {
-  ...HABITAT_OIDES_SHOP_SCOPE,
+  ...OFFICIAL_SHOP_SCOPE,
   brand: 'hue',
+  shopPath: '/hue/shop',
+  checkoutPath: '/hue/shop/checkout',
+  completePath: '/hue/shop/order/complete',
   shareLabel: 'HUE by ei8ht plants Shop',
+  showJournal: false,
   shopName: 'HUE by ei8ht plants',
+  homePath: BRAND_SITE_URLS.hue,
+  homeExternal: true,
 }
 
 /** ショップのスコープを子の画面へ渡す Context（既定は公式ショップ） */

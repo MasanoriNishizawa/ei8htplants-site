@@ -92,6 +92,42 @@ test.describe('管理画面スモークテスト', () => {
     await expect(page.getByRole('heading').or(page.getByRole('button')).first()).toBeVisible()
   })
 
+  // 商品登録モーダルがスマホ幅（390px）でも保存ボタンまで操作できること
+  test('/admin/products — 390px 幅で商品登録モーダルの保存ボタンが見える位置に押せる状態で、モーダル内を下までスクロールできる', /**
+     390px 幅で「+ 商品追加」を開き、保存ボタンが画面内に表示され押せる状態であること、背景（body）が固定されること、モーダル内が下までスクロールできることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. スマホ幅で商品管理を開き、商品登録モーダルを開く。
+    await page.setViewportSize({ width: 390, height: 600 })
+    await page.goto('/admin/products')
+    await page.getByRole('button', { name: '+ 商品追加' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    /** 暗い背景（スクロールを担当する要素） */
+    const overlay = dialog.locator('..')
+    // 2. 開いている間は背景のページがスクロールしない。
+    await expect(page.locator('body')).toHaveCSS('overflow', 'hidden')
+    // 3. 保存ボタンは（モーダルが縦に長くても）画面内に貼り付いて表示され、押せる状態。
+    const save = dialog.getByRole('button', { name: '保存' })
+    await expect(save).toBeVisible()
+    await expect(save).toBeEnabled()
+    await expect(save).toBeInViewport()
+    // 4. 背景をいちばん下までスクロールでき、最後に枠の下端が見える（途中で切れない）。
+    await overlay.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    const overlayBox = await overlay.boundingBox()
+    const dialogBox = await dialog.boundingBox()
+    expect(overlayBox).not.toBeNull()
+    expect(dialogBox).not.toBeNull()
+    expect(dialogBox!.y + dialogBox!.height).toBeLessThanOrEqual(overlayBox!.y + overlayBox!.height + 1)
+    await expect(save).toBeInViewport()
+    // 5. 閉じると背景のスクロール制限が戻る。
+    await dialog.getByRole('button', { name: 'キャンセル' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+  })
+
   // 注文管理: ページが表示されること（GET /api/orders → [] ハンドラー追加済み）
   test('/admin/orders — 注文管理ページが表示される', /**
      注文管理ページを開き、ページの見出しまたは操作ボタンが表示されることを確認する。

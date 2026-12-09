@@ -96,3 +96,25 @@ describe('公開状態の切り替え', () => {
     expect(body).not.toHaveProperty('brands')
   })
 })
+
+describe('商品モーダルのスマホ向けの設定', () => {
+  beforeEach(() => {
+    vi.mocked(api.products.list).mockResolvedValue([EXISTING])
+    document.body.style.overflow = ''
+  })
+
+  it('開くと背景・枠・ボタン行にスマホ用の className が付き、body が固定される', async () => {
+    const dlg = await openNew()
+    expect(dlg).toHaveClass('admin-modal-box')
+    expect(dlg.parentElement).toHaveClass('admin-modal-overlay')
+    expect(within(dlg).getByRole('button', { name: '保存' }).parentElement).toHaveClass('admin-modal-actions')
+    expect(document.body.style.overflow).toBe('hidden')
+  })
+
+  it('閉じると body の overflow が元に戻る', async () => {
+    const dlg = await openNew()
+    fireEvent.click(within(dlg).getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+  })
+})

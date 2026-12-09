@@ -89,17 +89,17 @@ describe('Shop のブランド絞り込み', () => {
   })
 
   it('HUE のスコープでは brand=hue で取得し、HUE の商品だけが出る', async () => {
-    renderShop(HUE_SHOP_SCOPE, '/shop')
+    renderShop(HUE_SHOP_SCOPE, '/hue/shop')
     await screen.findByText('鉢ヒュー')
     expect(api.products.list).toHaveBeenCalledWith(false, 'hue')
     expect(screen.getByText('鉢ヒューと公式')).toBeInTheDocument()
     expect(screen.queryByText('鉢イーエイト')).toBeNull()
   })
 
-  it('HUE のスコープの商品カードは /shop/<id> に向く', async () => {
-    renderShop(HUE_SHOP_SCOPE, '/shop')
+  it('HUE のスコープの商品カードは /hue/shop/<id> に向く', async () => {
+    renderShop(HUE_SHOP_SCOPE, '/hue/shop')
     await screen.findByText('鉢ヒュー')
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toContain('/shop/h')
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toContain('/hue/shop/h')
   })
 
   it('公式のスコープではブランドを渡さず、全ブランドの商品が出る', async () => {

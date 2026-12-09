@@ -1,6 +1,6 @@
 # PG-14 — Shop（ストアトップ）
 
-**URL**: `/official/shop`（公式ショップ。全ブランドの商品）。2026-12-09 から、ブランド別ショップ `ei8htplants.com/ei8htplants/shop`・`habitatoides.com/shop`・`huebyei8htplants.com/shop` でも同じ画面を使い、そのブランドの商品だけを出す（下の「ブランド別ショップ」）
+**URL**: `/official/shop`（公式ショップ。全ブランドの商品）。2026-12-09 から、ブランド別ショップ `ei8htplants.com/ei8htplants/shop`・`ei8htplants.com/habitatoides/shop`・`ei8htplants.com/hue/shop` でも同じ画面を使い、そのブランドの商品だけを出す。ショップはすべて ei8htplants.com に置いている（下の「ブランド別ショップ」）
 **レイアウト**: `StoreLayout`
 **機能**: FT-13
 
@@ -59,25 +59,31 @@
 
 同じ画面（一覧・商品ページ・購入手続き・注文完了）を、公式ショップと各ブランドのショップで共用している。ブランド別のショップは、そのブランドの商品だけを出す。
 
+**ショップを ei8htplants.com に一本化した理由**: カートの中身は、お客様のブラウザの保存領域に入れている。この保存領域はドメインごとに別々で、別のドメインの画面を埋め込んで表示しても共有できない。そこで、どのブランドのショップも ei8htplants.com に置き、カートを全ブランドで共有できるようにした。そのため、あるブランドのショップで入れた商品は、別のブランドのショップを開いてもカートに残る。
+
 | ショップ | 入口の URL | 出す商品 |
 |---|---|---|
 | 公式ショップ | `ei8htplants.com/official/shop` | 全ブランドの商品（従来どおり） |
-| ei8ht plants | `ei8htplants.com/ei8htplants/shop`（商品は `/shop/:id`、購入手続きは `/shop/checkout`、完了は `/shop/order/complete` をこの下に置く） | 「表示するブランド」に ei8ht plants を含む商品 |
-| Habitat Oides | `habitatoides.com/shop`（商品は `/shop/:id`、購入手続きは `/shop/checkout`、完了は `/shop/order/complete`） | 「表示するブランド」に Habitat Oides を含む商品 |
-| HUE | `huebyei8htplants.com/shop`（同上） | 「表示するブランド」に HUE を含む商品 |
+| ei8ht plants | `ei8htplants.com/ei8htplants/shop`（商品は `/ei8htplants/shop/:id`、購入手続きは `/ei8htplants/shop/checkout`、完了は `/ei8htplants/shop/order/complete`） | 「表示するブランド」に ei8ht plants を含む商品 |
+| Habitat Oides | `ei8htplants.com/habitatoides/shop`（商品は `/habitatoides/shop/:id`、購入手続きは `/habitatoides/shop/checkout`、完了は `/habitatoides/shop/order/complete`） | 「表示するブランド」に Habitat Oides を含む商品 |
+| HUE | `ei8htplants.com/hue/shop`（商品・購入手続き・完了は `/hue/shop/…` の下に同じ形で置く） | 「表示するブランド」に HUE を含む商品 |
 
 - **商品の出し分け**: どのブランドのショップに並べるかは、管理画面の商品の登録・編集の「表示するブランド」で決める（[PG-A08](../admin/08_Products.md)）。複数のブランドに同時に出せる。
 - **ブランド外の商品**: ブランド別ショップで、そのブランドに出さない商品の URL を直接開いても「商品が見つかりません。」になる。公式ショップは全ブランドの商品を開ける。
 - **ジャーナル**: ブランド別ショップには、ジャーナル（記事）のセクションを出さない。公式ショップだけに出る。
-- **購入の流れはブランドの中で閉じる**: 商品ページ・カート・購入手続き・注文完了の戻りや移動先は、そのブランドのショップの URL になる（Habitat Oides・HUE は自分のドメインの中、ei8ht plants は `/ei8htplants/shop` の下）。シェアボタンの共有文言も「Habitat Oides Shop」「HUE by ei8ht plants Shop」のようにブランド名になる。
-- **カート・決済・注文は共通**: カートはどのショップでも同じブラウザの保存内容を使い、決済・注文の仕組みも公式ショップと同じ。注文の画面（管理画面）にブランドの区別は出ない。
-- **お問い合わせ**: ei8ht plants のショップは、公式サイトのお問い合わせページ（`/official/contact`）へ移る。Habitat Oides・HUE のショップは、公式サイト（ei8htplants.com）のお問い合わせ・特定商取引法に基づく表記・プライバシーポリシーを**新しいタブで**開く（購入手続きの入力が消えないようにするため）。
-- **ヘッダー**: Habitat Oides・HUE のヘッダーに「Shop」（日本語表示は「ショップ」）を追加した。ei8ht plants のヘッダーの Shop と、ブランドページの「オンラインストアへ」は `/ei8htplants/shop` へ行く（今までは `/official/shop`）。
-- **チャットボタン**: `/ei8htplants/shop` の下（一覧・商品ページ・購入手続き・注文完了）では、右下の AI チャットのボタンを出さない（購入の邪魔にならないように）。ei8ht plants のほかのページは従来どおり出る。Habitat Oides・HUE のドメインには、もともとチャットボタンがない（2026-12-09 追加）
+- **購入の流れはそのブランドのショップの中で進む**: 商品ページ・カート・購入手続き・注文完了の戻りや移動先は、そのブランドのショップの URL（`/ei8htplants/shop`・`/habitatoides/shop`・`/hue/shop` の下）になる。シェアボタンの共有文言も「Habitat Oides Shop」「HUE by ei8ht plants Shop」のようにブランド名になる。
+- **カート・決済・注文は共通**: カートはどのショップでも同じブラウザの保存内容を使うので、別のブランドのショップを開いても中身は変わらない。決済・注文の仕組みも公式ショップと同じ。注文の画面（管理画面）にブランドの区別は出ない。
+- **habitatoides.com・huebyei8htplants.com の `/shop` の URL**: 以前の URL や、お気に入り登録されたリンクを開いたときは、ei8htplants.com の対応するショップ（`/habitatoides/shop/…`・`/hue/shop/…`）へ自動で移る。商品の番号や `?` 以降の指定、`#` 以降もそのまま引き継ぐ（`ShopDomainRedirect`）。
+- **お問い合わせ**: どのショップでも、お問い合わせは同じ ei8htplants.com の中（`/official/contact`）で開く。なお、購入手続きの途中でお問い合わせを開くと、入力した内容が消えることがある（公式ショップと同じ動き）。
+- **ヘッダー**: Habitat Oides・HUE の各ドメインのヘッダーの「Shop」（日本語表示は「ショップ」）は、ei8htplants.com のそれぞれのショップ（`/habitatoides/shop`・`/hue/shop`）へ直接移る。ei8ht plants のヘッダーの Shop と、ブランドページの「オンラインストアへ」は `/ei8htplants/shop` へ行く（今までは `/official/shop`）。
+- **注文完了の「トップへ」**: Habitat Oides・HUE は各ブランドの専用ドメインのトップ、ei8ht plants は `/ei8htplants`、公式ショップは `/` へ移る。
+- **チャットボタン**: `/ei8htplants/shop`・`/habitatoides/shop`・`/hue/shop` の下（一覧・商品ページ・購入手続き・注文完了）では、右下の AI チャットのボタンを出さない（右下のカートのボタンと重なるため。大文字小文字の違いは区別しない）。ほかのページは従来どおり出る。Habitat Oides・HUE の各専用ドメインには、もともとチャットボタンがない。
+- **特定商取引法に基づく表記のリンク**: 3 つのブランドのショップの下でも、ページ下部（フッター）に出る。
+- **既知の制約・将来の候補**: ブランド別ショップは、検索エンジン・SNS 向けの情報の対象外（[FT-26](../../features/15_検索エンジン・SNS向け情報.md)）。再入荷のお知らせメールのリンクは公式ドメインの商品ページを指す。複数のタブで続けて商品を追加すると、古いカートの内容で上書きされることがある（以前からある制約）。
 - **ブランドから外した商品**: すでにお客様のカートに入っている商品は、あとからブランドの設定を外しても、そのまま購入できる（ブランドの設定は「どのショップに表示するか」だけを決める）。
 
 ## カテゴリー一覧（FT-13）
 
 アガベ / 塊根植物 / 灌木 / サボテン / 観葉植物 / ハビタットスタイル / ハビタットスタイル資材 / 園芸資材 / 鉢
 
-*最終更新: 2026-12-09（ブランド別ショップを追加。チャットボタンの扱いを追記）／2026-12-06（商品一覧の並び替え・在庫ありのみ・お気に入り・残りわずか表示を追加）*
+*最終更新: 2026-12-09（ブランド別ショップを追加。チャットボタンの扱いを追記）／2026-12-09（ショップを ei8htplants.com に一本化。各ブランドのパス・転送・カート共有・既知の制約に書き換え）／2026-12-06（商品一覧の並び替え・在庫ありのみ・お気に入り・残りわずか表示を追加）*

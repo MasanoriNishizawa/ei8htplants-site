@@ -8,14 +8,21 @@ import Ei8htPlantsHeader from './Ei8htPlantsHeader'
 
 /**
  * チャットページ以外の全ページに表示する右下固定のAIチャットボタン
- * @returns チャットページへのリンク（チャットページでは null）
+ * 次の場合は null を返してボタンを出さない。
+ * - チャットページ（/official/chat）
+ * - ブランド別ショップ配下（/ei8htplants/shop・/habitatoides/shop・/hue/shop とその下の階層。右下のカートボタンと重なるため）
+ * @returns チャットページへのリンク（上の場合は null）
  */
 function ChatFab() {
   // 今のページのパス（チャットページではボタンを出さない）
   const { pathname } = useLocation()
   // ショップ配下ではボタンを出さない（右下のカートボタン z-index 100 に重なって押せなくなるため。公式の /official/shop は StoreLayout でもともと出ない）
-  if (pathname === '/ei8htplants/shop' || pathname.startsWith('/ei8htplants/shop/')) return null
-  if (pathname === '/official/chat') return null
+  // ブランド別ショップ（/ei8htplants・/habitatoides・/hue の各 /shop 配下）は同じ理由で出さない
+  // ルーターの照合は大文字小文字を区別しないので、パスを小文字にして比べる（/Hue/Shop でも出さない）
+  const lowerPath = pathname.toLowerCase()
+  const isBrandShop = ['/ei8htplants/shop', '/habitatoides/shop', '/hue/shop'].some((base) => lowerPath === base || lowerPath.startsWith(`${base}/`))
+  if (isBrandShop) return null
+  if (lowerPath === '/official/chat') return null
   return (
     <>
       {/* ボタンの見た目。この部品の中だけで使うので、ここに CSS を置いている */}

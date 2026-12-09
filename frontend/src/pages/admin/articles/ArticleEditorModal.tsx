@@ -3,6 +3,7 @@ import type { Article, ArticleBody, Product } from '../../../lib/api/api'
 import BlockEditor from '../../../components/BlockEditor'
 import type { Block } from '../../../lib/blocks'
 import { formatYen } from '../../../lib/format'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
 /** 記事編集モーダルへ渡す表示状態と、親が所有する更新処理。 */
 export interface ArticleEditorModalProps {
@@ -65,10 +66,15 @@ export default function ArticleEditorModal({
     }
   }
 
+  // オーバーレイへの参照（このモーダルは開いている間だけ描画されるので、常に有効）
+  const overlayRef = useMobileModal(true)
+
   return (
     /* 暗い背景のクリックは、親がdirty確認を行ったうえで閉じる。 */
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={onRequestClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="article-modal-title" style={{ background: '#fff', maxWidth: 680, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 32 }} onClick={(event) => event.stopPropagation()}>
+    <div ref={overlayRef} className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={onRequestClose}>
+      {/* スマホ幅だけ、上寄せ・スクロール・ボタン固定にする CSS（PC は変わらない） */}
+      <MobileModalStyle />
+      <div className="admin-modal-box" role="dialog" aria-modal="true" aria-labelledby="article-modal-title" style={{ background: '#fff', maxWidth: 680, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 32 }} onClick={(event) => event.stopPropagation()}>
         <h3 id="article-modal-title" style={{ margin: '0 0 24px', fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontWeight: 300, fontSize: 22 }}>
           {editing === 'new' ? '記事追加' : '記事編集'}
         </h3>
@@ -139,7 +145,7 @@ export default function ArticleEditorModal({
         {/* 保存失敗は入力値を残したまま、共通のエラー表示で知らせる。 */}
         {saveError && <p role="alert" style={errorBoxStyle}>{saveError}</p>}
 
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+        <div className="admin-modal-actions" style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
           <button onClick={onRequestClose} style={{ padding: '10px 20px', border: '1px solid #dddde8', background: '#fff', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>キャンセル</button>
           <button onClick={onSave} disabled={saving} style={{ padding: '10px 24px', background: 'var(--c-ink)', color: '#fff', border: 'none', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
             {saving ? '保存中...' : '保存'}

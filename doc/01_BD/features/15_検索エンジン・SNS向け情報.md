@@ -169,6 +169,6 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 
 ## ブランド別ショップは対象外（2026-12-09）
 
-2026-12-09 に追加したブランド別ショップ（`habitatoides.com/shop`・`huebyei8htplants.com/shop`・`ei8htplants.com/ei8htplants/shop` とその下のページ）には、ここに書いたページごとの情報の個別設定を入れていない。公式ショップ（`/official/shop`）だけが対象。将来の改善候補。
+2026-12-09 に追加したブランド別ショップ（`ei8htplants.com/ei8htplants/shop`・`ei8htplants.com/habitatoides/shop`・`ei8htplants.com/hue/shop` とその下のページ（habitatoides.com・huebyei8htplants.com の `/shop` は、ここへの転送のみ））には、ここに書いたページごとの情報の個別設定を入れていない。公式ショップ（`/official/shop`）だけが対象。将来の改善候補。
 
-*最終更新: 2026-12-09（ブランド別ショップが対象外であることを追記）／2026-12-06（英語表示のときのページ情報の節を追加）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（HUE・Habitat Oides の紹介文を新しい位置づけに書き換え）／2026-12-06（末尾のスラッシュ・大文字小文字の違う URL の制限を追記）／2026-12-06（ei8htplants.com の URL の入れ替え: canonical・ページのタイトルと説明・構造化データ・サイトマップの URL を新しい構成に直した。旧 `/official`・`/about`・`/plants` はサイトマップから外した）*
+*最終更新: 2026-12-09（ブランド別ショップの URL を ei8htplants.com 配下に修正）／2026-12-09（ブランド別ショップが対象外であることを追記）／2026-12-06（英語表示のときのページ情報の節を追加）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（HUE・Habitat Oides の紹介文を新しい位置づけに書き換え）／2026-12-06（末尾のスラッシュ・大文字小文字の違う URL の制限を追記）／2026-12-06（ei8htplants.com の URL の入れ替え: canonical・ページのタイトルと説明・構造化データ・サイトマップの URL を新しい構成に直した。旧 `/official`・`/about`・`/plants` はサイトマップから外した）*
