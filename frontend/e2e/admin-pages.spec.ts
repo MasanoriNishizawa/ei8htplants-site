@@ -109,6 +109,8 @@ test.describe('管理画面スモークテスト', () => {
     const overlay = dialog.locator('..')
     // 2. 開いている間は背景のページがスクロールしない。
     await expect(page.locator('body')).toHaveCSS('overflow', 'hidden')
+    // body は position: fixed で固定される（iOS Safari でも背景が動かない）。
+    await expect(page.locator('body')).toHaveCSS('position', 'fixed')
     // 3. 保存ボタンは（モーダルが縦に長くても）画面内に貼り付いて表示され、押せる状態。
     const save = dialog.getByRole('button', { name: '保存' })
     await expect(save).toBeVisible()
@@ -126,6 +128,7 @@ test.describe('管理画面スモークテスト', () => {
     await dialog.getByRole('button', { name: 'キャンセル' }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')
+    await expect(page.locator('body')).not.toHaveCSS('position', 'fixed')
   })
 
   // 注文管理: ページが表示されること（GET /api/orders → [] ハンドラー追加済み）

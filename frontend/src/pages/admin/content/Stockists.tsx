@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type Stockist, type StockistBody } from '../../../lib/api/api'
 import { SHORT_BRAND_NAMES } from '../../../lib/brand/brands'
 import { failMessage } from '../shared/errorMessage'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { confirmDiscard, dirtySnapshotJson, useDirtyTracker, useEscapeToClose, useUnsavedChanges } from '../layout/UnsavedChanges'
 
 /** 追加・編集フォームの入力（未入力は空文字。保存するときに null にする） */
@@ -64,6 +65,8 @@ export default function AdminStockists() {
   const [form, setForm] = useState<Form>(empty)
   /** 編集中の取扱店（null なら編集のダイアログを閉じている） */
   const [editing, setEditing] = useState<Stockist | null>(null)
+  // 編集ダイアログのオーバーレイ要素への参照（スマホで背景スクロール停止・入力欄の表示に使う）
+  const editOverlayRef = useMobileModal(editing !== null)
   /** 編集のダイアログの入力 */
   const [editForm, setEditForm] = useState<Form>(empty)
   /** 追加・編集を保存中なら true */
@@ -200,10 +203,14 @@ export default function AdminStockists() {
       {/* 編集のダイアログ（画面を暗くした上に出す。暗い背景を押したら、書きかけなら確認してから閉じる） */}
       {editing && (
         <div
+          ref={editOverlayRef}
+          className="admin-modal-overlay"
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           onClick={(e) => { if (e.target === e.currentTarget) closeEdit() }}
         >
-          <form onSubmit={saveEdit} role="dialog" aria-modal="true" aria-label="取扱店を編集" style={{ background: '#ffffff', borderRadius: 4, padding: 32, width: 480, maxWidth: '90vw', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          {/* スマホ幅だけ、上寄せ・スクロールにする CSS（PC は変わらない） */}
+          <MobileModalStyle />
+          <form className="admin-modal-box" onSubmit={saveEdit} role="dialog" aria-modal="true" aria-label="取扱店を編集" style={{ background: '#ffffff', borderRadius: 4, padding: 32, width: 480, maxWidth: '90vw', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <h3 style={{ gridColumn: '1 / -1', fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 20, fontWeight: 300, margin: '0 0 8px' }}>取扱店を編集</h3>
             {error && (
               <p role="alert" style={{ gridColumn: '1 / -1', color: '#c0392b', fontSize: 13, margin: 0, padding: '8px 14px', background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0' }}>{error}</p>

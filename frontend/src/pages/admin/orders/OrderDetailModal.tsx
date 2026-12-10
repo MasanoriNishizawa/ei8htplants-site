@@ -1,6 +1,7 @@
 import { formatYen } from '../../../lib/format'
 import type { OrderDetail } from '../../../lib/api/api'
 import { ORDER_ERROR_BOX_STYLE, STATUS_LABELS, StatusBadge } from './orderPresentation'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
 /** 注文詳細モーダルへ親から渡す表示値と操作 */
 interface OrderDetailModalProps {
@@ -21,9 +22,13 @@ interface OrderDetailModalProps {
  * @returns 注文詳細モーダル
  */
 export function OrderDetailModal({ detail, updating, error, onClose, onStatusChange }: OrderDetailModalProps) {
+  /** オーバーレイへの参照（開いている間だけ描画されるので常に有効。スマホの背景スクロール停止・入力欄の表示に使う） */
+  const overlayRef = useMobileModal(true)
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="order-detail-title" style={{ background: '#fff', maxWidth: 560, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 32 }} onClick={(event) => event.stopPropagation()}>
+    <div ref={overlayRef} className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={onClose}>
+      {/* スマホ幅だけ、上寄せ・スクロールにする CSS（PC は変わらない） */}
+      <MobileModalStyle />
+      <div className="admin-modal-box" role="dialog" aria-modal="true" aria-labelledby="order-detail-title" style={{ background: '#fff', maxWidth: 560, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 32 }} onClick={(event) => event.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
           <h3 id="order-detail-title" style={{ margin: 0, fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontWeight: 300, fontSize: 22 }}>注文詳細</h3>
           <StatusBadge status={detail.status} />

@@ -1,7 +1,7 @@
 import { useState, useEffect, useId, useRef } from 'react'
-import { NavLink, Link } from 'react-router-dom'
+import { NavLink, Link, useLocation } from 'react-router-dom'
 import { useLang } from '../../lib/lang/lang'
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useBodyScrollLock, skipNextScrollRestore } from '../../hooks/useBodyScrollLock'
 import { TEXT_LOGO } from '../../lib/brand/brands'
 
 /** ナビに並べるページ（end: true はそのパスちょうどのときだけ選択中にする） */
@@ -52,6 +52,25 @@ export default function Header() {
 
   // モバイルメニュー表示中は body のスクロールを止める（写真の拡大表示などと共通の参照カウント式）
   useBodyScrollLock(menuOpen)
+
+  // 今のパス（ブラウザの「戻る」などでパスが変わったときに、開いているモバイルメニューを閉じる判定用）
+  const { pathname } = useLocation()
+  // 直前のパス（パスが実際に変わったかの比較用）
+  const prevPathnameRef = useRef(pathname)
+  // 最新の menuOpen（パス変更の効果が menuOpen を依存に持たず、最新値を読むため）
+  const menuOpenRef = useRef(menuOpen)
+  menuOpenRef.current = menuOpen
+  useEffect(() => {
+    // 1. パスが変わっていなければ何もしない
+    if (prevPathnameRef.current === pathname) return
+    prevPathnameRef.current = pathname
+    // 2. メニューが開いたままなら、遷移前のページの Y 座標を新しいページへ適用しないよう印を付けてから閉じる
+    //    （メニュー内のリンクを押した通常の遷移では、リンクの onClick が先にメニューを閉じるので、ここは何もしない）
+    if (menuOpenRef.current) {
+      skipNextScrollRestore()
+      setMenuOpen(false)
+    }
+  }, [pathname])
 
   /**
    * モバイルメニューを閉じ、閉じた後に開閉ボタンへフォーカスを戻す（閉じるボタン・幕・メニューのリンクから呼ぶ。Esc は同じ処理を直接書いている）
@@ -278,7 +297,8 @@ export default function Header() {
         inert={!menuOpen}
         style={{
           visibility: menuOpen ? 'visible' : 'hidden',
-          position: 'fixed', top: 0, right: 0, height: '100vh',
+          // 高さは top/bottom の両端指定にする（100vh だとスマホのアドレスバー分はみ出す）
+          position: 'fixed', top: 0, right: 0, bottom: 0,
           width: 'min(320px, 85vw)',
           background: 'var(--c-surface)',
           zIndex: 1050,
@@ -290,7 +310,8 @@ export default function Header() {
           transition: menuOpen
             ? 'transform 0.4s cubic-bezier(.22,1,.36,1)'
             : 'transform 0.4s cubic-bezier(.22,1,.36,1), visibility 0s linear 0.4s',
-          overflowY: 'auto',
+          // 項目が多い・画面が低いときもメニューの中だけスクロールできる（背景へスクロールを伝えない）
+          overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch',
         }}
       >
         {/* メニューを閉じるボタン（×）。ヘッダーの開くボタンと同じ右上の位置に置く。開いたときはここにフォーカスを移す */}

@@ -251,7 +251,7 @@ function AdminShell({ onLogout }: { onLogout: () => void }) {
   }
 
   return (
-    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+    <div className="admin-root">
       {/* モバイルオーバーレイ（メニューを開いているあいだ後ろを暗くし、押すと閉じる） */}
       {menuOpen && (
         <div

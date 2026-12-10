@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type ContactRecord } from '../../../lib/api/api'
 import { clickableProps } from '../layout/a11y'
 import { failMessage } from '../shared/errorMessage'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { confirmDiscard, useEscapeToClose, useUnsavedChanges } from '../layout/UnsavedChanges'
 
 /** 返信モーダルの入力内容 */
@@ -37,6 +38,8 @@ export default function AdminContacts() {
   const [loadError, setLoadError] = useState('')
   /** 返信モーダルの入力内容（null なら閉じている） */
   const [reply, setReply] = useState<ReplyState | null>(null)
+  // 返信モーダルのオーバーレイ要素への参照（スマホで背景スクロール停止・入力欄の表示に使う）
+  const replyOverlayRef = useMobileModal(reply !== null)
   /** 返信を送信中か */
   const [replySending, setReplySending] = useState(false)
   /** 返信を送ったメールアドレス（送信完了の案内に使う。4 秒で消える） */
@@ -217,9 +220,11 @@ export default function AdminContacts() {
 
       {/* 返信モーダル（暗い背景を押したら、書きかけがあれば確認してから閉じる） */}
       {reply && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+        <div ref={replyOverlayRef} className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
           onClick={(e) => { if (e.target === e.currentTarget) closeReply() }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="contact-reply-title" style={{ background: '#fff', borderRadius: 4, padding: 32, width: '100%', maxWidth: 560, boxShadow: '0 8px 40px rgba(0,0,0,0.18)' }}>
+          {/* スマホ幅だけ、上寄せ・スクロールにする CSS（PC は変わらない） */}
+          <MobileModalStyle />
+          <div className="admin-modal-box" role="dialog" aria-modal="true" aria-labelledby="contact-reply-title" style={{ background: '#fff', borderRadius: 4, padding: 32, width: '100%', maxWidth: 560, boxShadow: '0 8px 40px rgba(0,0,0,0.18)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <h3 id="contact-reply-title" style={{ margin: 0, fontWeight: 500, fontSize: 18 }}>返信: {reply.email}</h3>
               <button onClick={closeReply} aria-label="閉じる" style={{ border: 'none', background: 'none', fontSize: 22, cursor: 'pointer', color: 'var(--c-muted)', lineHeight: 1 }}>×</button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { api, type Event, type Reservation, type WsSession } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { RESERVE_MAX_PARTICIPANTS } from '../../../lib/constants'
@@ -204,13 +205,21 @@ export default function WalkinReservationModal({
   /** 必須選択が揃い、枠読み込み中・取得失敗中でなく、参加日が実施日の場合に登録可能 */
   const canSubmit = !!eventId && !notWorkshopDay && !sessionsLoading && !sessionsFailed && (sessions.length === 0 || !!sessionId)
 
+  // オーバーレイへの参照（開いている間だけ描画されるので常に有効。スマホの背景スクロール停止・入力欄の表示に使う）
+  const overlayRef = useMobileModal(true)
+
   return (
     <div
+      ref={overlayRef}
+      className="admin-modal-overlay"
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }}
       onClick={onClose}
     >
       {/* 背景は画面を覆って中央配置し、内側のダイアログとはクリックを分ける */}
+      {/* スマホ幅だけ、上寄せ・スクロールにする CSS（PC は変わらない） */}
+      <MobileModalStyle />
       <div
+        className="admin-modal-box"
         role="dialog"
         aria-modal="true"
         aria-labelledby="walkin-title"

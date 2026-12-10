@@ -963,6 +963,14 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
   }
 }
 
+/* 管理画面全体の外枠（AdminLayout のルート）: 画面の高さいっぱい（100vh を先に、対応環境では 100dvh でアドレスバーを除いた高さ）。中身は main がスクロールする */
+.admin-root {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 /* ---- Admin レスポンシブ ----
    管理画面のサイドメニュー（AdminLayout）。768px 以下は隠して、開いたときだけ左に固定した引き出しとして出し、
    スマホ用のヘッダーと閉じるボタンを出す。769px 以上は常に左に置き、スマホ用の部品を隠す。
@@ -976,8 +984,10 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
-    height: 100vh !important;
+    bottom: 0 !important;
+    height: auto !important;
     z-index: 200 !important;
+    overscroll-behavior: contain;
     overflow-y: auto !important;
   }
   .admin-menu-close {
@@ -994,6 +1004,7 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
     display: flex !important;
     position: static !important;
     height: 100vh !important;
+    height: 100dvh !important;
     z-index: auto !important;
     overflow-y: auto !important;
   }

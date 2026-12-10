@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, within, act } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import Header from '../Header'
 import { LangProvider, useLang } from '../../../lib/lang/lang'
 
@@ -164,6 +164,22 @@ describe('Header のスマホのメニュー（ダイアログ）', () => {
     expect(document.querySelector('main')).not.toHaveAttribute('inert')
   })
 
+  it('開いているあいだは body が position: fixed で固定され、閉じると元に戻る。メニューは top/bottom 指定で内側だけスクロールする', () => {
+    renderPage()
+    fireEvent.click(openButton())
+    expect(document.body.style.position).toBe('fixed')
+    expect(document.body.style.overflow).toBe('hidden')
+    const dialog = screen.getByRole('dialog', { name: 'メニュー' })
+    // jsdom は一部の CSS 値を style オブジェクトに載せないので、style 属性の文字列で確かめる
+    const style = dialog.querySelector('nav')?.getAttribute('style') ?? ''
+    expect(style).toMatch(/top:\s*0/)
+    expect(style).toMatch(/bottom:\s*0/)
+    expect(style).not.toMatch(/height:\s*100vh/)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.body.style.position).toBe('')
+    expect(document.body.style.overflow).toBe('')
+  })
+
   it('× で閉じると開くボタンにフォーカスが戻る', () => {
     renderPage()
     fireEvent.click(openButton())
@@ -265,5 +281,74 @@ describe('Header のスマホのメニューを PC の幅に広げたとき', ()
     fireEvent.click(openButton())
     fireEvent.click(screen.getByRole('button', { name: 'メニューを閉じる' }))
     expect(changeListener).toBeNull()
+  })
+})
+
+/**
+ * 押すと指定パスへ遷移するテスト用ボタン（ブラウザの「戻る」などメニュー外の遷移の代わり）
+ * @returns 遷移ボタン
+ */
+function GoButton() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate('/other')}>別ページへ</button>
+}
+
+describe('Header のメニューとパス変更・スクロール位置の復元', () => {
+  /** window.scrollTo のモック */
+  let scrollTo: ReturnType<typeof vi.fn>
+  /** 元の scrollTo */
+  const originalScrollTo = window.scrollTo
+
+  beforeEach(() => {
+    localStorage.setItem('site-lang', 'ja')
+    scrollTo = vi.fn()
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 250 })
+  })
+  afterEach(() => {
+    window.scrollTo = originalScrollTo
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+  })
+
+  /**
+   * ヘッダーと遷移ボタンを描画する
+   * @returns render の結果
+   */
+  function renderWithGo() {
+    return render(
+      <LangProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <Header />
+          <GoButton />
+        </MemoryRouter>
+      </LangProvider>,
+    )
+  }
+
+  it('メニューを開いたままパスが変わると、メニューが閉じ、body の固定は戻るがスクロール位置は復元しない', () => {
+    renderWithGo()
+    fireEvent.click(openButton())
+    expect(document.body.style.position).toBe('fixed')
+    expect(document.body.style.top).toBe('-250px')
+    fireEvent.click(screen.getByRole('button', { name: '別ページへ' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.position).toBe('')
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('メニューを閉じているときにパスが変わっても何も起きず、のちの通常の開閉ではスクロール位置が復元される', () => {
+    renderWithGo()
+    fireEvent.click(screen.getByRole('button', { name: '別ページへ' }))
+    expect(document.body.style.position).toBe('')
+    // 印が残っていないこと: 開いて閉じると位置が復元される
+    fireEvent.click(openButton())
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(scrollTo).toHaveBeenCalledWith(0, 250)
+  })
+
+  it('初回表示（パス不変）ではメニューは開かず、固定もされない', () => {
+    renderWithGo()
+    expect(document.body.style.position).toBe('')
+    expect(scrollTo).not.toHaveBeenCalled()
   })
 })

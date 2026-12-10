@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Event, WsSession } from '../../../lib/api/api'
 import { formatJaMonthDayDow } from '../../../lib/localDate'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
 /**
  * イベント予約画面専用の当日参加モーダルへ渡す表示値と操作。
@@ -56,6 +57,8 @@ interface EventWalkinReservationModalProps {
  * @returns イベント予約用の当日参加モーダル。
  */
 export default function EventWalkinReservationModal(props: EventWalkinReservationModalProps) {
+  /** オーバーレイへの参照（開いている間だけ描画されるので常に有効。スマホの背景スクロール停止・入力欄の表示に使う） */
+  const overlayRef = useMobileModal(true)
   /** 表示するイベント・時間枠・入力値・親画面から渡された操作 callback。 */
   const {
     event,
@@ -88,10 +91,15 @@ export default function EventWalkinReservationModal(props: EventWalkinReservatio
 
   return (
     <div
+      ref={overlayRef}
+      className="admin-modal-overlay"
       style={{ /* 背景を画面全体に広げ、中央配置・暗幕色など既存のモーダル表示設定を維持する */ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }}
       onClick={onClose}
     >
+      {/* スマホ幅だけ、上寄せ・スクロールにする CSS（PC は変わらない） */}
+      <MobileModalStyle />
       <div
+        className="admin-modal-box"
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-walkin-title"

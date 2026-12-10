@@ -1,4 +1,5 @@
 import { CARRIERS, ORDER_ERROR_BOX_STYLE, ORDER_INPUT_STYLE } from './orderPresentation'
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
 /** 発送情報モーダルへ親から渡す制御値と操作 */
 interface ShipInfoModalProps {
@@ -28,9 +29,13 @@ export function ShipInfoModal({
   carrier, trackingNumber, error, updating, onClose, onCarrierChange,
   onTrackingNumberChange, onConfirm,
 }: ShipInfoModalProps) {
+  /** オーバーレイへの参照（開いている間だけ描画されるので常に有効。スマホの背景スクロール停止・入力欄の表示に使う） */
+  const overlayRef = useMobileModal(true)
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="ship-modal-title" style={{ background: '#fff', maxWidth: 420, width: '100%', padding: 32 }}>
+    <div ref={overlayRef} className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      {/* スマホ幅だけ、上寄せ・スクロールにする CSS（PC は変わらない） */}
+      <MobileModalStyle />
+      <div className="admin-modal-box" role="dialog" aria-modal="true" aria-labelledby="ship-modal-title" style={{ background: '#fff', maxWidth: 420, width: '100%', padding: 32 }}>
         <h3 id="ship-modal-title" style={{ margin: '0 0 20px', fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontWeight: 300, fontSize: 20 }}>発送情報の入力</h3>
         <p style={{ fontFamily: "'Noto Sans JP', sans-serif", fontSize: 13, color: '#555', margin: '0 0 20px', lineHeight: 1.8 }}>
           発送済みに変更すると、お客様へ発送通知メールが送信されます。
