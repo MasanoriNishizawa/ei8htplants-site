@@ -7,11 +7,12 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..auth import require_auth
 from ..db import admin_supabase, supabase
 from ..db_utils import execute_or_404
+from ..utils.urls import normalize_url
 
 # 変数の内容: router: この API 群のルーター。
 # main.py から登録する、このモジュールの FastAPI エンドポイントをまとめるルーター。
@@ -31,6 +32,27 @@ class MediaAppearanceBody(BaseModel):
     published_at: Optional[str] = None
     # 表示順（小さい順）
     display_order: int = 0
+
+    @field_validator('youtube_url', mode='before')
+    @classmethod
+    def check_url(cls, v: object) -> str:
+        """URL の形を確かめる（http:// か https:// のみ。必須項目なので空は 422）。
+
+        Args:
+            v: 送られてきた URL
+
+        Returns:
+            確認済みの URL
+
+        Raises:
+            ValueError: 許可しない形のとき・空のとき（422 になる）
+        """
+        # 1. 共通の検証関数で形を確かめる。空・空白だけは None になるので、必須項目として 422 にする。
+        # 変数の内容: result: 検証を通った URL（空・空白だけのときは None）。
+        result = normalize_url(v)
+        if result is None:
+            raise ValueError('URL を入力してください')
+        return result
 
 
 @router.get('')

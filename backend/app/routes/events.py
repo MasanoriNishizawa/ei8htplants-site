@@ -28,6 +28,7 @@ from ..services.reservation_policy import (
     is_workshop_day,
 )
 from ..utils.ids import is_uuid
+from ..utils.urls import normalize_url
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -130,6 +131,23 @@ class EventBody(BaseModel):
         """
         # 1. 画面から空文字で送られた任意の項目を None（未設定）にする。
         return None if v == '' else v
+
+    @field_validator('official_url', mode='before')
+    @classmethod
+    def check_official_url(cls, v: object) -> Optional[str]:
+        """URL の形を確かめる（http:// か https://のみ。空は未設定）。
+
+        Args:
+            v: 送られてきた URL
+
+        Returns:
+            確認済みの URL（空なら None）
+
+        Raises:
+            ValueError: 許可しない形のとき（422 になる）
+        """
+        # 1. 共通の検証関数で形を確かめる。
+        return normalize_url(v)
 
 
 def _calc_is_past(start_date: str, end_date: Optional[str] = None) -> bool:

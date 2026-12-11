@@ -6,8 +6,14 @@
 予約者には Habitat Oides 名義（HABITAT_RESEND_API_KEY）で受付・キャンセルのメールを送る。
 メールの送信に失敗しても予約・キャンセルそのものは成立させる。
 """
+import base64
+import hashlib
+import hmac
+import json
 import logging
+import os
 import secrets
+import time
 import threading
 import uuid
 from contextlib import contextmanager
@@ -901,6 +907,66 @@ def _mark_email_failed(email_id: str) -> None:
         .eq('resend_email_id', email_id).execute()
 
 
+# 変数の内容: _WEBHOOK_TOLERANCE_SECONDS: Webhook のタイムスタンプが現在時刻から許される差（秒）。5 分。
+_WEBHOOK_TOLERANCE_SECONDS = 300
+# 変数の内容: _MAX_TIMESTAMP_DIGITS: svix-timestamp として受け付ける最大の桁数（UNIX 秒は 10 桁。巨大な値を弾く）。
+_MAX_TIMESTAMP_DIGITS = 12
+
+
+def verify_svix_signature(secret: str, body: bytes, svix_id: str, svix_timestamp: str, svix_signature: str,
+                          now: Optional[float] = None) -> bool:
+    """Svix 形式（Resend の Webhook）の署名を確かめる。
+
+    署名対象は '{svix-id}.{svix-timestamp}.{本文}'。秘密の値（'whsec_' + base64）を base64 復号した鍵で
+    HMAC-SHA256 を取り、base64 にしたものが svix-signature（'v1,xxx v1,yyy' の空白区切り）のどれかと
+    一致すれば正しい。タイムスタンプが現在から 5 分（300 秒）を超えてずれていたら不正（再送攻撃の防止）。
+    ちょうど 300 秒のずれは通る。
+
+    次の場合は空の鍵で検証せず False を返す: 秘密の値が接頭辞だけ・厳密な Base64 として不正・復号後が空。
+    時刻ヘッダーは数字のみ・12 桁以内を先に確かめ、巨大な値で例外を出さない。
+
+    Args:
+        secret: Webhook の秘密の値（'whsec_...'）
+        body: リクエストの生の本文
+        svix_id: svix-id ヘッダー
+        svix_timestamp: svix-timestamp ヘッダー（UNIX 秒）
+        svix_signature: svix-signature ヘッダー
+        now: 現在時刻（UNIX 秒。テスト用。省略時は time.time()）
+
+    Returns:
+        署名が正しく、時刻が許容内なら True
+    """
+    # 1. ヘッダーが揃っているか確かめる。
+    if not (svix_id and svix_timestamp and svix_signature):
+        return False
+    # 2. タイムスタンプの形（数字のみ・12 桁以内の ASCII）を先に確かめてから、現在から 5 分以内か確かめる。
+    if not (svix_timestamp.isascii() and svix_timestamp.isdigit() and len(svix_timestamp) <= _MAX_TIMESTAMP_DIGITS):
+        return False
+    ts = int(svix_timestamp)
+    current = time.time() if now is None else now
+    if abs(current - ts) > _WEBHOOK_TOLERANCE_SECONDS:
+        return False
+    # 3. 秘密の値から鍵を作る（'whsec_' を除いて厳密に base64 復号。不正・空の鍵は拒否）。
+    raw = secret.removeprefix('whsec_')
+    try:
+        key = base64.b64decode(raw, validate=True)
+    except Exception:
+        logger.warning('RESEND_WEBHOOK_SECRET が Base64 として不正です。設定を確認してください')
+        return False
+    if not key:
+        logger.warning('RESEND_WEBHOOK_SECRET の鍵が空です。設定を確認してください')
+        return False
+    # 4. 期待する署名を計算する。
+    signed = f'{svix_id}.{svix_timestamp}.'.encode() + body
+    expected = base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode()
+    # 5. ヘッダーの各署名（'v1,xxx'）と定数時間で比べる。
+    for part in svix_signature.split():
+        version, _, sig = part.partition(',')
+        if version == 'v1' and secrets.compare_digest(sig.encode(), expected.encode()):
+            return True
+    return False
+
+
 @router.post('/webhook/resend')
 async def resend_webhook(request: Request) -> dict:
     """Resendのメール配信失敗Webhookを処理し、該当予約レコードにemail_failedフラグを設定する。
@@ -908,24 +974,40 @@ async def resend_webhook(request: Request) -> dict:
     email.bounced または email.failed イベントの場合、resend_email_id で予約を特定して更新する。
     JSONパース失敗など予期しないエラーはログに残し、常に {"ok": True} を返す
     （Resend が再送を繰り返さないようにするため）。
-    署名の検証は本番の設定（Webhook の秘密の値）の確認待ちのため、まだ行っていない。
+    環境変数 RESEND_WEBHOOK_SECRET が設定されているときだけ、Svix 形式の署名を検証する
+    （未設定のときは従来どおり検証しない）。
 
     Args:
         request: WebhookリクエストのRawボディ（Resend形式のJSON）
 
     Returns:
         {"ok": True} の固定レスポンス
+
+    Raises:
+        HTTPException(401): RESEND_WEBHOOK_SECRET が設定されていて、署名が正しくない・古い場合
     """
-    # 1. JSON を読む（読めなければ何もしない）
+    # 1. 本文を生のまま読む（署名は生の本文で計算されるため）。
+    raw_body = await request.body()
+    # 2. 秘密の値が設定されているときだけ署名を検証し、不一致なら 401。
+    # 変数の内容: webhook_secret: Webhook 署名用の秘密の値（未設定なら空文字）。
+    webhook_secret = os.getenv('RESEND_WEBHOOK_SECRET', '')
+    if webhook_secret and not verify_svix_signature(
+        webhook_secret, raw_body,
+        request.headers.get('svix-id', ''),
+        request.headers.get('svix-timestamp', ''),
+        request.headers.get('svix-signature', ''),
+    ):
+        raise HTTPException(status_code=401, detail='Unauthorized')
+    # 3. JSON を読む（読めなければ何もしない）
     try:
         # 変数の内容: payload: DB に保存する値。
-        payload = await request.json()
+        payload = json.loads(raw_body)
     except Exception:
         logger.warning('Resend の Webhook の本文を JSON として読めませんでした')
         return {'ok': True}
     if not isinstance(payload, dict):
         return {'ok': True}
-    # 2. 配信失敗のイベントなら、該当する予約に印を付ける（同期の DB 呼び出しはスレッドプールで行う）
+    # 4. 配信失敗のイベントなら、該当する予約に印を付ける（同期の DB 呼び出しはスレッドプールで行う）
     # 変数の内容: event_type: Resend が通知したメール配信イベントの種別。
     event_type = payload.get('type', '')
     if event_type in ('email.bounced', 'email.failed'):

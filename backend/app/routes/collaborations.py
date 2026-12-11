@@ -6,11 +6,12 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..auth import require_auth
 from ..db import admin_supabase, supabase
 from ..db_utils import execute_or_404, next_display_order
+from ..utils.urls import normalize_url
 
 # 変数の内容: router: この API 群のルーター。
 # main.py から登録する、このモジュールの FastAPI エンドポイントをまとめるルーター。
@@ -32,6 +33,40 @@ class CollaborationBody(BaseModel):
     image_url: Optional[str] = None
     # 実施日（YYYY-MM-DD・任意）
     event_date: Optional[str] = None
+
+    @field_validator('video_url', mode='before')
+    @classmethod
+    def check_url(cls, v: object) -> Optional[str]:
+        """URL の形を確かめる（http:// か https://のみ。空は未設定）。
+
+        Args:
+            v: 送られてきた URL
+
+        Returns:
+            確認済みの URL（空なら None）
+
+        Raises:
+            ValueError: 許可しない形のとき（422 になる）
+        """
+        # 1. 共通の検証関数で形を確かめる。
+        return normalize_url(v)
+
+    @field_validator('image_url', mode='before')
+    @classmethod
+    def check_image_url(cls, v: object) -> Optional[str]:
+        """URL の形を確かめる（http:// か https:// かサイト内のパスのみ。空は未設定）。
+
+        Args:
+            v: 送られてきた URL
+
+        Returns:
+            確認済みの URL（空なら None）
+
+        Raises:
+            ValueError: 許可しない形のとき（422 になる）
+        """
+        # 1. 共通の検証関数で形を確かめる。
+        return normalize_url(v, allow_relative=True)
 
 
 @router.get('')

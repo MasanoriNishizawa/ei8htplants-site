@@ -11,13 +11,14 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..auth import require_auth
 from ..db import admin_supabase
 from ..db_utils import execute_or_404, fetch_one_or_none, first_or_404
 from ..utils.errors import error_summary
 from ..utils.ids import is_uuid
+from ..utils.urls import normalize_url
 from .events import AdminInfoBody, EventBody, _event_row
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
@@ -83,6 +84,23 @@ class ApplicationBody(BaseModel):
         """
         # 1. 空文字は未設定として扱う。
         return None if v == '' else v
+
+    @field_validator('official_url', mode='before')
+    @classmethod
+    def check_official_url(cls, v: object) -> Optional[str]:
+        """URL の形を確かめる（http:// か https://のみ。空は未設定）。
+
+        Args:
+            v: 送られてきた URL
+
+        Returns:
+            確認済みの URL（空なら None）
+
+        Raises:
+            ValueError: 許可しない形のとき（422 になる）
+        """
+        # 1. 共通の検証関数で形を確かめる。
+        return normalize_url(v)
 
 
 def _ensure_id(application_id: str) -> None:
@@ -248,18 +266,16 @@ def accept_application(application_id: str, _=Depends(require_auth)) -> dict:
     Raises:
         HTTPException(404): 応募が無い・ID が UUID の形でない場合
         HTTPException(409): すでに出店確定済み・落選の場合（応募中でない場合）
+        HTTPException(422): 応募の内容（公式サイトの URL など）がイベントの検証を通らない場合（状態は変えない）
         HTTPException(500): イベントの作成などに失敗した場合
     """
     # 1. 応募を読み、応募中でなければ 409 にする。
     app_row = _load(application_id)
     if app_row['status'] != STATUS_APPLIED:
         raise HTTPException(409, _conflict_message(app_row['status']))
-    # 2. 状態を accepted にする。同時に押された場合、先に通った 1 回だけが成功し、後は 409 になる。
-    if _claim(application_id, STATUS_APPLIED, STATUS_ACCEPTED) is None:
-        raise HTTPException(409, _conflict_message(STATUS_ACCEPTED))
-    event_id: Optional[str] = None
+    # 2. 状態を変える前に、応募の内容を EventBody に入れて検証する（旧データの不正な URL などは、状態を変えずに 422 にする）。
     try:
-        # 3. events に非公開で 1 件作る（EventBody を通して create_event と同じ列の形にそろえる）。
+        # 変数の内容: event_body: events に作るイベントの入力（応募の内容から組み立てて検証済み）。
         event_body = EventBody(
             name=app_row['name'],
             start_date=str(app_row['start_date']),
@@ -270,22 +286,31 @@ def accept_application(application_id: str, _=Depends(require_auth)) -> dict:
             official_url=app_row.get('official_url'),
             brands=app_row.get('brands') or [],
         )
+    except ValidationError as e:
+        logger.warning('accept_application: 応募の内容が検証を通りません: %s', error_summary(e))
+        raise HTTPException(422, '公式サイトの URL の形が正しくありません。応募の編集で直してください')
+    # 3. 状態を accepted にする。同時に押された場合、先に通った 1 回だけが成功し、後は 409 になる。
+    if _claim(application_id, STATUS_APPLIED, STATUS_ACCEPTED) is None:
+        raise HTTPException(409, _conflict_message(STATUS_ACCEPTED))
+    event_id: Optional[str] = None
+    try:
+        # 4. events に非公開で 1 件作る（検証済みの event_body を create_event と同じ列の形にそろえる）。
         row = _event_row(event_body)
         row['is_published'] = False
         event_id = admin_supabase.table('events').insert(row).execute().data[0]['id']
-        # 4. 出店料・ブースサイズを管理情報に引き継ぐ（新しいイベントなので既存の管理情報は無い）。
+        # 5. 出店料・ブースサイズを管理情報に引き継ぐ（新しいイベントなので既存の管理情報は無い）。
         info = AdminInfoBody(booth_fee=app_row.get('booth_fee'), booth_size=app_row.get('booth_size')).model_dump()
         admin_supabase.table('event_admin_info').upsert(
             {'event_id': event_id, 'info': info, 'updated_at': _now()}, on_conflict='event_id'
         ).execute()
-        # 5. 応募に作ったイベントを結び付ける。
+        # 6. 応募に作ったイベントを結び付ける。
         result = admin_supabase.table('event_applications').update(
             {'event_id': event_id, 'updated_at': _now()}
         ).eq('id', application_id).execute()
         updated = first_or_404(result, _NOT_FOUND)
     # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
-        # 6. 失敗したら、作ったイベントを消し（管理情報は ON DELETE CASCADE で消える）、応募を応募中に戻す。
+        # 7. 失敗したら、作ったイベントを消し（管理情報は ON DELETE CASCADE で消える）、応募を応募中に戻す。
         logger.error('accept_application 失敗（取り消します）: %s', error_summary(e))
         _rollback_accept(application_id, event_id)
         if isinstance(e, HTTPException):
