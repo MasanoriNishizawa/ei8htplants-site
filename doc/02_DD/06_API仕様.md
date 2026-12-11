@@ -194,6 +194,7 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 ]
 ```
 
+- **公開／非公開（2026-12-11 追加）**: 各イベントに `is_published`（公開なら `true`、非公開なら `false`）が付く。ログインなし（公開サイト）には、非公開のイベントを返さない。管理者としてログインして呼ぶと、非公開も含めた全件を返す（管理画面のイベント一覧）。データベースに 028 を実行する前や、値が無い古い行は公開として扱う
 - 管理者専用の管理情報（`admin_info`。搬入・宿泊・出店料・出店要項など）は応答に含めない（2026-10-16 修正。それ以前は誰でも見られる応答に含まれていた）。管理情報は認証が必要な `GET /api/events/{event_id}/admin-info` で取得する
 - 2026-10-16 対策済み（017 の実行で完了）: 以前は FastAPI の応答から除いていても、events テーブルに管理情報の列があったため、Supabase に直接問い合わせると読める状態だった。管理情報は未ログインでは読めない専用テーブル `event_admin_info` に移した（events の古い `admin_info` 列は 017 マイグレーションで削除する。[データベース詳細](05_データベース詳細.md) の event_admin_info の節を参照）。017 を実行するまでは古い列が残るため、応答から `admin_info` を取り除く処理はそのまま残している。017 を実行するまでは events の `admin_info` 列に古い管理情報が残り、未ログインでも Supabase に直接問い合わせると読める。対策が完了するのは 017 の実行後
 
@@ -206,7 +207,7 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 **パスパラメータ**: `event_id`（URL スラッグか UUID。スラッグで先に探し、無ければ UUID で探す）
 
 **レスポンス `200`**: 上記配列の要素1件（一覧と同じく `admin_info` は含めない）  
-**レスポンス `404`**: `{"detail": "Not Found"}`
+**レスポンス `404`**: `{"detail": "Not Found"}`。2026-12-11 から、非公開のイベントは、管理者としてログインしていないと `404`（`イベントが見つかりません`）になる
 
 この取得処理は POST `/api/events`・PUT `/api/events/{event_id}`・PATCH `/api/events/{event_id}/page` の応答を作るときにも使われるため、それらの応答にも `admin_info` は含まれない。
 
@@ -236,6 +237,7 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
   "ws_requires_reservation": true,  // optional, default true
   "daily_times": {"2026-10-24": "10:00〜17:00"}, // optional（日ごとの開催時間）
   "ws_dates": ["2026-10-24"],       // optional, default null（ワークショップの実施日。2026-11-13 追加）
+  "is_published": true,             // optional（公開するか。省略すると公開。false で非公開。2026-12-11 追加）
   "sessions": [                     // optional, default null（時間枠。送れば本体と1回で保存する。2026-11-13 追加）
     { "id": "uuid", "time_label": "10:00〜11:00", "max_participants": 4, "session_date": "2026-10-24" }
   ],
@@ -244,6 +246,8 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 ```
 
 **レスポンス `200`**: 作成後のイベント（imagesを含む）
+
+**`is_published`（公開／非公開。2026-12-11 追加）**: `false` を送ると、非公開のイベントとして作る。省略または `true` なら公開。日程の保存のあとに別に書き込む。PUT では、送ったときだけ公開状態を変え、省略すると今の状態のまま（古い画面が保存しても、非公開が公開に戻らない）。
 
 **`ws_dates`（ワークショップの実施日。2026-11-13 追加）**
 
@@ -388,6 +392,8 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 |---|---|---|---|
 | `date` | string (YYYY-MM-DD) | なし | 指定すると該当日の予約数のみを `reserved_count` に反映する。複数日イベントで日付ごとの空き枠を表示する際に使用。省略時は全日合計。`YYYY-MM-DD` の形でなければ `400`（2026-10-23） |
 
+**非公開のイベント（2026-12-11 追加）**: 管理者としてログインしていないとき、非公開のイベントの枠は `[]` を返す（予約画面に枠が出ない）。管理者には、公開状態に関係なく返す。
+
 **`date` を付けたときの絞り込み（2026-11-13 追加）**
 
 - その日がワークショップを実施しない日なら `[]` を返す。実施しない日は、イベントが無い・`has_workshop` が false・開催期間の外・`ws_dates` があってその中に無い日
@@ -513,6 +519,7 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
   "booth_fee_pay_method": "事前振込",
   "booth_fee_due": "2026-10-01",
   "booth_fee_paid": false,
+  "booth_size": "3m×3m",
   "notes": "注意事項メモ",
   "guidelines_text": "主催者から届いた出店要項の本文",
   "guidelines_image_urls": ["https://.../guideline1.jpg"]
@@ -572,6 +579,7 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 | `booth_fee_pay_method` | string \| null | 支払い方法（"当日現金" / "事前振込" / "その他"） |
 | `booth_fee_due` | string \| null | 支払い期限（例: "2026-10-01"） |
 | `booth_fee_paid` | boolean | 支払い済みフラグ（デフォルト: false） |
+| `booth_size` | string \| null | ブースサイズ（例: "3m×3m"。2026-12-11 追加。省略・空は未入力） |
 | `notes` | string \| null | 備考・メモ |
 | `guidelines_text` | string \| null | 出店要項の文章（2026-10-16 追加） |
 | `guidelines_image_urls` | string[] | 出店要項の画像 URL の一覧。アップロードした順（2026-10-16 追加。省略時は空の一覧 `[]`） |
@@ -624,6 +632,143 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 - 管理画面のイベント登録は、2026-11-13 からこの API を使わず、`POST`・`PUT /api/events` の `sessions` で1回で保存する
 
 **レスポンス `200`**: 作成後のセッション配列
+
+---
+
+## Event Applications（イベントの応募一覧。2026-12-11 追加）
+
+管理画面の「応募一覧」([PG-A25](../01_BD/pages/admin/25_EventApplications.md)) が使う API。**どれも管理者のログイン（Bearer JWT）が必要**で、ログインなしは `401`。公開サイトからは使えない。テーブルは [DD-05](05_データベース詳細.md) の `event_applications`。
+
+状態（`status`）は `applied`（応募中）・`accepted`（出店確定）・`rejected`（落選）の3つ。
+
+### GET /api/event-applications
+
+応募の一覧を、開始日の新しい順で返す。
+
+**クエリパラメータ**: `status`（任意。`applied`・`accepted`・`rejected` のどれか。省略で全件）。ほかの値は `400`（`status は applied・accepted・rejected のどれかにしてください`）。
+
+**レスポンス `200`**: 応募の配列
+
+```json
+[
+  {
+    "id": "uuid",
+    "name": "春のグリーンフェスタ",
+    "start_date": "2027-03-20",
+    "end_date": "2027-03-21",
+    "time": "10:00〜17:00",
+    "location": "大阪城公園",
+    "address": "大阪府大阪市中央区大阪城1-1",
+    "booth_fee": 15000,
+    "booth_size": "3m×3m",
+    "brands": ["ei8ht plants"],
+    "official_url": "https://example.com",
+    "apply_deadline": "2026-12-20",
+    "result_date": null,
+    "notes": null,
+    "status": "applied",
+    "event_id": null,
+    "created_at": "2026-12-11T00:00:00+00:00",
+    "updated_at": "2026-12-11T00:00:00+00:00"
+  }
+]
+```
+
+---
+
+### POST /api/event-applications
+
+応募を登録する。状態は `applied`（応募中）になる。
+
+**リクエストボディ**
+
+```json
+{
+  "name": "春のグリーンフェスタ",      // required（1文字以上）
+  "start_date": "2027-03-20",          // required, "YYYY-MM-DD"
+  "location": "大阪城公園",            // required（1文字以上）
+  "end_date": "2027-03-21",            // optional
+  "time": "10:00〜17:00",              // optional
+  "address": "大阪府...",              // optional
+  "booth_fee": 15000,                  // optional（0 以上の整数・円）
+  "booth_size": "3m×3m",               // optional
+  "brands": ["ei8ht plants"],          // optional, default []
+  "official_url": "https://...",       // optional
+  "apply_deadline": "2026-12-20",      // optional
+  "result_date": "2027-01-10",         // optional
+  "notes": "メモ"                      // optional
+}
+```
+
+- 任意の項目に空文字を送ると、未設定（`null`）として保存する
+- `status`・`event_id` は送れない（専用の操作でだけ変わる）
+
+**レスポンス `200`**: 作成した応募（上の一覧の要素と同じ形）  
+**レスポンス `422`**: 必須の項目が無い・出店料が負の数など
+
+---
+
+### PUT /api/event-applications/{application_id}
+
+応募の内容を更新する（本文は POST と同じ）。状態と `event_id` は変えない。`updated_at` を今の時刻にする。
+
+**レスポンス `200`**: 更新後の応募  
+**レスポンス `404`**: 応募が無い・ID が UUID の形でない（`応募が見つかりません`）
+
+---
+
+### DELETE /api/event-applications/{application_id}
+
+応募を削除する。「出店」で作ったイベントは消さない。
+
+**レスポンス `200`**: `{"ok": true}`  
+**レスポンス `404`**: ID が UUID の形でない
+
+---
+
+### POST /api/event-applications/{application_id}/accept
+
+応募を出店確定にして、イベント一覧に **非公開で** 1 件追加する。
+
+**処理**
+
+1. 応募を読む。無ければ `404`。応募中（`applied`）でなければ `409`
+2. 状態が `applied` のときだけ `accepted` に変える（条件付きの更新。同時に2回押されても、先に通った1回だけが成功し、後は `409`）
+3. 応募の内容から events に1件作る。`is_published` は `false`。引き継ぐのは名前・開始日・終了日・時間・会場・住所・公式 URL・ブランド
+4. 出店料（`booth_fee`）とブースサイズ（`booth_size`）を、そのイベントの管理情報（`event_admin_info`）に入れる
+5. 応募に、作ったイベントの ID（`event_id`）を入れる
+
+3〜5 のどこかで失敗したら、作ったイベントを消し、応募を応募中に戻してから `500`（`出店の確定に失敗しました`）を返す。
+
+**レスポンス `200`**
+
+```json
+{
+  "application_id": "uuid",
+  "event_id": "作ったイベントの uuid",
+  "application": { "...": "更新後の応募" }
+}
+```
+
+**エラー**
+
+| ステータス | 原因 |
+|---|---|
+| `404` | 応募が無い・ID が UUID の形でない |
+| `409` | すでに出店確定している（`すでに出店確定しています`）・落選にした応募（`落選にした応募です。先に応募中に戻してください`） |
+| `500` | イベントの作成などに失敗した（取り消し済み） |
+
+---
+
+### POST /api/event-applications/{application_id}/reject
+
+応募中の応募を落選（`rejected`）にする。**レスポンス `200`**: 更新後の応募。応募が無ければ `404`。応募中でなければ `409`（出店確定済みは `すでに出店確定しています`）。
+
+---
+
+### POST /api/event-applications/{application_id}/reopen
+
+落選の応募を応募中（`applied`）に戻す（誤操作の取り消し）。**レスポンス `200`**: 更新後の応募。応募が無ければ `404`。落選でなければ `409`。
 
 ---
 
@@ -885,7 +1030,7 @@ DB に保存したあと、管理者への通知（件名 `[ei8ht plants] お問
 
 **処理**:
 1. 回数制限（同じ送り元 IP から 1 分間に 5 回まで。超えたら `429`）
-2. イベントを読む（無ければ `404`）。受付の期間か・予約日が開催期間の中かを確かめる（下の `400`）
+2. イベントを読む（無ければ `404`。非公開のイベントも `404`（`イベントが見つかりません`）で、予約できない。2026-12-11 追加）。受付の期間か・予約日が開催期間の中かを確かめる（下の `400`）
    - ワークショップのあるイベント（`has_workshop` が true）なら、続けて日付と時間枠の決まりを確かめる（2026-11-13 追加。`_check_workshop_reservation`。下の `400`）
      - 予約不要のワークショップ（`ws_requires_reservation` が false）は受け付けない
      - 複数日のイベントは `preferred_date` が必須。1日のイベントで省いたら開始日とみなし、その日を `preferred_date` として保存する
@@ -1751,7 +1896,7 @@ Render の Cron Job が、決まった時刻に呼ぶ API。管理者のログ�
 日本時間の明日に参加する予約の人へ、前日リマインドのメールを送る。1日1回（日本時間 18時）呼ぶ。
 
 **処理**:
-1. 明日が開催期間に入るイベントを探し、そのイベントの予約のうち、キャンセル済み（`status` が `cancelled`）でなく、リマインド未送信（`reminder_sent_at` が空）のものを読む
+1. 明日が開催期間に入るイベントを探す（2026-12-11 から、非公開のイベントは除く）。そのイベントの予約のうち、キャンセル済み（`status` が `cancelled`）でなく、リマインド未送信（`reminder_sent_at` が空）のものを読む
 2. 参加日が明日の予約だけに絞る。予約日（`preferred_date`）が無い予約は、イベントの開始日を参加日とみなす。メールアドレスが無い予約と、当日参加（`is_walkin`。ダミーの宛先）は送らない
 3. 1件ずつ、先に `reminder_sent_at` に現在時刻を書いて「送る権利」を取る（未送信で、かつキャンセルされていない行だけを更新するので、同時に2回呼ばれても片方だけが送り、読んだあとにキャンセルされた予約にも送らない）。書けなかった予約は飛ばす
 4. メールを送る。予約の言語（`lang`）が `en` なら英語、それ以外は日本語。本文は予約内容の表（イベント名・参加日・時間・会場・人数）とキャンセルのリンク（予約の合言葉がある予約だけ）。カレンダー追加用の `.ics` を添付する（予定の ID は予約の ID から作り、受付メールと同じ。キャンセルの合言葉は `.ics` に入れない）
@@ -1956,7 +2101,7 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 </urlset>
 ```
 
-- ei8ht plants で載せるもの: 固定ページ・イベント全件（slug、無ければ ID）・公開中の記事（lastmod は公開日、無ければ作成日）・公開中の商品（lastmod は作成日）。ブランド専用Hostでは上表にある固定ページだけ
+- ei8ht plants で載せるもの: 固定ページ・公開中のイベント（非公開のイベントは載せない。2026-12-11 変更。slug、無ければ ID）・公開中の記事（lastmod は公開日、無ければ作成日）・公開中の商品（lastmod は作成日）。ブランド専用Hostでは上表にある固定ページだけ
 - 60 秒キャッシュする。イベント・記事・商品のどれかの読み取りに失敗したときは、読めた分だけ返し、キャッシュしない（エラーのステータスにはしない）
 
 ### ページを返すときのメタ情報（API ではない）
@@ -1970,8 +2115,8 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 ```
 api.upload(file)                         → POST   /api/upload  (multipart/form-data, auth)
 api.stats()                              → 内部で複数エンドポイントを並列呼び出し
-api.events.list(past)                    → GET    /api/events?past={past}
-api.events.get(id)                       → GET    /api/events/{id}
+api.events.list(past)                    → GET    /api/events?past={past}  ← 2026-12-11 から、管理画面ではログイン中ならトークンを付ける（非公開のイベントも返る）
+api.events.get(id)                       → GET    /api/events/{id}  ← 同上
 api.events.create(body)                  → POST   /api/events  (auth)
 api.events.update(id, body)              → PUT    /api/events/{id}  (auth)
 api.events.delete(id)                    → DELETE /api/events/{id}  (auth)
@@ -1984,6 +2129,13 @@ api.events.savePageContent(id, content)  → PATCH  /api/events/{id}/page  (auth
 api.events.getAdminInfo(id)              → GET    /api/events/{id}/admin-info  (auth)
 api.events.saveAdminInfo(id, body)       → PUT    /api/events/{id}/admin-info  (auth)
 api.events.getAdminInfoDashboard()       → GET    /api/events/admin-info/dashboard  (auth)  ← 2026-10-21 追加。res.items を返す
+api.eventApplications.list(status?)      → GET    /api/event-applications[?status=...]  (auth)  ← 2026-12-11 追加
+api.eventApplications.create(body)       → POST   /api/event-applications  (auth)
+api.eventApplications.update(id, body)   → PUT    /api/event-applications/{id}  (auth)
+api.eventApplications.delete(id)         → DELETE /api/event-applications/{id}  (auth)
+api.eventApplications.accept(id)         → POST   /api/event-applications/{id}/accept  (auth)  ← { application_id, event_id, application }
+api.eventApplications.reject(id)         → POST   /api/event-applications/{id}/reject  (auth)
+api.eventApplications.reopen(id)         → POST   /api/event-applications/{id}/reopen  (auth)
 api.gallery.list(brand?)                 → GET    /api/gallery[?brand=...]
 api.gallery.add(body)                    → POST   /api/gallery  (auth)
 api.gallery.updateOrder(id, n)           → PATCH  /api/gallery/{id}  (auth)
@@ -2062,4 +2214,4 @@ api.uploadVideo(file)                    → POST   /api/upload/video  (auth)  �
 
 2026-10-21 から、`getAccessToken()` は Supabase のプログラム（`lib/supabase.ts`）を呼ばれたときに初めて読み込む（`await import('./supabase')`）。公開ページだけを見る人が読み込まないようにして、最初の表示を速くするため。
 
-*最終更新: 2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
+*最終更新: 2026-12-11（イベントの公開／非公開 `is_published`・管理情報の `booth_size`・応募一覧の API `/api/event-applications` を追加）／2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*

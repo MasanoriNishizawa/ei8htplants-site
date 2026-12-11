@@ -142,3 +142,36 @@ describe('ReservationDetailSheet — 全イベント予約詳細', () => {
     expect(screen.getByRole('combobox', { name: 'ステータス' })).toBeDisabled()
   })
 })
+
+describe('ReservationDetailSheet — 下から出るシートの共通部品（useMobileModal）', () => {
+  it('詳細カードに admin-sheet-box が付き、高さ上限・内側スクロールの CSS（85dvh・--app-height）が描画される', () => {
+    renderSheet()
+    const dialog = screen.getByRole('dialog', { name: '詳細確認さん さんの予約の詳細' })
+    expect(dialog).toHaveClass('admin-sheet-box')
+    const css = document.querySelector('style')!.textContent!
+    expect(css).toContain('.admin-sheet-box')
+    expect(css).toContain('85dvh')
+    expect(css).toContain('--app-height')
+    // 高さ上限・スクロールは className の CSS が担当し、インラインには残さない
+    expect(dialog.style.maxHeight).toBe('')
+    expect(dialog.style.overflowY).toBe('')
+  })
+
+  it('暗い背景にも ref が付き（dialog の親）、開いている間は body が固定され、閉じると戻る', () => {
+    document.body.style.position = ''
+    document.body.style.overflow = ''
+    const { unmount } = render(
+      <ReservationDetailSheet reservation={RESERVATION} updating={false} onClose={vi.fn()} onStatusChange={vi.fn()} />,
+    )
+    expect(document.body.style.position).toBe('fixed')
+    expect(document.body.style.overflow).toBe('hidden')
+    unmount()
+    expect(document.body.style.position).toBe('')
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('開くと詳細カード（dialog）へフォーカスが移る', () => {
+    renderSheet()
+    expect(screen.getByRole('dialog', { name: '詳細確認さん さんの予約の詳細' })).toHaveFocus()
+  })
+})

@@ -71,6 +71,7 @@ const FULL_INFO: EventAdminInfo = {
   hotel_name: 'テストホテル',
   hotel_fee: 8000,
   booth_fee: 14000,
+  booth_size: '3m×3m',
   booth_fee_pay_method: '銀行振込',
   booth_fee_due: '2026-10-20',
   booth_fee_paid: false,
@@ -230,6 +231,7 @@ describe('EventAdminInfoView — 各項目の表示', () => {
     expect(rowValue('ホテル名')).toHaveTextContent('テストホテル')
     expect(rowValue('宿泊料金')).toHaveTextContent('8,000円')
     expect(rowValue('出店料')).toHaveTextContent('14,000円')
+    expect(rowValue('ブースサイズ')).toHaveTextContent('3m×3m')
     expect(rowValue('支払い方法')).toHaveTextContent('銀行振込')
     expect(rowValue('支払い期限')).toHaveTextContent('2026年10月20日（火）')
   })
@@ -296,8 +298,8 @@ describe('EventAdminInfoView — 未入力の表示', () => {
     vi.mocked(api.events.getAdminInfo).mockResolvedValue(EMPTY_INFO)
     renderView()
     expect(await screen.findByText(/まだ管理情報が登録されていません/)).toBeInTheDocument()
-    // 搬入・搬出2・宿泊2・出店料4（金額・方法・期限・状況）・要項の文章・画像・メモ の 11 か所
-    expect(screen.getAllByText('未入力')).toHaveLength(11)
+    // 搬入・搬出2・宿泊2・出店料5（金額・ブースサイズ・方法・期限・状況）・要項の文章・画像・メモ の 12 か所
+    expect(screen.getAllByText('未入力')).toHaveLength(12)
     expect(rowValue('支払い状況')).toHaveTextContent('未入力')
     expect(screen.queryByText('未払い')).not.toBeInTheDocument()
     expect(screen.getByText('要項の画像')).toBeInTheDocument()
@@ -592,8 +594,8 @@ describe('EventAdminInfoView — 空白だけの文字列は未入力', () => {
     await screen.findByText('搬入・搬出')
     expect(rowValue('ホテル名')).toHaveTextContent('未入力')
     expect(rowValue('支払い方法')).toHaveTextContent('未入力')
-    // 要項の文章（1）・画像（1）・メモ（1）・搬入搬出（2）・宿泊料金（1）・期限（1）・ホテル名（1）・支払い方法（1）
-    expect(screen.getAllByText('未入力')).toHaveLength(9)
+    // 要項の文章（1）・画像（1）・メモ（1）・搬入搬出（2）・宿泊料金（1）・期限（1）・ホテル名（1）・支払い方法（1）・ブースサイズ（1）
+    expect(screen.getAllByText('未入力')).toHaveLength(10)
   })
 
   it('文字列の項目が空白だけで、ほかも未入力なら「まだ管理情報が登録されていません」が出て、支払い状況も「未入力」', async () => {

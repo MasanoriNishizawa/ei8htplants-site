@@ -258,7 +258,7 @@ export default function Shop() {
       {cartCount > 0 && (
         <div style={{ position: 'fixed', bottom: 28, right: 28, zIndex: 100 }}>
           <Link
-            to={scope.checkoutPath}
+            to={scope.cartPath}
             style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '11px 22px', fontFamily: SANS, fontSize: 11, letterSpacing: '1px', boxShadow: '0 4px 20px rgba(0,0,0,0.18)' }}
           >
             Cart &nbsp;{cartCount}

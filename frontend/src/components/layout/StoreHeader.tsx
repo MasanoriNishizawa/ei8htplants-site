@@ -18,8 +18,8 @@ export default function StoreHeader() {
   const cartCount = items.reduce((s, i) => s + i.quantity, 0)
   // 今のページのパス
   const { pathname } = useLocation()
-  // チェックアウト・注文完了ページではカートボタンをリンクではなくテキスト表示にする
-  const isCheckout = pathname === '/official/checkout' || pathname === '/official/order/complete'
+  // カート・チェックアウト・注文完了ページではカートボタンをリンクではなくテキスト表示にする（カートページ自体が現在地のため）
+  const isCheckout = pathname === '/official/cart' || pathname === '/official/checkout' || pathname === '/official/order/complete'
   // 今の表示言語と切り替え関数（公開サイトのヘッダーと同じ）
   const { lang, toggle: toggleLang } = useLang()
 
@@ -81,10 +81,10 @@ export default function StoreHeader() {
         >
           {lang === 'ja' ? 'EN' : 'JA'}
         </button>
-        {/* カートに商品があるときだけ、チェックアウトへのリンクを出す */}
+        {/* カートに商品があるときだけ、カートページへのリンクを出す */}
         {!isCheckout && cartCount > 0 && (
           <Link
-          to="/official/checkout"
+            to="/official/cart"
             style={{ fontFamily: SANS, fontSize: 11, letterSpacing: '1px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6, background: 'var(--c-ink)', color: '#fffdf9', padding: '6px clamp(8px, 2.5vw, 14px)', whiteSpace: 'nowrap' }}
           >
             Cart &nbsp;<span style={{ fontVariantNumeric: 'tabular-nums' }}>{cartCount}</span>

@@ -318,4 +318,52 @@ test.describe('管理画面: 認証つき API がモックまで届く', () => {
     await expect(page.getByRole('link', { name: /未読お問い合わせ/ })).toContainText('0')
     await expect(page.getByRole('link', { name: /未発送の注文/ })).toContainText('0')
   })
+  // 商品モーダルのフォーカストラップ（Tab で背景の一覧へ出ない・Esc で閉じると開いたボタンへ戻る）
+  test('/admin/products — 商品モーダルで Tab を押し続けてもフォーカスがモーダルの外に出ず、Esc で閉じると「+ 商品追加」へ戻る', /**
+     * 商品追加モーダルを開き、Tab / Shift+Tab を繰り返してもフォーカスが dialog の中にとどまること、
+     * Esc で閉じるとフォーカスが開いたボタンへ戻ることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. 商品管理を開き、「+ 商品追加」でモーダルを開く。
+    await page.goto('/admin/products')
+    const opener = page.getByRole('button', { name: '+ 商品追加' })
+    await opener.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    // 2. Tab を何回押しても、フォーカスは dialog の中にある。
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab')
+      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    }
+    // 3. Shift+Tab でも外へ出ない。
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Shift+Tab')
+      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    }
+    // 4. Esc で閉じると、フォーカスは開いたボタンへ戻る。
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  })
+
+  // 応募一覧: サイドメニューから開け、モックの応募が出て、登録モーダルが開く
+  test('/admin/event-applications — サイドメニューの「応募一覧」から開け、モックの応募と登録モーダルが出る', /**
+     * 管理画面のサイドメニューから応募一覧を開き、モックの応募・状態バッジ・登録モーダルを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. 管理画面を開き、サイドメニューの「応募一覧」を押す。
+    await page.goto('/admin')
+    await page.getByRole('link', { name: '応募一覧' }).click()
+    await expect(page).toHaveURL(/\/admin\/event-applications$/)
+    // 2. MSW が返す応募（src/mocks/data.ts の MOCK_EVENT_APPLICATIONS）が表示される。
+    await expect(page.getByText('春のグリーンフェスタ')).toBeVisible()
+    await expect(page.getByText('秋のマルシェ')).toBeVisible()
+    // 3. 登録モーダルが開く。
+    await page.getByRole('button', { name: '+ 応募を登録' }).click()
+    await expect(page.getByRole('dialog', { name: '応募を登録' })).toBeVisible()
+  })
 })

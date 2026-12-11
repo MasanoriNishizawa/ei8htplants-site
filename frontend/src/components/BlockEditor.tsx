@@ -198,7 +198,7 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
                 <div style={{ border: '1px solid #dddde8', padding: 12, background: '#fafafa' }}>
                   {block.url ? (
                     <div style={{ position: 'relative', display: 'inline-block' }}>
-                      {/* プレビュー: 正方形のときは 1:1 の枠に cover で切り抜いて見せる（公開側の商品詳細と同じ比率）。今のサイズのときは従来どおり */}
+                      {/* プレビュー: 正方形のときは 1:1 の枠に cover で切り抜いて見せる（公開側の商品詳細と同じ比率）。長方形（default）のときは従来どおり */}
                       <img
                         loading="lazy" decoding="async" src={block.url} alt=""
                         style={enableImageShape && block.shape === 'square'
@@ -241,7 +241,7 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
                     <fieldset style={{ border: 'none', padding: 0, margin: '10px 0 0', minWidth: 0 }}>
                       <legend style={{ fontSize: 11, color: '#999', letterSpacing: 1, padding: 0, marginBottom: 4 }}>切り抜き</legend>
                       <div style={{ display: 'flex', gap: 16 }}>
-                        {([['default', '今のサイズ'], ['square', '正方形']] as const).map(([value, label]) => (
+                        {([['default', '長方形'], ['square', '正方形']] as const).map(([value, label]) => (
                           <label key={value} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, cursor: 'pointer', color: '#555' }}>
                             <input
                               type="radio"

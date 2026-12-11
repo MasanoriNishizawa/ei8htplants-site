@@ -2286,6 +2286,8 @@ class TestEventReadFailures:
         # 変数の内容: mock_admin_sb: 管理用 Supabase クライアントのモック。
         mock_admin_sb = MagicMock()
         mock_admin_sb.table.side_effect = lambda name: {
+            # 非公開イベントの判定のため、公開の時間枠一覧はイベントの行も読む（公開の行として扱われる MagicMock）
+            'events': MagicMock(),
             'ws_sessions': sessions_table,
             'workshop_reservations': reservations_table,
         }[name]
@@ -2320,6 +2322,8 @@ class TestEventReadFailures:
         # 変数の内容: mock_admin_sb: 管理用 Supabase クライアントのモック。
         mock_admin_sb = MagicMock()
         mock_admin_sb.table.side_effect = lambda name: {
+            # 非公開イベントの判定のため、公開の時間枠一覧はイベントの行も読む（公開の行として扱われる MagicMock）
+            'events': MagicMock(),
             'ws_sessions': sessions_table,
             'workshop_reservations': reservations_table,
         }[name]

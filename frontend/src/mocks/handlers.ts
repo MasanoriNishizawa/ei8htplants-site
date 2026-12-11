@@ -14,6 +14,7 @@ import {
   MOCK_DOC_CONTENTS,
   MOCK_SESSIONS,
   MOCK_RESERVATIONS,
+  MOCK_EVENT_APPLICATIONS,
 } from './data'
 import { PAGE_IMAGE_BRANDS } from '../lib/pageImages/pageImageSlots'
 import { hasWsDateSelection, isWorkshopDay, workshopDates } from '../lib/reserve/wsDates'
@@ -28,6 +29,8 @@ import type {
   CollaborationPayload,
   Event,
   EventAdminInfo,
+  EventApplication,
+  EventApplicationBody,
   EventBody,
   EventFinances,
   GalleryBody,
@@ -178,6 +181,8 @@ const store = {
   priceCalc: [] as PriceCalcEntry[],
   /** AI チャットの Q&A */
   chatQa: [] as ChatQA[],
+  /** イベントの応募（固定データの写し。出店・落選・戻すで状態が変わる） */
+  applications: MOCK_EVENT_APPLICATIONS.map((a) => ({ ...a })) as EventApplication[],
 }
 
 /** モックで作る ID の通し番号（同じ ID が重ならないようにする） */
@@ -243,7 +248,55 @@ function toMockEvent(id: string, body: EventBody, base?: Event): Event {
     page_content: base?.page_content ?? null,
     daily_times: body.daily_times ?? null,
     ws_dates: body.ws_dates ?? null,
+    // 公開状態: 送られた値を優先し、無ければ元のイベントの値（新規作成は公開）
+    is_published: body.is_published ?? base?.is_published ?? true,
   }
+}
+
+/**
+ * 応募の入力から応募レコードを作る（空文字は null にする）
+ * @param id - 応募の ID
+ * @param body - 送られた入力
+ * @param status - 状態
+ * @param eventId - 結びついたイベントの ID
+ * @returns 応募
+ */
+function toMockApplication(id: string, body: EventApplicationBody, status: EventApplication['status'], eventId: string | null): EventApplication {
+  return {
+    id,
+    name: body.name,
+    start_date: body.start_date,
+    end_date: body.end_date || null,
+    time: body.time || null,
+    location: body.location,
+    address: body.address || null,
+    booth_fee: body.booth_fee ?? null,
+    booth_size: body.booth_size || null,
+    brands: body.brands ?? [],
+    official_url: body.official_url || null,
+    apply_deadline: body.apply_deadline || null,
+    result_date: body.result_date || null,
+    notes: body.notes || null,
+    status,
+    event_id: eventId,
+    created_at: nowIso(),
+    updated_at: nowIso(),
+  }
+}
+
+/**
+ * 応募の状態を変える（落選・応募中に戻す）。今の状態が from でなければ 409
+ * @param id - 応募の ID
+ * @param from - 変えられる今の状態
+ * @param to - 変更後の状態
+ * @returns 更新後の応募、または失敗の応答
+ */
+function changeMockApplication(id: string, from: EventApplication['status'], to: EventApplication['status']): Response {
+  const idx = store.applications.findIndex((a) => a.id === id)
+  if (idx < 0) return notFound()
+  if (store.applications[idx].status !== from) return HttpResponse.json({ detail: '今の状態ではこの操作はできません' }, { status: 409 })
+  store.applications[idx] = { ...store.applications[idx], status: to }
+  return HttpResponse.json(store.applications[idx])
 }
 
 /** 時間枠の保存で、移し先の無い予約があったときの案内（本番と同じ文言） */
@@ -379,6 +432,7 @@ export function resetSavedMockData(): void {
   store.potArtists = []
   store.priceCalc = []
   store.chatQa = []
+  store.applications = MOCK_EVENT_APPLICATIONS.map((a) => ({ ...a }))
 }
 
 /** モックの API の一覧。上から順に URL を照らし合わせるので、具体的なパスを :id より前に置く */
@@ -390,7 +444,9 @@ export const handlers = [
     // 終了したイベントを求められているか
     const past = url.searchParams.get('past') === 'true'
     // 固定データ（作成・更新・削除を反映）を、終了済みかどうかで分ける
-    return HttpResponse.json(allEvents().filter((e) => e.is_past === past))
+    // 管理者（Authorization ヘッダーあり）以外には非公開のイベントを出さない（本番と同じ）
+    const isAdmin = request.headers.has('Authorization')
+    return HttpResponse.json(allEvents().filter((e) => e.is_past === past && (isAdmin || e.is_published !== false)))
   }),
 
   // 全イベントの収支の一覧（管理画面の「収支」用）
@@ -405,10 +461,12 @@ export const handlers = [
   }),
 
   // イベント 1 件。id でも slug でも引ける（イベントページの URL は slug のことがある）。無ければ 404
-  http.get('/api/events/:id', ({ params }) => {
+  http.get('/api/events/:id', ({ params, request }) => {
     // 開催前と終了済みのイベント（作成・更新・削除を反映）をまとめて探す
     const event = allEvents().find(e => e.id === params.id || e.slug === params.id)
     if (!event) return new HttpResponse(null, { status: 404 })
+    // 非公開のイベントは管理者（Authorization ヘッダーあり）以外には見つからないものにする
+    if (event.is_published === false && !request.headers.has('Authorization')) return new HttpResponse(null, { status: 404 })
     return HttpResponse.json(event)
   }),
 
@@ -925,6 +983,70 @@ export const handlers = [
     store.reservations[idx] = { ...store.reservations[idx], status }
     return HttpResponse.json(store.reservations[idx])
   }),
+
+  // イベントの応募の一覧（?status= で絞り込み。開始日の新しい順）
+  http.get('/api/event-applications', ({ request }) => {
+    // 絞り込む状態（無ければ全件）
+    const status = new URL(request.url).searchParams.get('status')
+    return HttpResponse.json(
+      store.applications
+        .filter((a) => !status || a.status === status)
+        .sort((a, b) => b.start_date.localeCompare(a.start_date)),
+    )
+  }),
+
+  // 応募の登録（必須項目が空なら 422。応募中で作る）
+  http.post('/api/event-applications', async ({ request }) => {
+    // 送られた応募の入力
+    const body = (await request.json()) as EventApplicationBody
+    if (!body.name || !body.start_date || !body.location) return HttpResponse.json({ detail: '必須項目が空です' }, { status: 422 })
+    const created = toMockApplication(newMockId('app'), body, 'applied', null)
+    store.applications.push(created)
+    return HttpResponse.json(created)
+  }),
+
+  // 応募の更新（状態とイベント ID は変えない）
+  http.put('/api/event-applications/:id', async ({ params, request }) => {
+    const idx = store.applications.findIndex((a) => a.id === params.id)
+    if (idx < 0) return notFound()
+    const body = (await request.json()) as EventApplicationBody
+    const old = store.applications[idx]
+    store.applications[idx] = toMockApplication(old.id, body, old.status, old.event_id)
+    return HttpResponse.json(store.applications[idx])
+  }),
+
+  // 応募の削除
+  http.delete('/api/event-applications/:id', ({ params }) => {
+    if (!store.applications.some((a) => a.id === params.id)) return notFound()
+    store.applications = store.applications.filter((a) => a.id !== params.id)
+    return HttpResponse.json({ ok: true })
+  }),
+
+  // 出店にする（応募中だけ。非公開のイベントを作り、応募に結びつける。それ以外は 409）
+  http.post('/api/event-applications/:id/accept', ({ params }) => {
+    const idx = store.applications.findIndex((a) => a.id === params.id)
+    if (idx < 0) return notFound()
+    const app = store.applications[idx]
+    if (app.status !== 'applied') return HttpResponse.json({ detail: '応募中の応募だけ操作できます' }, { status: 409 })
+    // 応募の内容から作る非公開のイベント
+    const created: Event = {
+      ...toMockEvent(newMockId('event'), {
+        name: app.name, start_date: app.start_date, end_date: app.end_date ?? undefined, time: app.time ?? undefined,
+        location: app.location, address: app.address ?? undefined, official_url: app.official_url ?? undefined,
+        brands: app.brands, has_workshop: false, ws_requires_reservation: false, image_urls: [], is_published: false,
+      }),
+      display_order: allEvents().length,
+    }
+    store.createdEvents.push(created)
+    store.applications[idx] = { ...app, status: 'accepted', event_id: created.id }
+    return HttpResponse.json({ application_id: app.id, event_id: created.id, application: store.applications[idx] })
+  }),
+
+  // 落選にする（応募中だけ）
+  http.post('/api/event-applications/:id/reject', ({ params }) => changeMockApplication(params.id as string, 'applied', 'rejected')),
+
+  // 応募中に戻す（落選だけ）
+  http.post('/api/event-applications/:id/reopen', ({ params }) => changeMockApplication(params.id as string, 'rejected', 'applied')),
 
   // 価格計算の記録の一覧（/admin/price-calc 用。新しい順）
   http.get('/api/price-calc-entries', () => {

@@ -1,3 +1,4 @@
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { STATUS_OPTIONS } from '../../../lib/reserve/reservationConstants'
 import { formatJstDate } from '../../../lib/localDate'
 import type { ReservationWithTime } from './eventReservationExports'
@@ -31,6 +32,8 @@ export default function EventReservationDetailModal({
   onClose,
   onStatusChange,
 }: EventReservationDetailModalProps) {
+  /** 背景（オーバーレイ）への参照。背景スクロール停止・フォーカストラップに使う（開いている間だけ描画されるので常に有効） */
+  const overlayRef = useMobileModal(true)
   /** モーダル内に表示する予約情報のラベルと値 */
   const detailItems = [
     { label: '受付日', value: formatJstDate(reservation.created_at) },
@@ -48,15 +51,18 @@ export default function EventReservationDetailModal({
     <>
     {/* 背景領域は閉じる操作を受け付ける */}
     <div
+      ref={overlayRef}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 200 }}
       onClick={onClose}
     >
+      <MobileModalStyle />
       {/* 詳細枠は背景クリックが閉じる操作へ伝播しないようにする */}
       <div
+        className="admin-sheet-box"
         role="dialog"
         aria-modal="true"
         aria-label={`${reservation.name} さんの予約の詳細`}
-        style={{ background: '#fff', width: '100%', maxWidth: 560, borderRadius: '12px 12px 0 0', padding: '24px 20px 40px', maxHeight: '85dvh', overflowY: 'auto' }}
+        style={{ background: '#fff', width: '100%', maxWidth: 560, borderRadius: '12px 12px 0 0', padding: '24px 20px 40px' }}
         onClick={(event) => event.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

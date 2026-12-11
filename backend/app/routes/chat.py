@@ -19,6 +19,7 @@ from ..rate_limit import RateLimiter, client_ip
 from ..services.reservation_policy import effective_ws_dates
 from ..utils.dates import event_end_date, today_jst
 from ..utils.errors import error_summary
+from ..utils.event_visibility import only_published
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -142,7 +143,8 @@ def _build_site_context() -> str:
         # 変数の内容: rows: DB から取得した行の一覧、upcoming: 開催中または今後のイベント一覧。
         # 列の名前を並べず '*' で読む（migrations/023 の前でも ws_dates が無いことで失敗しないため）
         rows = supabase.table('events').select('*').order('start_date').execute().data
-        upcoming = [e for e in rows if event_end_date(e) >= today]
+        # 非公開のイベントはチャットの案内に出さない
+        upcoming = [e for e in only_published(rows) if event_end_date(e) >= today]
         if upcoming:
             # 変数の内容: lines: 本文や応答に使う行の一覧。
             lines = ['【開催予定のイベント・ワークショップ】']

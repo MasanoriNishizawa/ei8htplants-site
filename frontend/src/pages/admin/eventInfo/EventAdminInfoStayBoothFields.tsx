@@ -12,6 +12,8 @@ interface EventAdminInfoStayBoothFieldsProps {
   hotelFee: number | null | undefined
   /** 出店料 */
   boothFee: number | null | undefined
+  /** ブースサイズ */
+  boothSize: string | null | undefined
   /** 出店料の支払い方法 */
   boothFeePayMethod: string | null | undefined
   /** 出店料の支払い期限 */
@@ -28,6 +30,8 @@ interface EventAdminInfoStayBoothFieldsProps {
   onHotelFeeChange: (value: EventAdminInfo['hotel_fee']) => void
   /** 出店料の変更を親画面へ伝える */
   onBoothFeeChange: (value: EventAdminInfo['booth_fee']) => void
+  /** ブースサイズの変更を親画面へ伝える */
+  onBoothSizeChange: (value: EventAdminInfo['booth_size']) => void
   /** 支払い方法の変更を親画面へ伝える */
   onBoothFeePayMethodChange: (value: EventAdminInfo['booth_fee_pay_method']) => void
   /** 支払い期限の変更を親画面へ伝える */
@@ -45,6 +49,7 @@ export default function EventAdminInfoStayBoothFields({
   hotelName,
   hotelFee,
   boothFee,
+  boothSize,
   boothFeePayMethod,
   boothFeeDue,
   boothFeePaid,
@@ -53,6 +58,7 @@ export default function EventAdminInfoStayBoothFields({
   onHotelNameChange,
   onHotelFeeChange,
   onBoothFeeChange,
+  onBoothSizeChange,
   onBoothFeePayMethodChange,
   onBoothFeeDueChange,
   onBoothFeePaidChange,
@@ -116,6 +122,18 @@ export default function EventAdminInfoStayBoothFields({
               {/* 金額の単位を小さめの muted 色で表示し、縮小させない */}
               <span style={{ fontSize: 13, color: 'var(--c-muted)', flexShrink: 0 }}>円</span>
             </div>
+          </div>
+          <div>
+            <label htmlFor="booth-size" style={labelStyle}>ブースサイズ</label>
+            {/* ブースの広さ（例: 3m×3m）を自由に入力する */}
+            <input
+              id="booth-size"
+              type="text"
+              style={inputStyle}
+              value={boothSize ?? ''}
+              placeholder="例: 3m×3m（任意）"
+              onChange={(e) => onBoothSizeChange(e.target.value || null)}
+            />
           </div>
           <div>
             <label htmlFor="booth-fee-pay-method" style={labelStyle}>支払い方法</label>

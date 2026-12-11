@@ -38,11 +38,12 @@ const errorBoxStyle: React.CSSProperties = {
  * name: イベント名 / slug: URL スラッグ / start_date・end_date: 開始日・終了日（YYYY-MM-DD）/ time: 開催時間（「10:00〜17:00」）
  * location: 会場名 / booth_number: ブース番号 / address: 住所 / official_url: 公式サイト URL
  * brands: 販売ブランド（正式名）/ has_workshop: WS あり / ws_requires_reservation: WS は予約が必要
+ * is_published: 公開するか（false は非公開。公開サイト・予約・sitemap に出ない）
  */
 type FormState = {
   name: string; slug: string; start_date: string; end_date: string; time: string
   location: string; booth_number: string; address: string; official_url: string
-  brands: string[]; has_workshop: boolean; ws_requires_reservation: boolean
+  brands: string[]; has_workshop: boolean; ws_requires_reservation: boolean; is_published: boolean
 }
 
 /**
@@ -59,6 +60,8 @@ const empty: FormState = {
   name: '', slug: '', start_date: '', end_date: '', time: '', location: '',
   booth_number: '', address: '', official_url: '',
   brands: [], has_workshop: false, ws_requires_reservation: true,
+  // 新規作成は公開が既定
+  is_published: true,
 }
 
 /**
@@ -150,6 +153,8 @@ export default function AdminEventForm() {
         address: ev.address ?? '', official_url: ev.official_url ?? '',
         brands: ev.brands, has_workshop: ev.has_workshop,
         ws_requires_reservation: ev.ws_requires_reservation,
+        // 項目が無い（古いデータ）は公開として扱う
+        is_published: ev.is_published !== false,
       }
       /** 読み込んだ画像の URL */
       const loadedImages = ev.images.map((i) => i.url)
@@ -539,6 +544,16 @@ export default function AdminEventForm() {
           <div><label htmlFor="event-address" style={labelStyle}>住所</label><input id="event-address" style={inputStyle} value={form.address} onChange={(e) => set('address', e.target.value)} /></div>
         </div>
         <div><label htmlFor="event-official-url" style={labelStyle}>公式サイトURL</label><input id="event-official-url" type="url" style={inputStyle} value={form.official_url} onChange={(e) => set('official_url', e.target.value)} /></div>
+        {/* 公開／非公開の切り替え（オフにすると公開サイト・予約・sitemap に出ず、管理画面だけで見える） */}
+        <div>
+          <label htmlFor="event-published" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+            <input id="event-published" type="checkbox" checked={form.is_published} onChange={(e) => set('is_published', e.target.checked)} />
+            公開する
+          </label>
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>
+            オフにすると非公開になり、公開サイトには表示されません
+          </p>
+        </div>
         {/* 販売ブランド欄の表示を分離し、選択状態と切り替え処理はフォーム側で管理する */}
         <EventBrandSelector selectedBrands={form.brands} labelStyle={labelStyle} onToggle={toggleBrand} />
         {/* 画像の表示欄を分離し、画像 state とアップロード処理はフォーム側で管理する */}

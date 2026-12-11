@@ -35,6 +35,7 @@ from ..services.reservation_policy import (
 )
 from ..utils.dates import today_jst
 from ..utils.errors import error_summary
+from ..utils.event_visibility import is_event_published
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -489,6 +490,9 @@ def create_reservation(body: ReserveBody, request: Request) -> dict:
         supabase.table('events').select('*').eq('id', body.event_id),
         'イベントが見つかりません',
     )
+    # 2-1. 非公開のイベントは予約を受け付けない（存在しないものと同じ 404）
+    if not is_event_published(event_row):
+        raise HTTPException(404, 'イベントが見つかりません')
     _check_reservable(event_row, body.preferred_date)
     # 2-2. ワークショップのあるイベントなら、予約不要でないか・実施する日か・時間枠の指定が合うかを確かめる
     # 変数の内容: day: 確かめに使った予約日（ワークショップの無いイベントは None）。

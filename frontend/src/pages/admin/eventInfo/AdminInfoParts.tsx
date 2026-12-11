@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock'
+import { useModalFocusTrap } from '../../../hooks/useModalFocusTrap'
 
 /*
  * イベント管理情報の確認画面（EventAdminInfoView.tsx）と編集画面（EventAdminInfo.tsx）で
@@ -70,6 +71,9 @@ export function ImageViewer({ urls, index, onChange, onClose }: {
 
   // 表示中は body のスクロールを止め、閉じたら元の値に戻す（共通のフック。ほかの部品と同時に止めても途中で解除されない）
   useBodyScrollLock(true)
+  // 拡大表示の背景への参照。キーボードのフォーカスを中に閉じ込め、閉じたら元の要素へ戻す（useModalFocusTrap）
+  const viewerRef = useRef<HTMLDivElement>(null)
+  useModalFocusTrap(true, viewerRef)
 
   // Esc で閉じる・左右キーで前後の画像に切り替える
   useEffect(() => {
@@ -90,6 +94,7 @@ export function ImageViewer({ urls, index, onChange, onClose }: {
   // 管理画面のレイアウト（親要素の transform など）の影響を受けないよう body 直下に出す
   return createPortal(
     <div
+      ref={viewerRef}
       role="dialog"
       aria-modal="true"
       aria-label="出店要項の画像の拡大表示"

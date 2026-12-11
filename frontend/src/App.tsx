@@ -48,6 +48,7 @@ const Reserve = lazy(() => import('./pages/reserve/Reserve'))
 const CancelReservation = lazy(() => import('./pages/reserve/CancelReservation'))
 const Shop = lazy(() => import('./pages/shop/Shop'))
 const ShopProduct = lazy(() => import('./pages/shop/ShopProduct'))
+const Cart = lazy(() => import('./pages/shop/Cart'))
 const Checkout = lazy(() => import('./pages/shop/Checkout'))
 const OrderComplete = lazy(() => import('./pages/shop/OrderComplete'))
 const RestockConfirm = lazy(() => import('./pages/shop/RestockConfirm'))
@@ -57,6 +58,7 @@ const AdminLayout = lazy(() => import('./pages/admin/layout/AdminLayout'))
 const AdminDashboard = lazy(adminPageLoaders.Dashboard)
 const AdminEvents = lazy(adminPageLoaders.Events)
 const AdminEventForm = lazy(adminPageLoaders.EventForm)
+const AdminEventApplications = lazy(adminPageLoaders.EventApplications)
 const AdminGallery = lazy(adminPageLoaders.Gallery)
 const AdminStockists = lazy(adminPageLoaders.Stockists)
 const AdminReservations = lazy(adminPageLoaders.Reservations)
@@ -177,6 +179,7 @@ export default function App() {
             {/* ei8ht plants ブランドのショップ（ブランドの商品だけ。購入手続き・完了もブランドのパス配下。既存の /official/checkout 等は別に残す） */}
             <Route element={<ShopScopeRoute scope={EI8HTPLANTS_SHOP_SCOPE} />}>
               <Route path="/ei8htplants/shop" element={<Shop />} />
+              <Route path="/ei8htplants/shop/cart" element={<Cart />} />
               <Route path="/ei8htplants/shop/checkout" element={<Checkout />} />
               <Route path="/ei8htplants/shop/order/complete" element={<OrderComplete />} />
               <Route path="/ei8htplants/shop/:id" element={<ShopProduct />} />
@@ -186,6 +189,7 @@ export default function App() {
             {/* Habitat Oides のショップ（カートを全ブランドで共有するため ei8htplants.com に置く。checkout・order/complete を :id より先に定義） */}
             <Route element={<ShopScopeRoute scope={HABITAT_OIDES_SHOP_SCOPE} />}>
               <Route path="/habitatoides/shop" element={<Shop />} />
+              <Route path="/habitatoides/shop/cart" element={<Cart />} />
               <Route path="/habitatoides/shop/checkout" element={<Checkout />} />
               <Route path="/habitatoides/shop/order/complete" element={<OrderComplete />} />
               <Route path="/habitatoides/shop/:id" element={<ShopProduct />} />
@@ -194,6 +198,7 @@ export default function App() {
             {/* HUE のショップ（Habitat Oides と同じ作り） */}
             <Route element={<ShopScopeRoute scope={HUE_SHOP_SCOPE} />}>
               <Route path="/hue/shop" element={<Shop />} />
+              <Route path="/hue/shop/cart" element={<Cart />} />
               <Route path="/hue/shop/checkout" element={<Checkout />} />
               <Route path="/hue/shop/order/complete" element={<OrderComplete />} />
               <Route path="/hue/shop/:id" element={<ShopProduct />} />
@@ -234,6 +239,7 @@ export default function App() {
             <Route path="/official/shop/:id" element={<ShopProduct />} />
             <Route path="/official/journal" element={<Journal />} />
             <Route path="/official/journal/:id" element={<JournalArticle />} />
+            <Route path="/official/cart" element={<Cart />} />
             <Route path="/official/checkout" element={<Checkout />} />
             <Route path="/official/order/complete" element={<OrderComplete />} />
             <Route path="/official/restock-confirm" element={<RestockConfirm />} />
@@ -247,6 +253,7 @@ export default function App() {
             <Route path="events" element={<AdminEvents />} />
             <Route path="events/new" element={<AdminEventForm />} />
             <Route path="events/:id/edit" element={<AdminEventForm />} />
+            <Route path="event-applications" element={<AdminEventApplications />} />
             <Route path="events/:id/finances" element={<AdminEventFinance />} />
             <Route path="events/:id/reservations" element={<AdminEventReservations />} />
             <Route path="events/:id/site" element={<AdminEventSite />} />

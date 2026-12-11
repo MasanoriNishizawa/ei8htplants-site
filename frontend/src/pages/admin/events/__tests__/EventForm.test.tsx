@@ -152,6 +152,21 @@ describe('イベントフォーム 新規作成', () => {
     expect(callArg.name).toBe('新規テストイベント')
   })
 
+  it('新規作成は「公開する」がオンで、オフにして保存すると is_published: false を送る', async () => {
+    // 1. 既定は公開（オン）
+    renderNewForm()
+    expect(screen.getByRole('checkbox', { name: /公開する/ })).toBeChecked()
+    // 2. 必須項目を入れ、公開をオフにして保存する
+    fireEvent.change(screen.getByLabelText('イベント名'), { target: { value: '非公開イベント' } })
+    fireEvent.change(screen.getByLabelText('開始日'), { target: { value: '2099-06-01' } })
+    fireEvent.change(screen.getByLabelText('会場名'), { target: { value: 'テスト会場' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /公開する/ }))
+    await act(async () => { fireEvent.submit(document.querySelector('form')!) })
+    // 3. 送る内容に is_published: false が入る
+    await waitFor(() => expect(vi.mocked(api.events.create)).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(api.events.create).mock.calls[0][0].is_published).toBe(false)
+  })
+
   it('複数日で日ごとの時間を選んで保存すると daily_times と共通 time が保存される', async () => {
     // 1. 2日間の新規イベントを入力し、共通開催時間を設定する。
     renderNewForm()
@@ -327,6 +342,29 @@ describe('イベントフォーム 編集', () => {
     const [calledId, calledBody] = vi.mocked(api.events.update).mock.calls[0]
     expect(calledId).toBe('mock-event-1')
     expect(calledBody.name).toBe('テストイベント')
+  })
+
+  it('非公開のイベントを開くと「公開する」がオフで、オンにして保存すると is_published: true を送る', async () => {
+    // 1. 非公開のイベントを読み込む
+    vi.mocked(api.events.get).mockResolvedValue({ ...MOCK_EVENT, is_published: false })
+    renderEditForm()
+    const checkbox = await screen.findByRole('checkbox', { name: /公開する/ })
+    await waitFor(() => expect(checkbox).not.toBeChecked())
+    // 2. オンにして保存する
+    fireEvent.click(checkbox)
+    await act(async () => { fireEvent.submit(document.querySelector('form')!) })
+    // 3. 更新の内容に is_published: true が入る
+    await waitFor(() => expect(vi.mocked(api.events.update)).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(api.events.update).mock.calls[0][1].is_published).toBe(true)
+  })
+
+  it('is_published が無い（古い）イベントは公開として開き、そのまま保存しても公開のまま', async () => {
+    renderEditForm()
+    const checkbox = await screen.findByRole('checkbox', { name: /公開する/ })
+    await waitFor(() => expect(checkbox).toBeChecked())
+    await act(async () => { fireEvent.submit(document.querySelector('form')!) })
+    await waitFor(() => expect(vi.mocked(api.events.update)).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(api.events.update).mock.calls[0][1].is_published).toBe(true)
   })
 
   it('編集時に読み込んだ日ごとの時間を表示し、update payload に維持する', async () => {

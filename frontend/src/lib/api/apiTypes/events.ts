@@ -110,6 +110,8 @@ export interface Event {
    * 有効なのは has_workshop かつ複数日のイベントのときだけ（判定は lib/reserve/wsDates.ts）
    */
   ws_dates?: string[] | null
+  /** 公開しているか（false は非公開。公開サイトには出ず、管理画面でだけ見える。無い・未設定は公開として扱う） */
+  is_published?: boolean
 }
 
 /** イベントの作成・更新で送る内容 */
@@ -149,6 +151,8 @@ export interface EventBody {
   sessions?: WsSessionInput[] | null
   /** イベントの写真の URL（この順で並ぶ） */
   image_urls: string[]
+  /** 公開するか（省略すると公開状態を変えない。新規作成で省略すると公開） */
+  is_published?: boolean
 }
 
 /** ワークショップの時間枠 1 つ（定員と予約済みの人数つき） */
@@ -250,6 +254,8 @@ export interface EventAdminInfo {
   hotel_fee?: number | null
   /** 出店料（円） */
   booth_fee?: number | null
+  /** ブースサイズ（例: "3m×3m"） */
+  booth_size?: string | null
   /** 出店料の支払い方法: "当日現金" | "事前振込" | "その他" */
   booth_fee_pay_method?: string | null
   /** 出店料の支払い期限（date 形式 例: "2026-10-01"） */

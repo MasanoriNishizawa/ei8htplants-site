@@ -1939,7 +1939,7 @@ class TestSeoPageDataFetch:
         assert public_db.query_details == [
             {
                 'table': 'events',
-                'select': 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times',
+                'select': 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times, is_published',
                 'limit': 1,
                 'order': None,
                 'filters': {'slug': 'plant-market'},
@@ -1986,14 +1986,14 @@ class TestSeoPageDataFetch:
         assert public_db.query_details == [
             {
                 'table': 'events',
-                'select': 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times',
+                'select': 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times, is_published',
                 'limit': 1,
                 'order': None,
                 'filters': {'slug': event_id},
             },
             {
                 'table': 'events',
-                'select': 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times',
+                'select': 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times, is_published',
                 'limit': 1,
                 'order': None,
                 'filters': {'id': event_id},

@@ -1,4 +1,5 @@
 // MSW のモック（handlers.ts）が返す固定のデータ。Vitest と E2E（`npm run mock:e2e`）で、本物のバックエンドの代わりに使う
+import type { EventApplication } from '../lib/api/apiTypes'
 import type { Event, EventFinances, EventAdminInfo, AdminInfoDashboardItem, GalleryImage, Stockist, Product, Reservation, WsSession } from '../lib/api/api'
 
 /** 設計書の目次（GET /api/docs/tree）の 1 項目（type: ファイルかフォルダか、name: 表示名、path: doc/ からのパス、children: フォルダの中身） */
@@ -401,5 +402,40 @@ export const MOCK_PRODUCTS: Product[] = [
     category: null,
     brands: ['ei8htplants'],
     created_at: '2026-01-01T00:00:00Z',
+  },
+]
+
+/**
+ * 管理画面「応募一覧」（GET /api/event-applications）のモックの初期データ。
+ * 日付は固定。応募中 2 件（うち 1 件は締切が近い想定）・出店 1 件・落選 1 件
+ * - mock-app-1: 応募中（応募締切 2099-01-10。画面テストでは時計を固定して「締切が近い」を確かめる）
+ * - mock-app-2: 応募中（締切が先）
+ * - mock-app-3: 出店済み（event_id が mock-upcoming-1 のイベントに結びつく）
+ * - mock-app-4: 落選
+ */
+export const MOCK_EVENT_APPLICATIONS: EventApplication[] = [
+  {
+    id: 'mock-app-1', name: '春のグリーンフェスタ', start_date: '2099-04-10', end_date: '2099-04-11', time: '10:00〜17:00',
+    location: '大阪城公園', address: '大阪府大阪市中央区大阪城1-1', booth_fee: 15000, booth_size: '3m×3m',
+    brands: ['ei8ht plants'], official_url: 'https://example.com/green', apply_deadline: '2099-01-10', result_date: '2099-02-01',
+    notes: null, status: 'applied', event_id: null,
+  },
+  {
+    id: 'mock-app-2', name: '夏の植物市', start_date: '2099-07-20', end_date: null, time: null,
+    location: '神戸ハーバーランド', address: null, booth_fee: null, booth_size: null,
+    brands: [], official_url: null, apply_deadline: '2099-05-01', result_date: null,
+    notes: '要メール連絡', status: 'applied', event_id: null,
+  },
+  {
+    id: 'mock-app-3', name: '秋のマルシェ', start_date: '2098-10-05', end_date: null, time: '11:00〜16:00',
+    location: '京都市役所前', address: '京都府京都市中京区', booth_fee: 8000, booth_size: '2m×2m',
+    brands: ['HUE by ei8ht plants'], official_url: null, apply_deadline: '2098-08-01', result_date: '2098-08-20',
+    notes: null, status: 'accepted', event_id: 'mock-upcoming-1',
+  },
+  {
+    id: 'mock-app-4', name: '冬のクラフト展', start_date: '2098-12-01', end_date: null, time: null,
+    location: '名古屋栄', address: null, booth_fee: 12000, booth_size: null,
+    brands: [], official_url: null, apply_deadline: null, result_date: '2098-10-01',
+    notes: null, status: 'rejected', event_id: null,
   },
 ]

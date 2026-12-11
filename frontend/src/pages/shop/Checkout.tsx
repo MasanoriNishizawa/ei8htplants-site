@@ -45,8 +45,8 @@ interface SquareCard {
 
 /** Square の決済オブジェクト（使うメソッドだけ） */
 interface SquarePayments {
-  /** カード入力欄を作る（postalCode: false で郵便番号の欄を出さない） */
-  card: (options?: { postalCode?: boolean }) => Promise<SquareCard>
+  /** カード入力欄を作る（Square の仕様上 postalCode に真偽値は渡せない。オプションなしで呼ぶ） */
+  card: () => Promise<SquareCard>
 }
 
 declare global {
@@ -166,7 +166,7 @@ export default function Checkout() {
         /** この注文のカード入力欄を作る Square Payments インスタンス */
         const payments = window.Square.payments(SQUARE_APP_ID, SQUARE_LOCATION_ID)
         // 2. カード入力欄を作る（画面を離れていたら片付ける）
-        const card = await withTimeout(payments.card({ postalCode: false }), 10000)
+        const card = await withTimeout(payments.card(), 10000)
         if (cancelled) { card.destroy?.(); return }
         // 3. 画面の入れ物に取り付ける
         await withTimeout(card.attach('#square-card-container'), 10000)

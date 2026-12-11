@@ -10,6 +10,7 @@ from app.routes import (
     contact,
     cron,
     docs,
+    event_applications,
     events,
     gallery,
     media_appearances,
@@ -27,7 +28,7 @@ from app.routes import (
 )
 
 
-# 定数の内容: API_PREFIX_ROUTER_CALLS: `/api` prefix で登録する21個の実 router object と登録順。
+# 定数の内容: API_PREFIX_ROUTER_CALLS: `/api` prefix で登録する22個の実 router object と登録順。
 API_PREFIX_ROUTER_CALLS = (
     (events.router, '/api'),
     (gallery.router, '/api'),
@@ -50,6 +51,7 @@ API_PREFIX_ROUTER_CALLS = (
     (chat_logs.router, '/api'),
     (cron.router, '/api'),
     (restock.router, '/api'),
+    (event_applications.router, '/api'),
 )
 
 
@@ -88,7 +90,7 @@ class TestRouterRegistry:
     """router_registry が既存の登録順と prefix を保つことを確認する。"""
 
     def test_apiルーターを指定順にapi_prefixで登録する(self):
-        """21個の実 router object が現在の順序で `/api` 登録されることを確認する。
+        """22個の実 router object が現在の順序で `/api` 登録されることを確認する。
 
         Args:
             self: テストクラスのインスタンス。
@@ -102,11 +104,11 @@ class TestRouterRegistry:
         # 1. router_registry に登録を依頼する。
         router_registry.register_routers(app)
 
-        # 2. 先行する21個の API router の object identity と prefix を順番ごと確認する。
+        # 2. 先行する22個の API router の object identity と prefix を順番ごと確認する。
         assert app.calls[:len(API_PREFIX_ROUTER_CALLS)] == list(API_PREFIX_ROUTER_CALLS)
 
     def test_seo_routerを最後にprefixなしで登録する(self):
-        """22個目の SEO router が実 object のまま prefix なしで最後に登録されることを確認する。
+        """23個目の SEO router が実 object のまま prefix なしで最後に登録されることを確認する。
 
         Args:
             self: テストクラスのインスタンス。
@@ -121,5 +123,5 @@ class TestRouterRegistry:
         router_registry.register_routers(app)
 
         # 2. 登録数と、SEO router が prefix なしの最後であることを確認する。
-        assert len(app.calls) == 22
+        assert len(app.calls) == 23
         assert app.calls[-1] == (seo.router, None)

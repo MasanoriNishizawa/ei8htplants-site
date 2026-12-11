@@ -19,14 +19,15 @@ type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
  * 2. 既存の URL・HTTP メソッド・本文形式・応答変換を維持して操作を返す
  * @param request - 認証不要の共通 JSON リクエスト
  * @param authRequest - 認証付きの共通 JSON リクエスト
+ * @param optionalAuthRequest - 管理画面ではログイン中ならトークンを付けるリクエスト（一覧・1 件の取得に使い、管理者には非公開のイベントも返す。省略時は request と同じ）
  * @returns api.events として公開するイベント操作
  */
-export function createEventsApi(request: JsonRequest, authRequest: JsonRequest) {
+export function createEventsApi(request: JsonRequest, authRequest: JsonRequest, optionalAuthRequest: JsonRequest = request) {
   return {
-    /** イベントの一覧を取る（past が true なら終了したイベント） */
-    list: (past = false) => request<Event[]>(`/events?past=${past}`),
+    /** イベントの一覧を取る（past が true なら終了したイベント。非公開のイベントは管理画面のログイン中だけ含まれる） */
+    list: (past = false) => optionalAuthRequest<Event[]>(`/events?past=${past}`),
     /** イベントを 1 件取る（id かスラッグ。opts で cache などを足せる） */
-    get: (id: string, opts?: RequestInit) => request<Event>(`/events/${id}`, opts),
+    get: (id: string, opts?: RequestInit) => optionalAuthRequest<Event>(`/events/${id}`, opts),
     /** イベントを作る（管理者のみ） */
     create: (body: EventBody) =>
       authRequest<Event>('/events', { method: 'POST', body: JSON.stringify(body) }),
@@ -45,9 +46,10 @@ export function createEventsApi(request: JsonRequest, authRequest: JsonRequest) 
     /** 全イベントの収支をまとめて取る（管理者のみ） */
     getAllFinances: () =>
       authRequest<EventFinances[]>('/events/finances'),
-    /** ワークショップの時間枠を取る（date を渡すと、その日に使える枠＝共通の枠＋その日の枠だけを、その日の残り人数つきで返す。実施しない日は空） */
+    /** ワークショップの時間枠を取る（管理画面ではトークン付き。date を渡すと、その日に使える枠＝共通の枠＋その日の枠だけを、その日の残り人数つきで返す。実施しない日は空） */
     getSessions: (id: string, date?: string) =>
-      request<WsSession[]>(`/events/${id}/sessions${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+      // 管理画面ではトークンを付ける（非公開のイベントの時間枠は、認証なしだと空で返るため。編集画面で枠が消えて見えるのを防ぐ）
+      optionalAuthRequest<WsSession[]>(`/events/${id}/sessions${date ? `?date=${encodeURIComponent(date)}` : ''}`),
     /** ワークショップの時間枠をまとめて保存する（管理者のみ。id の無い行は新しく作る。session_date があればその日だけの枠） */
     saveSessions: (id: string, sessions: WsSessionInput[]) =>
       authRequest<WsSession[]>(`/events/${id}/sessions`, { method: 'PUT', body: JSON.stringify({ sessions }) }),

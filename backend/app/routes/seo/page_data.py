@@ -6,9 +6,11 @@
 from dataclasses import dataclass
 from typing import Any, Optional, Pattern
 
+from ...utils.event_visibility import is_event_published
+
 
 # イベントのメタ情報に使う列。管理情報 admin_info は読み取らない。
-_EVENT_COLUMNS = 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times'
+_EVENT_COLUMNS = 'id, slug, name, start_date, end_date, time, location, address, page_content, daily_times, is_published'
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,9 @@ def fetch_event(key: str, deps: SeoDataDeps) -> Optional[dict]:
     # 3. イベントがあれば表示順に画像を読み、公開可能な絶対 URL だけを設定する。
     # 変数の内容: event: 取得したイベント行、image_rows: 表示順で読んだイベント画像行。
     event = rows[0] if rows else None
+    # 非公開のイベントは存在しないものとして扱う（メタ情報・構造化データに出さない）
+    if event is not None and not is_event_published(event):
+        event = None
     if event is not None:
         image_rows = deps.rows(
             deps.public_db.table('event_images')

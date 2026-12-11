@@ -29,6 +29,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin', label: 'ダッシュボード', end: true },
   { href: ANALYTICS_URL, label: '分析' },
   { to: '/admin/events', label: 'イベント' },
+  { to: '/admin/event-applications', label: '応募一覧' },
   { to: '/admin/gallery', label: 'ギャラリー' },
   // 3ブランドと公式サイトの固定画像を、ページを見ながら差し替える統合編集画面
   { to: '/admin/page-editor', label: 'ページ画像の編集' },

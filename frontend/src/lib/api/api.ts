@@ -1,6 +1,7 @@
 import { SKIP_ADMIN_AUTH, DEV_SKIP_AUTH_TOKEN } from '../devAuth'
 import { createChatApi } from './apiDomains/chat'
 import { createEventsApi } from './apiDomains/events'
+import { createEventApplicationsApi } from './apiDomains/eventApplications'
 import { createGalleryApi } from './apiDomains/gallery'
 import { createStockistsApi } from './apiDomains/stockists'
 import { createSiteAssetsApi } from './apiDomains/siteAssets'
@@ -167,6 +168,27 @@ async function authRequest<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 /**
+ * 管理画面では、ログイン中ならトークンを付けて送る JSON リクエスト（公開 API だが、管理者には非公開のイベントも返すもの用）
+ * 1. 管理画面（/admin 以下）でなければ、認証なしの request と同じ
+ * 2. 管理画面でトークンが取れれば Authorization を付ける。取れなければ（未ログインなど）認証なしで送る
+ * @param path - API パス
+ * @param options - fetch のオプション
+ * @returns 応答の JSON
+ */
+async function optionalAuthRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  // 1. 公開サイトでは認証なし
+  if (!isAdminPage()) return request<T>(path, options)
+  // 2. 管理画面ではトークンを試す（失敗したら認証なしに戻す）
+  try {
+    return await authRequest<T>(path, options)
+  } catch (e) {
+    // 401 Unauthorized（トークンが無い）のときだけ認証なしに戻す。サーバーの失敗はそのまま投げる
+    if (e instanceof ApiError || !(e instanceof Error) || e.message !== '401 Unauthorized') throw e
+    return request<T>(path, options)
+  }
+}
+
+/**
  * 認証済みで、応答をテキストのまま受け取るリクエスト（設計書の Markdown 本文など）
  * @param path - API パス
  * @returns 応答の本文（テキスト）
@@ -186,7 +208,9 @@ export const api = {
   /** 公開サイトの管理画像 */
   siteAssets: createSiteAssetsApi(request, authRequest),
   /** イベント（公開の一覧・1 件と、管理画面の作成・更新・削除・収支・時間枠・イベントページ・管理情報） */
-  events: createEventsApi(request, authRequest),
+  events: createEventsApi(request, authRequest, optionalAuthRequest),
+  /** イベントの応募（管理画面「応募一覧」。管理者のみ） */
+  eventApplications: createEventApplicationsApi(authRequest),
   /** ギャラリーの画像 */
   gallery: createGalleryApi(request, authRequest),
   /** 取扱店 */

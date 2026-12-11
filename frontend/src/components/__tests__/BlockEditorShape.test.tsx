@@ -1,6 +1,6 @@
 /**
  * components/BlockEditor.tsx の画像の「切り抜き」ラジオのテスト
- * enableImageShape のときだけ、画像があるときに出ること、既定が「今のサイズ」であること、選ぶと onChange に shape が渡ることを確かめる
+ * enableImageShape のときだけ、画像があるときに出ること、既定が「長方形」であること、選ぶと onChange に shape が渡ることを確かめる
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -9,9 +9,9 @@ import BlockEditor from '../BlockEditor'
 import type { Block } from '../../lib/blocks'
 
 describe('BlockEditor の切り抜き', () => {
-  it('画像があるブロックには、今のサイズ・正方形のラジオが出て、shape 未指定は「今のサイズ」が選ばれている', () => {
+  it('画像があるブロックには、長方形・正方形のラジオが出て、shape 未指定は「長方形」が選ばれている', () => {
     render(<BlockEditor enableImageShape blocks={[{ type: 'image', url: '/a.jpg' }]} onChange={vi.fn()} />)
-    expect(screen.getByRole('radio', { name: '今のサイズ' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '長方形' })).toBeChecked()
     expect(screen.getByRole('radio', { name: '正方形' })).not.toBeChecked()
   })
 
@@ -47,6 +47,6 @@ describe('BlockEditor の切り抜き', () => {
   it('enableImageShape を渡さない（記事編集など既定）と、画像があっても切り抜きのラジオは出ない', () => {
     render(<BlockEditor blocks={[{ type: 'image', url: '/a.jpg', shape: 'square' }]} onChange={vi.fn()} />)
     expect(screen.queryByRole('radio', { name: '正方形' })).toBeNull()
-    expect(screen.queryByRole('radio', { name: '今のサイズ' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: '長方形' })).toBeNull()
   })
 })

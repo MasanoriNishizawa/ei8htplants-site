@@ -11,7 +11,7 @@ export type Block =
   | { type: 'text'; value: string }
   | { type: 'image'; url: string; shape?: ImageShape }
 
-/** 画像の切り抜きの形（default: 今のサイズのまま、square: 正方形）。未指定は default として扱う */
+/** 画像の切り抜きの形（default: 長方形（元の縦横比のまま。表示は管理画面・公開側の既存の比率）、square: 正方形）。未指定は default として扱う */
 export type ImageShape = 'default' | 'square'
 
 /**

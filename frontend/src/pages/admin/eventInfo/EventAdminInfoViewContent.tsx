@@ -141,6 +141,7 @@ export default function EventAdminInfoViewContent({
           {/* 出店料 */}
           <SectionBox label="出店料">
             <Row label="出店料"><FeeValue fee={boothFee} /></Row>
+            <Row label="ブースサイズ"><TextValue value={info.booth_size} /></Row>
             <Row label="支払い方法"><TextValue value={info.booth_fee_pay_method} /></Row>
             <Row label="支払い期限"><TextValue value={formatJaDate(info.booth_fee_due)} /></Row>
             <Row label="支払い状況">

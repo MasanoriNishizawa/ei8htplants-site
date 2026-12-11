@@ -13,6 +13,8 @@ export interface ShopScope {
   brand: ProductBrand | null
   /** ショップ一覧のパス */
   shopPath: string
+  /** カート（内容の確認・削除。購入手続きの前に開く）のパス */
+  cartPath: string
   /** チェックアウト（購入手続き）のパス */
   checkoutPath: string
   /** 注文完了のパス */
@@ -37,6 +39,7 @@ export interface ShopScope {
 export const OFFICIAL_SHOP_SCOPE: ShopScope = {
   brand: null,
   shopPath: '/official/shop',
+  cartPath: '/official/cart',
   checkoutPath: '/official/checkout',
   completePath: '/official/order/complete',
   shareLabel: 'ei8ht plants Shop',
@@ -53,6 +56,7 @@ export const EI8HTPLANTS_SHOP_SCOPE: ShopScope = {
   ...OFFICIAL_SHOP_SCOPE,
   brand: 'ei8htplants',
   shopPath: '/ei8htplants/shop',
+  cartPath: '/ei8htplants/shop/cart',
   checkoutPath: '/ei8htplants/shop/checkout',
   completePath: '/ei8htplants/shop/order/complete',
   showJournal: false,
@@ -64,6 +68,7 @@ export const HABITAT_OIDES_SHOP_SCOPE: ShopScope = {
   ...OFFICIAL_SHOP_SCOPE,
   brand: 'habitat-oides',
   shopPath: '/habitatoides/shop',
+  cartPath: '/habitatoides/shop/cart',
   checkoutPath: '/habitatoides/shop/checkout',
   completePath: '/habitatoides/shop/order/complete',
   shareLabel: 'Habitat Oides Shop',
@@ -78,6 +83,7 @@ export const HUE_SHOP_SCOPE: ShopScope = {
   ...OFFICIAL_SHOP_SCOPE,
   brand: 'hue',
   shopPath: '/hue/shop',
+  cartPath: '/hue/shop/cart',
   checkoutPath: '/hue/shop/checkout',
   completePath: '/hue/shop/order/complete',
   shareLabel: 'HUE by ei8ht plants Shop',

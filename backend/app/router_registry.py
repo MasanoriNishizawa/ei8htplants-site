@@ -12,6 +12,7 @@ from .routes import (
     contact,
     cron,
     docs,
+    event_applications,
     events,
     gallery,
     media_appearances,
@@ -52,6 +53,7 @@ API_PREFIX_ROUTER_CALLS = (
     chat_logs.router,
     cron.router,
     restock.router,
+    event_applications.router,
 )
 
 
@@ -64,7 +66,7 @@ def register_routers(app) -> None:
     Returns:
         なし。受け取ったアプリへルーターを登録する。
     """
-    # 1. 21個の API router を、順番を保って `/api` prefix 付きで登録する。
+    # 1. 22個の API router を、順番を保って `/api` prefix 付きで登録する。
     # 変数の内容: router: 登録順に取り出した API router object。
     for router in API_PREFIX_ROUTER_CALLS:
         app.include_router(router, prefix='/api')

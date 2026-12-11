@@ -22,7 +22,7 @@ function isAdminInfoEmpty(info: EventAdminInfo): boolean {
   /** 文字列の項目。空白だけのものも未入力とみなす */
   const texts = [
     info.carry_in_time, info.carry_out_time, info.hotel_name,
-    info.booth_fee_pay_method, info.booth_fee_due, info.notes, info.guidelines_text,
+    info.booth_fee_pay_method, info.booth_fee_due, info.notes, info.guidelines_text, info.booth_size,
   ]
   /** 数値の項目 */
   const numbers = [info.hotel_fee, info.booth_fee]

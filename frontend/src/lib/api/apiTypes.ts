@@ -12,6 +12,13 @@ export type {
   AdminInfoDashboardItem,
 } from './apiTypes/events'
 
+export type {
+  EventApplication,
+  EventApplicationBody,
+  EventApplicationStatus,
+  EventApplicationAcceptResult,
+} from './apiTypes/eventApplications'
+
 export { PRODUCT_CATEGORIES, PRODUCT_BRANDS } from './apiTypes/commerce'
 export type {
   ProductCategory,

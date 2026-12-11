@@ -16,6 +16,7 @@ const BLANK: EventAdminInfo = {
   hotel_name: null,
   hotel_fee: null,
   booth_fee: null,
+  booth_size: null,
   booth_fee_pay_method: null,
   booth_fee_due: null,
   booth_fee_paid: false,
@@ -173,6 +174,8 @@ export default function EventAdminInfo() {
         hotel_name: info.hotel_name ?? null,
         // 管理情報に値がなければ収支の出店料を初期値として使う
         booth_fee: info.booth_fee ?? (finBody.booth_fee !== 0 ? finBody.booth_fee : null),
+        // ブースサイズは後から追加した項目のため、既存データでは undefined のことがある
+        booth_size: info.booth_size ?? null,
         booth_fee_pay_method: info.booth_fee_pay_method ?? null,
         booth_fee_due: info.booth_fee_due ?? null,
         booth_fee_paid: info.booth_fee_paid ?? false,
@@ -403,6 +406,7 @@ export default function EventAdminInfo() {
           hotelName={form.hotel_name}
           hotelFee={form.hotel_fee}
           boothFee={form.booth_fee}
+          boothSize={form.booth_size}
           boothFeePayMethod={form.booth_fee_pay_method}
           boothFeeDue={form.booth_fee_due}
           boothFeePaid={form.booth_fee_paid}
@@ -411,6 +415,7 @@ export default function EventAdminInfo() {
           onHotelNameChange={(value) => set('hotel_name', value)}
           onHotelFeeChange={(value) => set('hotel_fee', value)}
           onBoothFeeChange={(value) => set('booth_fee', value)}
+          onBoothSizeChange={(value) => set('booth_size', value)}
           onBoothFeePayMethodChange={(value) => set('booth_fee_pay_method', value)}
           onBoothFeeDueChange={(value) => set('booth_fee_due', value)}
           onBoothFeePaidChange={(value) => set('booth_fee_paid', value)}

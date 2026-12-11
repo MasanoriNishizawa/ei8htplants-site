@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
+from ...utils.event_visibility import only_published
+
 
 # 独立ブランドサイトごとに公開している正規ページ。
 BRAND_SITEMAP_PATHS = {
@@ -91,9 +93,9 @@ def build_sitemap(
     # 3. イベント・記事・商品の公開 URL を個別に読み、失敗した種類だけ記録する。
     try:
         # 変数の内容: events: 取得したイベントの一覧。
-        events = rows(public_client.table('events').select('id, slug, start_date').order('start_date', desc=True).execute())
+        events = rows(public_client.table('events').select('id, slug, start_date, is_published').order('start_date', desc=True).execute())
         # 変数の内容: event: サイトマップに追加する公開イベントのレコード。
-        for event in events:
+        for event in only_published(events):
             # 変数の内容: key: 辞書やキャッシュを参照するキー。
             key = as_string(event.get('slug')) or as_string(event.get('id'))
             if key:

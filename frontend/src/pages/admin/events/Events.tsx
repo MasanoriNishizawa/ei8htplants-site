@@ -25,7 +25,13 @@ function EventRow({ ev, reservationCountMap, del, duplicate, busy }: {
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', padding: '16px 20px', background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4, gap: 10 }}>
       {/* 左: イベント名・開催日・会場 */}
       <div style={{ flex: 1, minWidth: 160 }}>
-        <div style={{ fontWeight: 500 }}>{ev.name}</div>
+        <div style={{ fontWeight: 500 }}>
+          {ev.name}
+          {/* 非公開のイベントには目印を付ける（公開サイトには出ていない） */}
+          {ev.is_published === false && (
+            <span style={{ marginLeft: 8, fontSize: 11, padding: '2px 8px', borderRadius: 4, color: '#8a6d1a', background: '#fff8e6', border: '1px solid #f0d58c', verticalAlign: 'middle' }}>非公開</span>
+          )}
+        </div>
         <div style={{ fontSize: 13, color: 'var(--c-muted)', marginTop: 4 }}>
           {ev.start_date}{ev.end_date && ev.end_date !== ev.start_date ? ` 〜 ${ev.end_date}` : ''} / {ev.location}
         </div>
@@ -206,6 +212,8 @@ export default function AdminEvents() {
         ws_dates: ev.ws_dates ?? null,
         sessions,
         image_urls: ev.images.map((i) => i.url),
+        // 複製元の公開状態を引き継ぐ
+        is_published: ev.is_published !== false,
       })
       load()
     } catch (e) {

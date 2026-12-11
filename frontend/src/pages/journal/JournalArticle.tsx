@@ -248,7 +248,7 @@ export default function JournalArticle() {
       {cartCount > 0 && (
         <div style={{ position: 'fixed', bottom: 32, right: 32, zIndex: 100 }}>
           <Link
-            to="/official/checkout"
+            to="/official/cart"
             style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '13px 26px', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', boxShadow: '0 4px 24px rgba(0,0,0,0.2)' }}
           >
             {t(`カート (${cartCount})`, `Cart (${cartCount})`)}

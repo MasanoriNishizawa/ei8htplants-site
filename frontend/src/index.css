@@ -966,9 +966,12 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
 /* 管理画面全体の外枠（AdminLayout のルート）: 画面の高さいっぱい（100vh を先に、対応環境では 100dvh でアドレスバーを除いた高さ）。中身は main がスクロールする */
 .admin-root {
   display: flex;
-  height: 100vh;
-  height: 100dvh;
+  height: var(--app-height, 100vh); /* 既定は 100vh。dvh 非対応ブラウザでは viewportHeight.ts が設定した値 */
   overflow: hidden;
+}
+@supports (height: 100dvh) {
+  /* dvh 対応ブラウザ: アドレスバーを除いた高さ */
+  .admin-root { height: 100dvh; }
 }
 
 /* ---- Admin レスポンシブ ----
@@ -1003,8 +1006,7 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
   .admin-sidebar {
     display: flex !important;
     position: static !important;
-    height: 100vh !important;
-    height: 100dvh !important;
+    height: var(--app-height, 100vh) !important;
     z-index: auto !important;
     overflow-y: auto !important;
   }
@@ -1013,6 +1015,12 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
   }
   .admin-mobile-header {
     display: none !important;
+  }
+}
+@supports (height: 100dvh) {
+  /* dvh 対応ブラウザ: PC のサイドメニューの高さをアドレスバーを除いた高さにする */
+  @media (min-width: 769px) {
+    .admin-sidebar { height: 100dvh !important; }
   }
 }
 

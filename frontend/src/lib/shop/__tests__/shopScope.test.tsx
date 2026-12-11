@@ -21,7 +21,7 @@ function Probe() {
 describe('各ショップのスコープの値', () => {
   it('公式ショップはブランドで絞らず、/official 配下のパスとジャーナルを持つ', () => {
     expect(OFFICIAL_SHOP_SCOPE).toMatchObject({
-      brand: null, shopPath: '/official/shop', checkoutPath: '/official/checkout', homeExternal: false,
+      brand: null, shopPath: '/official/shop', cartPath: '/official/cart', checkoutPath: '/official/checkout', homeExternal: false,
       completePath: '/official/order/complete', showJournal: true, contactExternal: false,
     })
   })
@@ -29,14 +29,14 @@ describe('各ショップのスコープの値', () => {
   it('ei8ht plants のショップは ei8htplants で絞り、購入手続き・注文完了も /ei8htplants/shop 配下に置き、ジャーナルは出さない', () => {
     expect(EI8HTPLANTS_SHOP_SCOPE).toMatchObject({
       brand: 'ei8htplants', shopPath: '/ei8htplants/shop', showJournal: false, homePath: '/ei8htplants',
-      checkoutPath: '/ei8htplants/shop/checkout', completePath: '/ei8htplants/shop/order/complete',
+      cartPath: '/ei8htplants/shop/cart', checkoutPath: '/ei8htplants/shop/checkout', completePath: '/ei8htplants/shop/order/complete',
     })
   })
 
   it('Habitat Oides のショップは ei8htplants.com 上の /habitatoides/shop 配下で閉じ、お問い合わせも同じドメイン（公式のお問い合わせ）で開く', () => {
     // 1. ブランド・各遷移先パス・ホームの戻り先
     expect(HABITAT_OIDES_SHOP_SCOPE).toMatchObject({
-      brand: 'habitat-oides', shopPath: '/habitatoides/shop', checkoutPath: '/habitatoides/shop/checkout',
+      brand: 'habitat-oides', shopPath: '/habitatoides/shop', cartPath: '/habitatoides/shop/cart', checkoutPath: '/habitatoides/shop/checkout',
       completePath: '/habitatoides/shop/order/complete', showJournal: false,
       // トップへ戻るリンクはブランドの専用ドメインの正規 URL へ直接移動する（ei8htplants.com 上の /habitatoides 経由の転送を避ける）
       homePath: BRAND_SITE_URLS['habitat-oides'], homeExternal: true,
@@ -48,7 +48,7 @@ describe('各ショップのスコープの値', () => {
 
   it('HUE のショップは /hue/shop 配下で閉じ、ブランドと名前だけ Habitat Oides と異なる', () => {
     expect(HUE_SHOP_SCOPE).toMatchObject({
-      brand: 'hue', shopPath: '/hue/shop', checkoutPath: '/hue/shop/checkout',
+      brand: 'hue', shopPath: '/hue/shop', cartPath: '/hue/shop/cart', checkoutPath: '/hue/shop/checkout',
       completePath: '/hue/shop/order/complete', showJournal: false, homePath: BRAND_SITE_URLS.hue, homeExternal: true,
       contactExternal: false, contactUrl: '/official/contact',
     })
@@ -58,11 +58,12 @@ describe('各ショップのスコープの値', () => {
 
   it('3 ブランドのショップのパスは互いに重ならず、すべてブランドのパス配下に収まる', () => {
     const scopes = [EI8HTPLANTS_SHOP_SCOPE, HABITAT_OIDES_SHOP_SCOPE, HUE_SHOP_SCOPE]
-    // 一覧・購入手続き・注文完了の 9 本がすべて別のパス
-    const paths = scopes.flatMap((s) => [s.shopPath, s.checkoutPath, s.completePath])
-    expect(new Set(paths).size).toBe(9)
-    // 購入手続き・注文完了は、それぞれの shopPath 配下にある
+    // 一覧・カート・購入手続き・注文完了の 12 本がすべて別のパス
+    const paths = scopes.flatMap((s) => [s.shopPath, s.cartPath, s.checkoutPath, s.completePath])
+    expect(new Set(paths).size).toBe(12)
+    // カート・購入手続き・注文完了は、それぞれの shopPath 配下にある
     for (const s of scopes) {
+      expect(s.cartPath.startsWith(`${s.shopPath}/`)).toBe(true)
       expect(s.checkoutPath.startsWith(`${s.shopPath}/`)).toBe(true)
       expect(s.completePath.startsWith(`${s.shopPath}/`)).toBe(true)
     }

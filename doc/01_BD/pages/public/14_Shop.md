@@ -51,7 +51,7 @@
 ### 4. フローティングカートボタン
 
 - カート内アイテム > 0 のとき右下に固定表示
-- タップで `/official/checkout` へ遷移
+- タップでカートのページ（[PG-26](26_Cart.md)。`/official/cart`。ブランド別ショップでは、そのショップのカート）へ遷移（2026-12-11 変更。それまでは購入手続きへ直接遷移していた）
 
 ---
 
@@ -64,9 +64,9 @@
 | ショップ | 入口の URL | 出す商品 |
 |---|---|---|
 | 公式ショップ | `ei8htplants.com/official/shop` | 全ブランドの商品（従来どおり） |
-| ei8ht plants | `ei8htplants.com/ei8htplants/shop`（商品は `/ei8htplants/shop/:id`、購入手続きは `/ei8htplants/shop/checkout`、完了は `/ei8htplants/shop/order/complete`） | 「表示するブランド」に ei8ht plants を含む商品 |
-| Habitat Oides | `ei8htplants.com/habitatoides/shop`（商品は `/habitatoides/shop/:id`、購入手続きは `/habitatoides/shop/checkout`、完了は `/habitatoides/shop/order/complete`） | 「表示するブランド」に Habitat Oides を含む商品 |
-| HUE | `ei8htplants.com/hue/shop`（商品・購入手続き・完了は `/hue/shop/…` の下に同じ形で置く） | 「表示するブランド」に HUE を含む商品 |
+| ei8ht plants | `ei8htplants.com/ei8htplants/shop`（商品は `/ei8htplants/shop/:id`、カートは `/ei8htplants/shop/cart`、購入手続きは `/ei8htplants/shop/checkout`、完了は `/ei8htplants/shop/order/complete`） | 「表示するブランド」に ei8ht plants を含む商品 |
+| Habitat Oides | `ei8htplants.com/habitatoides/shop`（商品は `/habitatoides/shop/:id`、カートは `/habitatoides/shop/cart`、購入手続きは `/habitatoides/shop/checkout`、完了は `/habitatoides/shop/order/complete`） | 「表示するブランド」に Habitat Oides を含む商品 |
+| HUE | `ei8htplants.com/hue/shop`（商品・カート・購入手続き・完了は `/hue/shop/…` の下に同じ形で置く） | 「表示するブランド」に HUE を含む商品 |
 
 - **商品の出し分け**: どのブランドのショップに並べるかは、管理画面の商品の登録・編集の「表示するブランド」で決める（[PG-A08](../admin/08_Products.md)）。複数のブランドに同時に出せる。
 - **ブランド外の商品**: ブランド別ショップで、そのブランドに出さない商品の URL を直接開いても「商品が見つかりません。」になる。公式ショップは全ブランドの商品を開ける。
@@ -86,4 +86,4 @@
 
 アガベ / 塊根植物 / 灌木 / サボテン / 観葉植物 / ハビタットスタイル / ハビタットスタイル資材 / 園芸資材 / 鉢
 
-*最終更新: 2026-12-09（ブランド別ショップを追加。チャットボタンの扱いを追記）／2026-12-09（ショップを ei8htplants.com に一本化。各ブランドのパス・転送・カート共有・既知の制約に書き換え）／2026-12-06（商品一覧の並び替え・在庫ありのみ・お気に入り・残りわずか表示を追加）*
+*最終更新: 2026-12-11（右下のカートボタンの行き先をカートのページに変更。ブランド別のカートの URL を追記）／2026-12-09（ブランド別ショップを追加。チャットボタンの扱いを追記）／2026-12-09（ショップを ei8htplants.com に一本化。各ブランドのパス・転送・カート共有・既知の制約に書き換え）／2026-12-06（商品一覧の並び替え・在庫ありのみ・お気に入り・残りわずか表示を追加）*

@@ -30,6 +30,7 @@ from ..services.calendar_ics import build_ics, ics_attachment
 from ..services.reservation_mail_content import _html_wrap, _row, _rows_table
 from ..utils.dates import JST, event_end_date
 from ..utils.errors import error_summary
+from ..utils.event_visibility import is_event_published
 from ..utils.formatting import fmt_yen
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
@@ -122,8 +123,9 @@ def _find_reminder_targets(tomorrow: str) -> list[tuple[dict, dict, str, str]]:
     # 変数の内容: events: 開催期間に明日を含むイベントの辞書（id → 行）。
     events = {
         e['id']: e
-        for e in _fetch_all(lambda: admin_supabase.table('events').select('id, name, start_date, end_date, location').lte('start_date', tomorrow).order('id'))
-        if event_end_date(e) >= tomorrow
+        for e in _fetch_all(lambda: admin_supabase.table('events').select('id, name, start_date, end_date, location, is_published').lte('start_date', tomorrow).order('id'))
+        # 非公開のイベントにはリマインドを送らない
+        if event_end_date(e) >= tomorrow and is_event_published(e)
     }
     if not events:
         return []

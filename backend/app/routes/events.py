@@ -15,11 +15,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from ..auth import require_auth
+from ..auth import optional_auth, require_auth
 from ..db import admin_supabase, supabase
 from ..db_utils import execute_or_404, fetch_one_or_none
 from ..utils.dates import is_past_event, today_jst
 from ..utils.errors import error_summary
+from ..utils.event_visibility import is_event_published, only_published
 from ..services.reservation_policy import (
     effective_ws_dates,
     is_multi_day_event,
@@ -112,6 +113,9 @@ class EventBody(BaseModel):
     sessions: Optional[list[WsSessionInput]] = None
     # 画像の URL の一覧（並び順がそのまま表示順になる。event_images に保存する）
     image_urls: list[str] = Field(default_factory=list)
+    # 公開するか。None なら変更しない（作成時は公開 = true）。false のイベントは公開サイト・予約・sitemap に出ない。
+    # DB 関数 save_event_schedule には渡さず、保存のあとに _apply_published で別に更新する
+    is_published: Optional[bool] = None
 
     @field_validator('slug', 'end_date', 'time', 'booth_number', 'address', 'official_url', mode='before')
     @classmethod
@@ -310,11 +314,12 @@ def _attach_images(events: list[dict]) -> list[dict]:
 
 
 @router.get('')
-def list_events(past: bool = False) -> list[dict]:
-    """イベント一覧を開始日の順で返す。
+def list_events(past: bool = False, is_admin: bool = Depends(optional_auth)) -> list[dict]:
+    """イベント一覧を開始日の順で返す。非公開（is_published が false）のイベントは管理者にだけ返す。
 
     Args:
         past: True なら終わったイベント、False（既定）なら今後・開催中のイベント
+        is_admin: 管理者としてログインしているか（optional_auth が決める）
 
     Returns:
         is_past・images を付けたイベントの行のリスト
@@ -324,6 +329,9 @@ def list_events(past: bool = False) -> list[dict]:
     # 1. 開始日順にイベントを取得し、過去かどうかで指定条件に合う行を選ぶ。
     # 変数の内容: data: 開始日順で取得したイベント行、result: past 条件に一致したイベント行。
     data = supabase.table('events').select('*').order('start_date').execute().data
+    # 公開サイトでは非公開のイベントを除く（管理者は全件）
+    if not is_admin:
+        data = only_published(data)
     result = []
     # 変数の内容: e: 過去条件を判定するイベント行。
     for e in data:
@@ -443,7 +451,7 @@ def _load_event_for_sessions(event_id: str) -> Optional[dict]:
 
 
 @router.get('/{event_id}/sessions')
-def get_sessions(event_id: str, date: Optional[str] = None) -> list[dict]:
+def get_sessions(event_id: str, date: Optional[str] = None, is_admin: bool = Depends(optional_auth)) -> list[dict]:
     """ワークショップの時間枠の一覧を、各枠の予約済みの人数を付けて返す（公開）。
 
     - date が無いとき: 全部の枠を返す（session_date も含む。管理画面が使う）
@@ -456,9 +464,10 @@ def get_sessions(event_id: str, date: Optional[str] = None) -> list[dict]:
     Args:
         event_id: 対象イベントの ID（UUID）
         date: 絞り込む日付（YYYY-MM-DD）。指定しない場合は全日程を対象にする
+        is_admin: 管理者としてログインしているか（optional_auth が決める。非公開イベントの枠は管理者にだけ返す）
 
     Returns:
-        reserved_count が付加されたセッションレコードのリスト（UUID の形の存在しない id では空のリスト）
+        reserved_count が付加されたセッションレコードのリスト（UUID の形の存在しない id・非公開イベント（管理者以外）では空のリスト）
 
     Raises:
         HTTPException(404): event_id が UUID の形でない場合（DB に渡すと 22P02 で 500 になるため）
@@ -469,11 +478,14 @@ def get_sessions(event_id: str, date: Optional[str] = None) -> list[dict]:
         raise HTTPException(404, _EVENT_NOT_FOUND)
     if date and not _DATE_RE.match(date):
         raise HTTPException(400, '日付の形が正しくありません')
-    # 2. 日付があれば、その日がワークショップを実施する日かを確かめる（実施しない日は枠を出さない）。
-    if date:
+    # 2. 管理者以外には、非公開のイベントの枠を出さない。
+    #    日付があれば、その日がワークショップを実施する日かも確かめる（実施しない日は枠を出さない）。
+    if date or not is_admin:
         # 変数の内容: event: 対象イベントの行（無ければ None）。
         event = _load_event_for_sessions(event_id)
-        if event is None or not is_workshop_day(event, date):
+        if not is_admin and event is not None and not is_event_published(event):
+            return []
+        if date and (event is None or not is_workshop_day(event, date)):
             return []
     # 3. 予約人数付きの時間枠を返す（日付があれば、その日に使える枠だけ）。
     return _sessions_with_counts(event_id, date)
@@ -808,8 +820,28 @@ def save_page_content(event_id: str, body: PageContentBody, _=Depends(require_au
 
 
 @router.get('/{event_id}')
+def get_event_route(event_id: str, is_admin: bool = Depends(optional_auth)) -> dict:
+    """イベント 1 件を返す（公開）。非公開（is_published が false）のイベントは管理者以外には 404 にする。
+
+    Args:
+        event_id: イベントのスラッグまたはUUID
+        is_admin: 管理者としてログインしているか（optional_auth が決める）
+
+    Returns:
+        get_event と同じ形のイベントレコード
+
+    Raises:
+        HTTPException(404): イベントが存在しない場合、または非公開で管理者でない場合
+    """
+    # 1. 読んで、非公開なら管理者以外には存在しないものとして扱う。
+    data = get_event(event_id)
+    if not is_admin and not is_event_published(data):
+        raise HTTPException(404, 'イベントが見つかりません')
+    return data
+
+
 def get_event(event_id: str) -> dict:
-    """イベントを slug または UUID で取得し、is_past フラグと画像情報を付加して返す。
+    """イベントを slug または UUID で取得し、is_past フラグと画像情報を付加して返す（公開・非公開を問わない内部用）。
 
     slug で先に検索し、見つからなければ UUID の形のときだけ id で検索する
     （UUID でない文字列で id 列を検索すると DB がエラーを返すため）。
@@ -846,17 +878,33 @@ def _event_row(body: EventBody) -> dict:
         body: イベントの作成・更新の入力
 
     Returns:
-        保存する列の辞書（image_urls・sessions は含めない。ws_dates はそろえた値、is_past は計算した値）
+        保存する列の辞書（image_urls・sessions・is_published は含めない。ws_dates はそろえた値、is_past は計算した値）
 
     Raises:
         HTTPException(422): ws_dates が正しくない場合（_normalize_ws_dates を参照）
     """
     # 1. 画像と時間枠は別の表に保存するので除き、実施日と過去かどうかを入れる。
     # 変数の内容: row: 保存する列。
-    row = body.model_dump(exclude={'image_urls', 'sessions'})
+    row = body.model_dump(exclude={'image_urls', 'sessions', 'is_published'})
     row['ws_dates'] = _normalize_ws_dates(body)
     row['is_past'] = _calc_is_past(body.start_date, body.end_date)
     return row
+
+
+def _apply_published(event_id: str, is_published: bool) -> None:
+    """イベントの公開／非公開（events.is_published）を更新する。
+
+    DB 関数 save_event_schedule はこの列を扱わないので、日程の保存のあとに別に更新する。
+
+    Args:
+        event_id: イベントの ID
+        is_published: True なら公開、False なら非公開
+
+    Returns:
+        なし。
+    """
+    # 1. 対象イベントの公開フラグだけを更新する。
+    admin_supabase.table('events').update({'is_published': is_published}).eq('id', event_id).execute()
 
 
 # response_model=None: 409 のときに JSONResponse を返すため（戻り値の型から応答の形を作らない）
@@ -891,7 +939,10 @@ def create_event(body: EventBody, _=Depends(require_auth)) -> dict | JSONRespons
         # 変数の内容: e: 移し先の無い予約の例外（新しいイベントには予約が無いので、ふつうは起きない）。
         except ScheduleConflictError as e:
             return _conflict_response(e)
-    # 3. 画像を紐付けて、完全なイベントを返す。
+    # 3. 非公開で作るときは公開フラグを下げる（省略・true なら DB の既定値の公開のまま）。
+    if body.is_published is False:
+        _apply_published(event_id, False)
+    # 4. 画像を紐付けて、完全なイベントを返す。
     _save_images(event_id, body.image_urls)
     return get_event(event_id)
 
@@ -942,7 +993,10 @@ def update_event(event_id: str, body: EventBody, _=Depends(require_auth)) -> dic
     # 変数の内容: e: 移し先の無い予約の例外。
     except ScheduleConflictError as e:
         return _conflict_response(e)
-    # 4. 画像は全部消してから送られた順に入れ直す
+    # 4. 公開／非公開が送られていれば反映する（None なら変えない）
+    if body.is_published is not None:
+        _apply_published(event_id, body.is_published)
+    # 5. 画像は全部消してから送られた順に入れ直す
     admin_supabase.table('event_images').delete().eq('event_id', event_id).execute()
     _save_images(event_id, body.image_urls)
     return get_event(event_id)
@@ -1056,12 +1110,13 @@ def get_admin_info(event_id: str, _=Depends(require_auth)) -> dict:
 class AdminInfoBody(BaseModel):
     """イベント管理情報の入力スキーマ。全フィールド任意。"""
 
-    # 変数の内容: booth_fee: イベント出店料、booth_fee_due: 出店料の支払期限、booth_fee_paid: 出店料の支払済み状態、booth_fee_pay_method: 出店料の支払方法、carry_in_time: イベントの搬入時刻、carry_out_time: イベントの搬出時刻、guidelines_image_urls: 出店要項に添付する画像 URL 一覧、guidelines_text: イベントの出店要項本文、hotel_fee: イベント宿泊費、hotel_name: イベント宿泊先名、notes: イベント管理用の備考。
+    # 変数の内容: booth_fee: イベント出店料、booth_size: ブースサイズ、booth_fee_due: 出店料の支払期限、booth_fee_paid: 出店料の支払済み状態、booth_fee_pay_method: 出店料の支払方法、carry_in_time: イベントの搬入時刻、carry_out_time: イベントの搬出時刻、guidelines_image_urls: 出店要項に添付する画像 URL 一覧、guidelines_text: イベントの出店要項本文、hotel_fee: イベント宿泊費、hotel_name: イベント宿泊先名、notes: イベント管理用の備考。
     carry_in_time: Optional[str] = None       # 搬入日時（例: "2026-10-24T09:00"）
     carry_out_time: Optional[str] = None      # 搬出日時
     hotel_name: Optional[str] = None          # 宿泊ホテル名
     hotel_fee: Optional[int] = None           # 宿泊料金（円）
     booth_fee: Optional[int] = None           # 出店料（円）
+    booth_size: Optional[str] = None          # ブースサイズ（例: "3m×3m"）
     booth_fee_pay_method: Optional[str] = None  # 支払い方法（当日現金/事前振込/その他）
     booth_fee_due: Optional[str] = None       # 支払い期限（例: "2026-10-01"）
     booth_fee_paid: bool = False              # 支払い済みフラグ

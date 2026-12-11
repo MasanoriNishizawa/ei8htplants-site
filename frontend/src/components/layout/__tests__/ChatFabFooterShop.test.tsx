@@ -47,7 +47,7 @@ function hasLegalLink(path: string): boolean {
 describe('ChatFab の非表示パス', () => {
   it.each([
     '/ei8htplants/shop', '/habitatoides/shop', '/hue/shop',
-    '/habitatoides/shop/p-1', '/hue/shop/checkout', '/hue/shop/order/complete',
+    '/habitatoides/shop/p-1', '/hue/shop/cart', '/ei8htplants/shop/cart', '/hue/shop/checkout', '/hue/shop/order/complete',
   ])('%s ではチャットボタンが出ない', (path) => {
     expect(chatFabCount(path)).toBe(0)
   })
@@ -66,7 +66,7 @@ describe('ChatFab の非表示パス', () => {
 })
 
 describe('Footer の特定商取引法リンク', () => {
-  it.each(['/habitatoides/shop', '/habitatoides/shop/p-1', '/hue/shop', '/hue/shop/checkout', '/ei8htplants/shop'])('%s では出る', (path) => {
+  it.each(['/habitatoides/shop', '/habitatoides/shop/p-1', '/hue/shop', '/hue/shop/cart', '/official/cart', '/hue/shop/checkout', '/ei8htplants/shop'])('%s では出る', (path) => {
     expect(hasLegalLink(path)).toBe(true)
   })
 

@@ -533,7 +533,7 @@ class TestGetSessionsByDate:
     """GET /sessions の日付による絞り込み。"""
 
     def test_日付が無ければ全部の枠をsession_date付きで返す(self):
-        """管理画面向けに、全部の枠を session_date 込みで返すこと（イベントは読まない）。
+        """全部の枠を session_date 込みで返すこと（認証なしでは、非公開イベントの枠を出さないためにイベントの行を 1 回読む）。
 
         Returns:
             なし。
@@ -542,7 +542,7 @@ class TestGetSessionsByDate:
         resp, tables = _get_sessions(WS_EVENT, [SESSION_23, SESSION_25])
         assert resp.status_code == 200
         assert [(s['id'], s['session_date']) for s in resp.json()] == [('session-23', '2026-10-23'), ('session-25', '2026-10-25')]
-        tables['events'].select.assert_not_called()
+        tables['events'].select.assert_called_once()
 
     def test_その日の枠と共通の枠だけをその日の予約で数えて返す(self):
         """10/23 を指定すると、10/23 の枠と日付なしの枠だけを返し、別の日の枠は返さないこと。

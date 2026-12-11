@@ -12,6 +12,7 @@ export const adminPageLoaders = {
   Dashboard: () => import('../dashboard/Dashboard'),
   Events: () => import('../events/Events'),
   EventForm: () => import('../events/EventForm'),
+  EventApplications: () => import('../eventApplications/EventApplications'),
   Gallery: () => import('../content/Gallery'),
   Stockists: () => import('../content/Stockists'),
   Reservations: () => import('../reservations/Reservations'),

@@ -1,3 +1,4 @@
+import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { STATUS_OPTIONS } from '../../../lib/reserve/reservationConstants'
 import { formatJstDate } from '../../../lib/localDate'
 import type { ReservationWithTime } from './reservationPrint'
@@ -29,6 +30,8 @@ export default function ReservationDetailSheet({
   onClose,
   onStatusChange,
 }: ReservationDetailSheetProps) {
+  /** 背景（オーバーレイ）への参照。背景スクロール停止・フォーカストラップに使う（開いている間だけ描画されるので常に有効） */
+  const overlayRef = useMobileModal(true)
   /** 詳細行のラベルと表示値。任意項目は空の場合に行自体を作らない */
   const details = [
     ...(eventName !== undefined ? [{ label: 'イベント', value: eventName }] : []),
@@ -46,15 +49,18 @@ export default function ReservationDetailSheet({
     <>
       {/* スマートフォン詳細の背景領域。押すと親画面へ閉じる操作を通知する */}
       <div
+        ref={overlayRef}
         style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 200 }}
         onClick={onClose}
       >
+        <MobileModalStyle />
         {/* 詳細カード本体。内容をスクロール可能にし、背景クリックを伝播させない */}
         <div
+          className="admin-sheet-box"
           role="dialog"
           aria-modal="true"
           aria-label={`${reservation.name} さんの予約の詳細`}
-          style={{ background: '#fff', width: '100%', maxWidth: 560, borderRadius: '12px 12px 0 0', padding: '24px 20px 40px', maxHeight: '85dvh', overflowY: 'auto' }}
+          style={{ background: '#fff', width: '100%', maxWidth: 560, borderRadius: '12px 12px 0 0', padding: '24px 20px 40px' }}
           onClick={(event) => event.stopPropagation()}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

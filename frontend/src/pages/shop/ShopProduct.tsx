@@ -307,7 +307,7 @@ export default function ShopProduct() {
         {cartCount > 0 && (
           <div style={{ position: 'fixed', bottom: 32, right: 32, zIndex: 100 }}>
             <Link
-              to={scope.checkoutPath}
+              to={scope.cartPath}
               style={{
                 display: 'flex', alignItems: 'center', gap: 12,
                 background: '#1c1c1c', color: '#fff', textDecoration: 'none',

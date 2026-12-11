@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { installHistoryGuard } from './pages/admin/layout/historyGuard'
+import { installAppHeightFallback } from './lib/viewportHeight'
 
 /*
  * 管理画面の「未保存の変更があるときの、ブラウザの戻る・進むの確認」のリスナーを、描画の前に登録する。
@@ -12,6 +13,9 @@ import { installHistoryGuard } from './pages/admin/layout/historyGuard'
  * 未保存の変更がある管理画面が無いあいだは何もしないので、公開ページには影響しない
  */
 installHistoryGuard()
+
+// dvh 非対応のブラウザ向けに、見える高さを --app-height に設定する（対応ブラウザでは何もしない）
+installAppHeightFallback()
 
 /**
  * 描画の前の準備。開発中に VITE_MSW=true（`npm run mock`）のときだけ、API を MSW のモックで受けるようにする。

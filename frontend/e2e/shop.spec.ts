@@ -197,7 +197,9 @@ test.describe('ブランド別ショップのカートとチャットボタン',
     const cart = page.getByRole('link', { name: /カート \(1\)/ })
     await expect(cart).toBeVisible()
     await cart.click()
-    // 3. ブランド配下の購入手続きへ進む
+    // 3. ブランド配下のカートページへ進み、購入手続きへ進むボタンでチェックアウトへ移る
+    await expect(page).toHaveURL(/\/ei8htplants\/shop\/cart$/)
+    await page.getByRole('link', { name: /購入手続きへ進む|Proceed to Checkout/ }).click()
     await expect(page).toHaveURL(/\/ei8htplants\/shop\/checkout/)
   })
 
@@ -284,7 +286,9 @@ test.describe('ブランド別ショップ（ei8htplants.com 上の /habitatoide
       const cart = page.getByRole('link', { name: /カート \(1\)/ })
       await expect(cart).toBeVisible()
       await cart.click()
-      // 3. ブランド配下の購入手続きへ進む
+      // 3. ブランド配下のカートページへ進み、購入手続きへ進むボタンでチェックアウトへ移る
+      await expect(page).toHaveURL(new RegExp(`${base}/cart$`))
+      await page.getByRole('link', { name: /購入手続きへ進む|Proceed to Checkout/ }).click()
       await expect(page).toHaveURL(new RegExp(`${base}/checkout$`))
       await expect(page.getByText('404')).toHaveCount(0)
     })
@@ -296,7 +300,7 @@ test.describe('ブランド別ショップ（ei8htplants.com 上の /habitatoide
      * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
      */
     async ({ page }) => {
-    for (const path of ['/habitatoides/shop/checkout', '/habitatoides/shop/order/complete', '/hue/shop/checkout', '/hue/shop/order/complete']) {
+    for (const path of ['/habitatoides/shop/cart', '/habitatoides/shop/checkout', '/habitatoides/shop/order/complete', '/hue/shop/cart', '/hue/shop/checkout', '/hue/shop/order/complete']) {
       await page.goto(path)
       await expect(page).toHaveURL(new RegExp(`${path}$`))
       await expect(page.getByRole('heading', { name: 'ページが見つかりません' })).toHaveCount(0)
@@ -319,9 +323,9 @@ test.describe('ブランド別ショップ（ei8htplants.com 上の /habitatoide
     // 一覧ページのカートボタンは英語表記（Cart 1）で出るため、日本語表記（カート (1)）との両方を許す
     const cart = page.getByRole('link', { name: /カート \(1\)|Cart 1/ })
     await expect(cart).toBeVisible()
-    // 3. そのカートボタンは Habitat Oides の購入手続きへ進む
+    // 3. そのカートボタンは Habitat Oides のカートページへ進む
     await cart.click()
-    await expect(page).toHaveURL(/\/habitatoides\/shop\/checkout$/)
+    await expect(page).toHaveURL(/\/habitatoides\/shop\/cart$/)
   })
 
   test('ブランド別ショップ（/habitatoides/shop・/hue/shop）の配下ではチャットボタンが出ない', /**
