@@ -288,7 +288,10 @@ class TestReservationMailEscape:
             assert '<img' not in html
             assert 'onerror=alert(1)>' not in html
             assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html
-            assert '&lt;img src=x onerror=alert(1)&gt;' in html
+        # 備考は管理者通知にだけ載り（エスケープされる）、予約者宛てのメールには載らない
+        assert '&lt;img src=x onerror=alert(1)&gt;' not in mails[0]['html']
+        assert 'onerror' not in mails[0]['html']
+        assert '&lt;img src=x onerror=alert(1)&gt;' in mails[1]['html']
 
     def test_イベント名や会場もエスケープされる(self):
         """DB から読んだイベント名・会場も HTML に入れる前にエスケープされること。

@@ -723,8 +723,8 @@ def _send_confirmation(
         rows_html += _row(t['bring_plant'], t['yes'])
     if body.bring_pot:
         rows_html += _row(t['bring_pot'], t['yes'])
-    if body.note:
-        rows_html += _row(t['note'], body.note)
+    # 備考は予約者向けのメールに載せない（他人のメールアドレスで予約して、備考に偽の案内文を書くことで、
+    # 公式のドメインから第三者へ任意の文章を送れてしまうのを防ぐ。備考は管理者向けの通知と管理画面には載る）
     # 3. 本文（HTML とテキスト）を組み立てる
     # 変数の内容: content: 予約者へ送る HTML 本文、text: 同じ内容のテキスト本文。
     content = f'''
