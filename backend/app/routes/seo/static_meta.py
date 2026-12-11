@@ -61,6 +61,7 @@ STATIC_PAGES: dict[str, StaticPage] = {
     '/official/cancel': StaticPage('予約キャンセル', 'ワークショップ予約のキャンセルはこちらから。'),
     '/official/shop': StaticPage('Shop', 'ei8ht plants オンラインストア'),
     '/official/journal': StaticPage('Journal', '植物と暮らしにまつわるコラム'),
+    '/official/cart': StaticPage('カート', 'カートの中身の確認'),
     '/official/checkout': StaticPage('ご注文手続き', 'ご注文手続き'),
     '/official/order/complete': StaticPage('ご注文ありがとうございます', 'ご注文を受け付けました。'),
 }

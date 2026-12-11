@@ -100,7 +100,9 @@ CACHE_TTL_SECONDS = 60
 CACHE_MAX_ENTRIES = 500
 
 # 検索結果に出さないページ（パスの先頭がこれと一致するもの）。noindex を入れ、robots.txt でも Disallow にする
-NOINDEX_PREFIXES = ('/admin', '/cancel', '/checkout', '/order', '/official/cancel', '/official/checkout', '/official/order')
+NOINDEX_PREFIXES = ('/admin', '/cancel', '/checkout', '/order', '/official/cancel', '/official/checkout', '/official/order',
+                    # カートのページ（公式と 3 ブランドのショップ）。中身は人ごとに違うので検索に出さない
+                    '/official/cart', '/ei8htplants/shop/cart', '/habitatoides/shop/cart', '/hue/shop/cart')
 # robots.txt で Disallow にするパス（NOINDEX_PREFIXES と同じ）。
 # /api は入れない: Googlebot は JavaScript を実行してページを描画する際に /api/... を読むため、
 # /api を除外するとイベント・記事などの本文が描画できず、索引されなくなる

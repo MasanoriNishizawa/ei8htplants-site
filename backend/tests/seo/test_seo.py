@@ -1235,7 +1235,7 @@ class TestServeSpaMeta:
         # 2. canonical URL を応答から確認する。
         assert _canonical(head) is None
 
-    @pytest.mark.parametrize('path', ['/official/cancel', '/official/checkout', '/official/order/complete'])
+    @pytest.mark.parametrize('path', ['/official/cancel', '/official/checkout', '/official/order/complete', '/official/cart'])
     def test_現行の手続き画面はnoindexで正規URLのcanonicalが入る(self, db, path):
         """現行の手続き画面はnoindexで正規URLのcanonicalが入ることを確認する。
 
@@ -1252,6 +1252,20 @@ class TestServeSpaMeta:
         assert _meta(head, 'name', 'robots') == 'noindex'
         assert _canonical(head) == f'https://ei8htplants.com{path}'
 
+
+    @pytest.mark.parametrize('path', ['/ei8htplants/shop/cart', '/habitatoides/shop/cart', '/hue/shop/cart'])
+    def test_ブランド別ショップのカートはnoindexになる(self, db, path):
+        """ブランド別ショップのカートのページが noindex になることを確認する（canonical は静的な一覧に無いので見ない）。
+
+        引数:
+            db: テスト対象が使う Supabase クライアントのモック。
+            path: 検証対象の URL パス。
+
+        戻り値:
+            なし。"""
+        # 1. パスを要求し、robots が noindex であることを確かめる
+        head = _head(TestClient(app).get(path).text)
+        assert _meta(head, 'name', 'robots') == 'noindex'
 
     @pytest.mark.parametrize('path', ['/administrator', '/orders-info', '/cancellation', '/checkouts', '/admins/x'])
     def test_接頭辞が似ているだけのパスは除外対象と判定されない(self, path):

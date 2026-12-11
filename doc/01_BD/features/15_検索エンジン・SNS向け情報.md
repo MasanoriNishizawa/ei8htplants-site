@@ -1,4 +1,4 @@
-# FT-26 — 検索エンジン・SNS 向けの情報（2026-10-27 更新）
+# FT-26 — 検索エンジン・SNS 向けの情報（2026-12-11 更新）
 
 ## 概要
 
@@ -93,6 +93,7 @@
 | `/official/cancel` 以下（旧 `/cancel` を含む） | 予約キャンセル（お客さんごとの画面） |
 | `/official/checkout` 以下（旧 `/checkout` を含む） | 購入手続き |
 | `/official/order` 以下（旧 `/order` を含む） | 注文完了 |
+| `/official/cart`・`/ei8htplants/shop/cart`・`/habitatoides/shop/cart`・`/hue/shop/cart` | カート（中身はお客さんごとに違う） |
 | 存在しないイベント・記事・商品、非公開の記事・商品、名前（タイトル）が空のイベント・記事・商品、どの画面にも当たらないパス | 中身の無いページが検索結果に載らないようにする。サイト共通の情報に noindex を付け、正式な URL（canonical）は入れない。画面は SPA なので、ステータスは 200（「見つかりません」の 404 ではない） |
 
 - **制限（将来の改善候補。2026-12-06 時点では直していない）**: 末尾のスラッシュや大文字小文字の違う URL（例: `/ei8htplants/about/`、`/EI8HTPLANTS/ABOUT`）は、サーバーが返す設定（canonical・`og:url`・noindex の判定）と、画面側の判定（ヘッダーの選び方・メタ情報）が食い違うことがある。ふつうのリンクでは起きない。ほかのページにも前からある動き。ページ内の指定位置（`#` 付きの URL）への自動の移動が働かない制限は [画面遷移図](../02_画面遷移図.md) の「URL の入れ替え」を参照
@@ -132,6 +133,10 @@ Disallow: /order
 Disallow: /official/cancel
 Disallow: /official/checkout
 Disallow: /official/order
+Disallow: /official/cart
+Disallow: /ei8htplants/shop/cart
+Disallow: /habitatoides/shop/cart
+Disallow: /hue/shop/cart
 
 Sitemap: https://ei8htplants.com/sitemap.xml
 ```
