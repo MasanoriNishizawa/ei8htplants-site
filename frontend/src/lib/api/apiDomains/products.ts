@@ -13,9 +13,10 @@ type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
  * 3. 既存の URL・HTTP メソッド・JSON 本文・応答型を保って操作を返す
  * @param request - 認証不要の共通 JSON リクエスト
  * @param authRequest - 認証付きの共通 JSON リクエスト
+ * @param tryAuthRequest - ログイン中ならトークンを付け、未ログインなら認証なしで送る共通 JSON リクエスト（管理者プレビュー用。省略時は request と同じ）
  * @returns api.products として公開する商品操作
  */
-export function createProductsApi(request: JsonRequest, authRequest: AuthJsonRequest) {
+export function createProductsApi(request: JsonRequest, authRequest: AuthJsonRequest, tryAuthRequest: JsonRequest = request) {
   return {
     /**
      * 商品一覧を取得する。
@@ -38,11 +39,16 @@ export function createProductsApi(request: JsonRequest, authRequest: AuthJsonReq
     /**
      * 商品を 1 件取得する。
      * 1. 受け取った ID を既存どおり URL に補間する
-     * 2. 認証不要の共通リクエストで商品詳細を取得する
+     * 2. preview が false なら認証不要の共通リクエストで商品詳細を取得する
+     * 3. preview が true なら、cache: 'no-store' を付け、ログイン中はトークンを付けて取得する（管理者には非公開の商品も返る）。未ログインなら認証なしで取得する
      * @param id - 取得する商品の ID
+     * @param preview - 管理者のプレビューとして取得するか（既定は false。公開ページでは Supabase を読み込まないよう、プレビュー時だけ認証を試す）
      * @returns 商品
      */
-    get: (id: string) => request<Product>(`/products/${id}`),
+    get: (id: string, preview = false) => preview
+      // プレビューは公開時のキャッシュを使わず、毎回サーバーへ取りに行く（cache: 'no-store'）
+      ? tryAuthRequest<Product>(`/products/${id}`, { cache: 'no-store' })
+      : request<Product>(`/products/${id}`),
     /**
      * 管理画面から商品を作成する。
      * 1. 商品本文を既存どおり JSON 文字列にする

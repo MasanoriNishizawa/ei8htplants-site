@@ -666,6 +666,52 @@ describe('api.products', () => {
     expect(result).toEqual(response)
   })
 
+  it('FE-API-56b: get(id, true) はログイン中ならトークンを付けて取得し、未ログインなら認証なしで取得する', async () => {
+    // 1. ログイン中: Authorization が付く
+    mockFetch = makeMockFetch({ id: 'prod-1' })
+    vi.stubGlobal('fetch', mockFetch)
+    await api.products.get('prod-1', true)
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/products/prod-1')
+    expect(mockFetch.mock.calls[0][1]?.headers).toHaveProperty('Authorization', 'Bearer test-token')
+
+    // 2. 未ログイン: トークンが取れないときは認証なしで取得する
+    const { supabase } = await import('../../supabase')
+    vi.mocked(supabase!.auth.getSession).mockResolvedValueOnce({ data: { session: null }, error: null } as never)
+    mockFetch = makeMockFetch({ id: 'prod-1' })
+    vi.stubGlobal('fetch', mockFetch)
+    await api.products.get('prod-1', true)
+    expect(mockFetch.mock.calls[0][1]?.headers).not.toHaveProperty('Authorization')
+  })
+
+  it('FE-API-56c: get(id, true) は cache: no-store を付けて取得する', async () => {
+    mockFetch = makeMockFetch({ id: 'prod-1' })
+    vi.stubGlobal('fetch', mockFetch)
+    await api.products.get('prod-1', true)
+    expect(mockFetch.mock.calls[0][1]?.cache).toBe('no-store')
+  })
+
+  it('FE-API-56d: プレビュー取得でサーバーが 401 を返したら、認証なしで 1 回だけ取り直す', async () => {
+    // 1 回目は 401、2 回目は成功
+    mockFetch = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 401, statusText: 'Unauthorized', json: async () => ({ detail: 'expired' }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: 'prod-1' }) })
+    vi.stubGlobal('fetch', mockFetch)
+    const result = await api.products.get('prod-1', true)
+    expect(result).toEqual({ id: 'prod-1' })
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(mockFetch.mock.calls[0][1]?.headers).toHaveProperty('Authorization', 'Bearer test-token')
+    expect(mockFetch.mock.calls[1][1]?.headers).not.toHaveProperty('Authorization')
+  })
+
+  it('FE-API-56e: プレビュー取得の 403・500 は取り直さず元のエラーで失敗する', async () => {
+    for (const status of [403, 500]) {
+      mockFetch = vi.fn().mockResolvedValue({ ok: false, status, statusText: 'x', json: async () => ({ detail: 'ng' }) })
+      vi.stubGlobal('fetch', mockFetch)
+      await expect(api.products.get('prod-1', true)).rejects.toMatchObject({ status })
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    }
+  })
+
   it('FE-API-57: create(body) は認証付きPOSTで商品データを送る', async () => {
     // 1. 作成する商品の入力とAPI応答を用意する。
     const body = {

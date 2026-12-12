@@ -122,6 +122,31 @@ class TestAdminAllowedEmails:
             assert optional_auth('Bearer t') is True
 
 
+    def test_商品詳細の非公開プレビューは許可リストの管理者だけ(self, monkeypatch):
+        """非公開商品の詳細は、許可リストの管理者なら 200、リスト外は 403、未ログインは 404。"""
+        from fastapi.testclient import TestClient
+        from app.main import app
+        monkeypatch.setenv('ADMIN_ALLOWED_EMAILS', 'a@example.com')
+        draft = {'id': 'p2', 'name': '非公開商品', 'is_published': False}
+
+        def _sb():
+            # 非公開フィルタ（is_published）を付けた検索は 0 件、付けない検索は 1 件になる商品モック。
+            sb = MagicMock()
+            eq_id = sb.table.return_value.select.return_value.eq.return_value
+            eq_id.single.return_value.execute.return_value.data = draft
+            eq_id.eq.return_value.single.return_value.execute.side_effect = Exception('not found')
+            return sb
+
+        client = TestClient(app)
+        with patch('app.routes.products.admin_supabase', _sb()), \
+             patch('app.auth.supabase', _auth_sb('a@example.com')):
+            ok = client.get('/api/products/p2', headers={'Authorization': 'Bearer t'})
+        assert ok.status_code == 200
+        with patch('app.routes.products.admin_supabase', _sb()), patch('app.auth.supabase', _auth_sb('other@example.com')):
+            ng = client.get('/api/products/p2', headers={'Authorization': 'Bearer t'})
+        assert ng.status_code == 403
+
+
 class TestUrlValidation:
     """URL の形式検証。"""
 

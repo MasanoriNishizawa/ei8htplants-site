@@ -1,6 +1,7 @@
 import type { Product } from '../../../lib/api/api'
 import { formatYen } from '../../../lib/format'
 import { PRODUCT_BRAND_LABELS } from './productBrandLabels'
+import { OFFICIAL_SHOP_SCOPE } from '../../../lib/shop/shopScope'
 
 /** 商品一覧の表示に必要な値と、行ごとの操作を親画面へ渡すための型 */
 interface ProductListProps {
@@ -44,7 +45,7 @@ export default function ProductList({
         <thead>
           <tr style={{ borderBottom: '2px solid #dddde8', textAlign: 'left' }}>
             {/* 「操作」の列はスマホでは右端に固定する（index.css の .admin-sticky-col。横にスクロールしても編集・削除が見える） */}
-            {['画像', '商品名', 'ブランド', 'カテゴリー', '価格', '在庫', '状態', '操作'].map((heading) => (
+            {['画像', '商品名', '状態', 'ブランド', 'カテゴリー', '価格', '在庫', '操作'].map((heading) => (
               <th
                 key={heading}
                 className={heading === '操作' ? 'admin-sticky-col' : undefined}
@@ -65,12 +66,7 @@ export default function ProductList({
                 ) : <div style={{ width: 48, height: 48, background: '#f5f5f8', border: '1px solid #dddde8' }} />}
               </td>
               <td style={{ padding: '10px 14px' }}>{product.name}</td>
-              {/* 表示するブランド（小さく並べる） */}
-              <td style={{ padding: '10px 14px', fontSize: 11, color: 'var(--c-muted)' }}>{(product.brands ?? []).map((b) => PRODUCT_BRAND_LABELS[b]).join(' / ') || '—'}</td>
-              <td style={{ padding: '10px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{product.category ?? '—'}</td>
-              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(product.price)}</td>
-              <td style={{ padding: '10px 14px', color: product.stock === 0 ? '#c0392b' : '#1c2417' }}>{product.stock}</td>
-              {/* 公開状態（押すとその場で切り替える） */}
+              {/* 公開状態（押すとその場で切り替える。スマホで横スクロールしても見えるよう商品名の右隣に置く） */}
               <td style={{ padding: '10px 14px' }}>
                 <button
                   onClick={() => onTogglePublish(product)}
@@ -86,9 +82,21 @@ export default function ProductList({
                   {product.is_published ? '公開中' : '非公開'}
                 </button>
               </td>
+              {/* 表示するブランド（小さく並べる） */}
+              <td style={{ padding: '10px 14px', fontSize: 11, color: 'var(--c-muted)' }}>{(product.brands ?? []).map((b) => PRODUCT_BRAND_LABELS[b]).join(' / ') || '—'}</td>
+              <td style={{ padding: '10px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{product.category ?? '—'}</td>
+              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(product.price)}</td>
+              <td style={{ padding: '10px 14px', color: product.stock === 0 ? '#c0392b' : '#1c2417' }}>{product.stock}</td>
               {/* 編集・削除（スマホでは右端に固定する） */}
               <td className="admin-sticky-col" style={{ padding: '10px 14px', background: 'var(--c-bg)', whiteSpace: 'nowrap' }}>
                 <div style={{ display: 'flex', gap: 8 }}>
+                  {/* 公開側の商品ページを新しいタブで開く（非公開の商品も、ログイン中の管理者には表示される。?preview=1 で認証付きの取得になる） */}
+                  <a
+                    href={`${OFFICIAL_SHOP_SCOPE.shopPath}/${product.id}?preview=1`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ padding: '5px 14px', border: '1px solid #dddde8', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit', textDecoration: 'none' }}
+                  >プレビュー</a>
                   <button onClick={() => onEdit(product)} style={{ padding: '5px 14px', border: '1px solid #dddde8', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>編集</button>
                   <button onClick={() => onDelete(product)} disabled={busyId === product.id} style={{ padding: '5px 14px', border: '1px solid #f8d7da', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', color: '#c0392b' }}>削除</button>
                 </div>

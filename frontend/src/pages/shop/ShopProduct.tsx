@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
 import { useShopScope } from '../../lib/shop/shopScope'
@@ -13,6 +13,7 @@ import { formatYen } from '../../lib/format'
 import { useFavorites } from '../../hooks/useFavorites'
 import FavoriteButton from '../../components/shop/FavoriteButton'
 import RestockForm from '../../components/shop/RestockForm'
+import ImageLightbox from '../../components/ImageLightbox'
 
 /** 「残りわずか」とみなす在庫数の上限（一覧と同じ） */
 const LOW_STOCK_MAX = 3
@@ -47,11 +48,18 @@ export default function ShopProduct() {
   // どのブランドのショップとして動いているか（ブランド外の商品の扱いと各リンクの行き先）
   const scope = useShopScope()
 
+  // URL のクエリ（?preview=1 は管理画面の「プレビュー」から開いたことを表す）
+  const [searchParams] = useSearchParams()
+  // 管理者のプレビューとして開いているか（true のときだけ、ログイン中ならトークンを付けて商品を取る）
+  const preview = searchParams.get('preview') === '1'
+  // 写真まとめで拡大表示している写真の位置（null なら閉じている）
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+
   // URL の id で商品を取る。別の商品へ移ったら読み込み中に戻り、前の商品の応答が後から届いても捨てる（useApi）。
   // ページの先頭へのスクロールは App.tsx の ScrollToTop が行う
   const { data, loading, error, reload } = useApi(
-    (): Promise<Product> => api.products.get(id ?? ''),
-    [id],
+    (): Promise<Product> => api.products.get(id ?? '', preview),
+    [id, preview],
     { enabled: !!id },
   )
   // 表示する商品（見つからなければ null）
@@ -79,7 +87,8 @@ export default function ShopProduct() {
    * @returns 戻り値なし。
    */
   const handleAdd = () => {
-    if (!product) return
+    // 非公開の商品（管理者のプレビュー）はカートに入れない
+    if (!product || product.is_published === false) return
     add(product, qty)
     setAdded(true)
   }
@@ -89,7 +98,8 @@ export default function ShopProduct() {
    * @returns 戻り値なし。
    */
   const handleBuyNow = () => {
-    if (!product) return
+    // 非公開の商品（管理者のプレビュー）は購入手続きへ進めない
+    if (!product || product.is_published === false) return
     add(product, qty)
     navigate(scope.checkoutPath)
   }
@@ -131,11 +141,26 @@ export default function ShopProduct() {
   // ヒーロー画像の比率: 画像ブロックが「正方形」の指定なら 1/1、それ以外（未指定・商品の代表画像）は従来の 16/10 を使う
   const heroUrl: string | null = heroBlock?.type === 'image' ? heroBlock.url : (product.image_urls[0] ?? null)
 
+  // 写真まとめに並べる全写真: 商品の画像 → 説明文内の画像の順に集め、同じ URL は 1 枚にする
+  const allPhotos: string[] = Array.from(new Set([
+    ...product.image_urls,
+    ...allBlocks.flatMap((b) => (b.type === 'image' && b.url ? [b.url] : [])),
+  ].filter((u) => !!u)))
+  // 非公開の商品を表示している（管理者のプレビュー）か
+  const unpublished = product.is_published === false
+
   return (
     <>
       <PageMeta title={`${product.name} | Shop`} description={blocksToText(allBlocks) || product.name} ogImage={product.image_urls[0]} />
 
       <div style={{ background: BG, minHeight: '100vh' }}>
+
+        {/* 非公開の商品を管理者が見ているときだけ、画面上部に出すプレビューの帯 */}
+        {unpublished && (
+          <div role="status" data-testid="preview-banner" style={{ background: '#c0392b', color: '#fff', textAlign: 'center', padding: '10px 16px', fontFamily: SANS, fontSize: 12, letterSpacing: 1 }}>
+            {t('プレビュー（非公開の商品です。お客様には表示されません）', 'Preview (this product is unpublished and not visible to customers)')}
+          </div>
+        )}
 
         {/* パンくず */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
@@ -238,7 +263,8 @@ export default function ShopProduct() {
             </p>
 
             {/* 在庫があり、まだカートに入れられるときだけ数量とボタンを出す */}
-            {!soldOut && maxQty > 0 && (
+            {/* 非公開のプレビューでは購入の操作を出さない */}
+            {!soldOut && maxQty > 0 && !unpublished && (
               <>
                 {/* 数量（1 〜 maxQty の範囲で増減） */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
@@ -295,13 +321,50 @@ export default function ShopProduct() {
 
         {/* シェアボタンとショップに戻るリンク */}
         <div style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
-          <div style={{ marginBottom: 24 }}>
-          <ShareButtons url={`${window.location.origin}${scope.shopPath}/${id}`} text={`${product.name} | ${scope.shareLabel}`} />
-          </div>
+          {/* 共有ボタン（非公開のプレビューでは出さない） */}
+          {!unpublished && (
+            <div style={{ marginBottom: 24 }}>
+              <ShareButtons url={`${window.location.origin}${scope.shopPath}/${id}`} text={`${product.name} | ${scope.shareLabel}`} />
+            </div>
+          )}
           <Link to={scope.shopPath} style={{ fontFamily: SANS, fontSize: 13, color: '#aaa', textDecoration: 'none', letterSpacing: 1 }}>
             {t('← Shop 一覧に戻る', '← Back to Shop')}
           </Link>
         </div>
+
+        {/* 写真まとめ: 商品の写真を小さく並べ、押すと拡大表示する（2 枚以上あるときだけ） */}
+        {allPhotos.length >= 2 && (
+          <section aria-label={t('写真まとめ', 'All photos')} data-testid="photo-summary" style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
+            <p style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '3px', color: '#aaa', margin: '0 0 14px', textTransform: 'uppercase' }}>
+              {t('写真まとめ', 'All photos')}
+            </p>
+            {/* サムネイルを並べるグリッド（幅 96px 以上で折り返す） */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
+              {allPhotos.map((url, i) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => setLightboxIndex(i)}
+                  aria-label={t(`${product.name} の写真 ${i + 1} を拡大`, `Enlarge photo ${i + 1} of ${product.name}`)}
+                  style={{ padding: 0, border: 'none', background: '#f0ede8', overflow: 'hidden', aspectRatio: '1/1', cursor: 'zoom-in' }}
+                >
+                  <img loading="lazy" decoding="async" src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 拡大表示（写真まとめのサムネイルを押したとき） */}
+        {lightboxIndex !== null && (
+          <ImageLightbox
+            images={allPhotos}
+            index={lightboxIndex}
+            onClose={() => setLightboxIndex(null)}
+            onChange={setLightboxIndex}
+            alt={t(`${product.name} の写真`, `Photo of ${product.name}`)}
+          />
+        )}
 
         {/* フローティングカートボタン（カートに商品があるときだけ右下に固定して出す） */}
         {cartCount > 0 && (

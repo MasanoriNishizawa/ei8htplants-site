@@ -12,7 +12,7 @@ export const MOBILE_MODAL_MAX_WIDTH = 640
  * 高さは既定を vh（--app-height があればそれ）にし、dvh 対応ブラウザだけ @supports の中で dvh にする。
  * - .admin-sheet-box: 下から出る詳細シート。高さの上限は見える高さの 85%、はみ出す分は中でスクロールする
  * - .admin-modal-overlay: 暗い背景。画面全面（高さは 100vh、対応環境では 100dvh）。上寄せ・縦スクロール可。
- *   下に 45dvh の余白を付け、キーボードが出ても最後の欄までキーボードの上へスクロールできるようにする
+ *   下に 12px の余白を付ける（ボタン行は常に画面の下端に貼り付く）
  * - .admin-modal-box: 白い枠。高さ上限をやめ、内容の高さに任せる（スクロールはオーバーレイが担当）
  * - .admin-modal-actions: 保存・キャンセルの行。スクロールしても画面下に貼り付く
  */
@@ -29,10 +29,10 @@ const MOBILE_MODAL_CSS = `
   .admin-sheet-box { max-height: 85dvh; }
 }
 @media (max-width: ${MOBILE_MODAL_MAX_WIDTH}px) {
-  /* 背景: 全面に広げ、上寄せにして背景自体を縦スクロールさせる。下の大きな余白はキーボード分 */
+  /* 背景: 全面に広げ、上寄せにして背景自体を縦スクロールさせる。下の余白は 12px */
   .admin-modal-overlay {
     align-items: flex-start !important;
-    --modal-pad-bottom: 50vh;
+    --modal-pad-bottom: 12px;
     padding: 12px 12px var(--modal-pad-bottom) !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
@@ -46,12 +46,11 @@ const MOBILE_MODAL_CSS = `
     overflow-y: visible !important;
     box-sizing: border-box;
   }
-  /* ボタン行: スクロール領域（オーバーレイ）の下端に貼り付ける。
-     sticky の基準は「スクロール領域から padding を除いた範囲」なので、オーバーレイの下の余白（キーボード用）の分だけ
-     bottom を負にして、余白を越えて画面の下端まで下げる（余白は枠の外側＝ボタン行より後ろの空き領域として残る） */
+  /* ボタン行: スクロール領域（オーバーレイ）の下端（bottom: 0）に貼り付ける。
+     以前は下の余白の分だけ負の bottom で下げていたが、端末によって画面の中ほどに出てしまったため、余白を 12px にして bottom: 0 にした */
   .admin-modal-actions {
     position: sticky;
-    bottom: calc(-1 * var(--modal-pad-bottom));
+    bottom: 0;
     background: #fff;
     padding-top: 12px;
     padding-bottom: 4px;
@@ -61,8 +60,8 @@ const MOBILE_MODAL_CSS = `
 }
 @supports (height: 100dvh) {
   @media (max-width: ${MOBILE_MODAL_MAX_WIDTH}px) {
-    /* dvh 対応ブラウザ: オーバーレイの高さと下の余白（キーボード分）を dvh にする */
-    .admin-modal-overlay { height: 100dvh; --modal-pad-bottom: 45dvh; }
+    /* dvh 対応ブラウザ: オーバーレイの高さを dvh にする */
+    .admin-modal-overlay { height: 100dvh; }
   }
 }
 `

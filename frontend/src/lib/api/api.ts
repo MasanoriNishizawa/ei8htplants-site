@@ -189,6 +189,28 @@ async function optionalAuthRequest<T>(path: string, options?: RequestInit): Prom
 }
 
 /**
+ * ページの場所に関わらず、ログイン中ならトークンを付けて送る JSON リクエスト（公開ページでの管理者プレビュー用）
+ * 1. トークンを試して送る（管理者なら非公開の商品なども返る）
+ * 2. ログインしていない（401 Unauthorized）ときだけ、認証なしの request に戻す。サーバーの失敗はそのまま投げる
+ * @param path - API パス
+ * @param options - fetch のオプション
+ * @returns 応答の JSON
+ */
+async function tryAuthRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  // 1. トークンを付けて送る
+  try {
+    return await authRequest<T>(path, options)
+  } catch (e) {
+    // 2. トークンが取れなかった（ローカルの 401 Unauthorized）か、サーバーが 401 を返したときだけ、認証なしで 1 回だけ取り直す。
+    //    403・500・通信の失敗などは元のエラーのまま投げる
+    /** 認証なしで取り直してよい失敗か */
+    const retryWithoutAuth = e instanceof ApiError ? e.status === 401 : e instanceof Error && e.message === '401 Unauthorized'
+    if (!retryWithoutAuth) throw e
+    return request<T>(path, options)
+  }
+}
+
+/**
  * 認証済みで、応答をテキストのまま受け取るリクエスト（設計書の Markdown 本文など）
  * @param path - API パス
  * @returns 応答の本文（テキスト）
@@ -220,7 +242,7 @@ export const api = {
   /** ワークショップの予約（公開フォームの送信・キャンセルと、管理画面の一覧・状態の変更・当日参加の登録） */
   reserve: createReserveApi(request, authRequest, (...args) => fetch(...args), BASE),
   /** ショップの商品 */
-  products: createProductsApi(request, authRequest),
+  products: createProductsApi(request, authRequest, tryAuthRequest),
   /** 送料 */
   shipping: createShippingApi(request),
   /** 注文（公開の注文確定と、管理画面の一覧・詳細・状態変更） */

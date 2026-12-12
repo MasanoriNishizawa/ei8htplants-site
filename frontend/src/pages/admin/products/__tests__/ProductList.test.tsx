@@ -44,6 +44,17 @@ function renderProductList(overrides: Partial<React.ComponentProps<typeof Produc
   return { onTogglePublish, onEdit, onDelete }
 }
 
+describe('ProductList のプレビューボタン', () => {
+  it('公開側の商品ページ（?preview=1 付き）を新しいタブで開くリンクを、非公開の商品にも出す', () => {
+    renderProductList()
+    const draftRow = screen.getAllByRole('row')[2]
+    const link = within(draftRow).getByRole('link', { name: 'プレビュー' })
+    expect(link).toHaveAttribute('href', '/official/shop/product-2?preview=1')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  })
+})
+
 describe('ProductList の商品一覧表示と操作', () => {
   it('画像・未設定の代替表示・カテゴリー・価格・在庫・公開状態を表示する', () => {
     renderProductList()
