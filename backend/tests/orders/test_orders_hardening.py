@@ -867,7 +867,7 @@ class TestSquareOrderApi:
         """
         mock_sb = _make_admin_sb_for_create(stock=5)
         mock_http = _make_http_mock_success()
-        with patch('app.routes.orders.RATES', {'東京都': 0}):
+        with patch('app.routes.orders.get_shipping_rates', return_value={'東京都': 0}):
             resp = _post_order(ORDER_REQUEST, mock_sb, mock_http)
         assert resp.status_code == 200
         order = mock_http.post.call_args_list[0].kwargs['json']['order']

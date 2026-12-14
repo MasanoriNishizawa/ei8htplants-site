@@ -1,4 +1,5 @@
 import { ApiError } from '../../api/api'
+import { shippingFeeChangedFee } from './orderErrorMessage'
 
 /** 識別子を localStorage に保存するキー */
 export const CHECKOUT_ID_STORAGE_KEY = 'ei8ht-checkout-id'
@@ -113,9 +114,13 @@ export function resetCheckoutId(): void {
  * 注文の失敗で識別子を作り直すべきかを返す。
  * サーバーが「決済していない」と確定できる応答（HTTP 400〜499 のうち 408・425・429 を除く）なら true。
  * 408・425・429・5xx（502 を含む）・通信失敗は決済の状況が不明なので false（同じ値で押し直せるようにする）。
+ * 送料変更の 409（detail.code が shipping_fee_changed）も false。決済は走っていないが、別タブが同じ識別子で
+ * 試行を作っている間にこちらが別の識別子で押し直すと二重に進む恐れがあるため、識別子は捨てない。
  * @param err - 注文 API が投げたエラー
  * @returns 作り直すなら true
  */
 export function shouldResetCheckoutId(err: unknown): boolean {
+  // 送料変更の 409 は識別子を保つ
+  if (shippingFeeChangedFee(err) !== null) return false
   return err instanceof ApiError && err.status >= 400 && err.status < 500 && ![408, 425, 429].includes(err.status)
 }

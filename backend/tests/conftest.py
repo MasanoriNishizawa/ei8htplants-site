@@ -47,3 +47,21 @@ def _reset_rate_limits():
     rate_limit.reset_all()
     if chat_limiter is not None and hasattr(chat_limiter, 'reset'):
         chat_limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def _default_shipping_rates_table():
+    """送料表（shipping_rates）の DB を「空の表」に差し替える（既定値 RATES が使われる）。
+
+    差し替えないと、conftest の supabase モックが MagicMock を返し、送料表の障害（503）扱いになる。
+    送料表の中身を確かめるテストは、テストの中で app.routes.shipping.admin_supabase を自分で差し替える。
+
+    Returns:
+        なし。
+    """
+    from unittest.mock import MagicMock, patch
+    # 1. select().execute().data が空配列の DB モックにする
+    sb = MagicMock()
+    sb.table.return_value.select.return_value.execute.return_value.data = []
+    with patch('app.routes.shipping.admin_supabase', sb):
+        yield

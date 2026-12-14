@@ -46,3 +46,5 @@ export type { ChatLog } from './apiTypes/chatLogs'
 export type { DocTreeNode } from './apiTypes/docs'
 export type { PotArtist } from './apiTypes/potArtists'
 export type { PriceCalcMode, PriceCalcEntry, PriceCalcEntryBody } from './apiTypes/priceCalcEntries'
+
+export type { ShippingRate, ShippingRatesBody, ShippingRatesResponse, ShippingRatesSaveBody } from './apiTypes/shipping'

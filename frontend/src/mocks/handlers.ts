@@ -18,6 +18,24 @@ import {
 } from './data'
 import { PAGE_IMAGE_BRANDS } from '../lib/pageImages/pageImageSlots'
 import { hasWsDateSelection, isWorkshopDay, workshopDates } from '../lib/reserve/wsDates'
+
+/** 送料設定のモック用の都道府県名（北から順の 47 件） */
+const MOCK_PREFECTURE_NAMES = [
+  '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県',
+  '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県',
+  '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県',
+  '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県',
+  '鳥取県', '島根県', '岡山県', '広島県', '山口県',
+  '徳島県', '香川県', '愛媛県', '高知県',
+  '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県',
+]
+
+/** 送料表のモック用の版（PUT のたびに変わる。送られた版が合わなければ 409） */
+let mockShippingVersion = 'v1'
+
+/** 送料設定のモック用の保存内容（最初は全国 800 円。PUT で書き換わる） */
+let mockShippingRates: { prefecture: string; fee: number }[] = MOCK_PREFECTURE_NAMES.map((prefecture) => ({ prefecture, fee: 800 }))
+
 import { todayJst } from '../lib/localDate'
 import type {
   Article,
@@ -432,6 +450,8 @@ export function resetSavedMockData(): void {
   store.potArtists = []
   store.priceCalc = []
   store.chatQa = []
+  mockShippingRates = MOCK_PREFECTURE_NAMES.map((prefecture) => ({ prefecture, fee: 800 }))
+  mockShippingVersion = 'v1'
   store.applications = MOCK_EVENT_APPLICATIONS.map((a) => ({ ...a }))
 }
 
@@ -733,9 +753,45 @@ export const handlers = [
     return HttpResponse.json(['東京都', '大阪府', '愛知県', '神奈川県', '埼玉県'])
   }),
 
-  // 送料: 都道府県ごとの送料（モックではどこでも 800 円）
-  http.get('/api/shipping/rate', () => {
-    return HttpResponse.json({ fee: 800 })
+  // 送料: 都道府県ごとの送料（管理 PUT で保存したモックの値。保存前は全国 800 円。未知の都道府県は 800 円）
+  http.get('/api/shipping/rate', ({ request }) => {
+    /** 問い合わせられた都道府県 */
+    const prefecture = new URL(request.url).searchParams.get('prefecture')
+    return HttpResponse.json({ fee: mockShippingRates.find((r) => r.prefecture === prefecture)?.fee ?? 800 })
+  }),
+
+  // 送料設定（管理画面）: 47 都道府県の送料の取得
+  http.get('/api/shipping/rates', () => {
+    return HttpResponse.json({ rates: mockShippingRates, version: mockShippingVersion })
+  }),
+
+  // 送料設定（管理画面）: 47 件すべての保存（都道府県の過不足・重複・金額が不正なら 422、版が古ければ 409。保存後の一覧と新しい版を返す）
+  http.put('/api/shipping/rates', async ({ request }) => {
+    /** 画面から送られた送料の一覧 */
+    const body = (await request.json()) as { rates?: { prefecture: string; fee: number }[]; version?: string }
+    /** 保存しようとしている一覧 */
+    const rates = body.rates ?? []
+    // 1. 件数・金額の検証
+    if (rates.length !== 47 || rates.some((r) => !Number.isInteger(r.fee) || r.fee < 0 || r.fee > 100000)) {
+      return HttpResponse.json({ detail: '送料は 47 都道府県すべてを 0 円以上 100000 円以下の整数で指定してください' }, { status: 422 })
+    }
+    // 2. 都道府県の重複・過不足の検証
+    /** 送られた都道府県名の集合 */
+    const names = new Set(rates.map((r) => r.prefecture))
+    if (names.size !== rates.length) {
+      return HttpResponse.json({ detail: '都道府県が重複しています' }, { status: 422 })
+    }
+    if (MOCK_PREFECTURE_NAMES.some((n) => !names.has(n)) || rates.some((r) => !MOCK_PREFECTURE_NAMES.includes(r.prefecture))) {
+      return HttpResponse.json({ detail: '47 都道府県すべてを過不足なく指定してください' }, { status: 422 })
+    }
+    // 3. 版の検証（古ければ 409）
+    if (body.version !== mockShippingVersion) {
+      return HttpResponse.json({ detail: '他の画面で送料が変更されています。再読み込みしてから、もう一度変更してください。' }, { status: 409 })
+    }
+    // 4. 保存して版を進める
+    mockShippingRates = rates
+    mockShippingVersion = `v${Number(mockShippingVersion.slice(1)) + 1}`
+    return HttpResponse.json({ rates: mockShippingRates, version: mockShippingVersion })
   }),
 
   // 再入荷通知の登録（保存はせず成功を返す。メールアドレスの形式が明らかに違うときは 422）
@@ -953,7 +1009,20 @@ export const handlers = [
   }),
 
   // 注文の送信（Square には接続せず、注文番号だけ返す）
-  http.post('/api/orders', () => {
+  http.post('/api/orders', async ({ request }) => {
+    // 表示した送料がモックの送料と違えば、決済前の 409（送料変更）を返す
+    /** 画面から送られた注文の内容（送料の確認に使う項目だけ） */
+    const body = (await request.json()) as { prefecture?: string; expected_shipping_fee?: number }
+    if (body.expected_shipping_fee !== undefined) {
+      /** サーバー側（モック）の、その都道府県の送料 */
+      const current = mockShippingRates.find((r) => r.prefecture === body.prefecture)?.fee ?? 800
+      if (body.expected_shipping_fee !== current) {
+        return HttpResponse.json(
+          { detail: { code: 'shipping_fee_changed', message: '送料が変更されました', shipping_fee: current } },
+          { status: 409 },
+        )
+      }
+    }
     return HttpResponse.json({ order_id: newMockId('order') })
   }),
 

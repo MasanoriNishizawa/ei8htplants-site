@@ -97,6 +97,8 @@ export interface OrderPayload {
   source_id: string
   /** 購入手続きごとの識別子（UUID）。押し直しの二重請求を防ぐため、サーバーが決済の冪等キーに使う */
   checkout_id: string
+  /** 購入画面に表示した送料（円）。サーバーの送料と違うと 409（code: shipping_fee_changed）で止まる。送料未取得なら省略 */
+  expected_shipping_fee?: number
 }
 
 /** 注文 1 件（管理画面の一覧で見る形） */

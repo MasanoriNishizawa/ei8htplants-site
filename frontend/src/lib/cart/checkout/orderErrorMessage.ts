@@ -4,12 +4,31 @@ import { ApiError } from '../../api/api'
 type Translate = (ja: string, en: string) => string
 
 /**
+ * 注文の 409 が「送料が変わった」ものなら、サーバーの最新の送料を取り出す。
+ * detail が辞書 {code: 'shipping_fee_changed', shipping_fee: 数値} の形のときだけ値を返す（決済はされていない）。
+ * @param err - catch で受け取った値
+ * @returns 送料が変わった 409 ならサーバーの送料（円）、それ以外は null
+ */
+export function shippingFeeChangedFee(err: unknown): number | null {
+  // 1. 409 の ApiError 以外は対象外
+  if (!(err instanceof ApiError) || err.status !== 409) return null
+  // 2. detail が辞書で、code が送料変更のものだけを対象にする
+  const d = err.detail
+  if (typeof d !== 'object' || d === null) return null
+  const { code, shipping_fee: fee } = d as { code?: unknown; shipping_fee?: unknown }
+  if (code !== 'shipping_fee_changed' || typeof fee !== 'number') return null
+  // 3. 最新の送料を返す
+  return fee
+}
+
+/**
  * 注文の送信に失敗したときに画面へ出す文言を作る。
  * ApiError の message は開発向けの形式なので表示せず、ステータスと detail から案内文を選ぶ。
  * 1. 429・422 は専用の文言を返す
  * 2. 402 は Square の説明があれば案内に添える
  * 3. 500・502 は detail の内容で決済状態に応じた案内を返す
  * 4. 409・404・400 は detail を優先し、それ以外は共通文を返す
+ *    （409 のうち送料が変わったものは detail が辞書なので、最新の送料を入れた専用の文言にする）
  * @param err - catch で受け取った値
  * @param t - 現在の表示言語に合わせる翻訳関数
  * @returns 画面に表示する注文エラー文
@@ -69,6 +88,17 @@ export function orderErrorMessage(err: unknown, t: Translate): string {
 
   // 5. 購入できない商品・在庫不足などはステータス別の案内を返す
   if (err.status === 409) {
+    // 送料が変わった 409（detail が辞書）は、決済前なので買い直しを促す
+    /** サーバーの最新の送料（送料変更の 409 でなければ null） */
+    const newFee = shippingFeeChangedFee(err)
+    if (newFee !== null) {
+      /** 表示用の送料（3 桁区切り） */
+      const yen = newFee.toLocaleString()
+      return t(
+        `送料が変更されました（新しい送料: ${yen}円）。合計金額をご確認のうえ、もう一度購入ボタンを押してください。`,
+        `The shipping fee has changed (new fee: ${yen} yen). Please check the total and press the purchase button again.`,
+      )
+    }
     return fromDetail('在庫が不足しています。カートの数量をご確認ください。', 'Some items are out of stock. Please check the quantities in your cart.')
   }
   if (err.status === 404) {

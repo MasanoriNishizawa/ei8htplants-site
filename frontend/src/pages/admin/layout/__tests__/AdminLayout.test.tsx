@@ -137,6 +137,15 @@ describe('AdminLayout のサイドメニュー「分析」リンク', () => {
     expect(events).not.toHaveAttribute('target')
   })
 
+  it('サイドメニューに「送料設定」が 1 つあり、/admin/shipping-rates へ管理画面内で移る', async () => {
+    renderLayout()
+    const links = await sidebarLinks()
+    const ship = links.filter((a) => a.textContent === '送料設定')
+    expect(ship).toHaveLength(1)
+    expect(ship[0]).toHaveAttribute('href', '/admin/shipping-rates')
+    expect(ship[0]).not.toHaveAttribute('target')
+  })
+
   it('「分析」以外のサイドメニューのリンクはすべて管理画面内（/admin で始まる）を指す', async () => {
     renderLayout()
     const links = await sidebarLinks()

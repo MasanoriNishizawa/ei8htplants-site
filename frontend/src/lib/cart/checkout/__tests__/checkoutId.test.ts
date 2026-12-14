@@ -88,6 +88,18 @@ describe('shouldResetCheckoutId', () => {
   })
 })
 
+describe('shouldResetCheckoutId の送料変更の 409', () => {
+  it('送料変更の 409（辞書の detail）は識別子を捨てない', () => {
+    const detail = { code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500 }
+    expect(shouldResetCheckoutId(new ApiError(409, '409', detail))).toBe(false)
+  })
+  it('文字列の 409・ほかのコードの 409・ほかの 4xx は従来どおり作り直す', () => {
+    expect(shouldResetCheckoutId(new ApiError(409, '409', '在庫が不足しています'))).toBe(true)
+    expect(shouldResetCheckoutId(new ApiError(409, '409', { code: 'other', shipping_fee: 1 }))).toBe(true)
+    expect(shouldResetCheckoutId(new ApiError(400, '400', { code: 'shipping_fee_changed', shipping_fee: 1 }))).toBe(true)
+  })
+})
+
 describe('generateUuid', () => {
   it('randomUUID が無くても v4 形式の UUID を作る', () => {
     vi.stubGlobal('crypto', {})

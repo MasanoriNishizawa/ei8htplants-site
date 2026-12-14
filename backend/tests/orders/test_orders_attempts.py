@@ -199,8 +199,9 @@ class TestAttemptLifecycle:
         resp = _send(sb, http, resend)
         assert resp.status_code == 200
         row = sb.attempts.rows[CID_A]
-        assert sb.attempts.calls[0][0] == 'insert'
-        assert sb.attempts.calls[0][1]['status'] == 'processing' and sb.attempts.calls[0][1]['attempt_no'] == 1
+        # 行を先に読み（送料の検査のため）、無ければ insert する
+        assert [c[0] for c in sb.attempts.calls[:2]] == ['select', 'insert']
+        assert sb.attempts.calls[1][1]['status'] == 'processing' and sb.attempts.calls[1][1]['attempt_no'] == 1
         assert _rpc_names(sb) == ['attempt_reserve_stock', 'attempt_save_order']
         assert sb.attempts.statuses() == ['charged']
         assert row['status'] == 'completed' and row['order_id'] == resp.json()['order_id']
@@ -669,7 +670,9 @@ class TestAttemptRaces:
         resp = _send(sb, http, resend)
         assert resp.status_code == 429
         assert 'attempt_reserve_stock' not in _rpc_names(sb)
-        assert sb.attempts.calls[0][0] == 'insert'
+        # 先に読み、行があったので insert せずに既存の行で分岐する
+        assert sb.attempts.calls[0][0] == 'select'
+        assert 'insert' not in [c[0] for c in sb.attempts.calls]
 
     def test_releaseを二重に呼んでも在庫は1度しか戻らない_競合の再現(self):
         """確定失敗の後始末のあと、同じ試行の release をもう一度呼んでも在庫が二重に戻らないこと（DB 関数の再現）。"""

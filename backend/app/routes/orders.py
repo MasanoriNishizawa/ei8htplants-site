@@ -14,7 +14,7 @@ import json
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Literal, Optional
+from typing import Callable, Literal, Optional
 
 import requests as http
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -38,7 +38,7 @@ from ..mail import send_mail
 from ..rate_limit import client_ip, order_limiter
 from ..utils.errors import error_summary
 from ..utils.formatting import fmt_yen
-from .shipping import RATES
+from .shipping import PUBLIC_UNAVAILABLE_MESSAGE, MAX_FEE, ShippingRatesUnavailable, get_shipping_rates
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -93,7 +93,7 @@ class OrderBody(BaseModel):
     customer_phone: Optional[str] = Field(default=None, max_length=30)
     # 郵便番号
     postal_code: str = Field(min_length=1, max_length=10)
-    # 都道府県（送料の表 RATES にあるもの）
+    # 都道府県（送料の表にあるもの。注文の処理で検証する）
     prefecture: str = Field(min_length=1, max_length=10)
     # 市区町村
     city: str = Field(min_length=1, max_length=100)
@@ -110,6 +110,8 @@ class OrderBody(BaseModel):
     # 購入画面が 1 回の購入ごとに作る UUID 文字列（任意）。同じ購入の押し直しで二重請求にしないための印。
     # 付いていなければ従来どおり（毎回新しいキーで決済する）。形式が不正なら 422
     checkout_id: Optional[str] = Field(default=None, max_length=64)
+    # 購入画面に表示した送料（円、任意）。指定があってサーバーの計算と違えば、決済の前に 409 を返す。None なら照合しない
+    expected_shipping_fee: Optional[int] = Field(default=None, ge=0, le=MAX_FEE, strict=True)
 
     @field_validator('checkout_id')
     @classmethod
@@ -1694,12 +1696,15 @@ def _advance_to_next_attempt(cid: str, attempt_no: int, reason: str) -> tuple[No
     return None, next_no
 
 
-def _begin_attempt(body: 'OrderBody', fingerprint: str) -> tuple[Optional[dict], int]:
+def _begin_attempt(body: 'OrderBody', fingerprint: str,
+                   precheck: Optional[Callable[[], object]] = None) -> tuple[Optional[dict], int]:
     """checkout_id 付きの注文の入口。旧注文の照会 → checkout_attempts を見て、新規・再送・結果不明を振り分ける。
 
     Args:
         body: 注文の入力（checkout_id があるときだけ呼ぶ）
         fingerprint: 購入内容の指紋
+        precheck: 新しい購入（行がまだ無い）のとき、行を作る直前に呼ぶ検査（送料の照合など。失敗は例外で投げる）。
+            再送・復旧の経路では呼ばない
 
     Returns:
         (成功応答, 試行の番号)。成功応答が None なら通常の流れ（購入内容の確定・在庫確保から）に進む
@@ -1715,11 +1720,15 @@ def _begin_attempt(body: 'OrderBody', fingerprint: str) -> tuple[Optional[dict],
     legacy = _lookup_legacy_order(body, fingerprint)
     if legacy is not None:
         return legacy, 1
-    # 2. 新しい購入なら行を作って通常の流れへ
-    if _attempt_insert(cid, fingerprint):
-        return None, 1
-    # 3. 既存の行を読んで分岐する
+    # 2. 行がまだ無い新しい購入なら、検査（送料の照合）を済ませてから行を作って通常の流れへ
     row = _attempt_get(cid)
+    if row is None:
+        if precheck is not None:
+            precheck()
+        if _attempt_insert(cid, fingerprint):
+            return None, 1
+        # 3. 同時に別の要求が先に作っていたら、その行を読んで分岐する
+        row = _attempt_get(cid)
     if not row:
         raise HTTPException(429, _BUSY_MESSAGE)
     # 3-1. 別の購入内容なら、注文番号などを一切返さず 409
@@ -1790,15 +1799,52 @@ def _uncertain_charge_response(body: 'OrderBody', square_order_id: Optional[str]
     )
 
 
-def _create_order_with_attempts(body: 'OrderBody', shipping_fee: int) -> dict:
+def _resolve_shipping_fee(body: 'OrderBody') -> int:
+    """サーバーの送料表から送料を引き、購入画面で見た送料（expected_shipping_fee）と照合する。在庫・決済より前に呼ぶ。
+
+    Args:
+        body: 注文の入力
+
+    Returns:
+        サーバーが計算した送料（円）
+
+    Raises:
+        HTTPException(400): 未対応の都道府県
+        HTTPException(409): expected_shipping_fee があり、サーバーの送料と違う（detail は code 付きの辞書）
+        HTTPException(503): 送料表を確認できない（既定額で決済しない）
+    """
+    # 1. 送料表を読む。障害は 503（在庫にはまだ触っていない）
+    try:
+        rates = get_shipping_rates()
+    except ShippingRatesUnavailable:
+        raise HTTPException(503, PUBLIC_UNAVAILABLE_MESSAGE)
+    # 2. 都道府県の送料を引く
+    # 変数の内容: shipping_fee: 注文に適用する送料（円）。
+    shipping_fee = rates.get(body.prefecture)
+    if shipping_fee is None:
+        raise HTTPException(400, f'未対応の都道府県です: {body.prefecture}')
+    # 3. 画面に表示した送料と違えば 409（金額を確認してもらう）
+    if body.expected_shipping_fee is not None and body.expected_shipping_fee != shipping_fee:
+        raise HTTPException(409, {
+            'code': 'shipping_fee_changed',
+            'message': '送料が変更されました。金額をご確認のうえ、もう一度お試しください。',
+            'shipping_fee': shipping_fee,
+        })
+    return shipping_fee
+
+
+# 変数の内容: _ZERO_TOTAL_MESSAGE: 商品代金と送料の合計が 1 円未満のときの 400 の文言。
+_ZERO_TOTAL_MESSAGE = '金額が 0 円の注文は受け付けられません。'
+
+
+def _create_order_with_attempts(body: 'OrderBody') -> dict:
     """checkout_id 付きの注文の流れ。checkout_attempts を唯一の状態の源にして、在庫・決済・保存を進める。
 
     1. 旧注文の照会 → 試行の振り分け（_begin_attempt）。2. 購入内容を snapshot に確定して保存し、在庫を原子的に確保。
     3. Square の注文を作って ID を保存し、決済。4. 決済成功（payment.status=COMPLETED）を記録し、snapshot から注文を保存。
 
     Args:
-        body: 注文の入力（checkout_id あり）
-        shipping_fee: 送料の表から引いた送料（円）
+        body: 注文の入力（checkout_id あり）。送料はこの中で（新しい購入・新しい試行のときだけ）引いて照合する
 
     Returns:
         {'order_id': 注文 ID}
@@ -1808,15 +1854,29 @@ def _create_order_with_attempts(body: 'OrderBody', shipping_fee: int) -> dict:
     """
     cid = body.checkout_id
     # 1. 旧注文の照会と試行の振り分け。成功応答が返れば、決済も在庫確保もせずそれを返す
-    early, attempt_no = _begin_attempt(body, _checkout_fingerprint(body))
+    #    送料の照合・読み込み（409/503）は、新しい行を作る直前（_begin_attempt の precheck）か、次の試行に進んだ直後に行う。
+    #    再送の復旧（支払い済みの注文の保存など）では送料を読まないので、送料表の障害・変更に影響されない
+    # 変数の内容: fee_box: 送料を 1 回だけ引くための入れ物（precheck で引いた値を再利用する）。
+    fee_box: list[int] = []
+
+    def _fee() -> int:
+        """送料を（まだなら）引いて返す。409・503・400 はそのまま投げる。"""
+        if not fee_box:
+            fee_box.append(_resolve_shipping_fee(body))
+        return fee_box[0]
+
+    early, attempt_no = _begin_attempt(body, _checkout_fingerprint(body), precheck=_fee)
     if early is not None:
         return early
     # 2. 購入内容（価格・送料・合計）を確定して snapshot に保存し、在庫を確保する。
     #    確保前に失敗したら試行を failed にして押し直しを通す（行の更新に失敗したら決済にも在庫確保にも進まない）
     try:
+        shipping_fee = _fee()
         product_map = _load_products(body)
         subtotal = sum(product_map[item.product_id]['price'] * item.quantity for item in body.items)
         total = subtotal + shipping_fee
+        if total < 1:
+            raise HTTPException(400, _ZERO_TOTAL_MESSAGE)
         snapshot = _build_snapshot(body, product_map, subtotal, shipping_fee, total)
         if not _attempt_update_strict(cid, attempt_no, {'snapshot': snapshot}, ('processing',)):
             raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
@@ -1876,9 +1936,12 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int) -> dict:
     # 1. 商品の確認と在庫の確保
     # 変数の内容: product_map: 注文対象の商品情報、reserved: 決済失敗時に戻す在庫、subtotal: 商品小計、item: 小計へ加える注文商品、total: 送料を含む決済額。
     product_map = _load_products(body)
-    reserved = _reserve_stock(body, product_map)
     subtotal = sum(product_map[item.product_id]['price'] * item.quantity for item in body.items)
     total = subtotal + shipping_fee
+    # 合計が 1 円未満の注文は、在庫確保の前に断る
+    if total < 1:
+        raise HTTPException(400, _ZERO_TOTAL_MESSAGE)
+    reserved = _reserve_stock(body, product_map)
 
     # 2. Square 決済（失敗したら在庫を戻す。時間切れのときは決済された可能性があるので戻さない）
     # 変数の内容: square_order_id: 先に作った Square の注文 ID（作成前の失敗では None）。
@@ -1941,10 +2004,12 @@ def create_order(body: OrderBody, request: Request) -> dict:
         {"order_id": "<uuid>"} の辞書
 
     Raises:
-        HTTPException(400): 未対応の都道府県、または購入不可商品の場合
+        HTTPException(400): 未対応の都道府県、購入不可商品、または合計が 0 円の場合
+        HTTPException(503): 送料表を確認できない場合（決済・在庫確保の前）
         HTTPException(402): Square 決済が失敗した場合
         HTTPException(404): 商品が存在しない場合
-        HTTPException(409): 在庫不足・在庫競合、または同じ checkout_id が別の購入内容に使われた場合
+        HTTPException(409): 在庫不足・在庫競合、同じ checkout_id が別の購入内容に使われた場合、
+            または expected_shipping_fee が送料と違う場合（detail は {"code": "shipping_fee_changed", ...} の辞書）
         HTTPException(429): 同じ IP から短時間に送りすぎた、または同じ購入の処理が続いている・競合した場合
         HTTPException(500): Square 未設定、旧注文・checkout_attempts の DB エラー（決済の前）、または注文の保存失敗の場合
         HTTPException(502): Square につながらない・応答が読めない・時間切れ・再送時に結果を確認できない場合
@@ -1953,14 +2018,12 @@ def create_order(body: OrderBody, request: Request) -> dict:
     order_limiter.check(client_ip(request))
     if not SQUARE_ACCESS_TOKEN:
         raise HTTPException(500, 'Square が設定されていません')
-    # 変数の内容: shipping_fee: 注文に適用する送料。
-    shipping_fee = RATES.get(body.prefecture)
-    if shipping_fee is None:
-        raise HTTPException(400, f'未対応の都道府県です: {body.prefecture}')
-    # 2. checkout_id の有無で流れを分ける
+    # 2. checkout_id の有無で流れを分ける。
+    #    checkout_id なし: 送料を最初に引いて照合する（503・400・409。在庫・決済の前）。
+    #    checkout_id あり: 再送の復旧を送料表の障害に巻き込まないため、新しい購入のときだけ流れの中で引く
     if body.checkout_id:
-        return _create_order_with_attempts(body, shipping_fee)
-    return _create_order_plain(body, shipping_fee)
+        return _create_order_with_attempts(body)
+    return _create_order_plain(body, _resolve_shipping_fee(body))
 
 
 @router.get('')

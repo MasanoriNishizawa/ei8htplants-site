@@ -244,7 +244,7 @@ export const api = {
   /** ショップの商品 */
   products: createProductsApi(request, authRequest, tryAuthRequest),
   /** 送料 */
-  shipping: createShippingApi(request),
+  shipping: createShippingApi(request, authRequest),
   /** 注文（公開の注文確定と、管理画面の一覧・詳細・状態変更） */
   orders: createOrdersApi(request, authRequest),
   /** Journal の記事 */

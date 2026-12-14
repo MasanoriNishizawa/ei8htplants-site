@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { api, ApiError } from '../../lib/api/api'
-import { orderErrorMessage } from '../../lib/cart/checkout/orderErrorMessage'
+import { orderErrorMessage, shippingFeeChangedFee } from '../../lib/cart/checkout/orderErrorMessage'
 import { reconcileCartProducts, type CartProductLookupResult, type CartNotice } from '../../lib/cart/checkout/reconcileCartProducts'
 import { getCheckoutId, resetCheckoutId, shouldResetCheckoutId } from '../../lib/cart/checkout/checkoutId'
 import { useCart } from '../../lib/cart/cart'
@@ -110,6 +110,9 @@ export default function Checkout() {
   const [shippingStatus, setShippingStatus] = useState<ShippingStatus>('idle')
   // 送料の「再取得」を押した回数（取り直しのきっかけ）
   const [shippingRetry, setShippingRetry] = useState(0)
+  // 今選んでいる都道府県の最新値（送信後に届く応答が、今の選択と一致するかの判定に使う）
+  const prefectureRef = useRef('')
+  prefectureRef.current = form.prefecture
   // 注文の送信状態
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   // フォームの下に出すエラー文
@@ -309,6 +312,8 @@ export default function Checkout() {
     }
     setStatus('loading')
     setErrorMsg('')
+    /** 注文を送信した時点の都道府県（送信前に失敗したら空） */
+    let submittedPrefecture = ''
     try {
       // 2. カード情報を Square でトークンにする
       const result = await cardRef.current.tokenize()
@@ -322,6 +327,8 @@ export default function Checkout() {
       }
       // 3. 注文を送る（金額はサーバーが商品の最新の価格で計算する）
       //    checkout_id はカートの中身と都道府県が同じ間は同じ値（押し直しても同じ購入として扱われる）
+      // 送信した時点の都道府県を控える（遅れて届いた 409 が別の都道府県の送料を上書きしないため）
+      submittedPrefecture = form.prefecture
       const cartLines = items.map((i) => ({ product_id: i.product.id, quantity: i.quantity }))
       const { order_id } = await api.orders.create({
         customer_name: form.name,
@@ -336,6 +343,8 @@ export default function Checkout() {
         items: cartLines,
         source_id: result.token,
         checkout_id: getCheckoutId(cartLines, form.prefecture),
+        // 画面に出している送料（サーバーの送料と違えば 409 で止まり、決済されない）
+        expected_shipping_fee: shippingFee,
       })
       // 4. 成功したので識別子を捨て（次の購入は新しい値）、カートを空にして完了ページへ
       resetCheckoutId()
@@ -344,6 +353,20 @@ export default function Checkout() {
     } catch (err: unknown) {
       // 決済していないと確定できる応答（4xx。ただし 408・425・429 を除く）なら識別子を作り直す。502・5xx・429 や通信失敗は同じ値を保つ
       if (shouldResetCheckoutId(err)) resetCheckoutId()
+      // 送料が変わった 409 なら、画面の送料をサーバーの値に更新して合計を直す（決済はされていない）
+      /** サーバーの最新の送料（送料変更の 409 でなければ null） */
+      const newFee = shippingFeeChangedFee(err)
+      if (newFee !== null) {
+        // 送信中に都道府県を切り替えていたら、過去の応答なので送料も文言も更新しない（送料は選び直しで取得済み）
+        if (submittedPrefecture === prefectureRef.current) {
+          setShippingFee(newFee)
+          setErrorMsg(orderErrorMessage(err, t))
+        } else {
+          setErrorMsg('')
+        }
+        setStatus('idle')
+        return
+      }
       setErrorMsg(orderErrorMessage(err, t))
       setStatus('idle')
     }

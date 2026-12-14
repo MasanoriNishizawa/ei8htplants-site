@@ -680,3 +680,77 @@ describe('Checkout の checkout_id（二重請求の防止）', () => {
     expect(calls[1][0].checkout_id).not.toBe(calls[0][0].checkout_id)
   })
 })
+
+describe('Checkout の expected_shipping_fee（送料の照合）', () => {
+  it('注文の本文に、画面に出している送料が expected_shipping_fee として付く', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[0][0].expected_shipping_fee).toBe(800)
+  })
+
+  it('送料が未取得（取得に失敗）のときは注文を送らない', async () => {
+    vi.mocked(api.shipping.getRate).mockRejectedValue(new ApiError(503, '503', '送料を確認できませんでした。'))
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await waitFor(() => expect(api.shipping.getRate).toHaveBeenCalled())
+    await act(async () => {})
+    fireEvent.submit(container.querySelector('form')!)
+    await act(async () => {})
+    expect(api.orders.create).not.toHaveBeenCalled()
+  })
+
+  it('送料変更の 409 では、画面の送料と合計がサーバーの値に更新され、新しい送料入りの文言が出る', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', {
+      code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500,
+    }))
+    await fillAndSubmit()
+    const alert = await screen.findByText((_, el) => el?.getAttribute('role') === 'alert' && (el.textContent ?? '').length > 0)
+    expect(alert.textContent).toBe('送料が変更されました（新しい送料: 1,500円）。合計金額をご確認のうえ、もう一度購入ボタンを押してください。')
+    // 送料 ¥1,500・合計 ¥5,300（3800 + 1500）に更新されている
+    expect(screen.getByText('¥1,500')).toBeInTheDocument()
+    expect(screen.getByText('¥5,300')).toBeInTheDocument()
+    // もう一度押すと新しい送料で送られる
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-9' } as never)
+    fireEvent.submit(document.querySelector('form')!)
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[1][0].expected_shipping_fee).toBe(1500)
+  })
+
+  it('文字列の 409（在庫不足など）では送料は変わらない', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', '在庫が不足しています'))
+    await fillAndSubmit()
+    await screen.findByText('在庫が不足しています')
+    expect(screen.getByText('¥800')).toBeInTheDocument()
+  })
+
+  it('送料変更の 409 のあと押し直しても、同じ checkout_id が送られる（購入 ID を捨てない）', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', {
+      code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500,
+    }))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('送信中に都道府県を切り替えたあと遅れて送料変更の 409 が届いても、送料も文言も更新しない', async () => {
+    vi.mocked(api.shipping.getRate).mockImplementation(async (pref: string) => ({ fee: pref === '大阪府' ? 900 : 800 }))
+    let reject: (e: unknown) => void = () => {}
+    vi.mocked(api.orders.create).mockReturnValue(new Promise((_, rej) => { reject = rej }) as never)
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    // 応答を待つ間に大阪府へ切り替え、大阪府の送料（900 円）が先に取得される
+    fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: '大阪府' } })
+    await waitFor(() => expect(api.shipping.getRate).toHaveBeenCalledWith('大阪府'))
+    await screen.findByText('¥900')
+    // 東京都あての古い注文に、遅れて 409 が届く
+    await act(async () => { reject(new ApiError(409, '409', { code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500 })) })
+    expect(screen.getByText('¥900')).toBeInTheDocument()
+    expect(screen.queryByText('¥1,500')).not.toBeInTheDocument()
+    expect(screen.queryByText(/送料が変更されました/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

@@ -424,6 +424,10 @@ def main() -> int:
         rate_limit.reset_all()
         with ExitStack() as stack:
             stack.enter_context(patch('app.routes.orders.admin_supabase', sb))
+            # 2. 送料表の読み込みも偽物にする（本物の DB につながないため。空の表＝コード内の既定の送料を使う）
+            shipping_sb = MagicMock()
+            shipping_sb.table.return_value.select.return_value.execute.return_value.data = []
+            stack.enter_context(patch('app.routes.shipping.admin_supabase', shipping_sb))
             stack.enter_context(patch('app.routes.orders.http', guarded_http))
             stack.enter_context(patch('app.mail.resend', MagicMock()))
             stack.enter_context(patch('app.routes.orders.RESEND_API_KEY', ''))

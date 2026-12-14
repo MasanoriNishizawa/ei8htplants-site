@@ -23,6 +23,7 @@ export const adminPageLoaders = {
   AdminEventSite: () => import('../eventSite/AdminEventSite'),
   Products: () => import('../products/Products'),
   Orders: () => import('../orders/Orders'),
+  ShippingRates: () => import('../shipping/ShippingRates'),
   Articles: () => import('../articles/Articles'),
   Finances: () => import('../finances/Finances'),
   PriceCalc: () => import('../priceCalc/PriceCalc'),

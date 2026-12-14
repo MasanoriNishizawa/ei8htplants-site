@@ -909,3 +909,32 @@ test.describe('ブラウザの戻る・進む（historyGuard）', () => {
     expect(dialogs.messages).toEqual([])
   })
 })
+
+test.describe('送料設定（ShippingRates）', () => {
+  /**
+   * 送料を変えるとサイドメニューの移動で確認が出て（キャンセルで残る）、保存したあとは確認なしで移れることを確かめる
+   * @param page 操作・検証対象の Playwright ページ。
+   * @returns すべての画面アサーションが完了したときに解決する Promise。
+   */
+  test('送料設定: 金額を変えると確認が出てキャンセルすると残り、保存したあとは確認なしで移れる', async ({ page }) => {
+    // 1. 画面を開き、47 都道府県の入力欄が出ることを確かめる。
+    await page.goto('/admin/shipping-rates')
+    await expect(page.getByRole('heading', { name: '送料設定' })).toBeVisible()
+    const tokyo = page.getByLabel('東京都', { exact: true })
+    await expect(tokyo).toHaveValue('800', { timeout: 20000 })
+    await expect(page.getByRole('textbox')).toHaveCount(47)
+    // 2. 金額を変えるとサイドメニューの移動で確認が出て、キャンセルすると入力が残る。
+    await tokyo.fill('1500')
+    await expectSidebarBlocked(page)
+    await expect(tokyo).toHaveValue('1500')
+    // 3. 不正な金額（小数）ではエラーが出て保存できない。
+    await tokyo.fill('1500.5')
+    await expect(page.getByText('0 以上の整数で入力してください')).toBeVisible()
+    await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
+    // 4. 直して保存すると「保存しました」が出て、確認なしで移れる。
+    await tokyo.fill('1500')
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await expect(page.getByText('保存しました')).toBeVisible()
+    await expectSidebarFree(page)
+  })
+})
