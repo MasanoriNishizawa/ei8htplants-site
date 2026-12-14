@@ -55,6 +55,7 @@ STATIC_PAGES: dict[str, StaticPage] = {
     ),
     '/hue': StaticPage('HUE by ei8ht plants', 'HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。'),
     '/official/legal': StaticPage('特定商取引法に基づく表示', 'ei8ht plants 特定商取引法に基づく表示'),
+    '/official/shipping': StaticPage('送料表', 'ei8ht plants 送料表（発送サイズ・都道府県別）'),
     '/official/privacy': StaticPage('プライバシーポリシー', 'ei8ht plants のプライバシーポリシー（個人情報の取り扱い・アクセス解析について）'),
     '/official/chat': StaticPage('AI コンシェルジュ', '植物の育て方・管理のご相談や、ワークショップ・予約に関するご質問にAIがお答えします。'),
     '/official/reserve': StaticPage('Workshop 予約', 'Habitat Style Workshop へのご予約はこちらから。'),

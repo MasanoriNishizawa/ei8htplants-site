@@ -7,11 +7,14 @@ Sandbox に本物のカードの請求は発生しない（テスト用のカー
 確かめること（FastAPI の TestClient で POST /api/orders を呼ぶ）:
   (a) checkout_id 付きで、商品 1 点 + 送料の注文が 200 になり、order_id が返る
   (b) 同じ checkout_id で再送しても決済が二重にならず、同じ order_id が返る
-  (c) Square の注文（GET /v2/orders/{id}）で、line_items と service_charges（名前「送料」）が分かれ、
+  (c) Square の注文（GET /v2/orders/{id}）で、line_items と service_charges（名前「送料（60サイズ × 1個）」）が分かれ、
       total_money が合計と一致し、tenders に payment_id がある
   (d) Square の支払い（GET /v2/payments/{id}）が COMPLETED で、金額・通貨 JPY・order_id が一致する
   (e) カード拒否のテスト用ノンスで 402 になり、Square の注文が CANCELED になり、在庫が元に戻る
   (f) checkout_id なしの従来の流れも 200 になる
+  (g) 複数サイズの注文（商品 A=60 サイズ × 2 個、商品 B=100 サイズ × 1 個。東京都）が 200 になり、Square の注文に
+      送料の行（service_charges）が 2 行（60 サイズ 1,880 円・100 サイズ 1,530 円）で入り、合計が商品代金 + 3,410 円と一致し、
+      支払いが COMPLETED で金額が一致する
 
 使い方（backend/ ディレクトリで実行する）:
     cd backend
@@ -67,6 +70,12 @@ NONCE_DECLINED = 'cnon:card-nonce-declined'
 PRODUCT_ID = 'sandbox-product-1'
 PRODUCT_PRICE = 3000
 PRODUCT_STOCK = 5
+# 変数の内容: PRODUCT_SIZE: 商品の発送サイズ（60 サイズ）。
+PRODUCT_SIZE = 60
+# 変数の内容: PRODUCT2_ID / PRODUCT2_PRICE / PRODUCT2_SIZE: (g) 用の 2 つ目の商品（100 サイズ）の ID・税込単価（円）・発送サイズ。
+PRODUCT2_ID = 'sandbox-product-2'
+PRODUCT2_PRICE = 2000
+PRODUCT2_SIZE = 100
 
 
 class _SandboxOnlyHttp:
@@ -151,7 +160,7 @@ def _build_memory_db(attempts_module: object) -> MagicMock:
     # 1. 状態を持つ
     # 変数の内容: fake: checkout_attempts の再現（在庫 stock も持つ）、plain_orders: 従来経路で insert された注文の行。
     fake = attempts_module.FakeAttempts()
-    fake.stock = {PRODUCT_ID: PRODUCT_STOCK}
+    fake.stock = {PRODUCT_ID: PRODUCT_STOCK, PRODUCT2_ID: PRODUCT_STOCK}
     plain_orders: list[dict] = []
     plain_items: list[dict] = []
 
@@ -205,8 +214,13 @@ def _build_memory_db(attempts_module: object) -> MagicMock:
             """
             # 1. 表ごとに処理する
             if self._name == 'products':
-                rows = [{'id': PRODUCT_ID, 'name': 'Sandbox 確認用の商品', 'price': PRODUCT_PRICE,
-                         'stock': fake.stock.get(PRODUCT_ID, 0), 'is_published': True}]
+                # 列の指定（id, shipping_size など）は無視して全列を返す。商品は 2 つ（60 サイズと 100 サイズ）
+                rows = [
+                    {'id': PRODUCT_ID, 'name': 'Sandbox 確認用の商品', 'price': PRODUCT_PRICE,
+                     'stock': fake.stock.get(PRODUCT_ID, 0), 'is_published': True, 'shipping_size': PRODUCT_SIZE},
+                    {'id': PRODUCT2_ID, 'name': 'Sandbox 確認用の商品 2', 'price': PRODUCT2_PRICE,
+                     'stock': fake.stock.get(PRODUCT2_ID, 0), 'is_published': True, 'shipping_size': PRODUCT2_SIZE},
+                ]
                 return MagicMock(data=[r for r in rows if r['id'] in self._in.get('id', [r['id']])])
             if self._name == 'orders':
                 if self._op == 'insert':
@@ -340,7 +354,7 @@ def main() -> int:
     from app import rate_limit
     from app.main import app
     from app.routes import orders
-    from app.routes.shipping import RATES
+    from app.routes.shipping import build_default_rates
     from tests.orders import _attempts_fake
 
     # 3. 接続先が Sandbox であることを確かめる。違えば（config の読み方が変わった場合など）Sandbox の URL に差し替える
@@ -350,19 +364,24 @@ def main() -> int:
         print('接続先を Sandbox にできませんでした。中止します。')
         return 2
 
-    # 変数の内容: expected_total: 商品 1 点 + 東京都の送料の合計（円）。
-    expected_total = PRODUCT_PRICE + RATES['東京都']
+    # 変数の内容: rates: コード内の既定の送料表（空の表のとき注文が使う値）、fee60 / fee100: 東京都の 60・100 サイズの送料（円）。
+    rates = build_default_rates()
+    fee60 = rates[60]['東京都']
+    fee100 = rates[100]['東京都']
+    # 変数の内容: expected_total: 商品 1 点（60 サイズ）+ 東京都の送料の合計（円）。
+    expected_total = PRODUCT_PRICE + fee60
     # 変数の内容: results: (シナリオ名, 合否, 理由) のリスト。
     results: list[tuple[str, bool, str]] = []
     # 変数の内容: guarded_http: Sandbox にしか送らない requests の入れ物。
     guarded_http = _SandboxOnlyHttp(requests)
 
-    def order_body(checkout_id: str | None, nonce: str) -> dict:
+    def order_body(checkout_id: str | None, nonce: str, items: list[dict] | None = None) -> dict:
         """注文 API に送る入力を作る。
 
         Args:
             checkout_id: 購入ごとの UUID（None なら付けない）
             nonce: Sandbox のテスト用ノンス
+            items: カートの中身（None なら商品 1 点を 1 個）
 
         Returns:
             POST /api/orders の JSON
@@ -372,7 +391,7 @@ def main() -> int:
             'customer_name': 'Sandbox 確認', 'customer_email': 'sandbox-check@example.com',
             'customer_phone': '090-0000-0000', 'postal_code': '100-0001', 'prefecture': '東京都',
             'city': '千代田区', 'address_line1': '千代田1-1-1', 'address_line2': None, 'note': None,
-            'items': [{'product_id': PRODUCT_ID, 'quantity': 1}], 'source_id': nonce,
+            'items': items or [{'product_id': PRODUCT_ID, 'quantity': 1}], 'source_id': nonce,
         }
         if checkout_id:
             body['checkout_id'] = checkout_id
@@ -426,7 +445,7 @@ def main() -> int:
             stack.enter_context(patch('app.routes.orders.admin_supabase', sb))
             # 2. 送料表の読み込みも偽物にする（本物の DB につながないため。空の表＝コード内の既定の送料を使う）
             shipping_sb = MagicMock()
-            shipping_sb.table.return_value.select.return_value.execute.return_value.data = []
+            shipping_sb.table.return_value.select.return_value.range.return_value.execute.return_value.data = []
             stack.enter_context(patch('app.routes.shipping.admin_supabase', shipping_sb))
             stack.enter_context(patch('app.routes.orders.http', guarded_http))
             stack.enter_context(patch('app.mail.resend', MagicMock()))
@@ -494,10 +513,10 @@ def main() -> int:
         problems = []
         if len(lines) != 1:
             problems.append(f'line_items が {len(lines)} 件（1 件のはず）')
-        shipping = [c for c in charges if c.get('name') == '送料']
+        shipping = [c for c in charges if c.get('name') == '送料（60サイズ × 1個）']
         if len(shipping) != 1:
-            problems.append('service_charges に「送料」が 1 件ない')
-        elif (shipping[0].get('amount_money') or {}).get('amount') != RATES['東京都']:
+            problems.append('service_charges に「送料（60サイズ × 1個）」が 1 件ない')
+        elif (shipping[0].get('amount_money') or {}).get('amount') != fee60:
             problems.append('送料の金額が違う')
         if total != expected_total:
             problems.append(f'total_money が {total}（{expected_total} のはず）')
@@ -507,7 +526,7 @@ def main() -> int:
             problems.append(f'tenders が {len(tenders)} 件（二重決済の疑い。1 件のはず）')
         if problems:
             return False, '、'.join(problems)
-        return True, f'state={order.get("state")}・line_items 1 件・送料 {RATES["東京都"]} 円・total {total} 円・tenders 1 件'
+        return True, f'state={order.get("state")}・line_items 1 件・送料 {fee60} 円・total {total} 円・tenders 1 件'
 
     def scenario_d() -> tuple[bool, str]:
         """(d) Square の支払いが COMPLETED で、金額・通貨・order_id が一致する。"""
@@ -595,6 +614,54 @@ def main() -> int:
         return True, f'HTTP 200・order_id あり・在庫 {PRODUCT_STOCK - 1}'
 
     check('(f) checkout_id なしの従来の流れ', scenario_f)
+
+    # ------------------------------------------------------------------
+    # (g): 複数サイズの注文（送料の行がサイズごとに 2 行になる）
+    # ------------------------------------------------------------------
+    def scenario_g() -> tuple[bool, str]:
+        """(g) 60 サイズ × 2 個と 100 サイズ × 1 個の注文で、送料の行が 2 行になり、合計・支払いが一致する。"""
+        # 1. 2 つの商品で注文する（東京都。送料は 60 サイズ 2 個 + 100 サイズ 1 個）
+        sb = _build_memory_db(_attempts_fake)
+        cid = str(uuid.uuid4())
+        items = [{'product_id': PRODUCT_ID, 'quantity': 2}, {'product_id': PRODUCT2_ID, 'quantity': 1}]
+        want60, want100 = fee60 * 2, fee100
+        want_total = PRODUCT_PRICE * 2 + PRODUCT2_PRICE + want60 + want100
+        resp = post_order(sb, order_body(cid, NONCE_OK, items))
+        if resp.status_code != 200:
+            return False, f'HTTP {resp.status_code}（200 のはず）'
+        # 2. Square の注文を取得する
+        oid = sb.attempts.rows.get(cid, {}).get('square_order_id')
+        if not oid:
+            return False, 'Square の注文 ID が記録されていない'
+        status, data = _square_get(requests, f'/v2/orders/{oid}', token)
+        order = data.get('order') or {}
+        if status != 200 or not order:
+            return False, f'注文の取得に失敗（HTTP {status}）'
+        # 3. 送料の行・合計・支払いを確かめる
+        charges = {c.get('name'): (c.get('amount_money') or {}).get('amount') for c in (order.get('service_charges') or [])}
+        want_charges = {'送料（60サイズ × 2個）': want60, '送料（100サイズ × 1個）': want100}
+        problems = []
+        if charges != want_charges:
+            problems.append(f'service_charges が {charges}（{want_charges} のはず）')
+        total = (order.get('total_money') or {}).get('amount')
+        if total != want_total:
+            problems.append(f'total_money が {total}（{want_total} のはず）')
+        tenders = order.get('tenders') or []
+        pid = next((t.get('payment_id') for t in tenders if t.get('payment_id')), None)
+        if not pid:
+            problems.append('tenders に payment_id がない')
+        else:
+            pstatus, pdata = _square_get(requests, f'/v2/payments/{pid}', token)
+            pay = pdata.get('payment') or {}
+            if pstatus != 200 or pay.get('status') != 'COMPLETED':
+                problems.append(f'支払いが COMPLETED でない（HTTP {pstatus}・status={pay.get("status")}）')
+            elif (pay.get('amount_money') or {}).get('amount') != want_total:
+                problems.append(f'支払いの金額が {(pay.get("amount_money") or {}).get("amount")}（{want_total} のはず）')
+        if problems:
+            return False, '、'.join(problems)
+        return True, f'送料の行 2 行（{want60} 円・{want100} 円）・total {total} 円・支払い COMPLETED'
+
+    check('(g) 複数サイズの注文で送料の行がサイズごとに入る', scenario_g)
 
     # 4. 全体の合否を表示して終了コードを返す
     ng_count = sum(1 for _, ok, _ in results if not ok)

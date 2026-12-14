@@ -15,7 +15,7 @@ import type { Product } from '../../../lib/api/api'
 /** カートに入れる商品 */
 const P = {
   id: 'p', name: '鉢', description: null, price: 1000, stock: 3, image_urls: [], tags: [],
-  is_published: true, display_order: 1, category: null, brands: ['hue'], created_at: '2026-01-01T00:00:00Z',
+  is_published: true, display_order: 1, category: null, brands: ['hue'], created_at: '2026-01-01T00:00:00Z', shipping_size: 60,
 } as Product
 
 /**

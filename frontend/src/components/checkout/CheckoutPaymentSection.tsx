@@ -13,6 +13,8 @@ interface CheckoutPaymentSectionProps {
   errorMsg: string
   /** 注文送信の状態 */
   status: CheckoutPaymentStatus
+  /** 送料の表・商品の最新情報を取り直している間 true（注文ボタンを押せなくする。省略は false） */
+  submitDisabled?: boolean
   /** 送料を含めた注文合計 */
   total: number
   /** 日本語と英語を切り替える翻訳関数 */
@@ -35,6 +37,7 @@ export default function CheckoutPaymentSection({
   sdkReady,
   errorMsg,
   status,
+  submitDisabled = false,
   total,
   t,
   serif,
@@ -76,7 +79,7 @@ export default function CheckoutPaymentSection({
       {/* 注文の確定ボタン（合計を添える。送信中・カード入力欄の準備前は押せない） */}
       <button
         type="submit"
-        disabled={status === 'loading' || !sdkReady}
+        disabled={status === 'loading' || !sdkReady || submitDisabled}
         style={{
           width: '100%', padding: '16px 0', border: 'none', marginTop: 4,
           background: status === 'loading' ? '#a0a098' : '#1c1c1c',

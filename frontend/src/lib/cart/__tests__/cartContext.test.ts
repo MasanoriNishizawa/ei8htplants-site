@@ -3,6 +3,7 @@
  * - image_urls が null・項目なしの商品は捨てずに空の配列にそろえて残す
  * - image_urls の配列の中の文字列でない要素は除く
  * - image_urls が文字列などの不正な値の行・必須項目の無い行・数量が正の整数でない行は捨てる
+ * - 発送サイズ（shipping_size）が無い・数でない古い商品は 60 を補い、あれば保つ
  * - 読めない JSON・配列でない値は空のカート
  */
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -11,7 +12,7 @@ import { CART_STORAGE_KEY, loadCart } from '../cartContext'
 /** 正しい形の商品（画像の一覧だけ各テストで変える） */
 const PRODUCT = {
   id: 'p-1', name: '鉢 S', description: null, price: 3800, stock: 5, image_urls: ['/img/a.png'],
-  tags: [], is_published: true, display_order: 1, category: null, created_at: '2026-01-01T00:00:00Z',
+  tags: [], is_published: true, display_order: 1, category: null, created_at: '2026-01-01T00:00:00Z', shipping_size: 80,
 }
 
 /**
@@ -97,6 +98,30 @@ describe('loadCart', () => {
     expect(loadCart()).toEqual([])
     saveRaw({ product: PRODUCT, quantity: 1 })
     expect(loadCart()).toEqual([])
+  })
+
+  it('shipping_size が無い古いカートの商品は 60 を補う', () => {
+    // shipping_size を除いた形（この項目を足す前に保存したカートと同じ形）
+    const { shipping_size: _omit, ...legacy } = PRODUCT
+    saveRaw([{ product: legacy, quantity: 2 }])
+    const cart = loadCart()
+    expect(cart).toHaveLength(1)
+    expect(cart[0].product.shipping_size).toBe(60)
+    expect(cart[0].quantity).toBe(2)
+  })
+
+  it('shipping_size が数でない（null・文字列・NaN 相当）商品も 60 にそろえる', () => {
+    saveRaw([
+      { product: { ...PRODUCT, id: 'a', shipping_size: null }, quantity: 1 },
+      { product: { ...PRODUCT, id: 'b', shipping_size: '100' }, quantity: 1 },
+    ])
+    expect(loadCart().map((i) => i.product.shipping_size)).toEqual([60, 60])
+  })
+
+  it('shipping_size がある商品はその値を保つ', () => {
+    saveRaw([{ product: { ...PRODUCT, shipping_size: 140 }, quantity: 1 }])
+    expect(loadCart()[0].product.shipping_size).toBe(140)
+    expect(PRODUCT.shipping_size).toBe(80)
   })
 
   it('読み込んでも localStorage の元の値は書き換えない（null のまま）', () => {

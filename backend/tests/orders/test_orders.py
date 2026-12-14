@@ -35,6 +35,8 @@ SAMPLE_PRODUCT = {
     'price': 3000,
     'stock': 5,
     'is_published': True,
+    # 発送サイズ（60 サイズ。送料は 60 サイズの運賃になる）
+    'shipping_size': 60,
 }
 
 # 注文サンプルレコード

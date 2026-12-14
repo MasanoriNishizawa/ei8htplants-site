@@ -6,12 +6,14 @@ Square・DB・メールはすべてモック。DB 関数（attempt_reserve_stock
 """
 import uuid
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
+
+from fastapi import HTTPException
 
 import pytest
 
 from app.routes.orders import OrderBody, _checkout_fingerprint
-from app.routes.shipping import RATES
+from app.routes.shipping import build_default_rates
 from tests.orders.test_orders import ORDER_REQUEST, _fake_response
 from tests.orders.test_orders_checkout_id import CID_A, _body, _keys, _run_with, _sb_with_existing
 from tests.orders.test_orders_hardening import _post_order, _rpc_names
@@ -19,8 +21,10 @@ from tests.orders.test_orders_square_retry import _DECLINED, _critical_subjects,
 
 # 変数の内容: _NS: orders.py の冪等キーの名前空間（期待値の計算用）。
 _NS = uuid.UUID('6f1c2b7e-3a54-4c1d-9b0e-2d8a5e7f4c10')
-# 変数の内容: _TOTAL: ORDER_REQUEST（東京都・単価 3000 円を 1 個）の合計額（商品 + 送料）。
-_TOTAL = 3000 + RATES['東京都']
+# 変数の内容: _TOKYO_60: 60 サイズ・東京都の既定の送料（940 円）。
+_TOKYO_60 = build_default_rates()[60]['東京都']
+# 変数の内容: _TOTAL: ORDER_REQUEST（東京都・単価 3000 円・60 サイズを 1 個）の合計額（商品 + 送料）。
+_TOTAL = 3000 + _TOKYO_60
 
 
 def _fp(payload: dict | None = None) -> str:
@@ -64,8 +68,8 @@ def _snap(price: int = 3000, email: str = 'test@example.com') -> dict:
         'order': {
             'customer_name': 'テスト太郎', 'customer_email': email, 'customer_phone': '090-1234-5678',
             'postal_code': '100-0001', 'prefecture': '東京都', 'city': '千代田区', 'address_line1': '千代田1-1-1',
-            'address_line2': None, 'note': None, 'subtotal': price, 'shipping_fee': RATES['東京都'],
-            'total': price + RATES['東京都'],
+            'address_line2': None, 'note': None, 'subtotal': price, 'shipping_fee': _TOKYO_60,
+            'total': price + _TOKYO_60,
         },
         'items': [{'product_id': 'product-1', 'product_name': 'テスト商品', 'price': price, 'quantity': 1}],
     }
@@ -257,7 +261,7 @@ class TestAttemptLifecycle:
         sb, http, resend = _env()
         sb.attempts.stock['product-1'] = 0
         sb.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [
-            {'id': 'product-1', 'name': 'x', 'price': 3000, 'stock': 0, 'is_published': True}]
+            {'id': 'product-1', 'name': 'x', 'price': 3000, 'stock': 0, 'is_published': True, 'shipping_size': 60}]
         resp = _send(sb, http, resend)
         assert resp.status_code == 409
         assert sb.attempts.rows[CID_A]['status'] == 'failed'
@@ -419,7 +423,7 @@ class TestAttemptBranches:
         """再送時に商品の価格が変わっていても、決済前に確定した snapshot の単価・合計で保存すること。"""
         sb, http, resend = _env(_sq_order('OPEN', _PAID_TENDER), _sq_payment())
         sb.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [
-            {'id': 'product-1', 'name': '改名後', 'price': 9999, 'stock': 5, 'is_published': True}]
+            {'id': 'product-1', 'name': '改名後', 'price': 9999, 'stock': 5, 'is_published': True, 'shipping_size': 60}]
         _seed(sb, 'uncertain', square_order_id='sq-order-1')
         assert _send(sb, http, resend).status_code == 200
         order, items = sb.attempts.saved[0]
@@ -859,3 +863,39 @@ class TestAttemptTableError:
         assert resp.status_code == 409
         assert 'order-legacy-secret' not in resp.text
         assert sb.attempts.rows == {}
+
+
+class TestPrecheckInterleave:
+    """送料の事前チェックが失敗している間に、別タブが同じ購入を先に進めたときの扱い。"""
+
+    @pytest.mark.parametrize('failure', [
+        HTTPException(409, {'code': 'shipping_fee_changed', 'shipping_fee': 1530}),
+        HTTPException(503, 'unavailable'),
+    ])
+    def test_送料照合の失敗の間に別タブが完了させたら既存の注文を返す(self, failure):
+        """事前チェックが 409/503 で失敗する間に別タブが completed にした場合、失敗ではなく既存の注文を返し、再決済しないこと。"""
+        sb, http, resend = _env()
+        sb.orders_exec.return_value.data = [{'id': 'order-existing', 'prefecture': '東京都'}]
+
+        def fail_after_other_tab(_body):
+            """送料の照合の最中に別タブが完了させた状態を作ってから、失敗を投げる。"""
+            # 1. 別タブが先に完了させた行を入れる
+            sb.attempts.seed(CID_A, fingerprint=_fp(), status='completed', order_id='order-existing')
+            # 2. 照合の失敗を投げる
+            raise failure
+
+        with patch('app.routes.orders._resolve_shipping_fee', side_effect=fail_after_other_tab):
+            resp = _send(sb, http, resend)
+        assert resp.status_code == 200 and resp.json() == {'order_id': 'order-existing'}
+        http.post.assert_not_called()
+        assert _rpc_names(sb) == []
+
+    def test_行が無いままなら送料照合の失敗をそのまま返す(self):
+        """事前チェックが失敗し、行も作られていなければ、従来どおり 409 を返し、行を作らないこと。"""
+        sb, http, resend = _env()
+        failure = HTTPException(409, {'code': 'shipping_fee_changed', 'shipping_fee': 1530})
+        with patch('app.routes.orders._resolve_shipping_fee', side_effect=failure):
+            resp = _send(sb, http, resend)
+        assert resp.status_code == 409 and resp.json()['detail']['code'] == 'shipping_fee_changed'
+        assert sb.attempts.rows == {}
+        http.post.assert_not_called()

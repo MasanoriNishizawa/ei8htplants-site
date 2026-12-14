@@ -1,7 +1,7 @@
 /**
  * ブランド別ショップ（/ei8htplants・/habitatoides・/hue の各 /shop 配下）での共通部品の出し分けのテスト
  * - Layout の ChatFab（右下のチャットボタン）: ショップ配下では出さない。パスの大文字小文字は区別しない
- * - Footer の特定商取引法リンク: ショップ配下でだけ出す
+ * - Footer の特定商取引法リンク・送料表リンク: ショップ配下でだけ出す
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -72,5 +72,34 @@ describe('Footer の特定商取引法リンク', () => {
 
   it.each(['/habitatoides', '/hue', '/official/events'])('%s では出ない', (path) => {
     expect(hasLegalLink(path)).toBe(false)
+  })
+})
+
+describe('Footer の送料表リンク', () => {
+  /**
+   * 指定のパスで Footer を描画し、「送料表」のリンク（href）を返す
+   * @param path - 開くパス
+   * @returns 出ていればリンクの href、出ていなければ null
+   */
+  function shippingLinkHref(path: string): string | null {
+    const { unmount } = render(<LangProvider><MemoryRouter initialEntries={[path]}><Footer /></MemoryRouter></LangProvider>)
+    const link = screen.queryByRole('link', { name: '送料表' })
+    const href = link ? link.getAttribute('href') : null
+    unmount()
+    return href
+  }
+
+  it.each(['/habitatoides/shop', '/hue/shop/cart', '/official/cart', '/hue/shop/checkout', '/ei8htplants/shop'])('%s では /official/shipping へのリンクが出る', (path) => {
+    expect(shippingLinkHref(path)).toBe('/official/shipping')
+  })
+
+  it.each(['/habitatoides', '/hue', '/official/events'])('%s では出ない', (path) => {
+    expect(shippingLinkHref(path)).toBeNull()
+  })
+
+  it('英語では「Shipping Rates」になる', () => {
+    localStorage.setItem('site-lang', 'en')
+    render(<LangProvider><MemoryRouter initialEntries={['/hue/shop']}><Footer /></MemoryRouter></LangProvider>)
+    expect(screen.getByRole('link', { name: 'Shipping Rates' })).toHaveAttribute('href', '/official/shipping')
   })
 })

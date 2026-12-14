@@ -92,6 +92,25 @@ test.describe('管理画面スモークテスト', () => {
     await expect(page.getByRole('heading').or(page.getByRole('button')).first()).toBeVisible()
   })
 
+  // 商品の発送サイズ: 一覧に表示され、商品フォームで 8 サイズから選べること
+  test('/admin/products — 一覧に発送サイズが出て、商品フォームの発送サイズは 60 が選ばれた 8 サイズの選択になる', /**
+     商品一覧の商品名の下に「発送 60 サイズ」が出ること、「+ 商品追加」の発送サイズが 60 サイズで 60〜200 の 8 つから選べ、200 サイズに変えられることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. 商品管理を開き、一覧に発送サイズが出ることを確認する（モックの商品は 60 サイズ）。
+    await page.goto('/admin/products')
+    await expect(page.getByText('発送 60 サイズ').first()).toBeVisible({ timeout: 20000 })
+    // 2. 商品追加のフォームで、発送サイズの既定が 60 で 8 サイズから選べ、変更できることを確認する。
+    await page.getByRole('button', { name: '+ 商品追加' }).click()
+    const size = page.getByLabel('発送サイズ *')
+    await expect(size).toHaveValue('60')
+    await expect(size.getByRole('option')).toHaveCount(8)
+    await size.selectOption('200')
+    await expect(size).toHaveValue('200')
+  })
+
   // 商品登録モーダルがスマホ幅（390px）でも保存ボタンまで操作できること
   test('/admin/products — 390px 幅で商品登録モーダルの保存ボタンが見える位置に押せる状態で、モーダル内を下までスクロールできる', /**
      390px 幅で「+ 商品追加」を開き、保存ボタンが画面内に表示され押せる状態であること、背景（body）が固定されること、モーダル内が下までスクロールできることを確認する。

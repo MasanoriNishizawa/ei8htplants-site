@@ -38,7 +38,7 @@ from ..mail import send_mail
 from ..rate_limit import client_ip, order_limiter
 from ..utils.errors import error_summary
 from ..utils.formatting import fmt_yen
-from .shipping import PUBLIC_UNAVAILABLE_MESSAGE, MAX_FEE, ShippingRatesUnavailable, get_shipping_rates
+from .shipping import PUBLIC_UNAVAILABLE_MESSAGE, MAX_FEE, ShippingRatesUnavailable, SIZES, get_shipping_rates
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -61,6 +61,12 @@ _SQUARE_TIMEOUT_SECONDS = 30
 MAX_QUANTITY_PER_ITEM = 99
 # 1 回の注文に入れられる商品の種類の最大数
 MAX_ITEMS_PER_ORDER = 50
+# 1 回の注文の送料の合計の上限（円）。expected_shipping_fee の検証に使う。
+# 1 件の運賃の上限（MAX_FEE）とは別。送料は個数ぶんの合計なので、1 件の上限では足りない
+# （例: 沖縄へ 200 サイズ 12 個 = 106,320 円）。入力上限から導く理論上の最大は
+# 50 行 × 99 個 × 1 件の運賃の上限 100,000 円（shipping.MAX_FEE）= 4.95 億円。
+# 運賃表を上限いっぱいにした正当な表示額（例: 11 商品 × 99 個 × 100,000 円 = 1.089 億円）も通るよう、余裕を持たせて 10 億円にする。
+MAX_ORDER_SHIPPING = 1_000_000_000
 # 注文のステータス。paid=支払済・shipped=発送済・delivered=配達完了・cancelled=キャンセル
 OrderStatus = Literal['paid', 'shipped', 'delivered', 'cancelled']
 
@@ -111,7 +117,7 @@ class OrderBody(BaseModel):
     # 付いていなければ従来どおり（毎回新しいキーで決済する）。形式が不正なら 422
     checkout_id: Optional[str] = Field(default=None, max_length=64)
     # 購入画面に表示した送料（円、任意）。指定があってサーバーの計算と違えば、決済の前に 409 を返す。None なら照合しない
-    expected_shipping_fee: Optional[int] = Field(default=None, ge=0, le=MAX_FEE, strict=True)
+    expected_shipping_fee: Optional[int] = Field(default=None, ge=0, le=MAX_ORDER_SHIPPING, strict=True)
 
     @field_validator('checkout_id')
     @classmethod
@@ -472,13 +478,14 @@ def _cancel_square_order(order_id: str, version: object, idempotency_key: Option
             return
 
 
-def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, total: int,
+def _create_square_order(lines: list[tuple[str, int, int]], shipping_breakdown: dict[int, dict], total: int,
                          checkout_id: Optional[str] = None, attempt_no: int = 1) -> tuple[str, Optional[int]]:
     """Square の注文 API で、商品明細と送料を分けた注文を作り、注文 ID と version を返す。
 
     Args:
         lines: 商品明細のリスト。各要素は (商品名, 税込単価（円）, 数量)
-        shipping_fee: 送料（円）。0 のときは送料の行を付けない
+        shipping_breakdown: 送料の内訳 {発送サイズ: {"quantity": 個数の合計, "amount": 小計（円）}}。
+            サイズごとに 1 行の送料にする。小計が 0 円のサイズは行を付けない
         total: サーバー側で計算した合計額（円）。Square の合計と一致しなければ失敗にする
         checkout_id: 購入ごとの UUID（あれば注文作成・取り消しのキーを決定的にする）
         attempt_no: 何回目の試行か（キーに含める）
@@ -501,13 +508,20 @@ def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, t
         for name, price, quantity in lines
     ]
     order: dict = {'location_id': SQUARE_LOCATION_ID, 'line_items': line_items}
-    # 2. 送料があれば別の行（サービス料）にする。applied_money は Square が計算するので送らない
-    if shipping_fee > 0:
-        order['service_charges'] = [{
-            'name': '送料',
-            'amount_money': {'amount': shipping_fee, 'currency': 'JPY'},
+    # 2. 送料はサイズごとに別の行（サービス料）にする（例「送料（80サイズ × 2個）」）。
+    #    小計が 0 円のサイズは付けない。applied_money は Square が計算するので送らない
+    # 変数の内容: charges: Square に渡す送料の行のリスト。
+    charges = [
+        {
+            'name': f'送料（{size}サイズ × {shipping_breakdown[size]["quantity"]}個）',
+            'amount_money': {'amount': shipping_breakdown[size]['amount'], 'currency': 'JPY'},
             'calculation_phase': 'TOTAL_PHASE',
-        }]
+        }
+        for size in sorted(shipping_breakdown)
+        if shipping_breakdown[size]['amount'] > 0
+    ]
+    if charges:
+        order['service_charges'] = charges
     # 3. 注文を作る（idempotency_key はここで 1 回だけ作り、結果不明のときの再送でも同じものを使う。
     #    時間切れもまだ課金していないので最終的に失敗なら 502）
     res, data = _square_post(
@@ -803,22 +817,30 @@ def _load_products(body: OrderBody) -> dict[str, dict]:
         body: 注文の入力
 
     Returns:
-        product_id → 商品の行（id・name・price・stock・is_published）の dict
+        product_id → 商品の行（id・name・price・stock・is_published・shipping_size）の dict
 
     Raises:
         HTTPException(404): 存在しない商品がある場合
         HTTPException(400): 非公開の商品がある場合
         HTTPException(409): 在庫が足りない商品がある場合（足りない商品をすべて並べる）
+        HTTPException(503): 商品を読み込めない場合（列が無い・接続障害など。決済を始めない）
     """
-    # 1. 商品をまとめて読む
+    # 1. 商品をまとめて読む（送料を計算し直すため shipping_size も読む）
     # 変数の内容: product_ids: 注文行の商品 ID、rows: DB から読んだ商品行、product_map: ID で商品行を引ける辞書。
     # 変数の内容: item: 商品 ID を取り出す注文商品。
     product_ids = [item.product_id for item in body.items]
     # UUID の形でない商品 ID が混ざると DB が 22P02 を返すので、存在しない商品と同じ 404 にする
-    rows = execute_or_404(
-        admin_supabase.table('products').select('id, name, price, stock, is_published').in_('id', product_ids),
-        '商品が見つかりません',
-    ).data or []
+    try:
+        rows = execute_or_404(
+            admin_supabase.table('products').select('id, name, price, stock, is_published, shipping_size').in_('id', product_ids),
+            '商品が見つかりません',
+        ).data or []
+    except HTTPException:
+        raise
+    except Exception as e:
+        # 「見つからない」以外の読み込み失敗は 500 にせず、決済を始めない 503 にする
+        logger.error('商品を読み込めませんでした: %s', type(e).__name__)
+        raise HTTPException(503, PUBLIC_UNAVAILABLE_MESSAGE)
     product_map = {p['id']: p for p in rows}
     # 2. 存在しない・非公開の商品が無いか
     for item in body.items:
@@ -1723,12 +1745,24 @@ def _begin_attempt(body: 'OrderBody', fingerprint: str,
     # 2. 行がまだ無い新しい購入なら、検査（送料の照合）を済ませてから行を作って通常の流れへ
     row = _attempt_get(cid)
     if row is None:
+        # 2-1. 検査（送料の照合）。失敗（409/503 など）したら、検査の間に別タブが同じ checkout_id の行を作って
+        #      いないかを読み直す。行があれば検査の失敗は捨て、既存の試行（完了済み・処理中・決済済み）の判定に載せる
+        #      （送料の変更で、別タブで完了済みの購入を再決済させない）。行が無ければ検査の失敗をそのまま返す
+        precheck_error: Optional[HTTPException] = None
         if precheck is not None:
-            precheck()
-        if _attempt_insert(cid, fingerprint):
+            try:
+                precheck()
+            except HTTPException as e:
+                precheck_error = e
+        if precheck_error is not None:
+            row = _attempt_get(cid)
+            if row is None:
+                raise precheck_error
+        elif _attempt_insert(cid, fingerprint):
             return None, 1
-        # 3. 同時に別の要求が先に作っていたら、その行を読んで分岐する
-        row = _attempt_get(cid)
+        else:
+            # 3. 同時に別の要求が先に作っていたら、その行を読んで分岐する
+            row = _attempt_get(cid)
     if not row:
         raise HTTPException(429, _BUSY_MESSAGE)
     # 3-1. 別の購入内容なら、注文番号などを一切返さず 409
@@ -1799,38 +1833,128 @@ def _uncertain_charge_response(body: 'OrderBody', square_order_id: Optional[str]
     )
 
 
-def _resolve_shipping_fee(body: 'OrderBody') -> int:
-    """サーバーの送料表から送料を引き、購入画面で見た送料（expected_shipping_fee）と照合する。在庫・決済より前に呼ぶ。
+def _compute_shipping(body: 'OrderBody', rates: dict[int, dict[str, int]], size_by_product: dict[str, object]) -> tuple[int, dict[int, dict]]:
+    """送料表と商品ごとの発送サイズから、送料の合計とサイズごとの内訳を計算する（読み込みはしない）。
+
+    送料 ＝ カート内の各商品について「個数 × その商品の発送サイズの、お届け先都道府県の送料」の合計（同梱割引・上乗せなし）。
+
+    Args:
+        body: 注文の入力
+        rates: 送料表 {サイズ: {都道府県名: 送料}}
+        size_by_product: 商品 ID → 発送サイズ
+
+    Returns:
+        (送料の合計（円）, 内訳 {発送サイズ: {"quantity": 個数の合計, "amount": 小計（円）}}) のタプル
+
+    Raises:
+        HTTPException(404): size_by_product に無い商品がある
+        HTTPException(503): 発送サイズが 8 サイズ以外（既定額で決済しない）
+    """
+    # 1. 個数×サイズ別の送料をサイズごとにまとめる
+    # 変数の内容: breakdown: {サイズ: {"quantity": 個数合計, "amount": 小計}}。
+    breakdown: dict[int, dict] = {}
+    for item in body.items:
+        if item.product_id not in size_by_product:
+            raise HTTPException(404, '商品が見つかりません')
+        size = size_by_product[item.product_id]
+        if isinstance(size, bool) or not isinstance(size, int) or size not in SIZES:
+            logger.error('商品の発送サイズが不正です（product_id=%s）', item.product_id)
+            raise HTTPException(503, PUBLIC_UNAVAILABLE_MESSAGE)
+        entry = breakdown.setdefault(size, {'quantity': 0, 'amount': 0})
+        entry['quantity'] += item.quantity
+        entry['amount'] += item.quantity * rates[size][body.prefecture]
+    # 2. 合計を返す
+    return sum(e['amount'] for e in breakdown.values()), breakdown
+
+
+def _shipping_changed_error(shipping_fee: int) -> HTTPException:
+    """送料が画面の表示・先に確保した値と違うときの 409 を作る。
+
+    Args:
+        shipping_fee: サーバーが今計算した送料の合計（円）
+
+    Returns:
+        detail が {"code": "shipping_fee_changed", ...} の辞書の HTTPException(409)
+    """
+    # 1. 画面に出す文言と、新しい送料（金額）を詰めた辞書を作る（フロントは code で 409 の種類を見分ける）
+    # 2. HTTPException(409) に包んで返す（raise は呼び出し側）
+    return HTTPException(409, {
+        'code': 'shipping_fee_changed',
+        'message': '送料が変更されました。金額をご確認のうえ、もう一度お試しください。',
+        'shipping_fee': shipping_fee,
+    })
+
+
+def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict[int, dict[str, int]]]:
+    """サーバーの送料表と商品の発送サイズから送料を計算し、購入画面で見た送料（expected_shipping_fee）と照合する。在庫・決済より前に呼ぶ。
 
     Args:
         body: 注文の入力
 
     Returns:
-        サーバーが計算した送料（円）
+        (送料の合計（円）, 内訳 {発送サイズ: {"quantity", "amount"}}, 使った送料表) のタプル。
+        送料表は、商品を読み直したあとの再計算（_recheck_shipping）に同じ表を使うために返す
 
     Raises:
         HTTPException(400): 未対応の都道府県
+        HTTPException(404): 存在しない商品がある
         HTTPException(409): expected_shipping_fee があり、サーバーの送料と違う（detail は code 付きの辞書）
-        HTTPException(503): 送料表を確認できない（既定額で決済しない）
+        HTTPException(503): 送料表・商品の発送サイズを確認できない（既定額で決済しない）
     """
-    # 1. 送料表を読む。障害は 503（在庫にはまだ触っていない）
+    # 1. 送料表を読む（注文 1 回につき 1 回だけ）。障害は 503（在庫にはまだ触っていない）
     try:
         rates = get_shipping_rates()
     except ShippingRatesUnavailable:
         raise HTTPException(503, PUBLIC_UNAVAILABLE_MESSAGE)
-    # 2. 都道府県の送料を引く
-    # 変数の内容: shipping_fee: 注文に適用する送料（円）。
-    shipping_fee = rates.get(body.prefecture)
-    if shipping_fee is None:
+    # 2. お届け先都道府県が表にあるか確かめる（SIZES の先頭サイズの表で判定）
+    if body.prefecture not in rates[SIZES[0]]:
         raise HTTPException(400, f'未対応の都道府県です: {body.prefecture}')
-    # 3. 画面に表示した送料と違えば 409（金額を確認してもらう）
+    # 3. 商品ごとの発送サイズを読む。商品が無いときだけ 404、読み込みの失敗（列が無い・接続障害など）は 503
+    # 変数の内容: product_ids: 注文行の商品 ID、size_map: 商品 ID → 発送サイズ。
+    product_ids = [item.product_id for item in body.items]
+    try:
+        rows = execute_or_404(
+            admin_supabase.table('products').select('id, shipping_size').in_('id', product_ids),
+            '商品が見つかりません',
+        ).data
+        size_map: dict[str, object] = {r['id']: r['shipping_size'] for r in rows}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error('商品の発送サイズを読めませんでした: %s', type(e).__name__)
+        raise HTTPException(503, PUBLIC_UNAVAILABLE_MESSAGE)
+    # 4. 送料を計算し、画面に表示した送料と違えば 409（金額を確認してもらう）
+    shipping_fee, breakdown = _compute_shipping(body, rates, size_map)
     if body.expected_shipping_fee is not None and body.expected_shipping_fee != shipping_fee:
-        raise HTTPException(409, {
-            'code': 'shipping_fee_changed',
-            'message': '送料が変更されました。金額をご確認のうえ、もう一度お試しください。',
-            'shipping_fee': shipping_fee,
-        })
-    return shipping_fee
+        raise _shipping_changed_error(shipping_fee)
+    return shipping_fee, breakdown, rates
+
+
+def _recheck_shipping(body: 'OrderBody', product_map: dict[str, dict], rates: dict[int, dict[str, int]], expected_fee: int) -> dict[int, dict]:
+    """商品を読み直した結果（product_map）の発送サイズで送料を計算し直し、先に確保した送料と違えば 409 にする。
+
+    先に送料を計算してから商品の明細を読むまでの間に、管理者が商品の発送サイズ・価格を変えた場合に、
+    古い送料と新しい価格が混ざって決済されるのを防ぐ。在庫確保・Square・決済の前に呼ぶ。
+
+    Args:
+        body: 注文の入力
+        product_map: _load_products が返した商品の行（shipping_size を含む）
+        rates: 先の送料計算で使った送料表
+        expected_fee: 先に照合・確保した送料の合計（円）
+
+    Returns:
+        計算し直した送料の内訳（先の合計と同じ額のとき）
+
+    Raises:
+        HTTPException(409): 計算し直した送料の合計が違う（detail は shipping_fee_changed、shipping_fee は新しい合計）
+        HTTPException(503): 発送サイズが 8 サイズ以外
+    """
+    # 1. product_map の発送サイズで計算し直す（列が無い行は None になり 503）
+    fee, breakdown = _compute_shipping(body, rates, {k: v.get('shipping_size') for k, v in product_map.items()})
+    # 2. 違えば決済前に 409
+    if fee != expected_fee:
+        raise _shipping_changed_error(fee)
+    return breakdown
 
 
 # 変数の内容: _ZERO_TOTAL_MESSAGE: 商品代金と送料の合計が 1 円未満のときの 400 の文言。
@@ -1857,10 +1981,10 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
     #    送料の照合・読み込み（409/503）は、新しい行を作る直前（_begin_attempt の precheck）か、次の試行に進んだ直後に行う。
     #    再送の復旧（支払い済みの注文の保存など）では送料を読まないので、送料表の障害・変更に影響されない
     # 変数の内容: fee_box: 送料を 1 回だけ引くための入れ物（precheck で引いた値を再利用する）。
-    fee_box: list[int] = []
+    fee_box: list[tuple[int, dict[int, dict], dict[int, dict[str, int]]]] = []
 
-    def _fee() -> int:
-        """送料を（まだなら）引いて返す。409・503・400 はそのまま投げる。"""
+    def _fee() -> tuple[int, dict[int, dict], dict[int, dict[str, int]]]:
+        """送料（合計と内訳）を（まだなら）計算して返す。409・503・400 はそのまま投げる。"""
         if not fee_box:
             fee_box.append(_resolve_shipping_fee(body))
         return fee_box[0]
@@ -1871,8 +1995,10 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
     # 2. 購入内容（価格・送料・合計）を確定して snapshot に保存し、在庫を確保する。
     #    確保前に失敗したら試行を failed にして押し直しを通す（行の更新に失敗したら決済にも在庫確保にも進まない）
     try:
-        shipping_fee = _fee()
+        shipping_fee, shipping_breakdown, shipping_rates = _fee()
         product_map = _load_products(body)
+        # 商品を読んだ時点の発送サイズで送料を計算し直す（読み込みの間の商品更新で送料が変わっていたら 409）
+        shipping_breakdown = _recheck_shipping(body, product_map, shipping_rates, shipping_fee)
         subtotal = sum(product_map[item.product_id]['price'] * item.quantity for item in body.items)
         total = subtotal + shipping_fee
         if total < 1:
@@ -1892,7 +2018,7 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
         # 3-1. 商品明細と送料を分けた注文を先に作る
         square_order_id, square_order_version = _create_square_order(
             [(product_map[i.product_id]['name'], product_map[i.product_id]['price'], i.quantity) for i in body.items],
-            shipping_fee, total, cid, attempt_no,
+            shipping_breakdown, total, cid, attempt_no,
         )
         # 3-2. Square の注文 ID の保存を決済の前提にする（保存できなければ、結果不明時に照会できないので決済しない）
         if not _attempt_update_strict(cid, attempt_no, {'square_order_id': square_order_id}, ('processing',)):
@@ -1918,14 +2044,16 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
     return _finish_attempt(cid, attempt_no, snapshot, payment_id)
 
 
-def _create_order_plain(body: 'OrderBody', shipping_fee: int) -> dict:
+def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown: dict[int, dict], shipping_rates: dict[int, dict[str, int]]) -> dict:
     """checkout_id が無い注文の流れ（従来どおり。試行の記録はしない）。
 
     在庫確保 → Square 決済 → 注文の保存。決済が確定失敗なら在庫を戻し、結果不明なら戻さず管理者に通知する。
 
     Args:
         body: 注文の入力（checkout_id なし）
-        shipping_fee: 送料の表から引いた送料（円）
+        shipping_fee: 送料の合計（円）
+        shipping_breakdown: 先に計算した送料の内訳（商品を読み直したあと計算し直した内訳に置き換える）
+        shipping_rates: 送料計算に使った送料表（商品を読み直したあとの再計算に使う）
 
     Returns:
         {'order_id': 注文 ID}
@@ -1936,6 +2064,8 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int) -> dict:
     # 1. 商品の確認と在庫の確保
     # 変数の内容: product_map: 注文対象の商品情報、reserved: 決済失敗時に戻す在庫、subtotal: 商品小計、item: 小計へ加える注文商品、total: 送料を含む決済額。
     product_map = _load_products(body)
+    # 商品を読んだ時点の発送サイズで送料を計算し直す（読み込みの間の商品更新で送料が変わっていたら 409）
+    shipping_breakdown = _recheck_shipping(body, product_map, shipping_rates, shipping_fee)
     subtotal = sum(product_map[item.product_id]['price'] * item.quantity for item in body.items)
     total = subtotal + shipping_fee
     # 合計が 1 円未満の注文は、在庫確保の前に断る
@@ -1950,7 +2080,7 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int) -> dict:
         # 2-1. 商品明細と送料を分けた注文を先に作る（失敗は未決済なので下の except で在庫を戻す）
         square_order_id, square_order_version = _create_square_order(
             [(product_map[i.product_id]['name'], product_map[i.product_id]['price'], i.quantity) for i in body.items],
-            shipping_fee,
+            shipping_breakdown,
             total,
         )
         # 2-2. その注文を指定して決済する。確定失敗（402 など）は作った注文を取り消してから元のエラーを返す
@@ -2023,7 +2153,8 @@ def create_order(body: OrderBody, request: Request) -> dict:
     #    checkout_id あり: 再送の復旧を送料表の障害に巻き込まないため、新しい購入のときだけ流れの中で引く
     if body.checkout_id:
         return _create_order_with_attempts(body)
-    return _create_order_plain(body, _resolve_shipping_fee(body))
+    fee, breakdown, rates = _resolve_shipping_fee(body)
+    return _create_order_plain(body, fee, breakdown, rates)
 
 
 @router.get('')

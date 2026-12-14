@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { api, ApiError } from '../../lib/api/api'
 import { orderErrorMessage, shippingFeeChangedFee } from '../../lib/cart/checkout/orderErrorMessage'
 import { reconcileCartProducts, type CartProductLookupResult, type CartNotice } from '../../lib/cart/checkout/reconcileCartProducts'
-import { getCheckoutId, resetCheckoutId, shouldResetCheckoutId } from '../../lib/cart/checkout/checkoutId'
+import { getCheckoutId, makeSignature, resetCheckoutId, shouldResetCheckoutId } from '../../lib/cart/checkout/checkoutId'
 import { useCart } from '../../lib/cart/cart'
 import { useT } from '../../lib/lang/lang'
 import PageMeta from '../../components/PageMeta'
@@ -12,6 +12,7 @@ import CheckoutCustomerFields, { type CheckoutCustomerFieldValues } from '../../
 import CheckoutPaymentSection from '../../components/checkout/CheckoutPaymentSection'
 import { formatYen } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { calcShipping } from '../../lib/shop/shippingSizes'
 
 /** Square のアプリケーション ID（.env の VITE_SQUARE_APP_ID。公開してよい値）。空なら決済フォームを読み込まない */
 const SQUARE_APP_ID = import.meta.env.VITE_SQUARE_APP_ID ?? ''
@@ -104,15 +105,26 @@ export default function Checkout() {
   const [sdkReady, setSdkReady] = useState(false)
   // 入力フォームの値
   const [form, setForm] = useState<FormState>(BLANK)
-  // 選んだ都道府県の送料（未選択・取得中・失敗のときは null）
-  const [shippingFee, setShippingFee] = useState<number | null>(null)
-  // 送料の取得の状態
-  const [shippingStatus, setShippingStatus] = useState<ShippingStatus>('idle')
+  // 選んだ都道府県の、サイズ（文字列）別の送料の表（未選択・取得中・失敗のときは null）
+  const [shippingFees, setShippingFees] = useState<Record<string, number> | null>(null)
+  // 送料の取得の状態（通信の状態。サイズが表に無いときの扱いは下の shippingStatus で重ねる）
+  const [fetchStatus, setFetchStatus] = useState<ShippingStatus>('idle')
   // 送料の「再取得」を押した回数（取り直しのきっかけ）
   const [shippingRetry, setShippingRetry] = useState(0)
+  // 送料変更の 409 のあとの商品の取り直しに失敗したか（true の間は送料を確定させず、「送料を再取得」の案内を出す）
+  const [cartRefreshFailed, setCartRefreshFailed] = useState(false)
   // 今選んでいる都道府県の最新値（送信後に届く応答が、今の選択と一致するかの判定に使う）
   const prefectureRef = useRef('')
   prefectureRef.current = form.prefecture
+  // 商品の再取得（最新の価格・発送サイズ・在庫）が進行中か（true の間は注文ボタンを押せない）
+  const [refreshing, setRefreshing] = useState(false)
+  // 商品の再取得に付けるリクエスト番号（開始のたびに増やす。古い番号の応答は捨てる）
+  const refreshSeqRef = useRef(0)
+  // 最新のカートの行（効果の中から、開始時点ではなく今のカートを読むため）
+  const itemsRef = useRef(items)
+  itemsRef.current = items
+  // 注文を送信した購入 ID と、そのときのカート・都道府県を表す署名（別タブが localStorage を消しても、409 後の再送で同じ ID を使うため）
+  const sentCheckoutRef = useRef<{ signature: string; id: string } | null>(null)
   // 注文の送信状態
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   // フォームの下に出すエラー文
@@ -121,26 +133,10 @@ export default function Checkout() {
   const [notices, setNotices] = useState<CartNotice[]>([])
 
   // ページを開いたときに 1 回だけ、カートの商品を最新の情報に取り直す。
-  // 値段・名前・在庫をカートに反映し、画面の合計と実際の請求額がずれないようにする
+  // 値段・名前・在庫をカートに反映し、画面の合計と実際の請求額がずれないようにする（取り直しは下の共通処理 refreshCartProducts）
   useEffect(() => {
     if (items.length === 0) return
-    // 1. 開いた時点のカートを控える（比べる元）
-    const snapshot = items
-    // 画面を離れたあとに届いた結果は使わない
-    let cancelled = false
-    // 2. 商品ごとに最新の情報を取る。商品が削除されていた（404）ら 'gone'、通信の失敗などは null（カートからは消さない）
-    Promise.all(snapshot.map((i) => api.products.get(i.product.id).catch((e: unknown): 'gone' | null =>
-      e instanceof ApiError && e.status === 404 ? 'gone' : null,
-    ))).then((results: CartProductLookupResult[]) => {
-      if (cancelled) return
-      // 3. 副作用のない照合関数で最新情報・削除対象・お知らせをまとめる
-      const { latest, removedIds, notices: found } = reconcileCartProducts(snapshot, results)
-      // 4. 削除対象を元の結果順に外し、照合前と同じタイミングで最新情報を反映する
-      removedIds.forEach((productId) => remove(productId))
-      syncProducts(latest)
-      setNotices(found)
-    })
-    return () => { cancelled = true }
+    void refreshCartProducts(items, false)
     // 開いたときの 1 回だけ確認する（カートを更新するたびに取り直すと、更新→取得→更新と繰り返してしまう）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -200,30 +196,83 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 都道府県を変えたら送料を取り直す。素早く選び直したときに、前の都道府県の応答が後から届いても捨てる
+  // 都道府県を変えたら（または「送料を再取得」・送料変更の 409 のあと）送料の表と商品の最新情報を取り直す。
+  // 素早く選び直したときに、前の都道府県の応答が後から届いても捨てる
   useEffect(() => {
     if (!form.prefecture) {
-      setShippingFee(null)
-      setShippingStatus('idle')
+      setShippingFees(null)
+      setFetchStatus('idle')
       return
     }
+    // 商品の最新情報も取り直す（発送サイズの変更を反映するため）。再取得のきっかけが 409 などのとき（shippingRetry > 0）はキャッシュを使わない。
+    // 古い応答は番号で捨て、最新の取り直しが失敗したときだけ「再取得」の案内を出す
+    setCartRefreshFailed(false)
+    void refreshCartProducts(itemsRef.current, shippingRetry > 0).then((ok) => { if (ok === false) setCartRefreshFailed(true) })
     // 都道府県を選び直したあとに届いた前の応答は使わない
     let cancelled = false
-    setShippingFee(null)
-    setShippingStatus('loading')
-    api.shipping.getRate(form.prefecture)
+    setShippingFees(null)
+    setFetchStatus('loading')
+    api.shipping.getFees(form.prefecture)
       .then((r) => {
         if (cancelled) return
-        setShippingFee(r.fee)
-        setShippingStatus('idle')
+        setShippingFees(r.fees)
+        setFetchStatus('idle')
       })
       .catch(() => {
         if (cancelled) return
-        setShippingFee(null)
-        setShippingStatus('error')
+        setShippingFees(null)
+        setFetchStatus('error')
       })
     return () => { cancelled = true }
   }, [form.prefecture, shippingRetry])
+
+  /**
+   * カートの商品を最新の情報（発送サイズ・価格・在庫）に取り直して反映する。
+   * 送料変更の 409 のあと、管理画面で商品の発送サイズが変わっていても、新しいサイズで内訳と合計を直すために使う
+   * 1. リクエスト番号を進め、取り直し中の印（refreshing）を立てる（完了するまで注文ボタンを押せない）
+   * 2. 各商品の最新情報を取る（削除済みは 'gone'、通信の失敗などは null。fresh ならキャッシュを使わない）
+   * 3. 自分より新しい取り直しが始まっていたら、この応答は捨てる
+   * 4. 照合して、削除対象を外し、最新情報をカートに反映し、お知らせを出す
+   * 5. 1 つでも取れなかった（null）商品があれば失敗とする
+   * @param snapshot - 取り直しを始めた時点のカートの行
+   * @param fresh - true ならブラウザ・CDN のキャッシュを避けて取る
+   * @returns すべて取れたら true、取れない商品があれば false、古い応答として捨てたら null
+   */
+  const refreshCartProducts = async (snapshot: typeof items, fresh: boolean): Promise<boolean | null> => {
+    // 1. 番号を進めて、取り直し中にする
+    refreshSeqRef.current += 1
+    /** この取り直しの番号 */
+    const seq = refreshSeqRef.current
+    setRefreshing(true)
+    try {
+      // 2. 最新の情報を取る
+      /** 商品ごとの取得結果 */
+      const results: CartProductLookupResult[] = await Promise.all(snapshot.map((i) => api.products.get(i.product.id, false, fresh).catch((e: unknown): 'gone' | null =>
+        e instanceof ApiError && e.status === 404 ? 'gone' : null,
+      )))
+      // 3. 古い応答は捨てる（新しい取り直しの結果を上書きしない）
+      if (seq !== refreshSeqRef.current) return null
+      // 4. 照合して反映する
+      const { latest, removedIds, notices: found } = reconcileCartProducts(snapshot, results)
+      removedIds.forEach((productId) => remove(productId))
+      syncProducts(latest)
+      setNotices(found)
+      // 5. 取れなかった商品の有無
+      return results.every((r) => r !== null)
+    } finally {
+      // 最新の取り直しだけが、取り直し中の印を下ろす
+      if (seq === refreshSeqRef.current) setRefreshing(false)
+    }
+  }
+
+  /**
+   * 「送料を再取得」を押したときの処理。送料の表と商品の最新情報を取り直す
+   * @returns 戻り値なし。
+   */
+  const retryShipping = () => {
+    // 送料の表と商品の最新情報は、shippingRetry の変化で上の効果がまとめて取り直す
+    setShippingRetry((n) => n + 1)
+  }
 
   /**
    * お知らせ 1 件を今の言語の文章にする
@@ -284,6 +333,12 @@ export default function Checkout() {
 
   // 商品の小計（カートは最新の価格に更新済み）
   const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0)
+  // 商品（行）ごとの送料の内訳と合計（数量 × そのサイズの送料。表が無い・サイズが表に無いときは null）
+  const shippingCalc = shippingFees && !cartRefreshFailed ? calcShipping(items, shippingFees) : null
+  // 送料の合計（未確定なら null）
+  const shippingFee: number | null = shippingCalc ? shippingCalc.total : null
+  // 送料の状態。取得できたのにカートのサイズが表に無い（想定外）ときは、取得失敗と同じ案内（再取得）を出す
+  const shippingStatus: ShippingStatus = fetchStatus === 'idle' && (cartRefreshFailed || (shippingFees && !shippingCalc)) ? 'error' : fetchStatus
   // 送料込みの合計（送料が未確定なら送料 0 として計算し、表示は「—」にする）
   const total = subtotal + (shippingFee ?? 0)
 
@@ -297,6 +352,11 @@ export default function Checkout() {
     // 1. 送る前の確認（カード入力欄・送料）
     if (!cardRef.current || !sdkReady) {
       setErrorMsg(t('カード入力フォームが準備できていません。', 'The card form is not ready yet.'))
+      return
+    }
+    // 送料の表・商品の最新情報の取り直し中は送らない（古い送料・サイズのまま送って 409 を繰り返さないため）
+    if (refreshing || fetchStatus === 'loading') {
+      setErrorMsg(t('送料を確認しています。少しお待ちください。', 'Calculating shipping. Please wait a moment.'))
       return
     }
     // 送料が決まっていなければ、状態に合わせた案内を出して止める
@@ -330,6 +390,13 @@ export default function Checkout() {
       // 送信した時点の都道府県を控える（遅れて届いた 409 が別の都道府県の送料を上書きしないため）
       submittedPrefecture = form.prefecture
       const cartLines = items.map((i) => ({ product_id: i.product.id, quantity: i.quantity }))
+      // 購入 ID を決める。同じカート・都道府県で送信済みの ID があればそれを使い続ける
+      // （別タブの完了で localStorage の ID が消されても、409 のあとの再送で新しい ID にして二重決済にならないように）
+      /** 今回の購入のカート・都道府県を表す署名 */
+      const signature = makeSignature(cartLines, form.prefecture)
+      /** 今回送る購入 ID */
+      const checkoutId = sentCheckoutRef.current?.signature === signature ? sentCheckoutRef.current.id : getCheckoutId(cartLines, form.prefecture)
+      sentCheckoutRef.current = { signature, id: checkoutId }
       const { order_id } = await api.orders.create({
         customer_name: form.name,
         customer_email: form.email,
@@ -342,24 +409,28 @@ export default function Checkout() {
         note: form.note || undefined,
         items: cartLines,
         source_id: result.token,
-        checkout_id: getCheckoutId(cartLines, form.prefecture),
+        checkout_id: checkoutId,
         // 画面に出している送料（サーバーの送料と違えば 409 で止まり、決済されない）
         expected_shipping_fee: shippingFee,
       })
       // 4. 成功したので識別子を捨て（次の購入は新しい値）、カートを空にして完了ページへ
       resetCheckoutId()
+      sentCheckoutRef.current = null
       clear()
       navigate(scope.completePath, { state: { orderId: order_id, customerName: form.name, customerEmail: form.email } })
     } catch (err: unknown) {
       // 決済していないと確定できる応答（4xx。ただし 408・425・429 を除く）なら識別子を作り直す。502・5xx・429 や通信失敗は同じ値を保つ
-      if (shouldResetCheckoutId(err)) resetCheckoutId()
+      if (shouldResetCheckoutId(err)) { resetCheckoutId(); sentCheckoutRef.current = null }
       // 送料が変わった 409 なら、画面の送料をサーバーの値に更新して合計を直す（決済はされていない）
       /** サーバーの最新の送料（送料変更の 409 でなければ null） */
       const newFee = shippingFeeChangedFee(err)
       if (newFee !== null) {
         // 送信中に都道府県を切り替えていたら、過去の応答なので送料も文言も更新しない（送料は選び直しで取得済み）
         if (submittedPrefecture === prefectureRef.current) {
-          setShippingFee(newFee)
+          // サーバーの値は合計だけなので、最新の送料の表と、商品の最新情報（発送サイズ・価格・在庫）を取り直して内訳と合計を直す（決済はされていない）。
+          // 商品のサイズが管理画面で変わっていると、古いサイズで再計算しても 409 が続くため、商品も取り直す
+          // （送料の表と商品の取り直しは、shippingRetry の変化で効果がキャッシュなしで行う）
+          setShippingRetry((n) => n + 1)
           setErrorMsg(orderErrorMessage(err, t))
         } else {
           setErrorMsg('')
@@ -414,6 +485,7 @@ export default function Checkout() {
                 sdkReady={sdkReady}
                 errorMsg={errorMsg}
                 status={status}
+                submitDisabled={refreshing || fetchStatus === 'loading'}
                 total={total}
                 t={t}
                 serif={SERIF}
@@ -427,9 +499,10 @@ export default function Checkout() {
               subtotal={subtotal}
               total={total}
               prefecture={form.prefecture}
+              shippingLines={shippingCalc ? shippingCalc.lines : null}
               shippingFee={shippingFee}
               shippingStatus={shippingStatus}
-              onRetryShipping={() => setShippingRetry((n) => n + 1)}
+              onRetryShipping={retryShipping}
               t={t}
               serif={SERIF}
               sans={SANS}

@@ -39,6 +39,8 @@ export interface Product {
   brands: ProductBrand[]
   /** 登録した日時（ISO 形式）。DB の列は NULL を許すので null のことがある */
   created_at: string | null
+  /** 発送サイズ（ヤマト運輸のサイズ。60・80・100・120・140・160・180・200 のどれか。送料の計算に使う） */
+  shipping_size: number
 }
 
 /** 商品の作成・更新で送る内容 */
@@ -63,13 +65,16 @@ export interface ProductBody {
   category: ProductCategory | null
   /** 商品を出すブランド（1 つ以上必須） */
   brands: ProductBrand[]
+  /** 発送サイズ。作成で省略すると 60、更新で省略すると保存済みの値を変えない（古い画面の値で巻き戻さないため、変更しないときは送らない） */
+  shipping_size?: number
 }
 
 /**
  * 商品の更新（PUT）で送る内容。brands は省略できる（省略するとバックエンドは保存済みのブランドを保つ）。
- * 公開切り替えのように、ブランドを変えない更新で古い brands を送って上書きしないために使う
+ * 公開切り替えのように、ブランドを変えない更新で古い brands を送って上書きしないために使う。
+ * stock も省略できる（省略すると保存済みの在庫を保つ。開いた時点の古い在庫で、注文で減った在庫を戻さないため）
  */
-export type ProductUpdateBody = Omit<ProductBody, 'brands'> & Partial<Pick<ProductBody, 'brands'>>
+export type ProductUpdateBody = Omit<ProductBody, 'brands' | 'stock'> & Partial<Pick<ProductBody, 'brands' | 'stock'>>
 
 /** 注文の確定で送る内容（Square のカードのトークンと配送先） */
 export interface OrderPayload {

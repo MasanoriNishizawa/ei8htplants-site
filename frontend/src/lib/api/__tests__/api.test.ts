@@ -690,6 +690,21 @@ describe('api.products', () => {
     expect(mockFetch.mock.calls[0][1]?.cache).toBe('no-store')
   })
 
+  it('FE-API-56f: get(id, false, true) は認証なしで cache: no-store を付けて取得し、get(id) は cache を指定しない', async () => {
+    // 1. fresh=true: キャッシュを使わず、認証も付けない
+    mockFetch = makeMockFetch({ id: 'prod-1' })
+    vi.stubGlobal('fetch', mockFetch)
+    await api.products.get('prod-1', false, true)
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/products/prod-1')
+    expect(mockFetch.mock.calls[0][1]?.cache).toBe('no-store')
+    expect(mockFetch.mock.calls[0][1]?.headers).not.toHaveProperty('Authorization')
+    // 2. 既定: cache は指定しない
+    mockFetch = makeMockFetch({ id: 'prod-1' })
+    vi.stubGlobal('fetch', mockFetch)
+    await api.products.get('prod-1')
+    expect(mockFetch.mock.calls[0][1]?.cache).toBeUndefined()
+  })
+
   it('FE-API-56d: プレビュー取得でサーバーが 401 を返したら、認証なしで 1 回だけ取り直す', async () => {
     // 1 回目は 401、2 回目は成功
     mockFetch = vi.fn()
@@ -1172,6 +1187,32 @@ describe('api.shipping', () => {
     const result = await api.shipping.getRate('東京/神奈川')
 
     expect(mockFetch.mock.calls[0][0]).toBe('/api/shipping/rate?prefecture=%E6%9D%B1%E4%BA%AC%2F%E7%A5%9E%E5%A5%88%E5%B7%9D')
+    expect(mockFetch.mock.calls[0][1]?.method ?? 'GET').toBe('GET')
+    expect((mockFetch.mock.calls[0][1]?.headers as Record<string, string> | undefined)?.Authorization).toBeUndefined()
+    expect(result).toEqual(response)
+  })
+
+  it('FE-API-78: api.shipping.getFees(prefecture) がエンコード済みクエリで GET /shipping/fees を認証なしで呼び、サイズ別の送料を返す', async () => {
+    const response = { prefecture: '東京/神奈川', fees: { '60': 940, '80': 1230, '200': 4470 } }
+    mockFetch = makeMockFetch(response)
+    vi.stubGlobal('fetch', mockFetch)
+
+    const result = await api.shipping.getFees('東京/神奈川')
+
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/shipping/fees?prefecture=%E6%9D%B1%E4%BA%AC%2F%E7%A5%9E%E5%A5%88%E5%B7%9D')
+    expect(mockFetch.mock.calls[0][1]?.method ?? 'GET').toBe('GET')
+    expect((mockFetch.mock.calls[0][1]?.headers as Record<string, string> | undefined)?.Authorization).toBeUndefined()
+    expect(result).toEqual(response)
+  })
+
+  it('FE-API-79: api.shipping.getTable() が GET /shipping/table を認証なしで呼び、サイズ・送料・サイズの目安を返す', async () => {
+    const response = { sizes: [60], rates: [{ size: 60, prefecture: '東京都', fee: 940 }], size_info: [{ size: 60, max_edge_cm: 60, max_kg: 2 }] }
+    mockFetch = makeMockFetch(response)
+    vi.stubGlobal('fetch', mockFetch)
+
+    const result = await api.shipping.getTable()
+
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/shipping/table')
     expect(mockFetch.mock.calls[0][1]?.method ?? 'GET').toBe('GET')
     expect((mockFetch.mock.calls[0][1]?.headers as Record<string, string> | undefined)?.Authorization).toBeUndefined()
     expect(result).toEqual(response)

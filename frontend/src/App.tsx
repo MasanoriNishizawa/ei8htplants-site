@@ -94,6 +94,7 @@ const Journal = lazy(() => import('./pages/journal/Journal'))
 const JournalArticle = lazy(() => import('./pages/journal/JournalArticle'))
 const EventSite = lazy(() => import('./pages/events/EventSite'))
 const LegalPage = lazy(() => import('./pages/LegalPage'))
+const ShippingTable = lazy(() => import('./pages/ShippingTable'))
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'))
 // 存在しない URL 用のページ
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -219,6 +220,7 @@ export default function App() {
             <Route path="/official/collaborations" element={<Collaborations />} />
             <Route path="/official/media" element={<Media />} />
             <Route path="/official/legal" element={<LegalPage />} />
+            <Route path="/official/shipping" element={<ShippingTable />} />
             <Route path="/official/privacy" element={<PrivacyPolicy />} />
             <Route path="/official/chat" element={<Chat />} />
             <Route path="/official/reserve" element={<Reserve />} />

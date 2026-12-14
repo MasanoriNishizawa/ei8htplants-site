@@ -47,7 +47,7 @@ export function generateUuid(): string {
  * @param prefecture - 都道府県
  * @returns 比較用の文字列
  */
-function makeSignature(lines: CheckoutLine[], prefecture: string): string {
+export function makeSignature(lines: CheckoutLine[], prefecture: string): string {
   const sorted = lines.map((l) => `${l.product_id}:${l.quantity}`).sort()
   return JSON.stringify([sorted, prefecture])
 }

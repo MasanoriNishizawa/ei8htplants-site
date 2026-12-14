@@ -26,6 +26,7 @@ import CheckoutOrderSummary from '../../../components/checkout/CheckoutOrderSumm
 import CheckoutPaymentSection from '../../../components/checkout/CheckoutPaymentSection'
 import { CHECKOUT_ID_STORAGE_KEY, resetCheckoutId } from '../../../lib/cart/checkout/checkoutId'
 import type { CartItem } from '../../../lib/cart/cart'
+import type { ShippingLine } from '../../../lib/shop/shippingSizes'
 
 // 使う api の関数だけをモックする（ApiError などの実装はそのまま）
 vi.mock('../../../lib/api/api', async (importActual) => {
@@ -34,7 +35,7 @@ vi.mock('../../../lib/api/api', async (importActual) => {
     ...actual,
     api: {
       products: { get: vi.fn() },
-      shipping: { getRate: vi.fn(), getPrefectures: vi.fn() },
+      shipping: { getFees: vi.fn(), getPrefectures: vi.fn() },
       orders: { create: vi.fn() },
     },
   }
@@ -43,8 +44,19 @@ vi.mock('../../../lib/api/api', async (importActual) => {
 /** カートに入れる商品 */
 const PRODUCT: Product = {
   id: 'p-1', name: '鉢 S', description: null, price: 3800, stock: 5, image_urls: [], tags: [],
-  is_published: true, display_order: 1, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z',
+  is_published: true, display_order: 1, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z', shipping_size: 60,
 } as Product
+
+/** 東京都のサイズ別送料（60 サイズは 800 円。表示の確認用の値） */
+const FEES_TOKYO: Record<string, number> = { '60': 800, '80': 1000, '100': 1500, '120': 1800, '140': 2200, '160': 2600, '180': 3200, '200': 4000 }
+
+/**
+ * getFees の応答を作る
+ * @param fees - サイズ（文字列）→ 送料
+ * @param prefecture - 都道府県名
+ * @returns 応答の形
+ */
+const feesOf = (fees: Record<string, number>, prefecture = '東京都') => ({ prefecture, fees })
 
 /** stubEnv のあとに読み込む Checkout の部品 */
 let Checkout: ComponentType
@@ -74,7 +86,7 @@ beforeEach(() => {
   localStorage.setItem('site-lang', 'ja')
   localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 1 }]))
   vi.mocked(api.products.get).mockReset().mockResolvedValue(PRODUCT)
-  vi.mocked(api.shipping.getRate).mockReset().mockResolvedValue({ fee: 800 })
+  vi.mocked(api.shipping.getFees).mockReset().mockResolvedValue(feesOf(FEES_TOKYO))
   vi.mocked(api.orders.create).mockReset()
 })
 
@@ -138,7 +150,7 @@ async function fillAndSubmit(includeOptional = true) {
     fireEvent.change(field('note'), { target: { value: '平日の午後に配達希望' } })
   }
   // 2. 送料が決まってから送る
-  await waitFor(() => expect(api.shipping.getRate).toHaveBeenCalledWith('東京都'))
+  await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledWith('東京都'))
   await act(async () => {})
   fireEvent.submit(container.querySelector('form')!)
 }
@@ -412,6 +424,12 @@ describe('CheckoutOrderSummary の注文内容表示', () => {
     { product: { ...PRODUCT, id: 'p-2', name: '鉢 M', price: 5200 }, quantity: 2 },
   ]
 
+  /** 商品ごとの送料の内訳（鉢 S は 60 サイズ 1 個で 800 円、鉢 M は 80 サイズ 2 個で 2000 円。合計 2800 円） */
+  const summaryLines: ShippingLine[] = [
+    { productId: 'p-1', name: '鉢 S', size: 60, quantity: 1, fee: 800 },
+    { productId: 'p-2', name: '鉢 M', size: 80, quantity: 2, fee: 2000 },
+  ]
+
   /**
    * 注文内容のテストデータを使って注文サマリーを描画する。
    * @param options - 表示に使うオプション
@@ -423,6 +441,7 @@ describe('CheckoutOrderSummary の注文内容表示', () => {
     total?: number
     prefecture?: string
     shippingFee?: number | null
+    shippingLines?: ShippingLine[] | null
     shippingStatus?: 'idle' | 'loading' | 'error'
     onRetryShipping?: () => void
   }) {
@@ -431,9 +450,10 @@ describe('CheckoutOrderSummary の注文内容表示', () => {
       <CheckoutOrderSummary
         items={options?.items ?? summaryItems}
         subtotal={options?.subtotal ?? 14200}
-        total={options?.total ?? 15000}
+        total={options?.total ?? 17000}
         prefecture={options?.prefecture ?? ''}
-        shippingFee={options?.shippingFee !== undefined ? options.shippingFee : 800}
+        shippingLines={options?.shippingLines !== undefined ? options.shippingLines : (options?.shippingFee === null ? null : summaryLines)}
+        shippingFee={options?.shippingFee !== undefined ? options.shippingFee : 2800}
         shippingStatus={options?.shippingStatus ?? 'idle'}
         onRetryShipping={options?.onRetryShipping ?? vi.fn()}
         t={(ja, en) => language === 'en' ? en : ja}
@@ -447,18 +467,46 @@ describe('CheckoutOrderSummary の注文内容表示', () => {
     renderSummary()
     const summary = screen.getByText('ご注文内容').parentElement!.parentElement!
 
-    expect(within(summary).getByText('鉢 S')).toBeInTheDocument()
+    // 商品名は、商品の行と送料の行の 2 か所に出る
+    expect(within(summary).getAllByText('鉢 S')).toHaveLength(2)
     expect(within(summary).getByText('× 1')).toBeInTheDocument()
     expect(within(summary).getByText('¥3,800')).toBeInTheDocument()
-    expect(within(summary).getByText('鉢 M')).toBeInTheDocument()
+    expect(within(summary).getAllByText('鉢 M')).toHaveLength(2)
     expect(within(summary).getByText('× 2')).toBeInTheDocument()
     expect(within(summary).getByText('¥10,400')).toBeInTheDocument()
     expect(within(summary).getByText('小計')).toBeInTheDocument()
     expect(within(summary).getByText('¥14,200')).toBeInTheDocument()
-    expect(within(summary).getByText('送料')).toBeInTheDocument()
-    expect(within(summary).getByText('¥800')).toBeInTheDocument()
     expect(within(summary).getByText('合計')).toBeInTheDocument()
-    expect(within(summary).getByText('¥15,000')).toBeInTheDocument()
+    expect(within(summary).getByText('¥17,000')).toBeInTheDocument()
+  })
+
+  it('商品ごとの送料の行（サイズ × 個数・商品名・金額）と送料合計を表示する', () => {
+    renderSummary({ prefecture: '東京都' })
+    const lines = screen.getAllByTestId('shipping-line')
+    // 1. 商品（行）ごとに 1 行、カートの順
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toHaveTextContent('送料（60サイズ × 1個）')
+    expect(lines[0]).toHaveTextContent('鉢 S')
+    expect(lines[0]).toHaveTextContent('¥800')
+    expect(lines[1]).toHaveTextContent('送料（80サイズ × 2個）')
+    expect(lines[1]).toHaveTextContent('鉢 M')
+    expect(lines[1]).toHaveTextContent('¥2,000')
+    // 2. 送料合計（お届け先付き）と全体の合計
+    expect(screen.getByText('送料合計（東京都）')).toBeInTheDocument()
+    expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥2,800')
+  })
+
+  it('英語設定では送料の行が「Size 60 × 1」の表記になる', () => {
+    localStorage.setItem('site-lang', 'en')
+    renderSummary({ prefecture: '東京都' })
+    expect(screen.getAllByTestId('shipping-line')[0]).toHaveTextContent('Shipping（Size 60 × 1）')
+    expect(screen.getByText(/Shipping total/)).toBeInTheDocument()
+  })
+
+  it('送料が未確定（内訳が null）なら送料の行も送料合計も出さず、1 行の「—」になる', () => {
+    renderSummary({ shippingFee: null, total: 14200 })
+    expect(screen.queryAllByTestId('shipping-line')).toHaveLength(0)
+    expect(screen.queryByTestId('shipping-total')).not.toBeInTheDocument()
   })
 
   it('送料が未確定なら送料と合計を「—」にし、都道府県選択後の案内を表示する', () => {
@@ -682,7 +730,7 @@ describe('Checkout の checkout_id（二重請求の防止）', () => {
 })
 
 describe('Checkout の expected_shipping_fee（送料の照合）', () => {
-  it('注文の本文に、画面に出している送料が expected_shipping_fee として付く', async () => {
+  it('注文の本文に、画面に出している送料の合計が expected_shipping_fee として付く', async () => {
     vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
     await fillAndSubmit()
     await screen.findByText('注文完了')
@@ -690,38 +738,45 @@ describe('Checkout の expected_shipping_fee（送料の照合）', () => {
   })
 
   it('送料が未取得（取得に失敗）のときは注文を送らない', async () => {
-    vi.mocked(api.shipping.getRate).mockRejectedValue(new ApiError(503, '503', '送料を確認できませんでした。'))
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', '送料を確認できませんでした。'))
     const { container } = await renderCheckout()
     fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
-    await waitFor(() => expect(api.shipping.getRate).toHaveBeenCalled())
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalled())
     await act(async () => {})
     fireEvent.submit(container.querySelector('form')!)
     await act(async () => {})
     expect(api.orders.create).not.toHaveBeenCalled()
   })
 
-  it('送料変更の 409 では、画面の送料と合計がサーバーの値に更新され、新しい送料入りの文言が出る', async () => {
+  it('送料変更の 409 では、送料の表を取り直して画面の送料と合計がサーバーの値に更新され、新しい送料入りの文言が出る', async () => {
+    // 1. 最初は 60 サイズ 800 円、409 のあとの取り直しでは 1500 円の表が返る
+    vi.mocked(api.shipping.getFees)
+      .mockResolvedValueOnce(feesOf(FEES_TOKYO))
+      .mockResolvedValue(feesOf({ ...FEES_TOKYO, '60': 1500 }))
     vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', {
       code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500,
     }))
     await fillAndSubmit()
     const alert = await screen.findByText((_, el) => el?.getAttribute('role') === 'alert' && (el.textContent ?? '').length > 0)
     expect(alert.textContent).toBe('送料が変更されました（新しい送料: 1,500円）。合計金額をご確認のうえ、もう一度購入ボタンを押してください。')
-    // 送料 ¥1,500・合計 ¥5,300（3800 + 1500）に更新されている
-    expect(screen.getByText('¥1,500')).toBeInTheDocument()
+    // 2. 送料の表を取り直し、送料合計 ¥1,500・合計 ¥5,300（3800 + 1500）に更新されている
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥1,500'))
+    expect(screen.getByTestId('shipping-line')).toHaveTextContent('¥1,500')
     expect(screen.getByText('¥5,300')).toBeInTheDocument()
-    // もう一度押すと新しい送料で送られる
+    // 3. もう一度押すと新しい送料で送られる
     vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-9' } as never)
     fireEvent.submit(document.querySelector('form')!)
     await screen.findByText('注文完了')
     expect(vi.mocked(api.orders.create).mock.calls[1][0].expected_shipping_fee).toBe(1500)
   })
 
-  it('文字列の 409（在庫不足など）では送料は変わらない', async () => {
+  it('文字列の 409（在庫不足など）では送料は変わらず、送料の表も取り直さない', async () => {
     vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', '在庫が不足しています'))
     await fillAndSubmit()
     await screen.findByText('在庫が不足しています')
-    expect(screen.getByText('¥800')).toBeInTheDocument()
+    expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥800')
+    expect(api.shipping.getFees).toHaveBeenCalledTimes(1)
   })
 
   it('送料変更の 409 のあと押し直しても、同じ checkout_id が送られる（購入 ID を捨てない）', async () => {
@@ -736,21 +791,301 @@ describe('Checkout の expected_shipping_fee（送料の照合）', () => {
     expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
   })
 
-  it('送信中に都道府県を切り替えたあと遅れて送料変更の 409 が届いても、送料も文言も更新しない', async () => {
-    vi.mocked(api.shipping.getRate).mockImplementation(async (pref: string) => ({ fee: pref === '大阪府' ? 900 : 800 }))
+  it('送信中に都道府県を切り替えたあと遅れて送料変更の 409 が届いても、送料も文言も更新せず表も取り直さない', async () => {
+    vi.mocked(api.shipping.getFees).mockImplementation(async (pref: string) =>
+      feesOf(pref === '大阪府' ? { ...FEES_TOKYO, '60': 900 } : FEES_TOKYO, pref))
     let reject: (e: unknown) => void = () => {}
     vi.mocked(api.orders.create).mockReturnValue(new Promise((_, rej) => { reject = rej }) as never)
     await fillAndSubmit()
     await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
     // 応答を待つ間に大阪府へ切り替え、大阪府の送料（900 円）が先に取得される
     fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: '大阪府' } })
-    await waitFor(() => expect(api.shipping.getRate).toHaveBeenCalledWith('大阪府'))
-    await screen.findByText('¥900')
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledWith('大阪府'))
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥900'))
+    const callsBefore = vi.mocked(api.shipping.getFees).mock.calls.length
     // 東京都あての古い注文に、遅れて 409 が届く
     await act(async () => { reject(new ApiError(409, '409', { code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500 })) })
-    expect(screen.getByText('¥900')).toBeInTheDocument()
+    expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥900')
     expect(screen.queryByText('¥1,500')).not.toBeInTheDocument()
     expect(screen.queryByText(/送料が変更されました/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(vi.mocked(api.shipping.getFees).mock.calls.length).toBe(callsBefore)
+  })
+})
+
+describe('Checkout の商品ごとの送料（サイズ別）', () => {
+  /** 100 サイズの 2 つ目の商品 */
+  const PRODUCT_B: Product = { ...PRODUCT, id: 'p-2', name: '鉢 M', price: 5200, shipping_size: 100 }
+
+  /**
+   * カートに 60 サイズ 2 個と 100 サイズ 1 個を入れ、商品の取り直しがそのまま返るようにする
+   * @returns 戻り値なし。
+   */
+  function seedTwoSizes() {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 2 }, { product: PRODUCT_B, quantity: 1 }]))
+    vi.mocked(api.products.get).mockImplementation((id: string) => Promise.resolve(id === 'p-2' ? PRODUCT_B : PRODUCT))
+  }
+
+  it('東京都を選ぶと商品ごとに「個数 × サイズ別の送料」の行と送料合計が出て、expected_shipping_fee は合計になる', async () => {
+    seedTwoSizes()
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
+    await fillAndSubmit()
+    // 1. 送信前の表示（送信後は完了ページへ移るので、送る前に確かめるため別に描画する場合もあるが、ここは注文の本文で確かめる）
+    await screen.findByText('注文完了')
+    // 2. 60 サイズ 800 円 × 2 個 + 100 サイズ 1500 円 × 1 個 = 3100 円
+    expect(vi.mocked(api.orders.create).mock.calls[0][0].expected_shipping_fee).toBe(3100)
+  })
+
+  it('送料の行は商品ごとに出て、金額は個数 × そのサイズの送料、送料合計と全体の合計が合う', async () => {
+    seedTwoSizes()
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    const lines = await screen.findAllByTestId('shipping-line')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toHaveTextContent('送料（60サイズ × 2個）')
+    expect(lines[0]).toHaveTextContent('¥1,600')
+    expect(lines[1]).toHaveTextContent('送料（100サイズ × 1個）')
+    expect(lines[1]).toHaveTextContent('¥1,500')
+    expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥3,100')
+    // 商品 3800 × 2 + 5200 = 12800、合計 15900
+    expect(screen.getByText('¥15,900')).toBeInTheDocument()
+  })
+
+  it('shipping_size が無い古いカートの商品は 60 サイズとして計算する', async () => {
+    const legacy: Record<string, unknown> = { ...PRODUCT }
+    delete legacy.shipping_size
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: legacy, quantity: 1 }]))
+    // 商品の取り直しも、発送サイズ無しの古い形で返る
+    vi.mocked(api.products.get).mockResolvedValue(legacy as unknown as Product)
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    expect(await screen.findByTestId('shipping-line')).toHaveTextContent('送料（60サイズ × 1個）')
+    expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥800')
+  })
+
+  it('取得した送料にカートのサイズが無いときは注文を送らず、再取得の案内を出して、押すと取り直す', async () => {
+    seedTwoSizes()
+    // 100 サイズが無い表（想定外の応答）
+    vi.mocked(api.shipping.getFees).mockResolvedValue(feesOf({ '60': 800 }))
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText('送料を取得できませんでした。通信状況をご確認ください。')).toBeInTheDocument()
+    expect(screen.queryAllByTestId('shipping-line')).toHaveLength(0)
+    // 1. 送ろうとしても注文は送られず、再取得を促す文言になる
+    await act(async () => {})
+    fireEvent.submit(container.querySelector('form')!)
+    await act(async () => {})
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(screen.getByText('送料を取得できませんでした。「送料を再取得」を押してください。')).toBeInTheDocument()
+    // 2. 「送料を再取得」で送料の表を取り直す
+    vi.mocked(api.shipping.getFees).mockResolvedValue(feesOf(FEES_TOKYO))
+    fireEvent.click(screen.getByRole('button', { name: '送料を再取得' }))
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥3,100'))
+  })
+
+  it('都道府県を素早く切り替えると、遅れて届いた前の都道府県の送料は捨てる', async () => {
+    // 1. 東京都の応答は後で手動で返し、大阪府は先に返す
+    let resolveTokyo: (v: ReturnType<typeof feesOf>) => void = () => {}
+    vi.mocked(api.shipping.getFees).mockImplementation((pref: string) =>
+      pref === '東京都'
+        ? new Promise((res) => { resolveTokyo = res })
+        : Promise.resolve(feesOf({ ...FEES_TOKYO, '60': 900 }, pref)))
+    const { container } = await renderCheckout()
+    const prefecture = container.querySelector('[id$="-prefecture"]')!
+    fireEvent.change(prefecture, { target: { value: '東京都' } })
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledWith('東京都'))
+    fireEvent.change(prefecture, { target: { value: '大阪府' } })
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥900'))
+    // 2. 東京都の古い応答（800 円）が後から届いても、大阪府の送料のまま
+    await act(async () => { resolveTokyo(feesOf(FEES_TOKYO, '東京都')) })
+    expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥900')
+    expect(screen.getByText('送料合計（大阪府）')).toBeInTheDocument()
+  })
+})
+
+describe('Checkout の送料変更の 409 のあとの商品の取り直し', () => {
+  /** 管理画面で発送サイズが 100 に変わったあとの商品 */
+  const RESIZED: Product = { ...PRODUCT, shipping_size: 100 }
+  /** 送料変更の 409 */
+  const conflict = () => new ApiError(409, '409', { code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500 })
+
+  it('409 のあと商品の最新情報（発送サイズ）も取り直し、内訳と合計が新しいサイズ（100 サイズ ¥1,500）になる', async () => {
+    // 1. 開いたときは 60 サイズ、409 のあとの取り直しでは 100 サイズが返る
+    // 1 回目: 開いたとき、2 回目: 都道府県を選んだとき（どちらも 60 サイズ）、3 回目以降: 409 のあと（100 サイズ）
+    vi.mocked(api.products.get).mockResolvedValueOnce(PRODUCT).mockResolvedValueOnce(PRODUCT).mockResolvedValue(RESIZED)
+    vi.mocked(api.orders.create).mockRejectedValue(conflict())
+    await fillAndSubmit()
+    await screen.findByRole('alert')
+    // 2. 送料の表と商品の両方を取り直し、行が 100 サイズ × 1 個の ¥1,500、合計が ¥5,300 になる
+    await waitFor(() => expect(screen.getByTestId('shipping-line')).toHaveTextContent('送料（100サイズ × 1個）'))
+    expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥1,500')
+    expect(screen.getByText('¥5,300')).toBeInTheDocument()
+    expect(vi.mocked(api.products.get).mock.calls.length).toBeGreaterThanOrEqual(2)
+    // 3. もう一度押すと、新しい送料（1500）で送られる
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-9' } as never)
+    fireEvent.submit(document.querySelector('form')!)
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[1][0].expected_shipping_fee).toBe(1500)
+  })
+
+  it('商品の取り直しに失敗すると送料を確定させず、再取得の案内を出し、押し直しても注文は送られない', async () => {
+    vi.mocked(api.products.get).mockResolvedValueOnce(PRODUCT).mockResolvedValueOnce(PRODUCT).mockRejectedValue(new TypeError('Failed to fetch'))
+    vi.mocked(api.orders.create).mockRejectedValue(conflict())
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    // 1. 送料の行は出ず、取得失敗と同じ「送料を再取得」の案内が出る
+    expect(await screen.findByText('送料を取得できませんでした。通信状況をご確認ください。')).toBeInTheDocument()
+    expect(screen.queryAllByTestId('shipping-line')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: '送料を再取得' })).toBeInTheDocument()
+    // 2. 送ろうとしても注文は送られない（再取得を促す文言になる）
+    await act(async () => {})
+    fireEvent.submit(document.querySelector('form')!)
+    await act(async () => {})
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('送料を取得できませんでした。「送料を再取得」を押してください。')).toBeInTheDocument()
+  })
+
+  it('「送料を再取得」を押すと、送料の表と商品の両方を取り直し、成功すると新しいサイズで確定して注文できる', async () => {
+    vi.mocked(api.products.get).mockResolvedValueOnce(PRODUCT).mockResolvedValueOnce(PRODUCT).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(RESIZED)
+    vi.mocked(api.orders.create).mockRejectedValueOnce(conflict())
+    await fillAndSubmit()
+    await screen.findByRole('button', { name: '送料を再取得' })
+    const feesCalls = vi.mocked(api.shipping.getFees).mock.calls.length
+    const productCalls = vi.mocked(api.products.get).mock.calls.length
+    // 1. 再取得を押す
+    fireEvent.click(screen.getByRole('button', { name: '送料を再取得' }))
+    await waitFor(() => expect(vi.mocked(api.shipping.getFees).mock.calls.length).toBeGreaterThan(feesCalls))
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.length).toBeGreaterThan(productCalls))
+    // 2. 100 サイズで確定し、案内が消える
+    await waitFor(() => expect(screen.getByTestId('shipping-line')).toHaveTextContent('送料（100サイズ × 1個）'))
+    expect(screen.queryByRole('button', { name: '送料を再取得' })).not.toBeInTheDocument()
+    // 3. 押すと新しい送料で注文が送られる
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-10' } as never)
+    fireEvent.submit(document.querySelector('form')!)
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[1][0].expected_shipping_fee).toBe(1500)
+  })
+})
+
+describe('CheckoutOrderSummary の送料の行のキー', () => {
+  it('同じ商品の送料の行が複数あっても、key の重複の警告が出ない', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const lines: ShippingLine[] = [
+      { productId: 'p-1', name: '鉢 S', size: 60, quantity: 1, fee: 800 },
+      { productId: 'p-1', name: '鉢 S', size: 60, quantity: 2, fee: 1600 },
+    ]
+    render(
+      <CheckoutOrderSummary
+        items={[{ product: PRODUCT, quantity: 3 }]} subtotal={11400} total={13800} prefecture="東京都"
+        shippingLines={lines} shippingFee={2400} shippingStatus="idle" onRetryShipping={vi.fn()}
+        t={(ja) => ja} serif="serif" sans="sans-serif"
+      />,
+    )
+    expect(screen.getAllByTestId('shipping-line')).toHaveLength(2)
+    const keyWarnings = errorSpy.mock.calls.filter((c) => String(c[0]).includes('same key') || String(c[0]).includes('unique "key"'))
+    expect(keyWarnings).toHaveLength(0)
+    errorSpy.mockRestore()
+  })
+})
+
+describe('Checkout の購入 ID の保持（別タブで消されても同じ ID で再送）', () => {
+  it('502 のあと localStorage の購入 ID が消えても、押し直しは同じ checkout_id で送る', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    // 別タブの成功などで localStorage の購入 ID が消えた状況にする
+    localStorage.removeItem(CHECKOUT_ID_STORAGE_KEY)
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('送料変更の 409 のあと localStorage の購入 ID が消えても、押し直しは同じ checkout_id で送る（409 では保持を消さない）', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', { code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500 }))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    localStorage.removeItem(CHECKOUT_ID_STORAGE_KEY)
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('決済していない確定の 4xx（402）のあとは保持も消え、localStorage が消えていれば新しい checkout_id になる', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(402, '402', 'CARD_DECLINED'))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    localStorage.removeItem(CHECKOUT_ID_STORAGE_KEY)
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).not.toBe(calls[0][0].checkout_id)
+  })
+})
+
+describe('Checkout の商品の取り直し（キャッシュ・ボタン・古い応答）', () => {
+  /** 注文確定ボタン */
+  const orderButton = () => screen.getByRole('button', { name: /注文を確定する/ })
+
+  /**
+   * 都道府県を選ぶ
+   * @param pref - 都道府県名
+   * @returns 戻り値なし。
+   */
+  const selectPrefecture = (pref: string) =>
+    fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: pref } })
+
+  it('開いたときや都道府県を選んだときはキャッシュを許し、送料変更の 409 のあとだけ fresh=true で商品を取り直す', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', { code: 'shipping_fee_changed', message: '変更', shipping_fee: 800 }))
+    await fillAndSubmit()
+    await screen.findByRole('alert')
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.some((c) => c[2] === true)).toBe(true))
+    const calls = vi.mocked(api.products.get).mock.calls
+    // 都道府県の選択までの取り直しは fresh=false、409 のあとは fresh=true
+    expect(calls[0]).toEqual(['p-1', false, false])
+    expect(calls[calls.length - 1]).toEqual(['p-1', false, true])
+  })
+
+  it('都道府県を選ぶと商品も取り直す', async () => {
+    await renderCheckout()
+    const before = vi.mocked(api.products.get).mock.calls.length
+    selectPrefecture('東京都')
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.length).toBeGreaterThan(before))
+  })
+
+  it('商品の取り直し中は注文ボタンが無効で、完了すると有効になる', async () => {
+    await renderCheckout()
+    // 取り直しが終わらないよう、商品の応答を保留にする
+    let resolve: (p: Product) => void = () => {}
+    vi.mocked(api.products.get).mockReturnValue(new Promise<Product>((r) => { resolve = r }) as never)
+    selectPrefecture('東京都')
+    // 送料の表が届いても、商品の取り直しが終わるまでは無効のまま
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledWith('東京都'))
+    await act(async () => {})
+    expect(orderButton()).toBeDisabled()
+    await act(async () => { resolve(PRODUCT) })
+    await waitFor(() => expect(orderButton()).toBeEnabled())
+  })
+
+  it('都道府県を素早く選び直すと、前の取り直しの遅れた応答（古い価格）は捨てて最新の応答だけ反映する', async () => {
+    await renderCheckout()
+    // 1 回目（東京都）は保留、2 回目（大阪府）はすぐ返す
+    let resolveStale: (p: Product) => void = () => {}
+    vi.mocked(api.products.get)
+      .mockReturnValueOnce(new Promise<Product>((r) => { resolveStale = r }) as never)
+      .mockResolvedValue({ ...PRODUCT, price: 4000 })
+    selectPrefecture('東京都')
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.length).toBeGreaterThanOrEqual(2))
+    selectPrefecture('大阪府')
+    await waitFor(() => expect(screen.getAllByText('¥4,000').length).toBeGreaterThan(0))
+    // 古い応答（9,999 円）が遅れて届いても、画面は 4,000 円のまま
+    await act(async () => { resolveStale({ ...PRODUCT, price: 9999 }) })
+    expect(screen.queryByText('¥9,999')).not.toBeInTheDocument()
+    expect(screen.getAllByText('¥4,000').length).toBeGreaterThan(0)
+    // 古い応答が先に届いても、最新の取り直しが終わっていれば注文ボタンは有効
+    await waitFor(() => expect(orderButton()).toBeEnabled())
   })
 })

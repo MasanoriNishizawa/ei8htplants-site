@@ -310,10 +310,17 @@ export default function ShopProduct() {
             {/* 配送説明 */}
             <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid #e8e3da' }}>
               <p style={{ fontFamily: SANS, fontSize: 12, color: '#aaa', margin: 0, lineHeight: 2 }}>
-                {t(
-                  <>※ 送料は都道府県により異なります（¥1,200〜¥1,800）<br />※ 発送完了時にメールでお知らせします</>,
-                  <>※ Shipping varies by prefecture (¥1,200–¥1,800)<br />※ You will be notified by email when your order ships</>
+                {/* 商品の発送サイズ（サイズが入っている商品だけ） */}
+                {typeof product.shipping_size === 'number' && (
+                  <>{t(`発送サイズ: ${product.shipping_size}`, `Package size: ${product.shipping_size}`)}<br /></>
                 )}
+                {t(
+                  <>※ 送料は発送サイズとお届け先の都道府県により異なります<br />※ 発送完了時にメールでお知らせします</>,
+                  <>※ Shipping varies by package size and destination prefecture<br />※ You will be notified by email when your order ships</>
+                )}
+                {' '}
+                {/* 送料表（サイズ・都道府県別の金額）へのリンク */}
+                <Link to="/official/shipping" style={{ color: '#717171' }}>{t('送料表を見る', 'View shipping rates')}</Link>
               </p>
             </div>
           </div>

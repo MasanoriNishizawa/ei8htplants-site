@@ -1,5 +1,6 @@
 import type { CartItem } from '../../lib/cart/cart'
 import { formatYen } from '../../lib/format'
+import type { ShippingLine } from '../../lib/shop/shippingSizes'
 
 /** 注文内容サマリーに必要な表示データと操作をまとめた型 */
 interface CheckoutOrderSummaryProps {
@@ -11,7 +12,9 @@ interface CheckoutOrderSummaryProps {
   total: number
   /** 選択中のお届け先都道府県 */
   prefecture: string
-  /** 取得した送料。未確定なら null */
+  /** 商品（行）ごとの送料の内訳（カートの順）。未確定なら null */
+  shippingLines: ShippingLine[] | null
+  /** 送料の合計。未確定なら null */
   shippingFee: number | null
   /** 送料取得の状態 */
   shippingStatus: 'idle' | 'loading' | 'error'
@@ -34,6 +37,7 @@ export default function CheckoutOrderSummary({
   subtotal,
   total,
   prefecture,
+  shippingLines,
   shippingFee,
   shippingStatus,
   onRetryShipping,
@@ -69,10 +73,33 @@ export default function CheckoutOrderSummary({
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontFamily: sans, fontSize: 13, color: '#717171' }}>
           <span>{t('小計', 'Subtotal')}</span><span>{formatYen(subtotal)}</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, fontFamily: sans, fontSize: 13, color: '#717171' }}>
-          <span>{t('送料', 'Shipping')}{prefecture ? `（${prefecture}）` : ''}</span>
-          <span>{shippingFee !== null ? formatYen(shippingFee) : '—'}</span>
-        </div>
+        {shippingLines ? (
+          /* 送料の内訳。商品（行）ごとに 1 項目ずつ「送料（80サイズ × 2個）」と金額を並べる */
+          <div style={{ marginBottom: 20 }}>
+            {shippingLines.map((line, idx) => (
+              /* キーは商品 ID と行の添字の組（同じ商品が複数行あっても重ならない） */
+              <div key={`${line.productId}-${idx}`} data-testid="shipping-line" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8, fontFamily: sans, fontSize: 13, color: '#717171' }}>
+                <span>
+                  {t('送料', 'Shipping')}（{t(`${line.size}サイズ × ${line.quantity}個`, `Size ${line.size} × ${line.quantity}`)}）
+                  {/* 商品名は小さく添える（長い名前は折り返す） */}
+                  <span style={{ display: 'block', fontSize: 11, color: '#aaa' }}>{line.name}</span>
+                </span>
+                <span style={{ whiteSpace: 'nowrap' }}>{formatYen(line.fee)}</span>
+              </div>
+            ))}
+            {/* 送料の合計とお届け先 */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: sans, fontSize: 13, color: '#717171', borderTop: '1px dashed #e8e3da', paddingTop: 8 }}>
+              <span>{t('送料合計', 'Shipping total')}{prefecture ? `（${prefecture}）` : ''}</span>
+              <span data-testid="shipping-total">{shippingFee !== null ? formatYen(shippingFee) : '—'}</span>
+            </div>
+          </div>
+        ) : (
+          /* 送料が未確定（都道府県の未選択・取得中・失敗）のときは、従来どおり 1 行で「—」を出す */
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, fontFamily: sans, fontSize: 13, color: '#717171' }}>
+            <span>{t('送料', 'Shipping')}{prefecture ? `（${prefecture}）` : ''}</span>
+            <span>—</span>
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: serif, fontSize: 19, color: '#1c1c1c' }}>
           <span>{t('合計', 'Total')}</span>
           <span>{shippingFee !== null ? formatYen(total) : '—'}</span>

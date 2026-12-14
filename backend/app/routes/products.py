@@ -12,6 +12,7 @@ from ..auth import optional_auth, require_auth
 from ..db import admin_supabase
 from ..db_utils import execute_or_404, fetch_one_or_404, first_or_404
 from ..services.restock_notify import notify_restock
+from .shipping import SIZES
 
 # 変数の内容: router: この API 群のルーター。
 # main.py から登録する、このモジュールの FastAPI エンドポイントをまとめるルーター。
@@ -25,6 +26,9 @@ VALID_CATEGORIES = {
 
 # 商品を出せるブランドのキー（フロントの SiteKey と同じ）
 VALID_BRANDS = ('ei8htplants', 'habitat-oides', 'hue')
+
+# 商品に設定できる発送サイズ（routes/shipping.py の SIZES と同じ）
+VALID_SHIPPING_SIZES = tuple(SIZES)
 
 
 def _create_payload(body: 'ProductBody') -> dict:
@@ -41,7 +45,34 @@ def _create_payload(body: 'ProductBody') -> dict:
     # 2. brands の省略時は既定のブランドにする。
     if data.get('brands') is None:
         data['brands'] = ['ei8htplants']
+    # 3. shipping_size の省略時は送らず、DB の既定値（60）に任せる（移行前の DB でも作成が壊れない）。
+    if data.get('shipping_size') is None:
+        data.pop('shipping_size', None)
+    # 4. stock の省略時は 0 にする（作成では在庫なしから始める）。
+    if data.get('stock') is None:
+        data['stock'] = 0
     return data
+
+
+def _update_payload(body: 'ProductBody') -> dict:
+    """更新用の保存内容を作る。省略（None）された brands・shipping_size・stock は含めず、保存済みの値を維持する。
+
+    Args:
+        body: 受け取った商品の入力
+
+    Returns:
+        DB に update する辞書
+    """
+    # 1. 省略された任意項目を除いて辞書にする。
+    exclude = set()
+    if body.brands is None:
+        exclude.add('brands')
+    if body.shipping_size is None:
+        exclude.add('shipping_size')
+    # 2. stock が省略されたときも除く（発送サイズだけの保存などで、注文で減った在庫を古い値で戻さないため）。
+    if body.stock is None:
+        exclude.add('stock')
+    return body.model_dump(exclude=exclude)
 
 
 class ProductBody(BaseModel):
@@ -53,8 +84,8 @@ class ProductBody(BaseModel):
     description: Optional[str] = None
     # 価格（円・税込）。0 以上
     price: int = Field(ge=0)
-    # 在庫数。0 以上
-    stock: int = Field(default=0, ge=0)
+    # 在庫数。0 以上。省略（None）のとき: 作成では 0、更新では保存済みの在庫を維持する（更新内容に含めない）
+    stock: Optional[int] = Field(default=None, ge=0)
     # 画像の URL の一覧（1 枚目が一覧・OGP に使われる）
     image_urls: list[str] = Field(default_factory=list)
     # タグの一覧
@@ -68,6 +99,29 @@ class ProductBody(BaseModel):
     # 商品を出すブランドのキー（VALID_BRANDS のどれか。重複は除く。1 つ以上必須）
     # 省略（None）のとき: 作成では ['ei8htplants']、更新では保存済みの値を維持する（更新内容に含めない）
     brands: Optional[list[str]] = None
+    # 発送サイズ（VALID_SHIPPING_SIZES のどれか）。省略（None）のとき: 作成は DB の既定値 60 になり、更新は保存済みの値を変えない（更新内容に含めない）
+    shipping_size: Optional[int] = None
+
+    @field_validator('shipping_size', mode='before')
+    @classmethod
+    def _check_shipping_size(cls, v: object) -> Optional[int]:
+        """発送サイズが選べる値（8 サイズのどれか）か確かめる。
+
+        Args:
+            v: 送られてきた発送サイズ
+
+        Returns:
+            発送サイズ、または None（省略）
+
+        Raises:
+            ValueError: 整数でない・8 サイズ以外の場合（422 になる）
+        """
+        # 1. 省略はそのまま通し、bool・小数・文字列・範囲外は拒否する。
+        if v is None:
+            return None
+        if isinstance(v, bool) or not isinstance(v, int) or v not in VALID_SHIPPING_SIZES:
+            raise ValueError('shipping_size is not valid')
+        return v
 
     @field_validator('brands')
     @classmethod
@@ -250,9 +304,11 @@ def update_product(product_id: str, body: ProductBody, tasks: BackgroundTasks, _
     # 1. 再入荷の判定のため、更新前の在庫数を控える。
     before = _previous_stock(product_id)
     # 2. ID に一致する商品を更新し、更新行が無ければ 404 にする。
-    row = first_or_404(execute_or_404(admin_supabase.table('products').update(body.model_dump(exclude={'brands'}) if body.brands is None else body.model_dump()).eq('id', product_id)))
+    row = first_or_404(execute_or_404(admin_supabase.table('products').update(_update_payload(body)).eq('id', product_id)))
     # 3. 在庫が 0 から 1 以上になったら再入荷通知を予約する。
-    _schedule_restock_notice(tasks, product_id, before, body.stock)
+    # （stock を省略した更新では在庫が変わらないので、通知は予約しない）
+    if body.stock is not None:
+        _schedule_restock_notice(tasks, product_id, before, body.stock)
     return row
 
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../lib/api/api'
 import { useDirtyTracker, useUnsavedChanges } from '../layout/UnsavedChanges'
 import { failMessage, statusOf } from '../shared/errorMessage'
+import { MAX_SIDE_CM, MAX_SIDE_CM_FRAGILE, SHIPPING_SIZE_LIMITS } from '../../../lib/shop/shippingSizes'
 
 /** 送料の上限（円）。バックエンドの検証と同じ値 */
 const MAX_FEE = 100000
@@ -17,6 +18,15 @@ const REGIONS: { name: string; prefectures: string[] }[] = [
   { name: '四国', prefectures: ['徳島県', '香川県', '愛媛県', '高知県'] },
   { name: '九州沖縄', prefectures: ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'] },
 ]
+
+/** 入力欄の表のキー（発送サイズと都道府県の組）を作る
+ * @param size - 発送サイズ
+ * @param pref - 都道府県名
+ * @returns 表のキー（例: 60/北海道）
+ */
+function keyOf(size: number, pref: string): string {
+  return `${size}/${pref}`
+}
 
 /**
  * 入力欄の文字列を検証する
@@ -37,15 +47,21 @@ function validateFee(value: string): string | null {
 }
 
 /**
- * 管理画面の「送料設定」。47 都道府県の送料（税込・円）を地域ごとの表で編集して保存する
- * 1. 画面を開いたときに一覧を取得し、入力欄用の文字列にして持つ
- * 2. 入力のたびに検証し、不正な行があれば保存ボタンを押せなくする
- * 3. 保存すると 47 件すべてを PUT し、返ってきた一覧で表示と「未保存」の基準を置き直す
+ * 管理画面の「送料設定」。発送サイズ（60〜200）× 47 都道府県の送料（税込・円）を、サイズのタブと地域ごとの表で編集して保存する
+ * 1. 画面を開いたときに一覧を取得し、入力欄用の文字列にして持つ（全サイズぶんを 1 つの表で持つので、タブを切り替えても入力は残る）
+ * 2. 入力のたびに全サイズを検証し、不正な行があれば保存ボタンを押せなくする
+ * 3. 保存すると 376 件すべてを PUT し、返ってきた一覧で表示と「未保存」の基準を置き直す
  * @returns 送料設定の画面
  */
 export default function ShippingRates() {
-  /** 都道府県名 → 入力欄の文字列 */
+  /** 「サイズ/都道府県名」→ 入力欄の文字列（全サイズぶん） */
   const [fees, setFees] = useState<Record<string, string>>({})
+  /** 読み込み・保存した直後の入力（サイズごとに変更があるかを調べる基準） */
+  const [baseline, setBaseline] = useState<Record<string, string>>({})
+  /** 選べる発送サイズ（サーバーが返したもの。小さい順） */
+  const [sizes, setSizes] = useState<number[]>([])
+  /** いま表示しているサイズのタブ */
+  const [activeSize, setActiveSize] = useState<number | null>(null)
   /** 一覧を読み込み中か */
   const [loading, setLoading] = useState(true)
   /** 読み込みに失敗したときの文言（null なら失敗していない） */
@@ -67,15 +83,20 @@ export default function ShippingRates() {
 
   /**
    * サーバーの一覧を入力欄の形に直して画面と基準に反映する
-   * @param rates - サーバーが返した送料の一覧
+   * @param rates - サーバーが返した送料の一覧（サイズ × 都道府県）
+   * @param nextSizes - サーバーが返した発送サイズの一覧
    * @param nextVersion - サーバーが返した送料表の版
    * @returns 戻り値なし。
    */
-  const applyRates = useCallback((rates: { prefecture: string; fee: number }[], nextVersion: string) => {
+  const applyRates = useCallback((rates: { size: number; prefecture: string; fee: number }[], nextSizes: number[], nextVersion: string) => {
     /** 入力欄に入れる文字列の表 */
     const next: Record<string, string> = {}
-    for (const r of rates) next[r.prefecture] = String(r.fee)
+    for (const r of rates) next[keyOf(r.size, r.prefecture)] = String(r.fee)
     setFees(next)
+    setBaseline(next)
+    setSizes(nextSizes)
+    // 表示中のタブが新しい一覧に無ければ先頭のサイズにする
+    setActiveSize((cur) => (cur !== null && nextSizes.includes(cur) ? cur : (nextSizes[0] ?? null)))
     setVersion(nextVersion)
     resetBaseline(next)
   }, [resetBaseline])
@@ -95,7 +116,7 @@ export default function ShippingRates() {
     try {
       /** 取得した一覧と版 */
       const res = await api.shipping.listRates()
-      applyRates(res.rates, res.version)
+      applyRates(res.rates, res.sizes, res.version)
     } catch (e) {
       setLoadError(failMessage('送料の読み込みに失敗しました', e))
     } finally {
@@ -108,41 +129,51 @@ export default function ShippingRates() {
   // 画面を開いたときに読み込む
   useEffect(() => { load() }, [load])
 
-  /** 行ごとのエラー（都道府県名 → 文言。問題のない行は入れない） */
+  /** 行ごとのエラー（「サイズ/都道府県名」→ 文言。問題のない行は入れない。全サイズぶんを検証する） */
   const errors: Record<string, string> = {}
-  for (const region of REGIONS) {
-    for (const pref of region.prefectures) {
-      /** この行の検証結果 */
-      const err = validateFee(fees[pref] ?? '')
-      if (err) errors[pref] = err
+  /** 入力に不正があるサイズ */
+  const errorSizes = new Set<number>()
+  /** 入力が基準から変わっているサイズ（タブに印を付ける） */
+  const changedSizes = new Set<number>()
+  for (const size of sizes) {
+    for (const region of REGIONS) {
+      for (const pref of region.prefectures) {
+        /** この行のキー */
+        const key = keyOf(size, pref)
+        /** この行の検証結果 */
+        const err = validateFee(fees[key] ?? '')
+        if (err) { errors[key] = err; errorSizes.add(size) }
+        if ((fees[key] ?? '') !== (baseline[key] ?? '')) changedSizes.add(size)
+      }
     }
   }
   /** 入力に不正があるか */
-  const hasError = Object.keys(errors).length > 0
+  const hasError = errorSizes.size > 0
 
   /**
    * 1 行の入力を更新する
-   * @param pref - 都道府県名
+   * @param key - 「サイズ/都道府県名」のキー
    * @param value - 入力された文字列
    * @returns 戻り値なし。
    */
-  const setFee = (pref: string, value: string) => {
-    setFees((prev) => ({ ...prev, [pref]: value }))
+  const setFee = (key: string, value: string) => {
+    setFees((prev) => ({ ...prev, [key]: value }))
     setNotice('')
   }
 
   /**
-   * 地域の都道府県をまとめて同じ金額にする（金額はダイアログで聞く）
+   * 表示中のサイズで、地域の都道府県をまとめて同じ金額にする（金額はダイアログで聞く）
    * 1. 金額を聞く（キャンセルなら何もしない）
    * 2. 不正な金額なら理由を出して止める
-   * 3. 地域の全行に同じ金額を入れる
+   * 3. 表示中のサイズの、地域の全行に同じ金額を入れる
    * @param region - 対象の地域
    * @returns 戻り値なし。
    */
   const fillRegion = (region: { name: string; prefectures: string[] }) => {
+    if (activeSize === null) return
     // 1. 金額を聞く
     /** 入力された金額（キャンセルなら null） */
-    const answer = window.prompt(`${region.name}の送料を、まとめて何円にしますか？（0〜${MAX_FEE.toLocaleString()} の整数）`)
+    const answer = window.prompt(`${activeSize} サイズの${region.name}の送料を、まとめて何円にしますか？（0〜${MAX_FEE.toLocaleString()} の整数）`)
     if (answer === null) return
     // 2. 検証
     /** 金額の検証結果 */
@@ -152,7 +183,7 @@ export default function ShippingRates() {
     setFees((prev) => {
       /** 更新後の入力 */
       const next = { ...prev }
-      for (const pref of region.prefectures) next[pref] = String(Number(answer.trim()))
+      for (const pref of region.prefectures) next[keyOf(activeSize, pref)] = String(Number(answer.trim()))
       return next
     })
     setNotice('')
@@ -161,7 +192,7 @@ export default function ShippingRates() {
   /**
    * 保存する
    * 1. 不正な入力・保存中なら何もしない
-   * 2. 47 件すべてと取得時の版を北から順に PUT する
+   * 2. 全サイズ × 47 都道府県（376 件）と取得時の版を、サイズ昇順・北から順に PUT する
    * 3. 成功したら返ってきた一覧と版で表示と基準を更新し、「保存しました」を出す。
    *    失敗したら日本語のエラーを出し、409（他の画面で変更済み）なら再読み込みボタンも出す
    * @returns 保存が終わる Promise
@@ -175,12 +206,12 @@ export default function ShippingRates() {
     setNotice('')
     try {
       // 2. 送信
-      /** 送る一覧（47 件） */
-      const rates = REGIONS.flatMap((r) => r.prefectures).map((prefecture) => ({ prefecture, fee: Number(fees[prefecture].trim()) }))
+      /** 送る一覧（376 件） */
+      const rates = sizes.flatMap((size) => REGIONS.flatMap((r) => r.prefectures).map((prefecture) => ({ size, prefecture, fee: Number(fees[keyOf(size, prefecture)].trim()) })))
       /** 保存後の一覧 */
       const saved = await api.shipping.saveRates({ rates, version })
       // 3. 反映
-      applyRates(saved.rates, saved.version)
+      applyRates(saved.rates, saved.sizes ?? sizes, saved.version)
       setNotice('保存しました')
     } catch (e) {
       setSaveError(failMessage('保存できませんでした', e))
@@ -198,8 +229,8 @@ export default function ShippingRates() {
       <h1 style={{ fontSize: 22, fontWeight: 600, color: '#1c2417', margin: '0 0 12px' }}>送料設定</h1>
       {/* 管理者向けの説明文 */}
       <p style={{ fontSize: 13, lineHeight: 1.8, color: '#555', margin: '0 0 20px' }}>
-        お届け先の都道府県ごとの送料（税込・円）です。購入手続きの送料と、決済の金額に使われます。
-        変更はすぐに反映されます。公開ページの特定商取引法の表記（送料の記載）は、別に修正してください。
+        サイズごと・お届け先の都道府県ごとの送料（税込・円）です。各商品に設定した発送サイズに合わせて、購入手続きの送料と決済の金額に使われます。
+        商品を複数買ったときは、1 個ごとの送料を合計します。変更はすぐに反映されます。
       </p>
 
       {loading && <p style={{ fontSize: 14, color: '#888' }}>読み込み中...</p>}
@@ -214,7 +245,35 @@ export default function ShippingRates() {
 
       {!loading && !loadError && (
         <>
-          {REGIONS.map((region) => (
+          {/* 発送サイズのタブ。変更があるサイズには印（小さな丸）、入力に誤りがあるサイズには赤い印を付ける。狭い画面では折り返す */}
+          <div role="tablist" aria-label="発送サイズ" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+            {sizes.map((size) => (
+              <button
+                key={size} type="button" role="tab" aria-selected={activeSize === size}
+                onClick={() => setActiveSize(size)}
+                aria-label={`${size} サイズ${errorSizes.has(size) ? '（入力に誤りあり）' : changedSizes.has(size) ? '（未保存の変更あり）' : ''}`}
+                style={{ padding: '8px 14px', fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', borderRadius: 4, border: '1px solid #dddde8', background: activeSize === size ? '#1c2417' : '#fff', color: activeSize === size ? '#fff' : '#3a4535', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                {size}
+                {(errorSizes.has(size) || changedSizes.has(size)) && (
+                  /* 変更ありの印（橙の丸）。誤りがあるときは赤 */
+                  <span aria-hidden="true" data-testid={`size-tab-mark-${size}`} style={{ width: 8, height: 8, borderRadius: '50%', background: errorSizes.has(size) ? '#b3261e' : '#e08a00', display: 'inline-block' }} />
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* ヤマト運輸の規格の目安。表示中のサイズの 3 辺合計・重量の目安と、一辺の長さの上限の注記（小さな補足文字） */}
+          {activeSize !== null && (
+            <p style={{ fontSize: 12, color: '#6b6b7b', lineHeight: 1.8, margin: '0 0 20px' }}>
+              {SHIPPING_SIZE_LIMITS[activeSize]
+                ? `${activeSize} サイズの目安: 3 辺の合計 ${SHIPPING_SIZE_LIMITS[activeSize].maxEdgeCm}cm 以内・${SHIPPING_SIZE_LIMITS[activeSize].maxKg}kg 以内。`
+                : ''}
+              一辺の長さは {MAX_SIDE_CM}cm までです。上下逆さまにできないなど輸送状態に定めがある荷物は、一辺 {MAX_SIDE_CM_FRAGILE}cm までです。
+            </p>
+          )}
+
+          {activeSize !== null && REGIONS.map((region) => (
             /* 地域ごとのまとまり。下に余白、上に区切り線 */
             <section key={region.name} style={{ marginBottom: 24 }}>
               {/* 地域の見出しと一括設定ボタンを横に並べる（狭いと折り返す） */}
@@ -232,28 +291,32 @@ export default function ShippingRates() {
               </div>
               {/* 都道府県の行を並べる格子。幅に応じて列数が変わり、スマホでは 1 列 */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '10px 24px' }}>
-                {region.prefectures.map((pref) => (
-                  <div key={pref}>
+                {region.prefectures.map((pref) => {
+                  /** この行のキー（表示中のサイズ × 都道府県） */
+                  const key = keyOf(activeSize, pref)
+                  return (
+                  <div key={key}>
                     {/* 1 行: 都道府県名と入力欄と「円」 */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <label htmlFor={`fee-${pref}`} style={{ flex: 1, fontSize: 14, color: '#1c2417' }}>{pref}</label>
+                      <label htmlFor={`fee-${key}`} style={{ flex: 1, fontSize: 14, color: '#1c2417' }}>{pref}</label>
                       {/* 金額の入力欄。右揃え・スマホで数字キーボード。エラー時は枠を赤にする */}
                       <input
-                        id={`fee-${pref}`} type="text" inputMode="numeric" value={fees[pref] ?? ''}
-                        onChange={(e) => setFee(pref, e.target.value)}
+                        id={`fee-${key}`} type="text" inputMode="numeric" value={fees[key] ?? ''}
+                        onChange={(e) => setFee(key, e.target.value)}
                         disabled={saving}
-                        aria-invalid={errors[pref] ? true : undefined}
-                        aria-describedby={errors[pref] ? `fee-err-${pref}` : undefined}
-                        style={{ width: 110, boxSizing: 'border-box', padding: '8px 10px', fontSize: 16, textAlign: 'right', fontFamily: 'inherit', border: `1px solid ${errors[pref] ? '#b3261e' : '#dddde8'}`, borderRadius: 4 }}
+                        aria-invalid={errors[key] ? true : undefined}
+                        aria-describedby={errors[key] ? `fee-err-${key}` : undefined}
+                        style={{ width: 110, boxSizing: 'border-box', padding: '8px 10px', fontSize: 16, textAlign: 'right', fontFamily: 'inherit', border: `1px solid ${errors[key] ? '#b3261e' : '#dddde8'}`, borderRadius: 4 }}
                       />
                       <span style={{ fontSize: 13, color: '#555' }}>円</span>
                     </div>
-                    {errors[pref] && (
+                    {errors[key] && (
                       /* 行ごとのエラー文言（赤・小さめ） */
-                      <p id={`fee-err-${pref}`} style={{ fontSize: 12, color: '#b3261e', margin: '4px 0 0', textAlign: 'right' }}>{errors[pref]}</p>
+                      <p id={`fee-err-${key}`} style={{ fontSize: 12, color: '#b3261e', margin: '4px 0 0', textAlign: 'right' }}>{errors[key]}</p>
                     )}
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </section>
           ))}
@@ -266,7 +329,7 @@ export default function ShippingRates() {
             >
               {saving ? '保存中...' : '保存'}
             </button>
-            {hasError && <span style={{ fontSize: 12, color: '#b3261e' }}>入力に誤りがあるため保存できません</span>}
+            {hasError && <span style={{ fontSize: 12, color: '#b3261e' }}>入力に誤りがあるため保存できません（{[...errorSizes].join('・')} サイズ）</span>}
             {notice && <span role="status" style={{ fontSize: 13, color: '#2e7d32' }}>{notice}</span>}
             {saveError && <span role="alert" style={{ fontSize: 13, color: '#b3261e' }}>{saveError}</span>}
             {conflict && (

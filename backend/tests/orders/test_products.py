@@ -457,3 +457,92 @@ class TestProductBrands:
         """?brand に許可されないキーを渡すと 422 になること。"""
         with patch('app.routes.products.admin_supabase', MagicMock()):
             assert TestClient(app).get('/api/products?brand=foo').status_code == 422
+
+
+class TestProductStockOptional:
+    """商品の stock が省略できること（作成は 0・更新は保存済みを維持）のテスト。"""
+
+    def _put(self, extra, before=0):
+        """商品更新を呼び、(応答, モック, 再入荷予約のモック) を返す。
+
+        Args:
+            extra: 本文に足す項目（stock など）
+            before: 更新前の在庫数
+
+        Returns:
+            (レスポンス, admin_supabase のモック, 再入荷通知予約のモック)
+        """
+        # 1. update の結果を用意して PUT する。
+        mock_sb = MagicMock()
+        mock_sb.table.return_value.update.return_value.eq.return_value.execute.return_value.data = [PUBLISHED_PRODUCT]
+        app.dependency_overrides[require_auth] = _auth_override
+        try:
+            with patch('app.routes.products.admin_supabase', mock_sb), \
+                    patch('app.routes.products._previous_stock', return_value=before), \
+                    patch('app.routes.products._schedule_restock_notice') as sched:
+                resp = TestClient(app).put('/api/products/p1', json={'name': 'x', 'price': 1, **extra})
+        finally:
+            app.dependency_overrides.pop(require_auth, None)
+        return resp, mock_sb, sched
+
+    def _post(self, extra):
+        """商品作成を呼び、(応答, モック) を返す。
+
+        Args:
+            extra: 本文に足す項目
+
+        Returns:
+            (レスポンス, admin_supabase のモック)
+        """
+        # 1. insert の結果を用意して POST する。
+        mock_sb = MagicMock()
+        mock_sb.table.return_value.insert.return_value.execute.return_value.data = [PUBLISHED_PRODUCT]
+        app.dependency_overrides[require_auth] = _auth_override
+        try:
+            with patch('app.routes.products.admin_supabase', mock_sb):
+                resp = TestClient(app).post('/api/products', json={'name': '新商品', 'price': 100, **extra})
+        finally:
+            app.dependency_overrides.pop(require_auth, None)
+        return resp, mock_sb
+
+    def test_更新でstock省略なら更新内容に含まれず再入荷通知も予約しない(self):
+        """PUT で stock を省くと、保存済みの在庫を上書きせず、再入荷通知も予約しないこと。"""
+        resp, mock_sb, sched = self._put({})
+        assert resp.status_code == 200
+        assert 'stock' not in mock_sb.table.return_value.update.call_args[0][0]
+        sched.assert_not_called()
+
+    def test_作成でstock省略なら0で保存される(self):
+        """POST で stock を省くと 0 で insert されること。"""
+        resp, mock_sb = self._post({})
+        assert resp.status_code == 200
+        assert mock_sb.table.return_value.insert.call_args[0][0]['stock'] == 0
+
+    def test_作成でstock明示ならそのまま保存される(self):
+        """POST で stock を指定するとその値で insert されること。"""
+        resp, mock_sb = self._post({'stock': 7})
+        assert resp.status_code == 200
+        assert mock_sb.table.return_value.insert.call_args[0][0]['stock'] == 7
+
+    def test_更新でstock明示ならそのまま保存され再入荷通知を予約する(self):
+        """PUT で stock を指定すると更新内容に含まれ、通知の予約の判定に渡ること。"""
+        resp, mock_sb, sched = self._put({'stock': 5}, before=0)
+        assert resp.status_code == 200
+        assert mock_sb.table.return_value.update.call_args[0][0]['stock'] == 5
+        sched.assert_called_once()
+        assert sched.call_args[0][2:] == (0, 5)
+
+    def test_更新でstock0を明示すると0で保存される(self):
+        """PUT で stock: 0 を指定すると（省略と区別されて）0 で更新されること。"""
+        resp, mock_sb, _ = self._put({'stock': 0}, before=3)
+        assert resp.status_code == 200
+        assert mock_sb.table.return_value.update.call_args[0][0]['stock'] == 0
+
+    def test_stockが負なら作成も更新も422(self):
+        """stock が負の値だと作成・更新とも 422 になり、DB に書かないこと。"""
+        resp, mock_sb = self._post({'stock': -1})
+        assert resp.status_code == 422
+        mock_sb.table.return_value.insert.assert_not_called()
+        resp, mock_sb, _ = self._put({'stock': -1})
+        assert resp.status_code == 422
+        mock_sb.table.return_value.update.assert_not_called()

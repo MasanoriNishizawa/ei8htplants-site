@@ -36,7 +36,7 @@ vi.mock('../../../lib/api/api', async (importActual) => {
 function prod(id: string, name: string, brands: ProductBrand[], description: string | null = null): Product {
   return {
     id, name, description, price: 1000, stock: 5, image_urls: [], tags: [], is_published: true,
-    display_order: 1, category: null, brands, created_at: '2026-01-01T00:00:00Z',
+    display_order: 1, category: null, brands, created_at: '2026-01-01T00:00:00Z', shipping_size: 60,
   }
 }
 

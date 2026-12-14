@@ -796,25 +796,27 @@ describe('認証つきリクエストのトークン', () => {
     expect(url).toBe('https://example.com/growth.mp4')
   })
 
-  it('FE-API-76: api.shipping.listRates() は GET /api/shipping/rates をセッションJWT付きで呼び一覧を返す', async () => {
+  it('FE-API-76: api.shipping.listRates() は GET /api/shipping/rates をセッションJWT付きで呼び、サイズ一覧・サイズ別の一覧・版を返す', async () => {
     // 1. 一覧の応答と管理者セッションのJWTを用意して呼ぶ。
     state.token = 'shipping-admin-jwt'
     fetchSpy.mockImplementation(async () =>
-      new Response(JSON.stringify({ rates: [{ prefecture: '北海道', fee: 1600 }], version: 'v1' }), { status: 200 })
+      new Response(JSON.stringify({ sizes: [60, 80], rates: [{ size: 60, prefecture: '北海道', fee: 1600 }], version: 'v1' }), { status: 200 })
     )
     const res = await api.shipping.listRates()
     // 2. URL・メソッド・認証ヘッダー・戻り値を確認する。
     expect(fetchSpy.mock.calls[0][0]).toBe('/api/shipping/rates')
     expect((fetchSpy.mock.calls[0][1] as RequestInit).method ?? 'GET').toBe('GET')
     expect(authHeaderOf()).toBe('Bearer shipping-admin-jwt')
-    expect(res).toEqual({ rates: [{ prefecture: '北海道', fee: 1600 }], version: 'v1' })
+    expect(res).toEqual({ sizes: [60, 80], rates: [{ size: 60, prefecture: '北海道', fee: 1600 }], version: 'v1' })
   })
 
-  it('FE-API-77: api.shipping.saveRates(body) は PUT /api/shipping/rates へJSON本文をセッションJWT付きで送り保存後の一覧を返す', async () => {
+  it('FE-API-77: api.shipping.saveRates(body) は PUT /api/shipping/rates へサイズ付きのJSON本文をセッションJWT付きで送り保存後の一覧を返す', async () => {
     // 1. 保存後の応答と管理者セッションのJWTを用意して呼ぶ。
     state.token = 'shipping-admin-jwt'
-    const body = { rates: [{ prefecture: '東京都', fee: 1500 }], version: 'v1' }
-    fetchSpy.mockImplementation(async () => new Response(JSON.stringify(body), { status: 200 }))
+    const body = { rates: [{ size: 80, prefecture: '東京都', fee: 1500 }], version: 'v1' }
+    // 保存後の応答（サイズ一覧と新しい版が付く）
+    const saved = { sizes: [60, 80], ...body, version: 'v2' }
+    fetchSpy.mockImplementation(async () => new Response(JSON.stringify(saved), { status: 200 }))
     const res = await api.shipping.saveRates(body)
     // 2. URL・メソッド・本文・認証ヘッダー・戻り値を確認する。
     const init = fetchSpy.mock.calls[0][1] as RequestInit
@@ -822,6 +824,6 @@ describe('認証つきリクエストのトークン', () => {
     expect(init.method).toBe('PUT')
     expect(JSON.parse(init.body as string)).toEqual(body)
     expect(authHeaderOf()).toBe('Bearer shipping-admin-jwt')
-    expect(res).toEqual(body)
+    expect(res).toEqual(saved)
   })
 })

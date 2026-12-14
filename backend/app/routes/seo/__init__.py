@@ -118,7 +118,7 @@ SITEMAP_STATIC_PATHS = (
     '/', '/ei8htplants', '/ei8htplants/about', '/ei8htplants/plants', '/official/brands',
     '/official/events', '/official/gallery', '/official/shop', '/official/journal',
     '/official/concept', '/official/contact', '/official/stockists', '/official/collaborations',
-    '/official/media', '/official/chat', '/official/legal', '/official/privacy',
+    '/official/media', '/official/chat', '/official/legal', '/official/shipping', '/official/privacy',
 )
 
 # ブランド専用ドメイン。未知の Host ヘッダーを canonical URL に使わないよう、許可リストで解決する。

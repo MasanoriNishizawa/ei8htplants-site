@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useT } from '../lib/lang/lang'
 import PageMeta from '../components/PageMeta'
 
@@ -12,7 +13,7 @@ const BG = '#faf9f7'
  * 表に並べる項目（label / labelEn: 項目名の日英、value / valueEn: 内容の日英。
  * 配列のときは 1 要素を 1 行として出し、空文字は空行にする）
  */
-const rows: { label: string; labelEn: string; value: string | string[]; valueEn: string | string[] }[] = [
+const rows: { label: string; labelEn: string; value: string | string[]; valueEn: string | string[]; shippingLink?: boolean }[] = [
   { label: '販売業者', labelEn: 'Seller', value: 'ei8ht plants', valueEn: 'ei8ht plants' },
   { label: '運営責任者', labelEn: 'Representative', value: '西澤 政徳', valueEn: 'Masanori Nishizawa' },
   { label: '所在地', labelEn: 'Address', value: '埼玉県入間市高倉4丁目9番地', valueEn: '4-9 Takakura, Iruma, Saitama, Japan' },
@@ -34,13 +35,13 @@ const rows: { label: string; labelEn: string; value: string | string[]; valueEn:
   {
     label: '商品代金以外の必要料金',
     labelEn: 'Additional Fees',
+    // 送料表のページへのリンクを内容の下に付ける
+    shippingLink: true,
     value: [
-      '送料：お届け先の都道府県により異なります（¥1,200〜¥1,800）',
-      '送料はご注文手続き時に都道府県を選択後に確定されます。',
+      '送料：商品ごとの発送サイズ（60〜200 サイズ）とお届け先の都道府県により異なります。購入手続きで、お届け先を選ぶと確定します。',
     ],
     valueEn: [
-      'Shipping: varies by destination prefecture (¥1,200–¥1,800)',
-      'Shipping cost is confirmed after selecting a prefecture during checkout.',
+      'Shipping: varies by each item\'s package size (sizes 60 to 200) and the destination prefecture. The cost is confirmed at checkout once you select the destination.',
     ],
   },
   {
@@ -134,6 +135,12 @@ export default function LegalPage() {
                       overflowWrap: 'anywhere',
                     }}>
                       {t(<>{renderLines(row.value)}</>, <>{renderLines(row.valueEn)}</>)}
+                      {/* 送料の行だけ、サイズ・都道府県別の送料表への案内を付ける */}
+                      {row.shippingLink && (
+                        <Link to="/official/shipping" style={{ display: 'inline-block', color: '#1c1c1c', textDecoration: 'underline' }}>
+                          {t('送料表を見る', 'View shipping rates')}
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 )

@@ -6,6 +6,7 @@
  */
 import { createContext } from 'react'
 import type { Product } from '../api/api'
+import { DEFAULT_SHIPPING_SIZE } from '../shop/shippingSizes'
 
 /** カートの 1 行（商品と数量） */
 export interface CartItem {
@@ -47,7 +48,8 @@ export const CART_STORAGE_KEY = 'ei8ht_cart'
  * 古い版で保存した形や、手で書き換えられた値で画面（合計の計算・画像の表示）が壊れないようにする
  * 1. 数量が正の整数か
  * 2. 商品が、画面で使う項目（id・名前・値段・在庫）をそろえた形か
- * 3. 画像の一覧は、画像の無い商品だと null（または項目が無い）のことがあるので、捨てずに空の配列にそろえる。
+ * 3. 発送サイズが無い古い商品（この項目を足す前に保存したカート）は、既定の 60 として扱う
+ * 4. 画像の一覧は、画像の無い商品だと null（または項目が無い）のことがあるので、捨てずに空の配列にそろえる。
  *    配列でも null でもない値（文字列など）は壊れた行とみなす
  * @param v - 読み込んだ値
  * @returns 使える形ならカートの行（画像の一覧を配列にそろえた写し）、使えなければ null
@@ -67,11 +69,13 @@ function toCartItem(v: unknown): CartItem | null {
     typeof p.price === 'number' && Number.isFinite(p.price) &&
     typeof p.stock === 'number'
   )) return null
-  // 3. 画像の一覧
+  // 3. 発送サイズ（無い・数でない古い保存は既定の 60 にそろえる）
+  const shippingSize: number = typeof p.shipping_size === 'number' && Number.isFinite(p.shipping_size) ? p.shipping_size : DEFAULT_SHIPPING_SIZE
+  // 4. 画像の一覧
   if (p.image_urls !== null && p.image_urls !== undefined && !Array.isArray(p.image_urls)) return null
   // 配列にそろえた画像の一覧
   const imageUrls: string[] = Array.isArray(p.image_urls) ? p.image_urls.filter((u): u is string => typeof u === 'string') : []
-  return { product: { ...(product as Product), image_urls: imageUrls }, quantity }
+  return { product: { ...(product as Product), image_urls: imageUrls, shipping_size: shippingSize }, quantity }
 }
 
 /**

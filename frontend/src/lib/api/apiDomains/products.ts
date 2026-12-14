@@ -43,12 +43,16 @@ export function createProductsApi(request: JsonRequest, authRequest: AuthJsonReq
      * 3. preview が true なら、cache: 'no-store' を付け、ログイン中はトークンを付けて取得する（管理者には非公開の商品も返る）。未ログインなら認証なしで取得する
      * @param id - 取得する商品の ID
      * @param preview - 管理者のプレビューとして取得するか（既定は false。公開ページでは Supabase を読み込まないよう、プレビュー時だけ認証を試す）
+     * @param fresh - true ならブラウザ・CDN のキャッシュを使わず、必ずサーバーから取る（送料変更の 409 のあとの再取得用。既定は false）
      * @returns 商品
      */
-    get: (id: string, preview = false) => preview
+    get: (id: string, preview = false, fresh = false) => preview
       // プレビューは公開時のキャッシュを使わず、毎回サーバーへ取りに行く（cache: 'no-store'）
       ? tryAuthRequest<Product>(`/products/${id}`, { cache: 'no-store' })
-      : request<Product>(`/products/${id}`),
+      : fresh
+        // 最新の価格・発送サイズが必要なときは、キャッシュ（60/300 秒）を避けて取りに行く
+        ? request<Product>(`/products/${id}`, { cache: 'no-store' })
+        : request<Product>(`/products/${id}`),
     /**
      * 管理画面から商品を作成する。
      * 1. 商品本文を既存どおり JSON 文字列にする

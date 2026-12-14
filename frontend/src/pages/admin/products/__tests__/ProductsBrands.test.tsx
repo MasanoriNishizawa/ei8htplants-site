@@ -21,7 +21,7 @@ vi.mock('../../../../lib/api/api', async (importActual) => {
 /** 一覧に出す既存の商品（ブランドは 2 つ） */
 const EXISTING: Product = {
   id: 'p1', name: '既存の鉢', description: null, price: 1000, stock: 1, image_urls: [], tags: [],
-  is_published: true, display_order: 1, category: null, brands: ['habitat-oides', 'hue'], created_at: '2026-01-01T00:00:00Z',
+  is_published: true, display_order: 1, category: null, brands: ['habitat-oides', 'hue'], created_at: '2026-01-01T00:00:00Z', shipping_size: 60,
 }
 
 /** 新規作成のダイアログを開いて返す */

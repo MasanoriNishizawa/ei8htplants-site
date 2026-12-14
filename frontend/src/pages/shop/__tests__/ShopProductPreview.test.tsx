@@ -26,7 +26,7 @@ vi.mock('../../../lib/api/api', async (importActual) => {
 function prod(over: Partial<Product> = {}): Product {
   return {
     id: 'p1', name: '鉢A', description: null, price: 3000, stock: 3, image_urls: [], tags: [],
-    is_published: true, display_order: 1, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z',
+    is_published: true, display_order: 1, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z', shipping_size: 60,
     ...over,
   }
 }

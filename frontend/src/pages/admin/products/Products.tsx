@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { PRODUCT_BRAND_LABELS } from './productBrandLabels'
-import { api, type Product, type ProductBody, type ProductCategory, type ProductBrand, PRODUCT_CATEGORIES, PRODUCT_BRANDS } from '../../../lib/api/api'
+import { api, type Product, type ProductBody, type ProductUpdateBody, type ProductCategory, type ProductBrand, PRODUCT_CATEGORIES, PRODUCT_BRANDS } from '../../../lib/api/api'
 import BlockEditor from '../../../components/BlockEditor'
 import { blockImageUrls, type Block, parseBlocks, serializeBlocks } from '../../../lib/blocks'
 import { confirmDiscard, dirtySnapshotJson, useEscapeToClose, useUnsavedChanges } from '../layout/UnsavedChanges'
 import { failMessage } from '../shared/errorMessage'
 import ProductList from './ProductList'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
+import { DEFAULT_SHIPPING_SIZE, SHIPPING_SIZES, shippingSizeLabel } from '../../../lib/shop/shippingSizes'
 
 
 /** エラーの帯の見た目（一覧の上・編集モーダルで共通の赤い帯） */
@@ -33,6 +34,8 @@ const BLANK: ProductBody = {
   image_urls: [], tags: [], is_published: false, display_order: 0, category: null,
   // 新規の既定は ei8ht plants のショップに出す
   brands: ['ei8htplants'],
+  // 発送サイズの既定は 60
+  shipping_size: DEFAULT_SHIPPING_SIZE,
 }
 
 /**
@@ -110,7 +113,7 @@ export default function AdminProducts() {
    */
   const openEdit = (p: Product) => openModal(
     p,
-    { name: p.name, description: p.description ?? '', price: p.price, stock: p.stock, image_urls: p.image_urls, tags: p.tags ?? [], is_published: p.is_published, display_order: p.display_order, category: p.category ?? null, brands: p.brands?.length ? p.brands : ['ei8htplants'] },
+    { name: p.name, description: p.description ?? '', price: p.price, stock: p.stock, image_urls: p.image_urls, tags: p.tags ?? [], is_published: p.is_published, display_order: p.display_order, category: p.category ?? null, brands: p.brands?.length ? p.brands : ['ei8htplants'], shipping_size: p.shipping_size ?? DEFAULT_SHIPPING_SIZE },
     parseBlocks(p.description),
   )
   /**
@@ -194,7 +197,19 @@ export default function AdminProducts() {
         setProducts((prev) => [...prev, p])
       } else if (editing) {
         // 既存商品の API 更新結果で、一覧の該当商品を差し替える。
-        const p = await api.products.update(editing.id, payload)
+        // 発送サイズ・在庫は、開いた時点から変えていなければ送らない（別画面や注文で変わった値を、古い値で巻き戻さない）
+        // 1. 送る内容から shipping_size と stock をいったん外す
+        const { shipping_size: sizeInForm, stock: stockInForm, ...rest } = payload
+        // 2. 発送サイズを変えたときだけ足す
+        const sizeChanged = sizeInForm !== undefined && sizeInForm !== (editing.shipping_size ?? DEFAULT_SHIPPING_SIZE)
+        // 3. 在庫欄を実際に編集した（開いた時点の値と違う）ときだけ足す
+        const stockChanged = stockInForm !== editing.stock
+        const body: ProductUpdateBody = {
+          ...rest,
+          ...(sizeChanged ? { shipping_size: sizeInForm } : {}),
+          ...(stockChanged ? { stock: stockInForm } : {}),
+        }
+        const p = await api.products.update(editing.id, body)
         setProducts((prev) => prev.map((x) => x.id === p.id ? p : x))
       }
       closeModal()
@@ -236,8 +251,10 @@ export default function AdminProducts() {
     try {
       // 公開状態を反転して保存し、返された商品データで一覧を更新する。
       const updated = await api.products.update(p.id, {
-        name: p.name, description: p.description, price: p.price, stock: p.stock, image_urls: p.image_urls,
+        name: p.name, description: p.description, price: p.price, image_urls: p.image_urls,
+        // stock は送らない（省略するとサーバーは保存済みの在庫を保つ。一覧の古い在庫で、注文で減った分を戻さない）
         tags: p.tags ?? [], is_published: !p.is_published, display_order: p.display_order, category: p.category,
+        // shipping_size は送らない（省略するとサーバーは保存済みの値を保つ。一覧の古い値で別画面の変更を巻き戻さない）
         // brands は送らない（省略するとサーバーは保存済みのブランドを保つ。一覧の古い値で上書きしない）
       })
       setProducts((prev) => prev.map((x) => x.id === updated.id ? updated : x))
@@ -302,6 +319,18 @@ export default function AdminProducts() {
                 <label htmlFor="product-stock" style={{ display: 'block', fontSize: 11, color: '#999', letterSpacing: 1, marginBottom: 6 }}>在庫数 *</label>
                 <input id="product-stock" required type="number" min={0} style={inputStyle} value={form.stock} onChange={(e) => set('stock', Number(e.target.value))} />
               </div>
+            </div>
+            {/* 発送サイズ（ヤマト運輸のサイズ。送料の計算に使う） */}
+            <div style={{ marginBottom: 16 }}>
+              <label htmlFor="product-shipping-size" style={{ display: 'block', fontSize: 11, color: '#999', letterSpacing: 1, marginBottom: 6 }}>発送サイズ *</label>
+              <select
+                id="product-shipping-size" style={inputStyle}
+                value={form.shipping_size ?? DEFAULT_SHIPPING_SIZE}
+                onChange={(e) => set('shipping_size', Number(e.target.value))}
+              >
+                {SHIPPING_SIZES.map((size) => <option key={size} value={size}>{shippingSizeLabel(size)}</option>)}
+              </select>
+              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>ヤマト運輸のサイズ。送料に使われます</p>
             </div>
             <div style={{ marginBottom: 20 }}>
               {/* ブロックエディタは複数の入力欄の集まりなので、label ではなく見出しの文字にする */}

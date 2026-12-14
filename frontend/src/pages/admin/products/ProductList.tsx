@@ -2,6 +2,7 @@ import type { Product } from '../../../lib/api/api'
 import { formatYen } from '../../../lib/format'
 import { PRODUCT_BRAND_LABELS } from './productBrandLabels'
 import { OFFICIAL_SHOP_SCOPE } from '../../../lib/shop/shopScope'
+import { DEFAULT_SHIPPING_SIZE } from '../../../lib/shop/shippingSizes'
 
 /** 商品一覧の表示に必要な値と、行ごとの操作を親画面へ渡すための型 */
 interface ProductListProps {
@@ -65,7 +66,11 @@ export default function ProductList({
                   <img loading="lazy" decoding="async" src={product.image_urls[0]} alt="" style={{ width: 48, height: 48, objectFit: 'cover', display: 'block', border: '1px solid #dddde8' }} />
                 ) : <div style={{ width: 48, height: 48, background: '#f5f5f8', border: '1px solid #dddde8' }} />}
               </td>
-              <td style={{ padding: '10px 14px' }}>{product.name}</td>
+              <td style={{ padding: '10px 14px' }}>
+                {product.name}
+                {/* 発送サイズ（商品名の下に小さく。送料の計算に使う） */}
+                <span style={{ display: 'block', fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>発送 {product.shipping_size ?? DEFAULT_SHIPPING_SIZE} サイズ</span>
+              </td>
               {/* 公開状態（押すとその場で切り替える。スマホで横スクロールしても見えるよう商品名の右隣に置く） */}
               <td style={{ padding: '10px 14px' }}>
                 <button

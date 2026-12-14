@@ -172,9 +172,13 @@ test.describe('注文手続き（/official/checkout）の列', () => {
 
     // 2. 配送先を選び、送料と合計金額が更新されることを確認する
     await page.getByLabel('都道府県 *').selectOption('東京都')
-    await expect(summary.getByText('送料（東京都）')).toBeVisible()
-    await expect(summary.getByText('¥800')).toBeVisible()
-    await expect(summary.getByText('¥4,600')).toBeVisible()
+    // 商品ごとの送料の行（Habitat Style Pot S は 60 サイズ 1 個。東京都は 940 円）と、送料合計・全体の合計
+    await expect(summary.getByTestId('shipping-line')).toHaveCount(1)
+    await expect(summary.getByTestId('shipping-line')).toContainText('送料（60サイズ × 1個）')
+    await expect(summary.getByTestId('shipping-line')).toContainText('¥940')
+    await expect(summary.getByText('送料合計（東京都）')).toBeVisible()
+    await expect(summary.getByTestId('shipping-total')).toHaveText('¥940')
+    await expect(summary.getByText('¥4,740')).toBeVisible()
   })
 
   test('767px でも 1 列、768px では 2 列（サマリーがフォームの右）になる', /**
@@ -193,5 +197,49 @@ test.describe('注文手続き（/official/checkout）の列', () => {
     cols = await checkoutColumns(page)
     expect(cols.summary.x).toBeGreaterThan(cols.form.x + cols.form.width - 1)
     expect(Math.abs(cols.summary.y - cols.form.y)).toBeLessThanOrEqual(1)
+  })
+})
+
+test.describe('送料表（/official/shipping）', () => {
+  test('スマホ幅（375px）でも開けて、ページは横にはみ出さず、表の枠だけが横スクロールになる', /**
+     * 375×812px 幅で送料表を開き、47 都道府県 × 8 サイズの表が出ること、ページ全体に横スクロールがなく表の枠が横にスクロールできること、
+     * 左端の都道府県の列が固定されて表の下にサイズの目安が出ることを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. スマホ幅で送料表を開き、見出しと表が出ることを確認する（モックの初期値は全国で東京都向けの値）。
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/official/shipping')
+    await expect(page.getByRole('heading', { name: '送料表' })).toBeVisible()
+    const table = page.getByRole('table')
+    await expect(table).toBeVisible({ timeout: 20000 })
+    await expect(table.getByRole('columnheader')).toHaveCount(9)
+    await expect(table.getByRole('rowheader')).toHaveCount(47)
+    await expect(table.getByRole('row').filter({ hasText: '東京都' }).getByRole('cell').first()).toHaveText('¥940')
+    // 2. ページ全体は横にはみ出さず、表の枠が横スクロールになっている。
+    await expectNoHorizontalScroll(page)
+    const overflow = await table.evaluate((el) => {
+      const box = el.parentElement as HTMLElement
+      return { scrollWidth: box.scrollWidth, clientWidth: box.clientWidth, overflowX: getComputedStyle(box).overflowX }
+    })
+    expect(overflow.overflowX).toBe('auto')
+    expect(overflow.scrollWidth).toBeGreaterThan(overflow.clientWidth)
+    // 3. 表の下にサイズの目安が出る。
+    await expect(page.getByText('60 サイズ: 3 辺の合計 60cm 以内・2kg 以内')).toBeVisible()
+  })
+
+  test('PC 幅（1280px）でも開けて、フッターの「送料表」リンクからショップのページで移れる', /**
+     * ショップ商品ページのフッターの「送料表」から /official/shipping へ移れ、1280px 幅でも横スクロールが出ないことを確認する。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/official/shop')
+    await page.getByRole('link', { name: '送料表' }).click()
+    await expect(page).toHaveURL(/\/official\/shipping$/)
+    await expect(page.getByRole('table')).toBeVisible({ timeout: 20000 })
+    await expectNoHorizontalScroll(page)
   })
 })

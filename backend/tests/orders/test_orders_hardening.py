@@ -18,6 +18,7 @@ from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ConnectTimeout, ReadTimeout
 
 from app.main import app
+from app.routes.shipping import SIZES
 from app.auth import require_auth
 from tests.orders.test_orders import ORDER_REQUEST, SAMPLE_ORDER, SAMPLE_PRODUCT, _make_admin_sb_for_create, _make_http_mock, _make_http_mock_success
 
@@ -135,11 +136,11 @@ class TestOrderQuantityValidation:
         resp = _post_order(_order_with_items([{'product_id': 'product-1', 'quantity': quantity}]), mock_sb, mock_http)
 
         assert resp.status_code == 200
-        # 金額は単価 × 数量 + 送料（東京都）
+        # 金額は単価 × 数量 + 送料（東京都・60 サイズ 940 円 × 個数）
         # 変数の内容: sent: メール送信処理で記録された送信内容。
         sent = mock_http.post.call_args.kwargs['json']
         assert sent['order_id'] == 'sq-order-1'
-        assert sent['amount_money']['amount'] == 3000 * quantity + 1000
+        assert sent['amount_money']['amount'] == (3000 + 940) * quantity
 
     def test_数量が小数なら422になる(self):
         """数量に 1.5 のような小数を送ると 422 になること。
@@ -351,7 +352,8 @@ class TestOrderItemsSaveFailure:
         operation_order: list[str] = []
 
         products_table.select.return_value.in_.return_value.execute.return_value.data = [SAMPLE_PRODUCT]
-        mock_sb.table.side_effect = [products_table, orders_table, order_items_table]
+        # 商品表は 2 回読まれる（送料用の発送サイズ・明細用の価格と在庫）
+        mock_sb.table.side_effect = [products_table, products_table, orders_table, order_items_table]
         mock_sb.rpc.return_value.execute.return_value.data = True
         orders_table.insert.return_value.execute.side_effect = lambda: (
             operation_order.append('orders.insert.execute') or MagicMock(data=[SAMPLE_ORDER])
@@ -372,7 +374,7 @@ class TestOrderItemsSaveFailure:
         notify_admin.assert_called_once()
         assert notify_admin.call_args.args[0] == '課金済み注文レコード作成失敗'
         assert operation_order == ['orders.insert.execute', 'order_items.insert.execute']
-        assert mock_sb.table.call_args_list == [call('products'), call('orders'), call('order_items')]
+        assert mock_sb.table.call_args_list == [call('products'), call('products'), call('orders'), call('order_items')]
         assert _rpc_names(mock_sb) == ['decrement_stock']
 
 
@@ -832,7 +834,7 @@ class TestSquareOrderApi:
         Returns:
             なし。
         """
-        # 1. 数量 2 の注文を作る（3000 円 x 2 + 東京都の送料 1000 円 = 7000 円）
+        # 1. 数量 2 の注文を作る（3000 円 x 2 + 東京都・60 サイズの送料 940 円 x 2 = 7880 円）
         mock_sb = _make_admin_sb_for_create(stock=5)
         mock_http = _make_http_mock_success()
         resp = _post_order(_order_with_items([{'product_id': 'product-1', 'quantity': 2}]), mock_sb, mock_http)
@@ -849,14 +851,14 @@ class TestSquareOrderApi:
             'base_price_money': {'amount': 3000, 'currency': 'JPY'},
         }]
         assert order['service_charges'] == [{
-            'name': '送料', 'amount_money': {'amount': 1000, 'currency': 'JPY'},
+            'name': '送料（60サイズ × 2個）', 'amount_money': {'amount': 1880, 'currency': 'JPY'},
             'calculation_phase': 'TOTAL_PHASE',
         }]
         assert 'taxes' not in order
         # 3. 決済には order_id と合計額が渡る
         sent = pay_call.kwargs['json']
         assert sent['order_id'] == 'sq-order-1'
-        assert sent['amount_money'] == {'amount': 7000, 'currency': 'JPY'}
+        assert sent['amount_money'] == {'amount': 7880, 'currency': 'JPY'}
         assert sent['source_id'] == 'nonce-from-square'
 
     def test_送料0のときservice_chargesを付けない(self):
@@ -867,7 +869,7 @@ class TestSquareOrderApi:
         """
         mock_sb = _make_admin_sb_for_create(stock=5)
         mock_http = _make_http_mock_success()
-        with patch('app.routes.orders.get_shipping_rates', return_value={'東京都': 0}):
+        with patch('app.routes.orders.get_shipping_rates', return_value={s: {'東京都': 0} for s in SIZES}):
             resp = _post_order(ORDER_REQUEST, mock_sb, mock_http)
         assert resp.status_code == 200
         order = mock_http.post.call_args_list[0].kwargs['json']['order']

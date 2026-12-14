@@ -912,26 +912,41 @@ test.describe('ブラウザの戻る・進む（historyGuard）', () => {
 
 test.describe('送料設定（ShippingRates）', () => {
   /**
-   * 送料を変えるとサイドメニューの移動で確認が出て（キャンセルで残る）、保存したあとは確認なしで移れることを確かめる
+   * 発送サイズのタブ付きの画面で、送料を変えるとサイドメニューの移動で確認が出て（キャンセルで残る）、
+   * 別のサイズのタブへ移っても入力が残り、保存したあとは確認なしで移れることを確かめる
    * @param page 操作・検証対象の Playwright ページ。
    * @returns すべての画面アサーションが完了したときに解決する Promise。
    */
-  test('送料設定: 金額を変えると確認が出てキャンセルすると残り、保存したあとは確認なしで移れる', async ({ page }) => {
-    // 1. 画面を開き、47 都道府県の入力欄が出ることを確かめる。
+  test('送料設定: サイズのタブで金額を変えると確認が出てキャンセルすると残り、タブを移っても残り、保存したあとは確認なしで移れる', async ({ page }) => {
+    // 1. 画面を開き、8 サイズのタブと 60 サイズの 47 都道府県の入力欄が出ることを確かめる（モックの初期値は東京都向けの 60 サイズ 940 円）。
     await page.goto('/admin/shipping-rates')
     await expect(page.getByRole('heading', { name: '送料設定' })).toBeVisible()
+    await expect(page.getByRole('tab')).toHaveCount(8, { timeout: 20000 })
+    await expect(page.getByRole('tab', { name: /^60 サイズ/ })).toHaveAttribute('aria-selected', 'true')
     const tokyo = page.getByLabel('東京都', { exact: true })
-    await expect(tokyo).toHaveValue('800', { timeout: 20000 })
+    await expect(tokyo).toHaveValue('940', { timeout: 20000 })
     await expect(page.getByRole('textbox')).toHaveCount(47)
-    // 2. 金額を変えるとサイドメニューの移動で確認が出て、キャンセルすると入力が残る。
+    // 2. 別のサイズのタブへ切り替えると、そのサイズの金額（80 サイズは 1230 円）が出る。
+    await page.getByRole('tab', { name: /^80 サイズ/ }).click()
+    await expect(page.getByRole('tab', { name: /^80 サイズ/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(tokyo).toHaveValue('1230')
+    await page.getByRole('tab', { name: /^60 サイズ/ }).click()
+    // 3. 金額を変えるとサイドメニューの移動で確認が出て、キャンセルすると入力が残り、タブに「未保存の変更あり」の印が付く。
     await tokyo.fill('1500')
+    await expect(page.getByRole('tab', { name: '60 サイズ（未保存の変更あり）' })).toBeVisible()
     await expectSidebarBlocked(page)
     await expect(tokyo).toHaveValue('1500')
-    // 3. 不正な金額（小数）ではエラーが出て保存できない。
+    // 4. 別のサイズへ移って戻っても、入力が残っている。
+    await page.getByRole('tab', { name: /^100 サイズ/ }).click()
+    await expect(tokyo).toHaveValue('1530')
+    await page.getByRole('tab', { name: /^60 サイズ/ }).click()
+    await expect(tokyo).toHaveValue('1500')
+    // 5. 不正な金額（小数）ではエラーが出て、タブに誤りの印が付き、保存できない。
     await tokyo.fill('1500.5')
     await expect(page.getByText('0 以上の整数で入力してください')).toBeVisible()
+    await expect(page.getByRole('tab', { name: '60 サイズ（入力に誤りあり）' })).toBeVisible()
     await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
-    // 4. 直して保存すると「保存しました」が出て、確認なしで移れる。
+    // 6. 直して保存すると「保存しました」が出て、確認なしで移れる。
     await tokyo.fill('1500')
     await page.getByRole('button', { name: '保存', exact: true }).click()
     await expect(page.getByText('保存しました')).toBeVisible()

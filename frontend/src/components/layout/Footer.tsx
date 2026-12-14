@@ -127,6 +127,15 @@ export default function Footer() {
                 {t('特定商取引法', 'Legal Notice')}
               </Link>
             )}
+            {/* 送料表もショップ系のページだけ（購入前に送料を確かめられるようにする） */}
+            {showLegal && (
+              <Link to="/official/shipping" style={{ ...linkStyle, fontSize: 10 }}
+                onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
+              >
+                {t('送料表', 'Shipping Rates')}
+              </Link>
+            )}
             <span style={{ fontSize: 10, color: 'var(--c-faint)', letterSpacing: '0.5px' }}>
               &copy; {new Date().getFullYear()} ei8ht plants
             </span>
