@@ -1314,7 +1314,7 @@ def _live_tenders(order: dict) -> Optional[list]:
         order: Square の注文（辞書）
 
     Returns:
-        失敗（FAILED・CANCELED）以外の tender のリスト。tenders が無い（None）ときは空のリスト。
+        失敗（FAILED・CANCELED）・承認取消（VOIDED）以外の tender のリスト。tenders が無い（None）ときは空のリスト。
         tenders がリストでない不正な形のときは None（呼び出し側は「不明」として扱う）
     """
     # 1. tenders が無ければ空、リストでない不正な形なら None（支払いの有無が判断できない）
@@ -1323,12 +1323,12 @@ def _live_tenders(order: dict) -> Optional[list]:
         return []
     if not isinstance(tenders, list):
         return None
-    # 2. card_details.status が FAILED / CANCELED の tender を除く（それ以外は、形が不明なものも残す）
+    # 2. card_details.status が FAILED / CANCELED / VOIDED（承認の取消。payment_id は付くがお金は動かない）の tender を除く（それ以外は、形が不明なものも残す）
     live = []
     for t in tenders:
         details = t.get('card_details') if isinstance(t, dict) else None
         status = details.get('status') if isinstance(details, dict) else None
-        if status in ('FAILED', 'CANCELED'):
+        if status in ('FAILED', 'CANCELED', 'VOIDED'):
             continue
         live.append(t)
     return live

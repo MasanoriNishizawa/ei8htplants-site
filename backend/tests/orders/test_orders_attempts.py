@@ -524,6 +524,35 @@ class TestAttemptBranches:
         assert 'attempt_release_stock' not in _rpc_names(sb)
         assert sb.attempts.saved[0][0]['square_payment_id'] == 'pay-7'
 
+    def test_FAILEDのtenderと有効なtenderが同時に見えても元の支払いIDで保存する(self):
+        """復旧時の注文に FAILED の tender と card_details の無い有効な tender が見えるとき、取り消し・在庫戻し・新しい決済をせず元の支払い ID で保存すること。"""
+        tenders = [{'id': 't-failed', 'card_details': {'status': 'FAILED'}}, {'id': 't-ok', 'payment_id': 'pay-7'}]
+        sb, http, resend = _env(_sq_order('OPEN', tenders), _sq_payment())
+        _seed(sb, 'uncertain', square_order_id='sq-order-1')
+        resp = _send(sb, http, resend)
+        assert resp.status_code == 200
+        http.put.assert_not_called()
+        http.post.assert_not_called()
+        assert 'attempt_release_stock' not in _rpc_names(sb)
+        assert sb.attempts.saved[0][0]['square_payment_id'] == 'pay-7'
+        assert sb.attempts.stock['product-1'] == 4
+
+    def test_VERSION_MISMATCHで断られたあと最新の注文に有効なtenderがあれば再試行せず支払い済みとして保存する(self):
+        """最初の取り消しが VERSION_MISMATCH で断られ、最新の注文に有効な tender が見えたら、PUT は 1 回だけで在庫を戻さず支払い済みとして保存すること。"""
+        def order(state, version, tenders):
+            return _fake_response(True, {'order': {'id': 'sq-order-1', 'state': state, 'version': version, 'tenders': tenders}})
+        sb, http, resend = _env([order('OPEN', 3, []), order('OPEN', 4, _PAID_TENDER), order('COMPLETED', 4, _PAID_TENDER)],
+                                _sq_payment())
+        http.put.side_effect = None
+        http.put.return_value = _fake_response(False, {'errors': [{'code': 'VERSION_MISMATCH'}]}, 400)
+        _seed(sb, 'uncertain', square_order_id='sq-order-1')
+        resp = _send(sb, http, resend)
+        assert resp.status_code == 200
+        assert http.put.call_count == 1
+        http.post.assert_not_called()
+        assert 'attempt_release_stock' not in _rpc_names(sb)
+        assert sb.attempts.saved[0][0]['square_payment_id'] == 'pay-7'
+
     def test_戻し済みの試行の再送で在庫は二重に戻らない(self):
         """在庫を戻し済み（released）の試行で未払いが確認されても、在庫を再度戻さず（release は何もしない）新しい試行に進むこと。"""
         sb, http, resend = _env(_sq_order('CANCELED', []))

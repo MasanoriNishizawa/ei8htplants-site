@@ -731,6 +731,36 @@ class TestLiveTenders:
         order = {'state': 'CANCELED', 'tenders': [{'id': 't', 'card_details': {'status': 'FAILED'}}]}
         assert _classify_square_order(order) == ('canceled', None)
 
+    def test_VOIDEDは_payment_id付きでも除く(self):
+        """承認だけして取り消した（VOIDED）tender は、payment_id が付いていても除くこと。"""
+        from app.routes.orders import _live_tenders
+        good = {'id': 'g', 'payment_id': 'pay-good', 'card_details': {'status': 'CAPTURED'}}
+        voided = {'id': 'v', 'payment_id': 'pay-void', 'card_details': {'status': 'VOIDED'}}
+        assert _live_tenders({'tenders': [voided, good]}) == [good]
+        assert _live_tenders({'tenders': [voided]}) == []
+
+    def test_OPENでVOIDEDのtenderだけならopen(self):
+        """state=OPEN で payment_id 付きの VOIDED の tender だけなら 'open' と分類されること。"""
+        from app.routes.orders import _classify_square_order
+        order = {'state': 'OPEN', 'tenders': [{'id': 'v', 'payment_id': 'pay-void', 'card_details': {'status': 'VOIDED'}}]}
+        assert _classify_square_order(order) == ('open', None)
+
+    def test_CANCELEDでVOIDEDのtenderだけならcanceled(self):
+        """state=CANCELED で payment_id 付きの VOIDED の tender だけなら 'canceled' と分類されること。"""
+        from app.routes.orders import _classify_square_order
+        order = {'state': 'CANCELED', 'tenders': [{'id': 'v', 'payment_id': 'pay-void', 'card_details': {'status': 'VOIDED'}}]}
+        assert _classify_square_order(order) == ('canceled', None)
+
+    @pytest.mark.parametrize('status', ['CAPTURED', 'COMPLETED'])
+    def test_VOIDEDが先で後ろに有効なtenderがあれば後ろの支払いID(self, status):
+        """VOIDED が先に並び、後ろに有効な payment_id 付き tender があれば、'tender' と後ろの payment_id を返すこと。"""
+        from app.routes.orders import _classify_square_order
+        order = {'state': 'OPEN', 'tenders': [
+            {'id': 'v', 'payment_id': 'pay-void', 'card_details': {'status': 'VOIDED'}},
+            {'id': 'g', 'payment_id': 'pay-good', 'card_details': {'status': status}},
+        ]}
+        assert _classify_square_order(order) == ('tender', 'pay-good')
+
     def test_FAILEDと有効なtenderが混在ならtenderで有効な支払いID(self):
         """FAILED と payment_id 付きの有効な tender が混在するとき、'tender' とその payment_id を返すこと。"""
         from app.routes.orders import _classify_square_order
