@@ -126,40 +126,101 @@ def _make_admin_sb_for_create(stock: int = 5) -> MagicMock:
     return mock_sb
 
 
+def _fake_response(ok: bool, data: dict, status_code: int = 200) -> MagicMock:
+    """Square の応答を模したモックを返す。
+
+    Args:
+        ok: 成功応答かどうか（res.ok）
+        data: res.json() が返す辞書
+        status_code: HTTP ステータスコード
+
+    Returns:
+        応答のモック
+    """
+    # 変数の内容: r: 応答のモック。
+    r = MagicMock()
+    r.ok = ok
+    r.status_code = status_code
+    r.json.return_value = data
+    return r
+
+
+def _make_http_mock(order_data: dict | None = None, order_ok: bool = True, order_exc: Exception | None = None,
+                    payment_data: dict | None = None, payment_ok: bool = True,
+                    payment_exc: Exception | None = None, total_delta: int = 0) -> MagicMock:
+    """Square の注文 API（/v2/orders）と決済 API（/v2/payments）を URL ごとに出し分ける HTTP モックを返す。
+
+    注文 API の既定の応答は、受け取った明細と送料から合計額を計算して total_money に入れる
+    （total_delta を指定するとその分だけずらして金額不一致を再現できる）。
+
+    Args:
+        order_data: 注文 API の応答を固定したいときの辞書（省略時は自動で作る）
+        order_ok: 注文 API の応答の ok
+        order_exc: 注文 API の呼び出しで投げる例外
+        payment_data: 決済 API の応答の辞書（省略時は成功応答）
+        payment_ok: 決済 API の応答の ok
+        payment_exc: 決済 API の呼び出しで投げる例外
+        total_delta: 注文の合計額をずらす円（既定 0）
+
+    Returns:
+        post の呼び出しを URL で出し分けるモック
+    """
+    # 変数の内容: mock_http: HTTP 通信のモック。
+    mock_http = MagicMock()
+
+    def fake_post(url, **kwargs):
+        """http.post の代わりに呼ばれ、URL に応じて注文 API または決済 API の応答を返す。
+
+        Args:
+            url: 呼ばれた Square の URL（末尾が /v2/orders なら注文 API、それ以外は決済 API）
+            **kwargs: http.post に渡されたキーワード引数（json に送信内容が入る）
+
+        Returns:
+            _fake_response で作った応答のモック。order_exc / payment_exc 指定時は例外を投げる。
+        """
+        # 1. 注文 API への呼び出し
+        if url.endswith('/v2/orders'):
+            # 1-1. 例外指定があれば投げる
+            if order_exc:
+                raise order_exc
+            # 1-2. 応答が固定指定されていればそのまま返す
+            if order_data is not None:
+                return _fake_response(order_ok, order_data, 200 if order_ok else 400)
+            # 1-3. 受け取った明細と送料から合計額を計算して応答を作る
+            # 変数の内容: order: 送信された注文、total: 明細と送料の合計（円）。
+            order = kwargs['json']['order']
+            total = sum(int(i['quantity']) * i['base_price_money']['amount'] for i in order['line_items'])
+            total += sum(c['amount_money']['amount'] for c in order.get('service_charges', []))
+            return _fake_response(order_ok, {'order': {'id': 'sq-order-1', 'total_money': {'amount': total + total_delta, 'currency': 'JPY'}}})
+        # 2. 決済 API への呼び出し（例外指定があれば投げる）
+        if payment_exc:
+            raise payment_exc
+        # 変数の内容: data: 決済 API の応答 JSON（未指定なら成功応答）。
+        data = payment_data if payment_data is not None else {'payment': {'id': 'test-payment-id', 'status': 'COMPLETED'}}
+        return _fake_response(payment_ok, data, 200 if payment_ok else 402)
+
+    mock_http.post.side_effect = fake_post
+    return mock_http
+
+
 def _make_http_mock_success() -> MagicMock:
-    """Square API への HTTP 呼び出しが成功するモックを返す。
+    """注文 API・決済 API の両方が成功する HTTP モックを返す。
 
     Returns:
         MagicMock を返す。
     """
-    # 1. Square API の成功レスポンスと決済情報を返す HTTP モックを作る。
-    # 変数の内容: mock_http: HTTP 通信のモック。
-    mock_http = MagicMock()
-    # 変数の内容: mock_http.post.return_value.json.return_value: モック呼び出しの返却値、mock_http.post.return_value.ok: 対象オブジェクトに設定するok属性値、mock_http.post.return_value.status_code: HTTP 例外の応答コード。
-    mock_http.post.return_value.ok = True
-    mock_http.post.return_value.status_code = 200
-    mock_http.post.return_value.json.return_value = {
-        'payment': {'id': 'test-payment-id', 'status': 'COMPLETED'}
-    }
-    return mock_http
+    # 1. 注文 API・決済 API ともに成功するモックを作る。
+    return _make_http_mock()
 
 
 def _make_http_mock_failure() -> MagicMock:
-    """Square API への HTTP 呼び出しが失敗するモックを返す（402 になる）。
+    """注文 API は成功し、決済 API が失敗する（402 になる）HTTP モックを返す。
 
     Returns:
         MagicMock を返す。
     """
-    # 1. Square API の指定エラー応答を返す HTTP モックを作る。
-    # 変数の内容: mock_http: HTTP 通信のモック。
-    mock_http = MagicMock()
-    # 変数の内容: mock_http.post.return_value.json.return_value: モック呼び出しの返却値、mock_http.post.return_value.ok: 対象オブジェクトに設定するok属性値、mock_http.post.return_value.status_code: HTTP 例外の応答コード。
-    mock_http.post.return_value.ok = False
-    mock_http.post.return_value.status_code = 402
-    mock_http.post.return_value.json.return_value = {
-        'errors': [{'detail': '決済に失敗しました'}]
-    }
-    return mock_http
+    # 1. 決済 API だけが指定のエラー応答を返すモックを作る。
+    return _make_http_mock(payment_data={'errors': [{'detail': '決済に失敗しました'}]}, payment_ok=False)
 
 
 class TestListOrders:

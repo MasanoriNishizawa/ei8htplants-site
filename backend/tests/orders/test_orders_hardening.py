@@ -19,7 +19,7 @@ from requests.exceptions import ConnectTimeout, ReadTimeout
 
 from app.main import app
 from app.auth import require_auth
-from tests.orders.test_orders import ORDER_REQUEST, SAMPLE_ORDER, SAMPLE_PRODUCT, _make_admin_sb_for_create, _make_http_mock_success
+from tests.orders.test_orders import ORDER_REQUEST, SAMPLE_ORDER, SAMPLE_PRODUCT, _make_admin_sb_for_create, _make_http_mock, _make_http_mock_success
 
 
 def _order_with_items(items: list) -> dict:
@@ -138,6 +138,7 @@ class TestOrderQuantityValidation:
         # 金額は単価 × 数量 + 送料（東京都）
         # 変数の内容: sent: メール送信処理で記録された送信内容。
         sent = mock_http.post.call_args.kwargs['json']
+        assert sent['order_id'] == 'sq-order-1'
         assert sent['amount_money']['amount'] == 3000 * quantity + 1000
 
     def test_数量が小数なら422になる(self):
@@ -279,9 +280,7 @@ class TestSquareFailures:
         """
         # 変数の内容: mock_http: HTTP 通信のモック、mock_resend: Resend メール送信のモック、mock_sb: 公開用 Supabase クライアントのモック。
         mock_sb = _make_admin_sb_for_create()
-        mock_http = MagicMock()
-        # 変数の内容: mock_http.post.side_effect: モック呼び出し時に返す例外または副作用。
-        mock_http.post.side_effect = ReadTimeout('read timeout')
+        mock_http = _make_http_mock(payment_exc=ReadTimeout('read timeout'))
         mock_resend = MagicMock()
         caplog.set_level(logging.CRITICAL, logger='app.routes.orders')
 
@@ -314,10 +313,7 @@ class TestSquareFailures:
         # 変数の内容: mock_http: HTTP 通信のモック、mock_sb: 公開用 Supabase クライアントのモック。
         # 1. Square が errors を返した（カードの拒否など）ときは 402 で Square の文言を返し、在庫を戻すこと。
         mock_sb = _make_admin_sb_for_create()
-        mock_http = MagicMock()
-        # 変数の内容: mock_http.post.return_value.json.return_value: モック呼び出しの返却値、mock_http.post.return_value.ok: 対象オブジェクトに設定するok属性値。
-        mock_http.post.return_value.ok = False
-        mock_http.post.return_value.json.return_value = {'errors': [{'detail': 'カードが拒否されました'}]}
+        mock_http = _make_http_mock(payment_data={'errors': [{'detail': 'カードが拒否されました'}]}, payment_ok=False)
 
         # 変数の内容: resp: API から返されたレスポンス。
         resp = _post_order(ORDER_REQUEST, mock_sb, mock_http)
@@ -366,7 +362,7 @@ class TestOrderItemsSaveFailure:
         # 3. 500・通知・決済後に確保在庫を戻さないことと DB 呼出順を確かめる。
         assert resp.status_code == 500
         assert 'お支払いは完了しています' in resp.json()['detail']
-        mock_http.post.assert_called_once()
+        assert mock_http.post.call_count == 2
         notify_admin.assert_called_once()
         assert notify_admin.call_args.args[0] == '課金済み注文レコード作成失敗'
         assert operation_order == ['orders.insert.execute', 'order_items.insert.execute']
@@ -819,3 +815,123 @@ class TestOrderNotificationFailure:
         assert resp.json() == {'order_id': SAMPLE_ORDER['id']}
         assert insert_execute.call_count == 2
         assert mock_resend.Emails.send.call_count == 2
+
+
+class TestSquareOrderApi:
+    """Square の注文 API で商品明細と送料を分けてから決済する流れ。"""
+
+    def test_注文APIに商品明細と送料が分かれて渡り決済にorder_idと合計が渡る(self):
+        """明細は商品名・数量（文字列）・税込単価、送料は service_charges に分かれ、決済に order_id と total が渡ること。
+
+        Returns:
+            なし。
+        """
+        # 1. 数量 2 の注文を作る（3000 円 x 2 + 東京都の送料 1000 円 = 7000 円）
+        mock_sb = _make_admin_sb_for_create(stock=5)
+        mock_http = _make_http_mock_success()
+        resp = _post_order(_order_with_items([{'product_id': 'product-1', 'quantity': 2}]), mock_sb, mock_http)
+        assert resp.status_code == 200
+        # 2. 1 回目は注文 API、2 回目は決済 API
+        assert mock_http.post.call_count == 2
+        order_call, pay_call = mock_http.post.call_args_list
+        assert order_call.args[0].endswith('/v2/orders')
+        assert pay_call.args[0].endswith('/v2/payments')
+        order = order_call.kwargs['json']['order']
+        assert order_call.kwargs['json']['idempotency_key']
+        assert order['line_items'] == [{
+            'name': 'テスト商品', 'quantity': '2',
+            'base_price_money': {'amount': 3000, 'currency': 'JPY'},
+        }]
+        assert order['service_charges'] == [{
+            'name': '送料', 'amount_money': {'amount': 1000, 'currency': 'JPY'},
+            'calculation_phase': 'TOTAL_PHASE',
+        }]
+        assert 'taxes' not in order
+        # 3. 決済には order_id と合計額が渡る
+        sent = pay_call.kwargs['json']
+        assert sent['order_id'] == 'sq-order-1'
+        assert sent['amount_money'] == {'amount': 7000, 'currency': 'JPY'}
+        assert sent['source_id'] == 'nonce-from-square'
+
+    def test_送料0のときservice_chargesを付けない(self):
+        """送料が 0 円のとき、注文に service_charges が含まれないこと。
+
+        Returns:
+            なし。
+        """
+        mock_sb = _make_admin_sb_for_create(stock=5)
+        mock_http = _make_http_mock_success()
+        with patch('app.routes.orders.RATES', {'東京都': 0}):
+            resp = _post_order(ORDER_REQUEST, mock_sb, mock_http)
+        assert resp.status_code == 200
+        order = mock_http.post.call_args_list[0].kwargs['json']['order']
+        assert 'service_charges' not in order
+        assert mock_http.post.call_args_list[1].kwargs['json']['amount_money']['amount'] == 3000
+
+    def test_商品名は512文字で切り特殊文字もそのまま渡す(self):
+        """長い商品名は 512 文字に切り、引用符や絵文字以外の特殊文字もそのまま渡ること。
+
+        Returns:
+            なし。
+        """
+        mock_sb = _make_admin_sb_for_create(stock=5)
+        mock_sb.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [
+            {**SAMPLE_PRODUCT, 'name': '"鉢" <b>&\n' + 'あ' * 600}
+        ]
+        mock_http = _make_http_mock_success()
+        resp = _post_order(ORDER_REQUEST, mock_sb, mock_http)
+        assert resp.status_code == 200
+        name = mock_http.post.call_args_list[0].kwargs['json']['order']['line_items'][0]['name']
+        assert len(name) == 512
+        assert name.startswith('"鉢" <b>&\n')
+
+    def test_金額が一致しないときは決済せず502で在庫を戻す(self, caplog):
+        """Square の注文の合計がサーバー計算と違うとき、決済 API を呼ばず 502 にして在庫を戻すこと。
+
+        Args:
+            caplog: ログ取得用フィクスチャ。
+
+        Returns:
+            なし。
+        """
+        mock_sb = _make_admin_sb_for_create()
+        mock_http = _make_http_mock(total_delta=1)
+        caplog.set_level(logging.ERROR, logger='app.routes.orders')
+        resp = _post_order(ORDER_REQUEST, mock_sb, mock_http)
+        assert resp.status_code == 502
+        # 注文 API の 1 回だけで、決済は呼ばない
+        assert mock_http.post.call_count == 1
+        assert _rpc_names(mock_sb) == ['decrement_stock', 'increment_stock']
+        mock_sb.table.return_value.insert.assert_not_called()
+        assert any('一致しません' in r.getMessage() for r in caplog.records)
+
+    @pytest.mark.parametrize('kwargs', [
+        {'order_ok': False, 'order_data': {'errors': [{'code': 'BAD_REQUEST', 'detail': '内部の詳細'}]}},
+        {'order_exc': ReadTimeout('read timeout')},
+        {'order_exc': ConnectTimeout('connect timeout')},
+        {'order_exc': RequestsConnectionError('refused')},
+        {'order_data': {'order': {}}},
+        {'order_data': {'order': {'id': None, 'total_money': {'amount': 4000, 'currency': 'JPY'}}}},
+        {'order_data': {'order': {'id': '', 'total_money': {'amount': 4000, 'currency': 'JPY'}}}},
+        {'order_data': {'order': {'id': 'o1', 'total_money': {'amount': 4000, 'currency': 'USD'}}}},
+        {'order_data': {'order': {'id': 'o1', 'total_money': {'amount': '4000', 'currency': 'JPY'}}}},
+    ])
+    def test_注文API失敗は決済せず502で在庫を戻す(self, kwargs):
+        """注文 API の失敗・時間切れ・接続エラー・応答の不正では決済せず、502 で在庫を戻し CRITICAL 通知を出さないこと。
+
+        Args:
+            kwargs: 注文 API の失敗のさせ方。
+
+        Returns:
+            なし。
+        """
+        mock_sb = _make_admin_sb_for_create()
+        mock_http = _make_http_mock(**kwargs)
+        mock_resend = MagicMock()
+        resp = _post_order(ORDER_REQUEST, mock_sb, mock_http, mock_resend, resend_key='k', contact_to='admin@example.com')
+        assert resp.status_code == 502
+        assert '内部の詳細' not in resp.text
+        assert mock_http.post.call_count == 1
+        assert _rpc_names(mock_sb) == ['decrement_stock', 'increment_stock']
+        for c in mock_resend.Emails.send.call_args_list:
+            assert 'CRITICAL' not in c.args[0]['subject']

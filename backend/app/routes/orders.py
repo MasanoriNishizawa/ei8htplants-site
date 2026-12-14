@@ -134,12 +134,136 @@ def _order_no(order_id: str) -> str:
     return order_id.split('-')[0].upper()
 
 
-def _charge_square(source_id: str, amount_yen: int) -> str:
-    """Square API で決済を実行し、支払いIDを返す。
+# Square の注文の商品名の最大文字数（Square の上限は 512）
+_SQUARE_NAME_MAX = 512
+
+
+def _square_post(path: str, payload: dict, timeout_uncertain: bool) -> tuple:
+    """Square API へ POST し、応答と JSON を返す。通信まわりの例外をここで分類する。
+
+    Args:
+        path: Square のパス（例 '/v2/orders'）
+        payload: 送る JSON
+        timeout_uncertain: True なら、送ったあとの時間切れを _PaymentUncertain にする（決済 API 用）。
+            False なら、時間切れも 502 にする（まだ課金していない注文 API 用）。
+
+    Returns:
+        (応答オブジェクト, 応答 JSON) のタプル
+
+    Raises:
+        HTTPException(502): つながらない・時間切れ（timeout_uncertain=False）・応答が読めない場合
+        _PaymentUncertain: 送ったあとの時間切れ（timeout_uncertain=True）
+    """
+    # 1. Square に送る（認証ヘッダー・API バージョン・タイムアウトは共通の定数を使う）
+    try:
+        # 変数の内容: res: Square の応答、data: 応答の JSON。
+        res = http.post(
+            f'{_SQUARE_BASE}{path}',
+            json=payload,
+            headers={
+                'Authorization': f'Bearer {SQUARE_ACCESS_TOKEN}',
+                'Content-Type': 'application/json',
+                'Square-Version': _SQUARE_API_VERSION,
+            },
+            timeout=_SQUARE_TIMEOUT_SECONDS,
+        )
+        data = res.json()
+    # 2. 例外の種類ごとに扱いを分ける
+    # 変数の内容: e: except で捕捉した処理例外。
+    except ConnectTimeout as e:
+        # つながる前の時間切れなので、課金はされていない
+        logger.error('Square への接続が時間切れになりました (%s): %s', path, error_summary(e))
+        raise HTTPException(502, '決済サービスにつながりませんでした。時間をおいて再度お試しください。')
+    # 変数の内容: e: except で捕捉した処理例外。
+    except Timeout as e:
+        if timeout_uncertain:
+            # 送ったあとの時間切れなので、決済されたかどうか分からない
+            raise _PaymentUncertain() from e
+        logger.error('Square の応答待ちが時間切れになりました (%s): %s', path, error_summary(e))
+        raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    # 変数の内容: e: except で捕捉した処理例外。
+    except (RequestException, ValueError) as e:
+        logger.error('Square API の呼び出しに失敗しました (%s): %s', path, error_summary(e))
+        raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    return res, data
+
+
+def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, total: int) -> str:
+    """Square の注文 API で、商品明細と送料を分けた注文を作り、注文 ID を返す。
+
+    Args:
+        lines: 商品明細のリスト。各要素は (商品名, 税込単価（円）, 数量)
+        shipping_fee: 送料（円）。0 のときは送料の行を付けない
+        total: サーバー側で計算した合計額（円）。Square の合計と一致しなければ失敗にする
+
+    Returns:
+        Square の注文 ID（order.id）
+
+    Raises:
+        HTTPException(502): 注文 API の失敗・時間切れ・接続エラー・応答の不正・金額の不一致
+            （いずれもまだ決済していない）
+    """
+    # 1. 商品明細を作る（税込価格なので taxes は付けない。商品名は Square の上限で切る）
+    # 変数の内容: line_items: Square に渡す商品明細、order: Square に渡す注文本体。
+    line_items = [
+        {
+            'name': (name or '商品')[:_SQUARE_NAME_MAX],
+            'quantity': str(quantity),
+            'base_price_money': {'amount': price, 'currency': 'JPY'},
+        }
+        for name, price, quantity in lines
+    ]
+    order: dict = {'location_id': SQUARE_LOCATION_ID, 'line_items': line_items}
+    # 2. 送料があれば別の行（サービス料）にする。applied_money は Square が計算するので送らない
+    if shipping_fee > 0:
+        order['service_charges'] = [{
+            'name': '送料',
+            'amount_money': {'amount': shipping_fee, 'currency': 'JPY'},
+            'calculation_phase': 'TOTAL_PHASE',
+        }]
+    # 3. 注文を作る（時間切れもまだ課金していないので 502）
+    res, data = _square_post(
+        '/v2/orders',
+        {'idempotency_key': str(uuid.uuid4()), 'order': order},
+        timeout_uncertain=False,
+    )
+    # 4. 失敗の応答・形の違う応答は 502（Square の詳細は利用者に見せずログに残す）
+    if not res.ok or not isinstance(data, dict) or 'errors' in data:
+        # 変数の内容: codes: Square のエラーコード一覧（個人情報を含む detail は記録しない）。
+        errs = data.get('errors') if isinstance(data, dict) else None
+        codes = [e.get('code') for e in errs if isinstance(e, dict)] if isinstance(errs, list) else []
+        logger.error('Square の注文 API が失敗を返しました（status=%s, codes=%s）', res.status_code, codes)
+        raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    try:
+        # 変数の内容: order_id: Square の注文 ID、square_total: Square が計算した合計額。
+        order_id = data['order']['id']
+        square_total = data['order']['total_money']['amount']
+        square_currency = data['order']['total_money'].get('currency')
+    except (KeyError, TypeError, AttributeError) as e:
+        logger.error('Square の注文 API の応答の形が想定と違います: %s', error_summary(e))
+        raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    # 4-2. 決済前の検証: 注文 ID は空でない文字列、通貨は JPY、金額は整数（bool は除く）
+    if (
+        not isinstance(order_id, str) or not order_id.strip()
+        or square_currency != 'JPY'
+        or not isinstance(square_total, int) or isinstance(square_total, bool)
+    ):
+        logger.error('Square の注文 API の応答の内容が不正です（通貨=%s）。決済を中止します', square_currency)
+        raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    # 5. 合計がサーバー側の計算と違えば決済しない
+    if square_total != total:
+        logger.error('Square の注文の合計額が一致しません（サーバー計算 %s、Square %s）。決済を中止します', total, square_total)
+        raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    return order_id
+
+
+def _charge_square(source_id: str, amount_yen: int, order_id: str) -> str:
+    """Square API で、作成済みの注文を指定して決済を実行し、支払いIDを返す。
 
     Args:
         source_id: Squareが発行した支払いソースID（カードトークンなど）
-        amount_yen: 決済金額（日本円）
+        amount_yen: 決済金額（日本円）。注文の合計額と同じ値
+        order_id: _create_square_order が返した Square の注文 ID
 
     Returns:
         Square が発行した支払いID（payment_id）
@@ -150,37 +274,17 @@ def _charge_square(source_id: str, amount_yen: int) -> str:
         _PaymentUncertain: 応答を待つ間に時間切れになった場合（決済された可能性がある）
     """
     # 1. Square に決済を頼む
-    try:
-        # 変数の内容: data: Square 決済 API の応答 JSON。、res: DB クエリの実行結果。
-        res = http.post(
-            f'{_SQUARE_BASE}/v2/payments',
-            json={
-                'idempotency_key': str(uuid.uuid4()),
-                'source_id': source_id,
-                'amount_money': {'amount': amount_yen, 'currency': 'JPY'},
-                'location_id': SQUARE_LOCATION_ID,
-            },
-            headers={
-                'Authorization': f'Bearer {SQUARE_ACCESS_TOKEN}',
-                'Content-Type': 'application/json',
-                'Square-Version': _SQUARE_API_VERSION,
-            },
-            timeout=_SQUARE_TIMEOUT_SECONDS,
-        )
-        data = res.json()
-    # 変数の内容: e: except で捕捉した処理例外。
-    except ConnectTimeout as e:
-        # つながる前の時間切れなので、決済はされていない
-        logger.error('Square への接続が時間切れになりました: %s', error_summary(e))
-        raise HTTPException(502, '決済サービスにつながりませんでした。時間をおいて再度お試しください。')
-    # 変数の内容: e: except で捕捉した処理例外。
-    except Timeout as e:
-        # 送ったあとの時間切れなので、決済されたかどうか分からない
-        raise _PaymentUncertain() from e
-    # 変数の内容: e: except で捕捉した処理例外。
-    except (RequestException, ValueError) as e:
-        logger.error('Square の決済 API の呼び出しに失敗しました: %s', error_summary(e))
-        raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    res, data = _square_post(
+        '/v2/payments',
+        {
+            'idempotency_key': str(uuid.uuid4()),
+            'source_id': source_id,
+            'order_id': order_id,
+            'amount_money': {'amount': amount_yen, 'currency': 'JPY'},
+            'location_id': SQUARE_LOCATION_ID,
+        },
+        timeout_uncertain=True,
+    )
     # 2. 失敗の応答なら Square の説明を 402 で返す（カードの拒否など、利用者向けの文言）
     if not res.ok or 'errors' in data:
         # 変数の内容: detail: 利用者へ返すエラー説明、errors: 発生したエラーの一覧。
@@ -533,8 +637,15 @@ def create_order(body: OrderBody, request: Request) -> dict:
 
     # 3. Square 決済（失敗したら在庫を戻す。時間切れのときは決済された可能性があるので戻さない）
     try:
-        # 変数の内容: payment_id: 決済サービスが返した支払い ID。
-        payment_id = _charge_square(body.source_id, total)
+        # 変数の内容: payment_id: 決済サービスが返した支払い ID、square_order_id: 先に作った Square の注文 ID。
+        # 3-1. 商品明細と送料を分けた注文を先に作る（失敗は未決済なので下の except で在庫を戻す）
+        square_order_id = _create_square_order(
+            [(product_map[i.product_id]['name'], product_map[i.product_id]['price'], i.quantity) for i in body.items],
+            shipping_fee,
+            total,
+        )
+        # 3-2. その注文を指定して決済する
+        payment_id = _charge_square(body.source_id, total, square_order_id)
     except _PaymentUncertain:
         logger.critical('Square の決済の応答が時間切れになりました（金額 %s）。決済されたか確認が必要です', total)
         _notify_admin_critical(
