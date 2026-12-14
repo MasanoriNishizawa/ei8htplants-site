@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { api, ApiError } from '../../lib/api/api'
 import { orderErrorMessage } from '../../lib/cart/checkout/orderErrorMessage'
 import { reconcileCartProducts, type CartProductLookupResult, type CartNotice } from '../../lib/cart/checkout/reconcileCartProducts'
+import { getCheckoutId, resetCheckoutId, shouldResetCheckoutId } from '../../lib/cart/checkout/checkoutId'
 import { useCart } from '../../lib/cart/cart'
 import { useT } from '../../lib/lang/lang'
 import PageMeta from '../../components/PageMeta'
@@ -320,6 +321,8 @@ export default function Checkout() {
         return
       }
       // 3. 注文を送る（金額はサーバーが商品の最新の価格で計算する）
+      //    checkout_id はカートの中身と都道府県が同じ間は同じ値（押し直しても同じ購入として扱われる）
+      const cartLines = items.map((i) => ({ product_id: i.product.id, quantity: i.quantity }))
       const { order_id } = await api.orders.create({
         customer_name: form.name,
         customer_email: form.email,
@@ -330,13 +333,17 @@ export default function Checkout() {
         address_line1: form.addressLine1,
         address_line2: form.addressLine2 || undefined,
         note: form.note || undefined,
-        items: items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })),
+        items: cartLines,
         source_id: result.token,
+        checkout_id: getCheckoutId(cartLines, form.prefecture),
       })
-      // 4. カートを空にして完了ページへ
+      // 4. 成功したので識別子を捨て（次の購入は新しい値）、カートを空にして完了ページへ
+      resetCheckoutId()
       clear()
       navigate(scope.completePath, { state: { orderId: order_id, customerName: form.name, customerEmail: form.email } })
     } catch (err: unknown) {
+      // 決済していないと確定できる応答（4xx。ただし 408・425・429 を除く）なら識別子を作り直す。502・5xx・429 や通信失敗は同じ値を保つ
+      if (shouldResetCheckoutId(err)) resetCheckoutId()
       setErrorMsg(orderErrorMessage(err, t))
       setStatus('idle')
     }

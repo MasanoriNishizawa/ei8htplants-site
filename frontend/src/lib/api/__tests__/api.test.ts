@@ -817,6 +817,7 @@ describe('api.orders', () => {
       address_line1: '千代田1-1',
       items: [{ product_id: 'product-1', quantity: 2 }],
       source_id: 'square-token',
+      checkout_id: '11111111-1111-4111-8111-111111111111',
     }
     const response = { order_id: 'order-1' }
     mockFetch = makeMockFetch(response)

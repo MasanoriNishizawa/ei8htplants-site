@@ -15,7 +15,7 @@
  * api（商品の取り直し・送料・注文）はモックにして本番には接続しない
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest'
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import type { ComponentType } from 'react'
 import { api, ApiError, type Product } from '../../../lib/api/api'
@@ -24,6 +24,7 @@ import { CartProvider } from '../../../lib/cart/cart'
 import { CART_STORAGE_KEY } from '../../../lib/cart/cartContext'
 import CheckoutOrderSummary from '../../../components/checkout/CheckoutOrderSummary'
 import CheckoutPaymentSection from '../../../components/checkout/CheckoutPaymentSection'
+import { CHECKOUT_ID_STORAGE_KEY, resetCheckoutId } from '../../../lib/cart/checkout/checkoutId'
 import type { CartItem } from '../../../lib/cart/cart'
 
 // 使う api の関数だけをモックする（ApiError などの実装はそのまま）
@@ -69,6 +70,7 @@ afterAll(() => {
 
 beforeEach(() => {
   localStorage.clear()
+  resetCheckoutId()
   localStorage.setItem('site-lang', 'ja')
   localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 1 }]))
   vi.mocked(api.products.get).mockReset().mockResolvedValue(PRODUCT)
@@ -596,5 +598,85 @@ describe('Checkout を開いたときの商品の取り直し（404・通信の�
     )
     renderWithTwoItems()
     expect(await screen.findByText('"鉢 M" has been removed from your cart as it is no longer available')).toBeInTheDocument()
+  })
+})
+
+/** UUID 形式の正規表現 */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/**
+ * 注文を 1 回送ったあと、同じ画面でもう一度送れるようにする
+ * @returns 送信し直す関数（form を再送信する）
+ */
+async function submitTwice(): Promise<() => Promise<void>> {
+  await fillAndSubmit()
+  await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+  return async () => {
+    await act(async () => {})
+    fireEvent.submit(document.querySelector('form')!)
+  }
+}
+
+describe('Checkout の checkout_id（二重請求の防止）', () => {
+  it('注文の本文に UUID の checkout_id が付く', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[0][0].checkout_id).toMatch(UUID_RE)
+  })
+
+  it('502 のあとに押し直しても同じ checkout_id を使う', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('通信の失敗のあとも同じ checkout_id を保つ', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new TypeError('Failed to fetch'))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('402 のあとは新しい checkout_id に作り直す', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(402, '402', 'CARD_DECLINED'))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toMatch(UUID_RE)
+    expect(calls[1][0].checkout_id).not.toBe(calls[0][0].checkout_id)
+  })
+
+  it('画面を再読み込みしても（localStorage から）同じ checkout_id を使う', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    cleanup()
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('成功すると識別子を捨て、次の購入は新しい checkout_id になる', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBeNull()
+    cleanup()
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 1 }]))
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).not.toBe(calls[0][0].checkout_id)
   })
 })

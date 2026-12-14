@@ -15,7 +15,7 @@ from typing import Literal, Optional
 
 import requests as http
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from requests.exceptions import ConnectTimeout, RequestException, Timeout
 
 from ..auth import require_auth
@@ -104,6 +104,32 @@ class OrderBody(BaseModel):
     items: list[CartItem] = Field(min_length=1, max_length=MAX_ITEMS_PER_ORDER)
     # Square の Web Payments SDK が発行したカードのトークン
     source_id: str = Field(min_length=1, max_length=512)
+    # 購入画面が 1 回の購入ごとに作る UUID 文字列（任意）。同じ購入の押し直しで二重請求にしないための印。
+    # 付いていなければ従来どおり（毎回新しいキーで決済する）。形式が不正なら 422
+    checkout_id: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator('checkout_id')
+    @classmethod
+    def _normalize_checkout_id(cls, v: Optional[str]) -> Optional[str]:
+        """checkout_id を UUID として検証し、小文字ハイフン区切りの正規形にそろえる。
+
+        Args:
+            v: 入力された checkout_id（None なら未指定）
+
+        Returns:
+            正規形の UUID 文字列。未指定なら None
+
+        Raises:
+            ValueError: UUID として読めないとき（422 になる）
+        """
+        # 1. 未指定はそのまま通す
+        if v is None:
+            return None
+        # 2. UUID として読めなければ不正（大文字・波括弧つきなどの表記ゆれは正規形にそろえる）
+        try:
+            return str(uuid.UUID(v))
+        except (ValueError, AttributeError, TypeError):
+            raise ValueError('checkout_id の形式が不正です')
 
 
 class OrderStatusPatch(BaseModel):
@@ -125,6 +151,112 @@ class _PaymentUncertain(Exception):
     （PAYMENT_METHOD_ERROR 以外、または本文が読めないもの）。
     再送の有無は問わない（初回の 2xx で支払い ID が不正な場合は再送していない）。
     """
+
+
+# 変数の内容: _IDEMPOTENCY_NAMESPACE: checkout_id から Square の idempotency_key を決定的に作るための固定の名前空間。
+_IDEMPOTENCY_NAMESPACE = uuid.UUID('6f1c2b7e-3a54-4c1d-9b0e-2d8a5e7f4c10')
+
+
+def _idem_key(checkout_id: Optional[str], purpose: str) -> str:
+    """Square に渡す idempotency_key を作る。
+
+    checkout_id があれば、(checkout_id, 用途) から uuid5 で決定的に作る。同じ購入の再送では同じキーになり、
+    Square が元の結果を返すので二重にならない。用途（注文作成・決済・取り消し）ごとに別の値になる。
+    checkout_id が無いときは従来どおり毎回新しい uuid4。
+
+    Args:
+        checkout_id: 購入ごとの UUID 文字列（None なら従来どおり）
+        purpose: 用途を表す文字列（'order'・'payment'・'cancel'）
+
+    Returns:
+        idempotency_key の文字列
+    """
+    # 1. checkout_id が無ければ毎回新しいキー
+    if not checkout_id:
+        return str(uuid.uuid4())
+    # 2. 有れば checkout_id と用途から決定的に作る
+    return str(uuid.uuid5(_IDEMPOTENCY_NAMESPACE, f'{checkout_id}:{purpose}'))
+
+
+def _has_error_code(data: object, code: str) -> bool:
+    """Square の応答 JSON の errors の中に、指定のコードがあるかを返す。
+
+    Args:
+        data: 応答の JSON（辞書以外なら False）
+        code: 探すエラーコード
+
+    Returns:
+        あれば True
+    """
+    # 1. errors が配列でなければ無い扱い
+    errors = data.get('errors') if isinstance(data, dict) else None
+    if not isinstance(errors, list):
+        return False
+    return any(isinstance(e, dict) and e.get('code') == code for e in errors)
+
+
+def _is_unique_violation(e: BaseException) -> bool:
+    """DB の例外が UNIQUE 制約違反（PostgreSQL の 23505）かを返す。
+
+    Args:
+        e: 保存時に起きた例外
+
+    Returns:
+        UNIQUE 違反なら True
+    """
+    # 1. postgrest の APIError は code に SQLSTATE が入る。念のため本文の duplicate key も見る
+    return getattr(e, 'code', None) == '23505' or 'duplicate key' in str(e).lower()
+
+
+def _find_order_by_checkout_id(checkout_id: str) -> Optional[dict]:
+    """checkout_id が一致する保存済みの注文を探す。
+
+    Args:
+        checkout_id: 正規形の UUID 文字列
+
+    Returns:
+        注文の行（id を含む）。無ければ None
+    """
+    # 1. checkout_id で 1 件だけ引く
+    rows = admin_supabase.table('orders').select('id').eq('checkout_id', checkout_id).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def _existing_order_response(existing: dict, body: 'OrderBody') -> dict:
+    """保存済みの同じ checkout_id の注文について、明細が揃っていれば成功応答を返す。
+
+    注文本体だけ保存されて明細（order_items）が無い状態は、成功扱いにすると明細の無い注文を見逃すので、
+    管理者に CRITICAL で知らせて 500 にする。
+
+    Args:
+        existing: 既存の注文の行（id を含む）
+        body: 今回の注文の入力（通知の宛名に使う）
+
+    Returns:
+        {'order_id': 既存の注文 ID}
+
+    Raises:
+        HTTPException(500): 明細が 1 件も無い、または明細の確認に失敗した場合
+    """
+    # 1. 明細を 1 件だけ引いて有無を確かめる（確認の失敗も「揃っていない」扱い）
+    try:
+        items = admin_supabase.table('order_items').select('id').eq('order_id', existing['id']).limit(1).execute().data
+    except Exception as e:
+        logger.error('既存の注文の明細の確認に失敗しました: %s', error_summary(e))
+        items = None
+    # 2. 明細があれば成功応答
+    if items:
+        return {'order_id': existing['id']}
+    # 3. 無ければ管理者に知らせて 500
+    logger.critical('同じ checkout_id の注文に明細がありません（注文 ID: %s）', existing['id'])
+    _notify_admin_critical(
+        '注文の明細欠落',
+        '同じ購入の再送で、保存済みの注文に明細（order_items）が無いことを確認しました。成功扱いにしていません。\n\n'
+        f'注文 ID: {existing["id"]}\n'
+        f'顧客: {body.customer_name} <{body.customer_email}>\n\n'
+        'Square の決済と注文の内容を確認し、手動で明細を補ってください。',
+    )
+    raise HTTPException(500, '注文の確認中にエラーが発生しました。お支払い済みの可能性があります。お問い合わせページよりご連絡ください。')
 
 
 def _order_no(order_id: str) -> str:
@@ -256,7 +388,7 @@ def _square_post(path: str, payload: dict, timeout_uncertain: bool, method: str 
     raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
 
 
-def _cancel_square_order(order_id: str, version: object) -> None:
+def _cancel_square_order(order_id: str, version: object, idempotency_key: Optional[str] = None) -> None:
     """決済しなかった Square の注文を取り消す（できたらする処理。失敗しても例外を出さない）。
 
     決済が確定的に失敗してお金が動いていないと分かっているときだけ呼ぶ。
@@ -265,6 +397,7 @@ def _cancel_square_order(order_id: str, version: object) -> None:
     Args:
         order_id: 取り消す Square の注文 ID
         version: 注文作成の応答に入っていた order.version（整数でなければ取り消しをやめる）
+        idempotency_key: 取り消し用のキー（省略時は毎回新しい uuid4）
 
     Returns:
         なし。失敗はログ（ステータスとエラーコードのみ）に残すだけ。
@@ -278,7 +411,7 @@ def _cancel_square_order(order_id: str, version: object) -> None:
         res, data = _square_post(
             f'/v2/orders/{order_id}',
             {
-                'idempotency_key': str(uuid.uuid4()),
+                'idempotency_key': idempotency_key or str(uuid.uuid4()),
                 'order': {'location_id': SQUARE_LOCATION_ID, 'version': version, 'state': 'CANCELED'},
             },
             timeout_uncertain=False,
@@ -294,13 +427,15 @@ def _cancel_square_order(order_id: str, version: object) -> None:
         logger.error('Square の注文の取り消しで例外が起きました: %s', error_summary(e))
 
 
-def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, total: int) -> tuple[str, Optional[int]]:
+def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, total: int,
+                         checkout_id: Optional[str] = None) -> tuple[str, Optional[int]]:
     """Square の注文 API で、商品明細と送料を分けた注文を作り、注文 ID と version を返す。
 
     Args:
         lines: 商品明細のリスト。各要素は (商品名, 税込単価（円）, 数量)
         shipping_fee: 送料（円）。0 のときは送料の行を付けない
         total: サーバー側で計算した合計額（円）。Square の合計と一致しなければ失敗にする
+        checkout_id: 購入ごとの UUID（あれば注文作成・取り消しのキーを決定的にする）
 
     Returns:
         (Square の注文 ID, 注文の version) のタプル。version が応答に無ければ None
@@ -331,7 +466,7 @@ def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, t
     #    時間切れもまだ課金していないので最終的に失敗なら 502）
     res, data = _square_post(
         '/v2/orders',
-        {'idempotency_key': str(uuid.uuid4()), 'order': order},
+        {'idempotency_key': _idem_key(checkout_id, 'order'), 'order': order},
         timeout_uncertain=False,
     )
     # 4. 失敗の応答・形の違う応答は 502（Square の詳細は利用者に見せずログに残す）
@@ -340,6 +475,7 @@ def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, t
         errs = data.get('errors') if isinstance(data, dict) else None
         codes = [e.get('code') for e in errs if isinstance(e, dict)] if isinstance(errs, list) else []
         logger.error('Square の注文 API が失敗を返しました（status=%s, codes=%s）', res.status_code, codes)
+        # IDEMPOTENCY_KEY_REUSED は先の注文が別内容で作られている印。取り消しはせず（注文 ID が無い）502 にする
         raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
     # 4-1. 取り消しに必要な注文 ID と version を先に取り出す（合計額が読めなくても取り消せるように）
     # 変数の内容: order_obj: 応答の order、order_id: Square の注文 ID、version: 取り消しに使う注文の版。
@@ -355,7 +491,7 @@ def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, t
         logger.error('Square の注文 API の応答の形が想定と違います: %s', error_summary(e))
         # 作られてしまった注文は、ID と version が取れていれば取り消す
         if has_order_id:
-            _cancel_square_order(order_id, version)
+            _cancel_square_order(order_id, version, _idem_key(checkout_id, 'cancel'))
         raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
     # 4-2. 決済前の検証: 注文 ID は空でない文字列、通貨は JPY、金額は整数（bool は除く）
     if (
@@ -366,23 +502,24 @@ def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, t
         logger.error('Square の注文 API の応答の内容が不正です（通貨=%s）。決済を中止します', square_currency)
         # 注文 ID が読めるときだけ、作られてしまった注文を取り消す
         if has_order_id:
-            _cancel_square_order(order_id, version)
+            _cancel_square_order(order_id, version, _idem_key(checkout_id, 'cancel'))
         raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
     # 5. 合計がサーバー側の計算と違えば決済せず、作った注文を取り消す
     if square_total != total:
         logger.error('Square の注文の合計額が一致しません（サーバー計算 %s、Square %s）。決済を中止します', total, square_total)
-        _cancel_square_order(order_id, version)
+        _cancel_square_order(order_id, version, _idem_key(checkout_id, 'cancel'))
         raise HTTPException(502, '決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
     return order_id, version
 
 
-def _charge_square(source_id: str, amount_yen: int, order_id: str) -> str:
+def _charge_square(source_id: str, amount_yen: int, order_id: str, checkout_id: Optional[str] = None) -> str:
     """Square API で、作成済みの注文を指定して決済を実行し、支払いIDを返す。
 
     Args:
         source_id: Squareが発行した支払いソースID（カードトークンなど）
         amount_yen: 決済金額（日本円）。注文の合計額と同じ値
         order_id: _create_square_order が返した Square の注文 ID
+        checkout_id: 購入ごとの UUID（あれば決済のキーを決定的にする）
 
     Returns:
         Square が発行した支払いID（payment_id）
@@ -390,7 +527,7 @@ def _charge_square(source_id: str, amount_yen: int, order_id: str) -> str:
     Raises:
         HTTPException(402): Square API が決済の失敗を返した場合
         HTTPException(502): Square に接続できなかった場合（送っていないので決済はされていない）
-        _PaymentUncertain: 送信後に結果が分からず、同じキーで再送しても分からない場合
+        _PaymentUncertain: 送信後に結果が分からず、同じキーで再送しても分からない場合、または IDEMPOTENCY_KEY_REUSED の場合
             （応答の破損・接続切断・時間切れ。決済された可能性がある）
     """
     # 1. Square に決済を頼む。idempotency_key はこの呼び出しで 1 回だけ作り、
@@ -398,7 +535,7 @@ def _charge_square(source_id: str, amount_yen: int, order_id: str) -> str:
     res, data = _square_post(
         '/v2/payments',
         {
-            'idempotency_key': str(uuid.uuid4()),
+            'idempotency_key': _idem_key(checkout_id, 'payment'),
             'source_id': source_id,
             'order_id': order_id,
             'amount_money': {'amount': amount_yen, 'currency': 'JPY'},
@@ -411,6 +548,10 @@ def _charge_square(source_id: str, amount_yen: int, order_id: str) -> str:
     # 変数の内容: status: HTTP ステータス（数値でなければ 0）。
     status = res.status_code if isinstance(res.status_code, int) else 0
     if 400 <= status < 500:
+        # 2-1. 同じキーで別の内容の決済が送られたことを示すコードは、先の決済でお金が動いたかもしれないので結果不明にする
+        if _has_error_code(data, 'IDEMPOTENCY_KEY_REUSED'):
+            logger.error('Square の決済が IDEMPOTENCY_KEY_REUSED を返しました。先の決済の結果が不明です')
+            raise _PaymentUncertain()
         # 変数の内容: detail: 利用者へ返すエラー説明、errors: 発生したエラーの一覧。
         errors = data.get('errors', []) if isinstance(data, dict) else []
         first = errors[0] if isinstance(errors, list) and errors and isinstance(errors[0], dict) else {}
@@ -691,7 +832,7 @@ def _save_order(body: OrderBody, product_map: dict[str, dict], subtotal: int, sh
         product_map: product_id → 商品の行
         subtotal: 商品の合計（円）
         shipping_fee: 送料（円）
-        payment_id: Square の支払い ID
+        payment_id: Square の支払い ID（body.checkout_id があれば一緒に保存する）
 
     Returns:
         保存した注文の行
@@ -701,7 +842,8 @@ def _save_order(body: OrderBody, product_map: dict[str, dict], subtotal: int, sh
     """
     # 1. 支払い済み注文の本体を保存し、生成された注文 ID を受け取る。
     # 変数の内容: order: DB に新規登録した注文レコード。
-    order = admin_supabase.table('orders').insert({
+    # 変数の内容: row: 挿入する注文の列。checkout_id は指定があるときだけ含める（029 の適用前でも古い画面の注文が通るように）。
+    row = {
         'customer_name': body.customer_name,
         'customer_email': body.customer_email,
         'customer_phone': body.customer_phone,
@@ -716,7 +858,11 @@ def _save_order(body: OrderBody, product_map: dict[str, dict], subtotal: int, sh
         'total': subtotal + shipping_fee,
         'status': 'paid',
         'square_payment_id': payment_id,
-    }).execute().data[0]
+    }
+    if body.checkout_id:
+        # 購入ごとの UUID（UNIQUE なので同じ購入の二重保存は DB が拒否する）
+        row['checkout_id'] = body.checkout_id
+    order = admin_supabase.table('orders').insert(row).execute().data[0]
     # 2. 注文 ID と商品情報を対応付けた注文明細をまとめて保存する。
     # 変数の内容: item: 注文明細へ変換する注文内の商品 ID と数量。
     admin_supabase.table('order_items').insert([
@@ -763,6 +909,12 @@ def create_order(body: OrderBody, request: Request) -> dict:
     shipping_fee = RATES.get(body.prefecture)
     if shipping_fee is None:
         raise HTTPException(400, f'未対応の都道府県です: {body.prefecture}')
+    # 1-1. 同じ checkout_id の注文が保存済みなら、決済も在庫確保もせず、その注文の成功応答を返す（押し直し対策）
+    if body.checkout_id:
+        # 変数の内容: existing: 保存済みの同じ購入の注文（無ければ None）。
+        existing = _find_order_by_checkout_id(body.checkout_id)
+        if existing:
+            return _existing_order_response(existing, body)
 
     # 2. 商品の確認と在庫の確保
     # 変数の内容: product_map: 注文対象の商品情報、reserved: 決済失敗時に戻す在庫、subtotal: 商品小計、item: 小計へ加える注文商品、total: 送料を含む決済額。
@@ -781,14 +933,15 @@ def create_order(body: OrderBody, request: Request) -> dict:
             [(product_map[i.product_id]['name'], product_map[i.product_id]['price'], i.quantity) for i in body.items],
             shipping_fee,
             total,
+            body.checkout_id,
         )
         # 3-2. その注文を指定して決済する
         # 3-3. 決済が確定的に失敗した（402 など。お金は動いていない）ときは、作った注文を取り消してから元のエラーを返す。
         #      _PaymentUncertain は HTTPException ではないのでここでは取り消さない
         try:
-            payment_id = _charge_square(body.source_id, total, square_order_id)
+            payment_id = _charge_square(body.source_id, total, square_order_id, body.checkout_id)
         except HTTPException:
-            _cancel_square_order(square_order_id, square_order_version)
+            _cancel_square_order(square_order_id, square_order_version, _idem_key(body.checkout_id, 'cancel'))
             raise
     except _PaymentUncertain:
         logger.critical('決済結果不明（Square 注文 ID: %s、金額 %s）。決済されたか確認が必要です', square_order_id, total)
@@ -817,6 +970,18 @@ def create_order(body: OrderBody, request: Request) -> dict:
         order = _save_order(body, product_map, subtotal, shipping_fee, payment_id)
     # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
+        # 4-1. checkout_id の UNIQUE 違反は、同時に同じ購入が 2 回送られた印。決済のキーが同じなので二重請求にはならない。
+        #      この要求で確保した在庫を戻し、先に保存された注文の成功応答を返す
+        if body.checkout_id and _is_unique_violation(e):
+            logger.error('同じ checkout_id の注文が先に保存されていました。在庫を戻して既存の注文を返します')
+            _rollback_stock(reserved)
+            try:
+                existing = _find_order_by_checkout_id(body.checkout_id)
+            except Exception as e2:
+                logger.error('既存の注文の取得に失敗しました: %s', error_summary(e2))
+                existing = None
+            if existing:
+                return _existing_order_response(existing, body)
         logger.critical('決済は成功したが注文の保存に失敗しました（Square Payment ID: %s）: %s', payment_id, error_summary(e))
         _notify_admin_critical(
             '課金済み注文レコード作成失敗',

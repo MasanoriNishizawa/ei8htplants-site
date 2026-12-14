@@ -95,6 +95,8 @@ export interface OrderPayload {
   items: { product_id: string; quantity: number }[]
   /** Square のカード情報のトークン */
   source_id: string
+  /** 購入手続きごとの識別子（UUID）。押し直しの二重請求を防ぐため、サーバーが決済の冪等キーに使う */
+  checkout_id: string
 }
 
 /** 注文 1 件（管理画面の一覧で見る形） */
