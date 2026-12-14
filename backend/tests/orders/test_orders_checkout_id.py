@@ -5,6 +5,7 @@ Square・DB・メールはすべてモック。本物には接続しない。
 import uuid
 from unittest.mock import MagicMock
 
+from tests.orders._attempts_fake import attach_attempts
 from tests.orders.test_orders import ORDER_REQUEST, _fake_response, _make_admin_sb_for_create
 from tests.orders.test_orders_hardening import _post_order, _rpc_names
 from tests.orders.test_orders_square_retry import (
@@ -47,10 +48,11 @@ def _sb_with_existing(existing_id: str | None, has_items: bool = True) -> MagicM
     base_table = sb.table.return_value
     orders_tbl, items_tbl = MagicMock(), MagicMock()
     orders_tbl.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = (
-        [{'id': existing_id}] if existing_id else []
+        [{'id': existing_id, 'prefecture': ORDER_REQUEST['prefecture']}] if existing_id else []
     )
+    # 明細は、ORDER_REQUEST と同じ購入内容（商品 product-1 を 1 個）
     items_tbl.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = (
-        [{'id': 'item-1'}] if has_items else []
+        [{'product_id': 'product-1', 'quantity': 1}] if has_items else []
     )
     sb.orders_exec = orders_tbl.select.return_value.eq.return_value.limit.return_value.execute
     sb.items_exec = items_tbl.select.return_value.eq.return_value.limit.return_value.execute
@@ -69,6 +71,8 @@ def _sb_with_existing(existing_id: str | None, has_items: bool = True) -> MagicM
 
     sb.table.side_effect = pick
     sb.orders_tbl = orders_tbl
+    # 3. checkout_attempts は insert を共有しないよう、メモリの表に差し替える
+    sb.attempts = attach_attempts(sb)
     return sb
 
 
@@ -88,7 +92,7 @@ def _keys(http: MagicMock) -> tuple[str, str]:
 
 
 def _inserted_orders_row(sb: MagicMock) -> dict:
-    """orders への最初の insert に渡された列の辞書を返す。
+    """orders への最初の insert に渡された列の辞書を返す（checkout_id が無い注文の保存用）。
 
     Args:
         sb: _sb_with_existing で作った DB モック
@@ -135,10 +139,12 @@ class TestCheckoutId:
         assert 'checkout_id' not in _inserted_orders_row(sb)
 
     def test_checkout_idを注文に保存する(self):
-        """注文の保存に checkout_id が入ること。"""
+        """注文の保存（DB 関数 attempt_save_order）に checkout_id が渡ること。"""
         sb = _sb_with_existing(None)
         assert _post_order(_body(CID_A), sb, _make_scripted_http([_ok_payment()])).status_code == 200
-        assert _inserted_orders_row(sb)['checkout_id'] == CID_A
+        call = next(c for c in sb.rpc.call_args_list if c.args[0] == 'attempt_save_order')
+        assert call.args[1]['p_checkout_id'] == CID_A
+        assert call.args[1]['p_order']['square_payment_id'] == 'test-payment-id'
 
     def test_決済でKEY_REUSEDなら不明扱い(self):
         """IDEMPOTENCY_KEY_REUSED は取り消さず・在庫を戻さず・管理者に通知して 502 になること。"""
@@ -148,7 +154,7 @@ class TestCheckoutId:
         resend = MagicMock()
         resp = _run_with(sb, http, resend, CID_A)
         assert resp.status_code == 502
-        assert 'increment_stock' not in _rpc_names(sb)
+        assert 'attempt_release_stock' not in _rpc_names(sb)
         http.put.assert_not_called()
         assert len(_critical_subjects(resend)) == 1
 
@@ -158,42 +164,28 @@ class TestCheckoutId:
         http = _make_scripted_http([_fake_response(False, _DECLINED, 402)])
         resp = _post_order(_body(CID_A), sb, http)
         assert resp.status_code == 402
-        assert 'increment_stock' in _rpc_names(sb)
+        assert 'attempt_release_stock' in _rpc_names(sb)
         assert http.put.call_count == 1
 
-    def test_UNIQUE違反なら在庫を戻して既存の注文を返す(self):
-        """保存で 23505 が起きたら、在庫を戻し、先に保存された注文の成功応答を返すこと。"""
-        sb = _sb_with_existing('order-first')
-        # 1 回目の検索（最初の確認）は空、保存で UNIQUE 違反、2 回目の検索で既存が見つかる
-        sb.orders_exec.side_effect = [MagicMock(data=[]), MagicMock(data=[{'id': 'order-first'}])]
-        err = Exception('duplicate key value violates unique constraint')
-        err.code = '23505'
-        sb.orders_tbl.insert.return_value.execute.side_effect = err
+    def test_別経路が先に保存した注文があれば先の注文を返し_この試行の在庫は保存関数が戻す(self):
+        """保存の時点で同じ購入の注文が既にあれば、先の注文の ID を返し、メールは送らず、この試行の確保中の在庫は
+        DB 関数（attempt_save_order）の中で戻ること。アプリ側から attempt_release_stock は呼ばない。"""
+        sb = _sb_with_existing(None)
+        sb.attempts.orders[CID_A] = 'order-first'
         resp = _post_order(_body(CID_A), sb, _make_scripted_http([_ok_payment()]))
         assert resp.status_code == 200
         assert resp.json() == {'order_id': 'order-first'}
-        assert 'increment_stock' in _rpc_names(sb)
+        assert 'attempt_release_stock' not in _rpc_names(sb)
+        assert sb.attempts.stock['product-1'] == 5
 
-    def test_明細なしの既存注文は500と通知(self):
-        """保存済みの注文に明細が無いときは成功扱いにせず、管理者に通知して 500 になること。"""
+    def test_旧注文に明細が無ければ500と通知(self):
+        """旧注文（orders.checkout_id）に明細が無いときは成功扱いにせず、管理者に通知して 500 になること。"""
         sb = _sb_with_existing('order-existing', has_items=False)
         http = _make_scripted_http([_ok_payment()])
         resend = MagicMock()
         resp = _run_with(sb, http, resend, CID_A)
         assert resp.status_code == 500
         http.post.assert_not_called()
-        assert len(_critical_subjects(resend)) == 1
-
-    def test_UNIQUE違反で既存に明細がなければ500と通知(self):
-        """同時送信の UNIQUE 違反で見つけた既存の注文に明細が無いときも、500 と通知になること。"""
-        sb = _sb_with_existing('order-first', has_items=False)
-        sb.orders_exec.side_effect = [MagicMock(data=[]), MagicMock(data=[{'id': 'order-first'}])]
-        err = Exception('duplicate key value violates unique constraint')
-        err.code = '23505'
-        sb.orders_tbl.insert.return_value.execute.side_effect = err
-        resend = MagicMock()
-        resp = _run_with(sb, _make_scripted_http([_ok_payment()]), resend, CID_A)
-        assert resp.status_code == 500
         assert len(_critical_subjects(resend)) == 1
 
     def test_不正な形式は422(self):
