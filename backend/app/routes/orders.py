@@ -404,8 +404,12 @@ def _square_post(path: str, payload: dict, timeout_uncertain: bool, method: str 
 def _cancel_square_order(order_id: str, version: object, idempotency_key: Optional[str] = None) -> None:
     """決済しなかった Square の注文を取り消す（できたらする処理。失敗しても例外を出さない）。
 
-    決済が確定的に失敗してお金が動いていないと分かっているときだけ呼ぶ。
-    決済結果が不明（_PaymentUncertain）のときは呼ばない。
+    呼ぶのは、お金が動いていないと分かっているとき: 決済前の注文の検証エラー、決済が確定的に失敗したとき、
+    結果不明からの復旧で注文を取得して OPEN・支払いなしと分かったとき。
+    決済結果が不明（_PaymentUncertain）のまま呼ぶことはない。
+    カード拒否など決済を試したあとは、注文の version が作成時から進んでいて VERSION_MISMATCH になる。
+    その場合は注文を取得し直して、最新の version で 1 回だけやり直す（やり直すのは、最新の注文が OPEN で
+    version が進み、有効な支払いの tender が無く、tenders の形も正常なときだけ）。
 
     Args:
         order_id: 取り消す Square の注文 ID
@@ -419,25 +423,51 @@ def _cancel_square_order(order_id: str, version: object, idempotency_key: Option
     if not isinstance(version, int) or isinstance(version, bool):
         logger.error('Square の注文の version が分からないため取り消せません')
         return
-    # 2. 取り消しの PUT を送る（結果不明時の再送は _square_post に任せる）
-    try:
-        res, data = _square_post(
-            f'/v2/orders/{order_id}',
-            {
-                'idempotency_key': idempotency_key or str(uuid.uuid4()),
-                'order': {'location_id': SQUARE_LOCATION_ID, 'version': version, 'state': 'CANCELED'},
-            },
-            timeout_uncertain=False,
-            method='PUT',
-        )
-        # 3. 失敗の応答はステータスとコードだけをログに残す
-        if not res.ok or not isinstance(data, dict) or 'errors' in data:
+    # 変数の内容: current_version: 今回の取り消しに使う version、key: 今回の取り消しのキー、
+    #   attempt: 何回目の送信か（0 始まり）、latest: 取り直した最新の注文、latest_version: その version。
+    current_version = version
+    key = idempotency_key or str(uuid.uuid4())
+    # 2. 取り消しの PUT を送る。VERSION_MISMATCH のときだけ、最新の version を取得してもう 1 回送る
+    for attempt in range(2):
+        try:
+            res, data = _square_post(
+                f'/v2/orders/{order_id}',
+                {
+                    'idempotency_key': key,
+                    'order': {'location_id': SQUARE_LOCATION_ID, 'version': current_version, 'state': 'CANCELED'},
+                },
+                timeout_uncertain=False,
+                method='PUT',
+            )
+            # 3. 成功なら終わり
+            if res.ok and isinstance(data, dict) and 'errors' not in data:
+                return
+            # 4. 失敗の応答はステータスとコードだけをログに残す
             errs = data.get('errors') if isinstance(data, dict) else None
             codes = [e.get('code') for e in errs if isinstance(e, dict)] if isinstance(errs, list) else []
             logger.error('Square の注文の取り消しに失敗しました（status=%s, codes=%s）', res.status_code, codes)
-    # 変数の内容: e: 取り消し中の例外（本来のエラーを優先するため握りつぶさず記録だけする）。
-    except Exception as e:
-        logger.error('Square の注文の取り消しで例外が起きました: %s', error_summary(e))
+            # 5. VERSION_MISMATCH 以外、または 2 回目の失敗ならあきらめる
+            if attempt == 1 or 'VERSION_MISMATCH' not in codes:
+                return
+            # 6. 最新の注文から version を取り直す（OPEN でなければ取り消す必要がないのでやめる）
+            latest = _fetch_square_order(order_id)
+            latest_version = latest.get('version') if isinstance(latest, dict) else None
+            if (
+                not isinstance(latest, dict)
+                or latest.get('state') != 'OPEN'
+                or not isinstance(latest_version, int) or isinstance(latest_version, bool)
+                or latest_version == current_version
+                # 有効な支払い（失敗した tender を除く）が付いた注文は取り消さない（呼び出し元の支払い照合に任せる）
+                or _live_tenders(latest) is None or _live_tenders(latest)
+            ):
+                return
+            current_version = latest_version
+            # 同じキーで中身が違うと IDEMPOTENCY_KEY_REUSED になるので、version を含めた別のキーにする
+            key = str(uuid.uuid5(uuid.NAMESPACE_OID, f'{key}:v{latest_version}'))
+        # 変数の内容: e: 取り消し中の例外（本来のエラーを優先するため握りつぶさず記録だけする）。
+        except Exception as e:
+            logger.error('Square の注文の取り消しで例外が起きました: %s', error_summary(e))
+            return
 
 
 def _create_square_order(lines: list[tuple[str, int, int]], shipping_fee: int, total: int,
@@ -1274,6 +1304,36 @@ def _fetch_square_order(square_order_id: str) -> Optional[dict]:
     return order if isinstance(order, dict) else None
 
 
+def _live_tenders(order: dict) -> Optional[list]:
+    """Square の注文の tenders から、失敗した支払いを除いたものを返す。
+
+    カード拒否のあとの注文には、card_details.status が FAILED の tender が残る（payment_id は無い）。
+    これはお金が動いていない記録なので、支払いが付いているかの判断には数えない。
+
+    Args:
+        order: Square の注文（辞書）
+
+    Returns:
+        失敗（FAILED・CANCELED）以外の tender のリスト。tenders が無い（None）ときは空のリスト。
+        tenders がリストでない不正な形のときは None（呼び出し側は「不明」として扱う）
+    """
+    # 1. tenders が無ければ空、リストでない不正な形なら None（支払いの有無が判断できない）
+    tenders = order.get('tenders')
+    if tenders is None:
+        return []
+    if not isinstance(tenders, list):
+        return None
+    # 2. card_details.status が FAILED / CANCELED の tender を除く（それ以外は、形が不明なものも残す）
+    live = []
+    for t in tenders:
+        details = t.get('card_details') if isinstance(t, dict) else None
+        status = details.get('status') if isinstance(details, dict) else None
+        if status in ('FAILED', 'CANCELED'):
+            continue
+        live.append(t)
+    return live
+
+
 def _classify_square_order(order: dict) -> tuple[str, Optional[str]]:
     """Square の注文を 4 つに分類する。
 
@@ -1290,8 +1350,11 @@ def _classify_square_order(order: dict) -> tuple[str, Optional[str]]:
     """
     # 1. tenders から支払い ID を探す
     state = order.get('state')
-    tenders = order.get('tenders')
-    # 変数の内容: payment_id: tenders の中で最初に見つかった支払い ID（無ければ None）。
+    tenders = _live_tenders(order)
+    # 不正な形の tenders は、支払いの有無が分からないので不明にする（取り消しも在庫の返却もしない）
+    if tenders is None:
+        return 'unknown', None
+    # 変数の内容: payment_id: tenders（失敗した支払いを除く）の中で最初に見つかった支払い ID（無ければ None）。
     payment_id = None
     if isinstance(tenders, list):
         for t in tenders:

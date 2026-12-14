@@ -45,3 +45,6 @@ frontend/node_modules/
 
 # Codex のレビュー結果（scripts/codex_review.sh が保存する。コミットしない）
 tmp/codex-review/
+
+# Square Sandbox 用の設定ファイル（秘密の値を含むのでコミットしない）
+backend/.env.sandbox

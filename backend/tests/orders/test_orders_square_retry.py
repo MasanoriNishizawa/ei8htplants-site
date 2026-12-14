@@ -554,3 +554,188 @@ class TestCancelUnpaidOrder:
         # 3. PUT なし
         assert resp.status_code == 402
         mock_http.put.assert_not_called()
+
+
+def _put_result(ok: bool, status: int, codes: list[str] | None = None) -> tuple:
+    """_square_post が返す (応答, JSON) の組を作る。
+
+    Args:
+        ok: 成功応答か
+        status: HTTP ステータス
+        codes: 失敗時の errors の code 一覧
+
+    Returns:
+        (応答のモック, JSON の辞書)
+    """
+    # 1. 応答のモックと JSON を作る（失敗のときは errors に detail として個人情報風の文字列を入れる）
+    res = MagicMock()
+    res.ok = ok
+    res.status_code = status
+    if ok:
+        return res, {'order': {'id': 'sq-order-1', 'state': 'CANCELED'}}
+    return res, {'errors': [{'code': c, 'detail': 'secret-detail taro@example.com'} for c in (codes or [])]}
+
+
+class TestCancelVersionMismatch:
+    """_cancel_square_order の VERSION_MISMATCH 対応（最新の version で 1 回だけやり直す）。"""
+
+    @staticmethod
+    def _call(posts: list, latest: object, key: str | None = 'key-1', version: int = 7):
+        """_square_post と _fetch_square_order を差し替えて _cancel_square_order を呼ぶ。
+
+        Args:
+            posts: _square_post の呼び出しごとの結果
+            latest: _fetch_square_order の戻り値（Exception なら投げる）
+            key: 渡す idempotency_key
+            version: 作成時の version
+
+        Returns:
+            (post のモック, fetch のモック)
+        """
+        from app.routes import orders as orders_mod
+        # 1. 台本どおりに返すモックを作る
+        mock_post = MagicMock(side_effect=list(posts))
+        mock_fetch = MagicMock(side_effect=latest) if isinstance(latest, Exception) else MagicMock(return_value=latest)
+        # 2. 差し替えて呼ぶ
+        with patch.object(orders_mod, '_square_post', mock_post), \
+                patch.object(orders_mod, '_fetch_square_order', mock_fetch), \
+                patch.object(orders_mod, 'SQUARE_LOCATION_ID', _LOCATION_ID):
+            orders_mod._cancel_square_order('sq-order-1', version, key)
+        return mock_post, mock_fetch
+
+    def test_VERSION_MISMATCHなら最新versionと別キーで1回やり直して成功する(self):
+        """1 回目が VERSION_MISMATCH、最新が OPEN で version が進んでいれば、最新 version・別キーで 2 回目を送ること。"""
+        import uuid
+        # 1. 実行
+        mock_post, mock_fetch = self._call(
+            [_put_result(False, 400, ['VERSION_MISMATCH']), _put_result(True, 200)],
+            {'id': 'sq-order-1', 'state': 'OPEN', 'version': 9},
+        )
+        # 2. 2 回送り、2 回目は version 9・別キー（uuid5）で、state は CANCELED のまま
+        assert mock_post.call_count == 2
+        first = mock_post.call_args_list[0].args[1]
+        second = mock_post.call_args_list[1].args[1]
+        assert first['order']['version'] == 7 and first['idempotency_key'] == 'key-1'
+        assert second['order'] == {'location_id': _LOCATION_ID, 'version': 9, 'state': 'CANCELED'}
+        assert second['idempotency_key'] != 'key-1'
+        assert second['idempotency_key'] == str(uuid.uuid5(uuid.NAMESPACE_OID, 'key-1:v9'))
+        mock_fetch.assert_called_once_with('sq-order-1')
+        assert mock_post.call_args_list[1].kwargs['method'] == 'PUT'
+
+    def test_VERSION_MISMATCH以外の4xxでは再試行しない(self):
+        """VERSION_MISMATCH 以外のエラーコードなら、注文を取得せず PUT は 1 回だけであること。"""
+        mock_post, mock_fetch = self._call([_put_result(False, 400, ['INVALID_VALUE'])], None)
+        assert mock_post.call_count == 1
+        mock_fetch.assert_not_called()
+
+    @pytest.mark.parametrize('latest', [
+        {'id': 'sq-order-1', 'state': 'CANCELED', 'version': 9},
+        {'id': 'sq-order-1', 'state': 'COMPLETED', 'version': 9},
+        {'id': 'sq-order-1', 'state': 'OPEN', 'version': 7},
+        {'id': 'sq-order-1', 'state': 'OPEN'},
+        {'id': 'sq-order-1', 'state': 'OPEN', 'version': 9, 'tenders': [{'id': 'tender-1', 'payment_id': 'pay-1'}]},
+        None,
+        RuntimeError('fetch failed'),
+    ], ids=['CANCELED', 'COMPLETED', 'version同じ', 'versionなし', 'tendersあり', '取得失敗', '取得で例外'])
+    def test_最新の注文が取り消せない状態なら再試行せず例外も出さない(self, latest):
+        """最新が OPEN でない・version が同じ・取得に失敗のとき、PUT は 1 回だけで例外も出ないこと。"""
+        mock_post, mock_fetch = self._call([_put_result(False, 400, ['VERSION_MISMATCH'])], latest)
+        assert mock_post.call_count == 1
+        mock_fetch.assert_called_once()
+
+    def test_最新の注文のtenderが失敗した支払いだけなら再試行する(self):
+        """最新が OPEN・version 進行・tenders が FAILED だけなら、支払いなしとみなして 2 回目の PUT を送ること。"""
+        mock_post, _ = self._call(
+            [_put_result(False, 400, ['VERSION_MISMATCH']), _put_result(True, 200)],
+            {'id': 'sq-order-1', 'state': 'OPEN', 'version': 9,
+             'tenders': [{'id': 't1', 'card_details': {'status': 'FAILED'}}]},
+        )
+        assert mock_post.call_count == 2
+        assert mock_post.call_args_list[1].args[1]['order']['version'] == 9
+
+    def test_最新の注文のtendersが不正な形なら再試行しない(self):
+        """最新が OPEN・version 進行でも tenders が辞書（不正な形）なら、PUT は 1 回だけであること。"""
+        mock_post, _ = self._call(
+            [_put_result(False, 400, ['VERSION_MISMATCH'])],
+            {'id': 'sq-order-1', 'state': 'OPEN', 'version': 9, 'tenders': {'id': 't1'}},
+        )
+        assert mock_post.call_count == 1
+
+    def test_2回目もVERSION_MISMATCHなら3回目は送らない(self):
+        """2 回目も VERSION_MISMATCH でも、注文取得は 1 回・PUT は 2 回で止まること。"""
+        mock_post, mock_fetch = self._call(
+            [_put_result(False, 400, ['VERSION_MISMATCH']), _put_result(False, 400, ['VERSION_MISMATCH'])],
+            {'id': 'sq-order-1', 'state': 'OPEN', 'version': 9},
+        )
+        assert mock_post.call_count == 2
+        mock_fetch.assert_called_once()
+
+    def test_ログにはステータスとコードだけで個人情報や秘密を出さない(self, caplog):
+        """失敗ログに status と codes だけが残り、応答の detail（個人情報風の文字列）や idempotency_key が出ないこと。"""
+        import logging
+        with caplog.at_level(logging.ERROR, logger='app.routes.orders'):
+            self._call(
+                [_put_result(False, 400, ['VERSION_MISMATCH']), _put_result(False, 400, ['VERSION_MISMATCH'])],
+                {'id': 'sq-order-1', 'state': 'OPEN', 'version': 9}, key='key-secret-xyz',
+            )
+        text = caplog.text
+        assert 'status=400' in text and 'VERSION_MISMATCH' in text
+        assert 'secret-detail' not in text and 'taro@example.com' not in text
+        assert 'key-secret-xyz' not in text
+
+
+class TestLiveTenders:
+    """_live_tenders と、それを使う _classify_square_order（失敗した tender を支払いに数えない）。"""
+
+    @pytest.mark.parametrize('order', [{}, {'tenders': None}, {'tenders': []}], ids=['キー無し', 'None', '空リスト'])
+    def test_tendersが無いときは空リスト(self, order):
+        """tenders がキー無し・None・空リストなら空リストを返すこと。"""
+        from app.routes.orders import _live_tenders
+        assert _live_tenders(order) == []
+
+    @pytest.mark.parametrize('bad', ['x', {'a': 1}, 5], ids=['文字列', '辞書', '数値'])
+    def test_tendersがリストでない不正な形ならNone(self, bad):
+        """tenders がリストでない不正な形（文字列・辞書など）なら None を返すこと。"""
+        from app.routes.orders import _live_tenders
+        assert _live_tenders({'tenders': bad}) is None
+
+    @pytest.mark.parametrize('state', ['OPEN', 'CANCELED'])
+    @pytest.mark.parametrize('bad', ['x', {'a': 1}], ids=['文字列', '辞書'])
+    def test_tendersが不正な形ならunknown(self, state, bad):
+        """tenders が辞書・文字列のとき、OPEN でも CANCELED でも 'unknown' と分類されること。"""
+        from app.routes.orders import _classify_square_order
+        assert _classify_square_order({'state': state, 'tenders': bad}) == ('unknown', None)
+
+    def test_FAILEDとCANCELEDは除き他は残す(self):
+        """FAILED / CANCELED の tender は除き、COMPLETED・card_details なし・形が不明な要素は残すこと。"""
+        from app.routes.orders import _live_tenders
+        keep = [
+            {'id': 'ok', 'card_details': {'status': 'CAPTURED'}},
+            {'id': 'done', 'card_details': {'status': 'COMPLETED'}},
+            {'id': 'nocard'},
+            {'id': 'nostatus', 'card_details': {}},
+            'weird',
+        ]
+        drop = [{'id': 'f', 'card_details': {'status': 'FAILED'}}, {'id': 'c', 'card_details': {'status': 'CANCELED'}}]
+        assert _live_tenders({'tenders': drop[:1] + keep + drop[1:]}) == keep
+
+    def test_OPENでFAILEDのtenderだけならopen(self):
+        """state=OPEN で tender が FAILED だけなら 'open' と分類されること。"""
+        from app.routes.orders import _classify_square_order
+        order = {'state': 'OPEN', 'tenders': [{'id': 't', 'card_details': {'status': 'FAILED'}}]}
+        assert _classify_square_order(order) == ('open', None)
+
+    def test_CANCELEDでFAILEDのtenderだけならcanceled(self):
+        """state=CANCELED で tender が FAILED だけなら 'canceled' と分類されること。"""
+        from app.routes.orders import _classify_square_order
+        order = {'state': 'CANCELED', 'tenders': [{'id': 't', 'card_details': {'status': 'FAILED'}}]}
+        assert _classify_square_order(order) == ('canceled', None)
+
+    def test_FAILEDと有効なtenderが混在ならtenderで有効な支払いID(self):
+        """FAILED と payment_id 付きの有効な tender が混在するとき、'tender' とその payment_id を返すこと。"""
+        from app.routes.orders import _classify_square_order
+        order = {'state': 'OPEN', 'tenders': [
+            {'id': 'f', 'payment_id': 'pay-failed', 'card_details': {'status': 'FAILED'}},
+            {'id': 'g', 'payment_id': 'pay-good', 'card_details': {'status': 'CAPTURED'}},
+        ]}
+        assert _classify_square_order(order) == ('tender', 'pay-good')
