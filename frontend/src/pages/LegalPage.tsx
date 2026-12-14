@@ -35,11 +35,11 @@ const rows: { label: string; labelEn: string; value: string | string[]; valueEn:
     label: '商品代金以外の必要料金',
     labelEn: 'Additional Fees',
     value: [
-      '送料：お届け先の都道府県により異なります（¥1,000〜¥1,800）',
+      '送料：お届け先の都道府県により異なります（¥1,200〜¥1,800）',
       '送料はご注文手続き時に都道府県を選択後に確定されます。',
     ],
     valueEn: [
-      'Shipping: varies by destination prefecture (¥1,000–¥1,800)',
+      'Shipping: varies by destination prefecture (¥1,200–¥1,800)',
       'Shipping cost is confirmed after selecting a prefecture during checkout.',
     ],
   },

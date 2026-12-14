@@ -311,8 +311,8 @@ export default function ShopProduct() {
             <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid #e8e3da' }}>
               <p style={{ fontFamily: SANS, fontSize: 12, color: '#aaa', margin: 0, lineHeight: 2 }}>
                 {t(
-                  <>※ 送料は都道府県により異なります（¥1,000〜¥1,800）<br />※ 発送完了時にメールでお知らせします</>,
-                  <>※ Shipping varies by prefecture (¥1,000–¥1,800)<br />※ You will be notified by email when your order ships</>
+                  <>※ 送料は都道府県により異なります（¥1,200〜¥1,800）<br />※ 発送完了時にメールでお知らせします</>,
+                  <>※ Shipping varies by prefecture (¥1,200–¥1,800)<br />※ You will be notified by email when your order ships</>
                 )}
               </p>
             </div>
