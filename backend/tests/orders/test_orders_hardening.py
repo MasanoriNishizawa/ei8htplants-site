@@ -221,7 +221,10 @@ class TestSquareFailures:
         RequestsConnectionError('connection refused'),
     ])
     def test_接続の時間切れや接続失敗は502で在庫を戻す(self, error):
-        """つながる前の時間切れ・接続失敗では決済されていないので、502 を返し確保した在庫を戻すこと。
+        """決済より前の注文 API（/v2/orders）が接続できず失敗したとき、決済へ進まず 502 を返して在庫を戻すこと。
+
+        モックは最初の呼び出し（注文 API）から例外を投げる。ReadTimeout・接続切断は同じキーで 1 回再送するが、
+        ConnectTimeout は再送しない。どれも決済 API には届かないので CRITICAL 通知は出さない。
 
         Args:
             error: 検証対象で発生させる例外またはエラー内容。
@@ -249,7 +252,10 @@ class TestSquareFailures:
             assert 'CRITICAL' not in c.args[0]['subject']
 
     def test_応答がJSONとして読めないときは502で在庫を戻す(self):
-        """Square の応答が JSON として読めない（ValueError）ときは 502 を返し在庫を戻すこと。
+        """決済より前の注文 API（/v2/orders）の応答が JSON として読めないとき、決済へ進まず 502 を返して在庫を戻すこと。
+
+        モックはすべての呼び出しで json() が ValueError になる。注文 API は結果不明として同じキーで 1 回再送するが、
+        再送でも読めないので 502 になる（決済 API には届かない）。
 
         Returns:
             なし。
@@ -931,7 +937,11 @@ class TestSquareOrderApi:
         resp = _post_order(ORDER_REQUEST, mock_sb, mock_http, mock_resend, resend_key='k', contact_to='admin@example.com')
         assert resp.status_code == 502
         assert '内部の詳細' not in resp.text
-        assert mock_http.post.call_count == 1
+        # 結果不明の失敗（時間切れ・接続切断）だけ同じキーで 1 回再送するので 2 回、それ以外は 1 回
+        exc = kwargs.get('order_exc')
+        # ConnectTimeout は ConnectionError の子だが、送っていないので再送しない
+        expected_calls = 2 if isinstance(exc, (ReadTimeout, RequestsConnectionError)) and not isinstance(exc, ConnectTimeout) else 1
+        assert mock_http.post.call_count == expected_calls
         assert _rpc_names(mock_sb) == ['decrement_stock', 'increment_stock']
         for c in mock_resend.Emails.send.call_args_list:
             assert 'CRITICAL' not in c.args[0]['subject']
