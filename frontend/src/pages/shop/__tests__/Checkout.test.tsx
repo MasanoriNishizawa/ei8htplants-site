@@ -746,6 +746,102 @@ describe('Checkout の checkout_id（二重請求の防止）', () => {
   })
 })
 
+describe('Checkout の内容が変わったときの注文の確認', () => {
+  /** Square のモックのカード入力欄（tokenize の呼び出しを数える） */
+  const getCard = async () => (await (window as unknown as { Square: { payments: () => { card: () => Promise<{ tokenize: ReturnType<typeof vi.fn> }> } } }).Square.payments().card())
+  /** 注文を送り、送信済みの注文がある状態（502）にして、お届け方法を変えて署名を変える */
+  const sentThenChanged = async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('radio', { name: 'まとめて発送（着払い）' }))
+    await act(async () => {})
+    return again
+  }
+
+  it('送信済みの注文があり署名が変わると、注文を送らず注意文と確認ボタンが出て、購入 ID も作り直さない', async () => {
+    const again = await sentThenChanged()
+    const idBefore = localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)
+    const card = await getCard()
+    card.tokenize.mockClear()
+    await again()
+    // 1. 赤字の注意文と type=submit の確認ボタンが出る
+    const button = await screen.findByRole('button', { name: '内容を確認して注文する' })
+    expect(button).toHaveAttribute('type', 'submit')
+    expect(screen.getByText(/カートの内容が変わりました/)).toBeInTheDocument()
+    // 2. 確認前は決済も注文も送らず、購入 ID はそのまま
+    expect(card.tokenize).not.toHaveBeenCalled()
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBe(idBefore)
+  })
+
+  it('確認ボタンを押すと、新しい checkout_id で注文が送られる', async () => {
+    const again = await sentThenChanged()
+    await again()
+    const button = await screen.findByRole('button', { name: '内容を確認して注文する' })
+    fireEvent.click(button)
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toMatch(UUID_RE)
+    expect(calls[1][0].checkout_id).not.toBe(calls[0][0].checkout_id)
+    expect(calls[1][0].delivery_method).toBe('combined')
+  })
+
+  it('署名が同じなら確認なしで、同じ checkout_id で再送される', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: '内容を確認して注文する' })).not.toBeInTheDocument()
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('確認の表示のあとにカートの内容がさらに変わると、確認は消え、また求める', async () => {
+    const again = await sentThenChanged()
+    await again()
+    await screen.findByRole('button', { name: '内容を確認して注文する' })
+    // 1. 最初の署名に戻すと確認は消える
+    fireEvent.click(screen.getByRole('radio', { name: '通常発送' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: '内容を確認して注文する' })).not.toBeInTheDocument())
+    // 2. また変えて送ろうとすると、確認が出直す（注文は 1 回のまま）
+    fireEvent.click(screen.getByRole('radio', { name: 'まとめて発送（着払い）' }))
+    await again()
+    expect(await screen.findByRole('button', { name: '内容を確認して注文する' })).toBeInTheDocument()
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('送料変更の 409 のあと在庫が減って数量が変わると、押し直してもすぐには送らず確認が出て、確認後は新しい checkout_id で送られる', async () => {
+    // 1. 在庫 3 の商品を数量 2 で入れる。開いたとき・都道府県選択時は在庫 3、409 のあとの取り直しで在庫 1 になる
+    const big: Product = { ...PRODUCT, stock: 3 }
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: big, quantity: 2 }]))
+    vi.mocked(api.products.get).mockResolvedValueOnce(big).mockResolvedValueOnce(big).mockResolvedValue({ ...big, stock: 1 })
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', { code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500 }))
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    const firstId = vi.mocked(api.orders.create).mock.calls[0][0].checkout_id
+    expect(vi.mocked(api.orders.create).mock.calls[0][0].items).toEqual([{ product_id: 'p-1', quantity: 2 }])
+    // 2. 取り直しでカートの数量が 1 に調整される（注文の内訳に × 1 が出る）
+    await waitFor(() => expect(screen.getByText('× 1')).toBeInTheDocument())
+    await act(async () => {})
+    // 3. 押し直しても、すぐには送られず確認が出る
+    fireEvent.submit(document.querySelector('form')!)
+    await act(async () => {})
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('カートの内容が変わりました')
+    const button = screen.getByRole('button', { name: '内容を確認して注文する' })
+    // 4. 確認後は、数量 1 と新しい checkout_id で送られる
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-20' } as never)
+    fireEvent.click(button)
+    await screen.findByText('注文完了')
+    const second = vi.mocked(api.orders.create).mock.calls[1][0]
+    expect(second.items).toEqual([{ product_id: 'p-1', quantity: 1 }])
+    expect(second.checkout_id).toMatch(UUID_RE)
+    expect(second.checkout_id).not.toBe(firstId)
+  })
+})
+
 describe('Checkout の expected_shipping_fee（送料の照合）', () => {
   it('注文の本文に、画面に出している送料の合計が expected_shipping_fee として付く', async () => {
     vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)

@@ -495,22 +495,13 @@ class TestAdminUpdate:
     """PUT /shipping/rates。"""
 
     def test_正常に保存して保存した内容と新しい版を返す(self, as_admin):
-        """upsert が 376 件で 1 回呼ばれ、保存した内容と新しい版を返すこと。保存後の読み直しはしないこと。"""
-        # 現在の表は空（既定値）。select は保存前の版の照合の 1 回だけ
+        """DB 関数が 1 回呼ばれ、保存した内容と新しい版を返すこと。読み込み・upsert の直接呼び出しはしないこと。"""
         sb = _sb([])
         with patch('app.routes.shipping.admin_supabase', sb):
             resp = TestClient(app).put(URL, json=_body())
         assert resp.status_code == 200
-        up = sb.table.return_value.upsert
-        assert up.call_count == 1
-        payload = up.call_args.args[0]
-        assert len(payload) == 376
-        assert {(p['size'], p['prefecture']) for p in payload} == {(s, p) for s in SIZES for p in PREFECTURES}
-        assert all(p['fee'] == 1500 and p['updated_at'] for p in payload)
-        assert up.call_args.kwargs == {'on_conflict': 'size,prefecture'}
-        sb.table.assert_called_with('shipping_size_rates')
-        # 読み直さない（select は版の照合の 1 回だけ）
-        assert sb.table.return_value.select.return_value.range.return_value.execute.call_count == 1
+        assert sb.rpc.call_count == 1
+        sb.table.assert_not_called()
         data = resp.json()
         assert len(data['rates']) == 376 and all(r['fee'] == 1500 for r in data['rates'])
         assert data['version'] == rates_version({s: {p: 1500 for p in PREFECTURES} for s in SIZES})
@@ -538,32 +529,6 @@ class TestAdminUpdate:
             resp = TestClient(app).put(URL, json=_body(rows))
         assert resp.status_code == 200
 
-    def test_版が違うと409で保存しない(self, as_admin):
-        """version が今の送料表の版と違うと 409 と固定の文言になり、保存されないこと。"""
-        sb = _sb([])
-        with patch('app.routes.shipping.admin_supabase', sb):
-            resp = TestClient(app).put(URL, json=_body(version='0000000000000000'))
-        assert resp.status_code == 409
-        assert resp.json() == {'detail': VERSION_CONFLICT_MESSAGE}
-        sb.table.return_value.upsert.assert_not_called()
-
-    def test_版の照合で読み込みに失敗すると503で保存しない(self, as_admin):
-        """版の照合のための読み込みが障害のとき 503 になり、保存されないこと。"""
-        sb = _sb(error=RuntimeError('x'))
-        with patch('app.routes.shipping.admin_supabase', sb):
-            resp = TestClient(app).put(URL, json=_body())
-        assert resp.status_code == 503
-        sb.table.return_value.upsert.assert_not_called()
-
-    @pytest.mark.parametrize('data', [None, {}, ''])
-    def test_版の照合の結果が空のリスト以外なら503で保存しない(self, as_admin, data):
-        """版の照合の読み込みが None・空の辞書・空文字のとき 503 になり、保存されないこと。"""
-        sb = _sb(data)
-        with patch('app.routes.shipping.admin_supabase', sb):
-            resp = TestClient(app).put(URL, json=_body())
-        assert resp.status_code == 503
-        sb.table.return_value.upsert.assert_not_called()
-
     def _put_422(self, body):
         """PUT して 422 になること、保存が呼ばれないことを確かめる。
 
@@ -577,6 +542,7 @@ class TestAdminUpdate:
         with patch('app.routes.shipping.admin_supabase', sb):
             resp = TestClient(app).put(URL, json=body)
         assert resp.status_code == 422
+        sb.rpc.assert_not_called()
         sb.table.return_value.upsert.assert_not_called()
         return resp
 
@@ -637,9 +603,9 @@ class TestAdminUpdate:
         self._put_422(body)
 
     def test_保存失敗は500で詳細を返さない(self, as_admin, caplog):
-        """upsert が例外のとき 500 と固定メッセージだけを返し、例外の詳細を含めないこと。"""
+        """DB 関数の呼び出しが例外のとき 500 と固定メッセージだけを返し、例外の詳細を含めないこと。"""
         sb = _sb([])
-        sb.table.return_value.upsert.return_value.execute.side_effect = RuntimeError('secret-key-abc')
+        sb.rpc.return_value.execute.side_effect = RuntimeError('secret-key-abc')
         with caplog.at_level(logging.ERROR), patch('app.routes.shipping.admin_supabase', sb):
             resp = TestClient(app).put(URL, json=_body())
         assert resp.status_code == 500
@@ -998,3 +964,127 @@ class TestZeroTotal:
         assert resp.status_code == 400
         assert resp.json() == {'detail': '金額が 0 円の注文は受け付けられません。'}
         _untouched(sb, http)
+
+
+def _rpc_sb(error: Exception | None = None, rows=None) -> MagicMock:
+    """rpc の結果（または例外）を固定した admin_supabase のモックを作る。
+
+    Args:
+        error: 指定すると rpc(...).execute() がこの例外を投げる
+        rows: 従来経路（フォールバック）が table().select() で読む行
+
+    Returns:
+        モック
+    """
+    # 1. 読み込みの結果を設定し、rpc の execute に例外を仕込む。
+    sb = _sb([] if rows is None else rows)
+    if error is not None:
+        sb.rpc.return_value.execute.side_effect = error
+    return sb
+
+
+class TestAdminUpdateAtomic:
+    """PUT /shipping/rates: DB 関数 shipping_size_rates_save による不可分な保存。"""
+
+    def test_rpcに渡す引数(self, as_admin):
+        """p_expected_version=本文の版、p_empty_version=既定表の版、p_pref_order=PREFECTURES、p_rows=376 件が渡ること。"""
+        sb = _rpc_sb()
+        rows = _db_rows(lambda i, s, p: 1500 + i)
+        with patch('app.routes.shipping.admin_supabase', sb):
+            resp = TestClient(app).put(URL, json=_body(rows, version='abcdef0123456789'))
+        assert resp.status_code == 200
+        name, params = sb.rpc.call_args.args
+        assert name == 'shipping_size_rates_save'
+        assert set(params) == {'p_expected_version', 'p_empty_version', 'p_pref_order', 'p_rows'}
+        assert params['p_expected_version'] == 'abcdef0123456789'
+        assert params['p_empty_version'] == rates_version(build_default_rates()) == DEFAULT_VERSION
+        assert params['p_pref_order'] == PREFECTURES
+        assert params['p_rows'] == rows and len(params['p_rows']) == 376
+        # 1. サイズ昇順・北から順で、updated_at は関数側で付けるので渡さない
+        assert all(set(r) == {'size', 'prefecture', 'fee'} for r in params['p_rows'])
+
+    def test_受け取った順序が違っても行はサイズ昇順_北から順で渡す(self, as_admin):
+        """逆順で送っても p_rows はサイズ昇順・北から順になること。"""
+        sb = _rpc_sb()
+        rows = list(reversed(_db_rows(lambda i, s, p: 1500)))
+        with patch('app.routes.shipping.admin_supabase', sb):
+            TestClient(app).put(URL, json=_body(rows))
+        got = [(r['size'], r['prefecture']) for r in sb.rpc.call_args.args[1]['p_rows']]
+        assert got == [(s, p) for s in SIZES for p in PREFECTURES]
+
+    @pytest.mark.parametrize('error', [_CodedError('P0001'), RuntimeError('version_conflict')])
+    def test_version_conflictは409(self, as_admin, error):
+        """コード P0001 またはメッセージ version_conflict なら 409 と固定の文言になること。"""
+        with patch('app.routes.shipping.admin_supabase', _rpc_sb(error)):
+            resp = TestClient(app).put(URL, json=_body())
+        assert resp.status_code == 409
+        assert resp.json() == {'detail': VERSION_CONFLICT_MESSAGE}
+
+    @pytest.mark.parametrize('error', [_CodedError('P0002'), RuntimeError('table_incomplete')])
+    def test_table_incompleteは503(self, as_admin, error):
+        """コード P0002 またはメッセージ table_incomplete なら 503 になること。"""
+        with patch('app.routes.shipping.admin_supabase', _rpc_sb(error)):
+            resp = TestClient(app).put(URL, json=_body())
+        assert resp.status_code == 503
+        assert resp.json() == {'detail': ADMIN_UNAVAILABLE_MESSAGE}
+
+    def test_その他の例外は500で詳細を返さない(self, as_admin, caplog):
+        """想定外の例外は 500 の固定文言になり、例外の中身は応答に出ないこと。"""
+        with patch('app.routes.shipping.admin_supabase', _rpc_sb(RuntimeError('secret-detail'))):
+            resp = TestClient(app).put(URL, json=_body())
+        assert resp.status_code == 500
+        assert resp.json() == {'detail': '送料を保存できませんでした'}
+        assert 'secret-detail' not in resp.text
+
+    @pytest.mark.parametrize('code', ['PGRST202', '42883'])
+    def test_関数が無いときは従来経路で保存する(self, as_admin, code):
+        """関数が未作成（PGRST202・42883）なら、読み -> 照合 -> upsert の従来経路で保存すること。"""
+        sb = _rpc_sb(_CodedError(code))
+        with patch('app.routes.shipping.admin_supabase', sb):
+            resp = TestClient(app).put(URL, json=_body())
+        assert resp.status_code == 200
+        up = sb.table.return_value.upsert
+        assert up.call_count == 1
+        payload = up.call_args.args[0]
+        assert len(payload) == 376 and all(p['fee'] == 1500 and p['updated_at'] for p in payload)
+        assert up.call_args.kwargs == {'on_conflict': 'size,prefecture'}
+
+    def test_従来経路でも版が違えば409で保存しない(self, as_admin):
+        """フォールバック先でも版が違うと 409 になり、upsert されないこと。"""
+        sb = _rpc_sb(_CodedError('PGRST202'))
+        with patch('app.routes.shipping.admin_supabase', sb):
+            resp = TestClient(app).put(URL, json=_body(version='0000000000000000'))
+        assert resp.status_code == 409
+        sb.table.return_value.upsert.assert_not_called()
+
+    def test_従来経路で読み込みに失敗すると503で保存しない(self, as_admin):
+        """フォールバック先で版の照合の読み込みが失敗すると 503 になり、upsert されないこと。"""
+        sb = _sb(error=RuntimeError('x'))
+        sb.rpc.return_value.execute.side_effect = _CodedError('42883')
+        with patch('app.routes.shipping.admin_supabase', sb):
+            resp = TestClient(app).put(URL, json=_body())
+        assert resp.status_code == 503
+        sb.table.return_value.upsert.assert_not_called()
+
+    def test_従来経路のupsert失敗は500(self, as_admin):
+        """フォールバック先の upsert が失敗すると 500 になること。"""
+        sb = _rpc_sb(_CodedError('PGRST202'))
+        sb.table.return_value.upsert.return_value.execute.side_effect = RuntimeError('x')
+        with patch('app.routes.shipping.admin_supabase', sb):
+            resp = TestClient(app).put(URL, json=_body())
+        assert resp.status_code == 500
+
+    def test_422のときはrpcを呼ばない(self, as_admin):
+        """本文の検証（欠け）で 422 のとき、DB 関数は呼ばれないこと。"""
+        sb = _rpc_sb()
+        with patch('app.routes.shipping.admin_supabase', sb):
+            resp = TestClient(app).put(URL, json=_body(_db_rows()[:-1]))
+        assert resp.status_code == 422
+        sb.rpc.assert_not_called()
+
+    def test_migration034に計算式と権限がある(self):
+        """034 の SQL が、版の計算式・エラーコード・権限（service_role のみ）を含むこと。"""
+        sql = (Path(__file__).resolve().parents[2] / 'migrations' / '034_shipping_rates_atomic_save.sql').read_text(encoding='utf-8')
+        for needle in ('pg_advisory_xact_lock', "ERRCODE = 'P0001'", "ERRCODE = 'P0002'", 'array_position(p_pref_order, prefecture)',
+                       "E'\\n'", 'left(encode(sha256(', 'REVOKE EXECUTE ON FUNCTION', 'TO service_role', "NOTIFY pgrst, 'reload schema'"):
+            assert needle in sql, needle

@@ -434,6 +434,41 @@ def admin_list_rates(response: Response, _=Depends(require_auth)) -> dict:
         raise HTTPException(503, ADMIN_UNAVAILABLE_MESSAGE, headers=NO_STORE)
 
 
+# 変数の内容: _FUNCTION_MISSING_CODES: 「DB 関数が存在しない」ことを示すエラーコード（PostgREST の PGRST202、PostgreSQL の 42883）。
+_FUNCTION_MISSING_CODES = {'PGRST202', '42883'}
+
+
+def _legacy_save_rates(expected_version: str, payload: list[dict]) -> None:
+    """従来の「読む -> 版を照合 -> upsert」で保存する（034 の SQL がまだ実行されていないときだけの代替経路）。
+
+    注意: この経路は照合と保存が不可分ではないため、同時保存の競合の保護が働かない。SQL 実行後は使われない。
+
+    Args:
+        expected_version: 画面が GET で受け取った版（今の送料表の版と照合する）
+        payload: [{'size', 'prefecture', 'fee'}, ...]（376 件）
+
+    Raises:
+        HTTPException(409): 版が違う場合
+        HTTPException(500): 保存に失敗した場合
+        HTTPException(503): 版の照合のための読み込みに失敗した場合
+    """
+    # 1. 今の送料表から版を計算し、違えば 409（表が無いときは既定値で照合。障害は 503）
+    try:
+        current_version = rates_version(get_shipping_rates())
+    except ShippingRatesUnavailable:
+        raise HTTPException(503, ADMIN_UNAVAILABLE_MESSAGE)
+    if expected_version != current_version:
+        raise HTTPException(409, VERSION_CONFLICT_MESSAGE)
+    # 2. upsert で保存する。失敗は詳細を出さず 500 にする
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        rows = [{**row, 'updated_at': now} for row in payload]
+        admin_supabase.table('shipping_size_rates').upsert(rows, on_conflict='size,prefecture').execute()
+    except Exception as e:
+        logger.error('shipping_size_rates save failed: %s', type(e).__name__)
+        raise HTTPException(500, '送料を保存できませんでした')
+
+
 @router.put('/rates')
 def admin_update_rates(body: ShippingRatesBody, response: Response, _=Depends(require_auth)) -> dict:
     """送料表を保存する（管理者のみ）。
@@ -450,7 +485,7 @@ def admin_update_rates(body: ShippingRatesBody, response: Response, _=Depends(re
         HTTPException(409): 版が今の送料表と違う場合（他の画面で変更された）
         HTTPException(422): サイズ・都道府県の過不足・重複・不正な送料の場合
         HTTPException(500): 保存に失敗した場合（詳細は返さない）
-        HTTPException(503): 版の照合のための読み込みに失敗した場合
+        HTTPException(503): 今の送料表が欠けている、または従来経路で版の照合のための読み込みに失敗した場合
     """
     response.headers['Cache-Control'] = 'no-store'
     # 1. サイズと都道府県の形を確かめる（未対応の名前・サイズ・重複・欠け）。
@@ -469,23 +504,34 @@ def admin_update_rates(body: ShippingRatesBody, response: Response, _=Depends(re
     for r in body.rates:
         if not _is_valid_fee(r.fee):
             raise HTTPException(422, f'{r.size} サイズ {r.prefecture} の送料は 0 以上 {MAX_FEE} 以下の整数で指定してください')
-    # 3. 保存の直前に今の送料表から版を計算し、画面の版と違えば 409（表が無いときは既定値で照合。障害は 503）
-    try:
-        current_version = rates_version(get_shipping_rates())
-    except ShippingRatesUnavailable:
-        raise HTTPException(503, ADMIN_UNAVAILABLE_MESSAGE)
-    if body.version != current_version:
-        raise HTTPException(409, VERSION_CONFLICT_MESSAGE)
-    # 4. upsert で保存する。失敗は詳細を出さず 500 にする。
-    # 変数の内容: saved: 保存した {サイズ: {都道府県名: 送料}}、payload: upsert に渡す行のリスト。
+    # 3. 保存する。DB 関数 shipping_size_rates_save が、1 つのトランザクションの中で
+    # 「保存どうしの直列化 -> 版の照合 -> upsert」を行う（照合と保存の間に別の保存が入れない）。
+    # 変数の内容: saved: 保存する {サイズ: {都道府県名: 送料}}、payload: 関数に渡す行（376 件）。
     by_key = {(r.size, r.prefecture): r.fee for r in body.rates}
     saved = {s: {p: by_key[(s, p)] for p in PREFECTURES} for s in SIZES}
+    payload = [{'size': s, 'prefecture': p, 'fee': saved[s][p]} for s in SIZES for p in PREFECTURES]
     try:
-        now = datetime.now(timezone.utc).isoformat()
-        payload = [{'size': s, 'prefecture': p, 'fee': saved[s][p], 'updated_at': now} for s in SIZES for p in PREFECTURES]
-        admin_supabase.table('shipping_size_rates').upsert(payload, on_conflict='size,prefecture').execute()
+        admin_supabase.rpc('shipping_size_rates_save', {
+            'p_expected_version': body.version,
+            'p_empty_version': rates_version(build_default_rates()),
+            'p_pref_order': PREFECTURES,
+            'p_rows': payload,
+        }).execute()
     except Exception as e:
-        logger.error('shipping_size_rates save failed: %s', type(e).__name__)
-        raise HTTPException(500, '送料を保存できませんでした')
+        code = _error_code(e)
+        text = str(e)
+        if code == 'P0001' or 'version_conflict' in text:
+            # 3a. 版が違う（他の画面で変更された）
+            raise HTTPException(409, VERSION_CONFLICT_MESSAGE)
+        if code == 'P0002' or 'table_incomplete' in text:
+            # 3b. 今の送料表が欠けている
+            raise HTTPException(503, ADMIN_UNAVAILABLE_MESSAGE)
+        if code in _FUNCTION_MISSING_CODES:
+            # 3c. 関数がまだ DB に無い（デプロイと SQL 実行の順序のずれ）。従来の経路に戻す
+            logger.warning('shipping_size_rates_save is missing (code=%s); using legacy save path', code)
+            _legacy_save_rates(body.version, payload)
+        else:
+            logger.error('shipping_size_rates save failed: %s', type(e).__name__)
+            raise HTTPException(500, '送料を保存できませんでした')
     # 5. 読み直さず、今保存した内容と、そこから計算した版を返す。
     return _rates_payload(saved)

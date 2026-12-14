@@ -140,6 +140,12 @@ export default function Checkout() {
   itemsRef.current = items
   // 注文を送信した購入 ID と、そのときのカート・都道府県を表す署名（別タブが localStorage を消しても、409 後の再送で同じ ID を使うため）
   const sentCheckoutRef = useRef<{ signature: string; id: string } | null>(null)
+  // 内容の変更の確認を求めている署名（カート・都道府県などが変わるたびに値が合わなくなり、確認の表示は自然に消える）
+  const [changeConfirmSignature, setChangeConfirmSignature] = useState<string | null>(null)
+  // 利用者が「内容を確認して注文する」を押して確認済みにした署名（ボタン押下と同じ送信の中で読むため ref に持つ。署名が変われば無効）
+  const confirmedSignatureRef = useRef<string | null>(null)
+  // 現在のカート・都道府県・お届け方法を表す署名（送信済みの署名と比べて、内容が変わったかを判定する）
+  const currentSignature = makeSignature(items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })), form.prefecture, deliveryMethod, eventId)
   // 注文の送信状態
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   // フォームの下に出すエラー文
@@ -389,6 +395,14 @@ export default function Checkout() {
       setErrorMsg(t('受け取りイベントを選択してください。', 'Please select a pickup event.'))
       return
     }
+    // 決済結果が確定していない送信（sentCheckoutRef）のあとでカートの内容が変わっていたら、
+    // そのまま新しい購入 ID で送らず、先に利用者へ確認する（先の注文が完了していて二重に請求されるのを防ぐ）。
+    // 確認前に ID は作り直さない。確認済み（同じ署名で確認ボタンを押した）なら、そのまま進めて新しい ID で送る
+    if (sentCheckoutRef.current && sentCheckoutRef.current.signature !== currentSignature && confirmedSignatureRef.current !== currentSignature) {
+      setChangeConfirmSignature(currentSignature)
+      setErrorMsg('')
+      return
+    }
     setStatus('loading')
     setErrorMsg('')
     /** 注文を送信した時点の都道府県（送信前に失敗したら空） */
@@ -522,6 +536,22 @@ export default function Checkout() {
                   {eventsStatus === 'idle' && events.length === 0 && <p>{t('選択できるイベントはありません。', 'No pickup events are available.')}</p>}
                 </>}
               </fieldset>
+              {/* 送信済みの注文があり、カートの内容が変わっていたときの確認（確認するまで新しい注文としては送らない） */}
+              {changeConfirmSignature === currentSignature && sentCheckoutRef.current && sentCheckoutRef.current.signature !== currentSignature && confirmedSignatureRef.current !== currentSignature && (
+                <div role="alert" style={{ border: '1px solid #c0392b', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS }}>
+                  {/* 赤字の注意文 */}
+                  <p style={{ color: '#c0392b', fontSize: 13, margin: '0 0 12px' }}>
+                    {t(
+                      'カートの内容が変わりました（在庫の変動など）。先ほどの注文が完了していないか、確認メールを確認してください。完了していなければ、下の金額で改めて注文できます。',
+                      'Your cart has changed (for example, due to a stock change). Please check your email to make sure your previous order did not go through. If it did not, you can place a new order with the amount below.',
+                    )}
+                  </p>
+                  {/* 押すと確認済みにして、そのまま送信する（submit） */}
+                  <button type="submit" disabled={status === 'loading'} onClick={() => { confirmedSignatureRef.current = currentSignature }} style={{ padding: '10px 20px', cursor: 'pointer' }}>
+                    {t('内容を確認して注文する', 'Confirm and place order')}
+                  </button>
+                </div>
+              )}
               {/* 決済表示は子へ委ねる。フォーム・Square SDK・注文送信の制御はこの親に残す */}
               <CheckoutPaymentSection
                 sdkReady={sdkReady}
