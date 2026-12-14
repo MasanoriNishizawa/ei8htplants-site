@@ -493,6 +493,14 @@ export default function Checkout() {
 
             {/* フォーム（お客様情報・お届け先・お支払い） */}
             <form onSubmit={handleSubmit}>
+              {/* お客様情報・お届け先の入力と表示を子コンポーネントへ委ね、値と送料連動は親で管理する */}
+              <CheckoutCustomerFields
+                values={form}
+                uid={uid}
+                t={t}
+                onChange={(field, value) => set(field, value)}
+              />
+
               {/* お届け方法と、イベント受け取りの候補 */}
               <fieldset style={{ border: '1px solid #e8e3da', padding: 20, margin: '0 0 24px' }}>
                 <legend>{t('お届け方法', 'Delivery method')}</legend>
@@ -514,14 +522,6 @@ export default function Checkout() {
                   {eventsStatus === 'idle' && events.length === 0 && <p>{t('選択できるイベントはありません。', 'No pickup events are available.')}</p>}
                 </>}
               </fieldset>
-              {/* お客様情報・お届け先の入力と表示を子コンポーネントへ委ね、値と送料連動は親で管理する */}
-              <CheckoutCustomerFields
-                values={form}
-                uid={uid}
-                t={t}
-                onChange={(field, value) => set(field, value)}
-              />
-
               {/* 決済表示は子へ委ねる。フォーム・Square SDK・注文送信の制御はこの親に残す */}
               <CheckoutPaymentSection
                 sdkReady={sdkReady}

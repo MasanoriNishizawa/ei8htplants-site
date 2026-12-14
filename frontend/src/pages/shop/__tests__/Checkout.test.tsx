@@ -320,6 +320,15 @@ describe('Checkout の入力欄の maxLength', () => {
 })
 
 describe('Checkout のお客様情報・お届け先の入力欄', () => {
+  it('お届け先と備考の後、お支払いの前にお届け方法を表示する', async () => {
+    await renderCheckout()
+    const note = screen.getByLabelText('備考')
+    const method = screen.getByRole('group', { name: 'お届け方法' })
+    const payment = screen.getByText('お支払い')
+    expect(note.compareDocumentPosition(method) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(method.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   /**
    * お客様情報・住所欄の入力要件と読み上げ用ラベルの関連付けを確認する。
    * 1. 表示順と label の htmlFor が入力 id に対応することを確かめる。
