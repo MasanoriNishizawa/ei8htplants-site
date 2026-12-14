@@ -47,9 +47,9 @@ export function generateUuid(): string {
  * @param prefecture - 都道府県
  * @returns 比較用の文字列
  */
-export function makeSignature(lines: CheckoutLine[], prefecture: string): string {
+export function makeSignature(lines: CheckoutLine[], prefecture: string, delivery = 'standard', eventId = ''): string {
   const sorted = lines.map((l) => `${l.product_id}:${l.quantity}`).sort()
-  return JSON.stringify([sorted, prefecture])
+  return delivery === 'standard' ? JSON.stringify([sorted, prefecture]) : JSON.stringify([sorted, prefecture, delivery, eventId])
 }
 
 /** 保存先に書けなかったとき用の、この画面の間だけの記憶（保存できているときは使わない） */
@@ -66,8 +66,8 @@ let storageFailed = false
  * @param prefecture - 都道府県
  * @returns checkout_id（UUID）
  */
-export function getCheckoutId(lines: CheckoutLine[], prefecture: string): string {
-  const signature = makeSignature(lines, prefecture)
+export function getCheckoutId(lines: CheckoutLine[], prefecture: string, delivery = 'standard', eventId = ''): string {
+  const signature = makeSignature(lines, prefecture, delivery, eventId)
   // 1. localStorage から読む
   let readFailed = false
   try {

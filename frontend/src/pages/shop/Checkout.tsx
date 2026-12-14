@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { api, ApiError } from '../../lib/api/api'
+import { api, ApiError, type Event } from '../../lib/api/api'
 import { orderErrorMessage, shippingFeeChangedFee } from '../../lib/cart/checkout/orderErrorMessage'
 import { reconcileCartProducts, type CartProductLookupResult, type CartNotice } from '../../lib/cart/checkout/reconcileCartProducts'
 import { getCheckoutId, makeSignature, resetCheckoutId, shouldResetCheckoutId } from '../../lib/cart/checkout/checkoutId'
@@ -105,6 +105,21 @@ export default function Checkout() {
   const [sdkReady, setSdkReady] = useState(false)
   // 入力フォームの値
   const [form, setForm] = useState<FormState>(BLANK)
+  /** お届け方法とイベント受け取りの選択 */
+  const [deliveryMethod, setDeliveryMethod] = useState<'standard' | 'combined' | 'event'>('standard')
+  const [eventId, setEventId] = useState('')
+  const [events, setEvents] = useState<Event[]>([])
+  const [eventsStatus, setEventsStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+
+  // イベント選択時に公開中の開催予定を取得する。画面を離れた後の応答は無視する。
+  useEffect(() => {
+    if (deliveryMethod !== 'event') return
+    let cancelled = false
+    setEventsStatus('loading')
+    api.events.list().then((list) => { if (!cancelled) { setEvents(list.filter((event) => event.is_published !== false && !event.is_past)); setEventsStatus('idle') } })
+      .catch(() => { if (!cancelled) setEventsStatus('error') })
+    return () => { cancelled = true }
+  }, [deliveryMethod])
   // 選んだ都道府県の、サイズ（文字列）別の送料の表（未選択・取得中・失敗のときは null）
   const [shippingFees, setShippingFees] = useState<Record<string, number> | null>(null)
   // 送料の取得の状態（通信の状態。サイズが表に無いときの扱いは下の shippingStatus で重ねる）
@@ -199,7 +214,7 @@ export default function Checkout() {
   // 都道府県を変えたら（または「送料を再取得」・送料変更の 409 のあと）送料の表と商品の最新情報を取り直す。
   // 素早く選び直したときに、前の都道府県の応答が後から届いても捨てる
   useEffect(() => {
-    if (!form.prefecture) {
+    if (deliveryMethod !== 'standard' || !form.prefecture) {
       setShippingFees(null)
       setFetchStatus('idle')
       return
@@ -224,7 +239,7 @@ export default function Checkout() {
         setFetchStatus('error')
       })
     return () => { cancelled = true }
-  }, [form.prefecture, shippingRetry])
+  }, [form.prefecture, shippingRetry, deliveryMethod])
 
   /**
    * カートの商品を最新の情報（発送サイズ・価格・在庫）に取り直して反映する。
@@ -336,9 +351,9 @@ export default function Checkout() {
   // 商品（行）ごとの送料の内訳と合計（数量 × そのサイズの送料。表が無い・サイズが表に無いときは null）
   const shippingCalc = shippingFees && !cartRefreshFailed ? calcShipping(items, shippingFees) : null
   // 送料の合計（未確定なら null）
-  const shippingFee: number | null = shippingCalc ? shippingCalc.total : null
+  const shippingFee: number | null = deliveryMethod === 'standard' ? (shippingCalc ? shippingCalc.total : null) : 0
   // 送料の状態。取得できたのにカートのサイズが表に無い（想定外）ときは、取得失敗と同じ案内（再取得）を出す
-  const shippingStatus: ShippingStatus = fetchStatus === 'idle' && (cartRefreshFailed || (shippingFees && !shippingCalc)) ? 'error' : fetchStatus
+  const shippingStatus: ShippingStatus = deliveryMethod !== 'standard' ? 'idle' : fetchStatus === 'idle' && (cartRefreshFailed || (shippingFees && !shippingCalc)) ? 'error' : fetchStatus
   // 送料込みの合計（送料が未確定なら送料 0 として計算し、表示は「—」にする）
   const total = subtotal + (shippingFee ?? 0)
 
@@ -355,7 +370,7 @@ export default function Checkout() {
       return
     }
     // 送料の表・商品の最新情報の取り直し中は送らない（古い送料・サイズのまま送って 409 を繰り返さないため）
-    if (refreshing || fetchStatus === 'loading') {
+    if (refreshing || (deliveryMethod === 'standard' && fetchStatus === 'loading')) {
       setErrorMsg(t('送料を確認しています。少しお待ちください。', 'Calculating shipping. Please wait a moment.'))
       return
     }
@@ -368,6 +383,10 @@ export default function Checkout() {
             ? t('送料を取得できませんでした。「送料を再取得」を押してください。', 'Could not get the shipping fee. Please press "Retry shipping".')
             : t('都道府県を選択してください。', 'Please select a prefecture.')
       )
+      return
+    }
+    if (deliveryMethod === 'event' && (eventsStatus !== 'idle' || !events.some((event) => event.id === eventId))) {
+      setErrorMsg(t('受け取りイベントを選択してください。', 'Please select a pickup event.'))
       return
     }
     setStatus('loading')
@@ -393,11 +412,13 @@ export default function Checkout() {
       // 購入 ID を決める。同じカート・都道府県で送信済みの ID があればそれを使い続ける
       // （別タブの完了で localStorage の ID が消されても、409 のあとの再送で新しい ID にして二重決済にならないように）
       /** 今回の購入のカート・都道府県を表す署名 */
-      const signature = makeSignature(cartLines, form.prefecture)
+      const signature = makeSignature(cartLines, form.prefecture, deliveryMethod, eventId)
       /** 今回送る購入 ID */
-      const checkoutId = sentCheckoutRef.current?.signature === signature ? sentCheckoutRef.current.id : getCheckoutId(cartLines, form.prefecture)
+      const checkoutId = sentCheckoutRef.current?.signature === signature ? sentCheckoutRef.current.id : getCheckoutId(cartLines, form.prefecture, deliveryMethod, eventId)
       sentCheckoutRef.current = { signature, id: checkoutId }
       const { order_id } = await api.orders.create({
+        delivery_method: deliveryMethod,
+        event_id: deliveryMethod === 'event' ? eventId : undefined,
         customer_name: form.name,
         customer_email: form.email,
         customer_phone: form.phone || undefined,
@@ -472,6 +493,27 @@ export default function Checkout() {
 
             {/* フォーム（お客様情報・お届け先・お支払い） */}
             <form onSubmit={handleSubmit}>
+              {/* お届け方法と、イベント受け取りの候補 */}
+              <fieldset style={{ border: '1px solid #e8e3da', padding: 20, margin: '0 0 24px' }}>
+                <legend>{t('お届け方法', 'Delivery method')}</legend>
+                {([['standard', t('通常発送', 'Standard shipping')], ['combined', t('まとめて発送（着払い）', 'Combined shipping (cash on delivery)')], ['event', t('イベント受け取り', 'Event pickup')]] as const).map(([value, label]) => (
+                  <label key={value} style={{ display: 'block', margin: '10px 0' }}>
+                    <input type="radio" name="delivery-method" value={value} checked={deliveryMethod === value} onChange={() => { setDeliveryMethod(value); setEventId('') }} /> {label}
+                  </label>
+                ))}
+                {deliveryMethod === 'combined' && <p>{t('決済時の送料は 0 円です。準備ができ次第ヤマト運輸の着払いで発送し、発送後に送料をメールでお知らせします。', 'Shipping is ¥0 at checkout. We will ship by Yamato cash on delivery when ready and email the shipping fee after dispatch.')}</p>}
+                {deliveryMethod === 'event' && <>
+                  <p>{t('決済時の送料は 0 円です。注文完了メールに記載の引換番号を会場でお見せください。', 'Shipping is ¥0. Please show the pickup code in your order confirmation email at the event.')}</p>
+                  <label htmlFor={`${uid}-event`}>{t('受け取りイベント', 'Pickup event')}</label>
+                  <select id={`${uid}-event`} required value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={eventsStatus !== 'idle'} style={{ display: 'block', width: '100%', marginTop: 8, padding: 10 }}>
+                    <option value="">{t('イベントを選択してください', 'Select an event')}</option>
+                    {events.map((event) => <option key={event.id} value={event.id}>{event.name}（{event.start_date} / {event.location}）</option>)}
+                  </select>
+                  {eventsStatus === 'loading' && <p>{t('イベントを読み込み中...', 'Loading events...')}</p>}
+                  {eventsStatus === 'error' && <p role="alert">{t('イベントを取得できませんでした。ページを再読み込みしてください。', 'Could not load events. Please reload the page.')}</p>}
+                  {eventsStatus === 'idle' && events.length === 0 && <p>{t('選択できるイベントはありません。', 'No pickup events are available.')}</p>}
+                </>}
+              </fieldset>
               {/* お客様情報・お届け先の入力と表示を子コンポーネントへ委ね、値と送料連動は親で管理する */}
               <CheckoutCustomerFields
                 values={form}
@@ -485,7 +527,7 @@ export default function Checkout() {
                 sdkReady={sdkReady}
                 errorMsg={errorMsg}
                 status={status}
-                submitDisabled={refreshing || fetchStatus === 'loading'}
+                submitDisabled={refreshing || (deliveryMethod === 'standard' && fetchStatus === 'loading') || (deliveryMethod === 'event' && eventsStatus !== 'idle')}
                 total={total}
                 t={t}
                 serif={SERIF}
@@ -499,7 +541,7 @@ export default function Checkout() {
               subtotal={subtotal}
               total={total}
               prefecture={form.prefecture}
-              shippingLines={shippingCalc ? shippingCalc.lines : null}
+              shippingLines={deliveryMethod === 'standard' && shippingCalc ? shippingCalc.lines : null}
               shippingFee={shippingFee}
               shippingStatus={shippingStatus}
               onRetryShipping={retryShipping}

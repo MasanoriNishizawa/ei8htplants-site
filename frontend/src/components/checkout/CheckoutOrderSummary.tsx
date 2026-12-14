@@ -97,7 +97,7 @@ export default function CheckoutOrderSummary({
           /* 送料が未確定（都道府県の未選択・取得中・失敗）のときは、従来どおり 1 行で「—」を出す */
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, fontFamily: sans, fontSize: 13, color: '#717171' }}>
             <span>{t('送料', 'Shipping')}{prefecture ? `（${prefecture}）` : ''}</span>
-            <span>—</span>
+            <span>{shippingFee !== null ? formatYen(shippingFee) : '—'}</span>
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: serif, fontSize: 19, color: '#1c1c1c' }}>

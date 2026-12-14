@@ -78,6 +78,10 @@ export type ProductUpdateBody = Omit<ProductBody, 'brands' | 'stock'> & Partial<
 
 /** 注文の確定で送る内容（Square のカードのトークンと配送先） */
 export interface OrderPayload {
+  /** 受け取り方法 */
+  delivery_method?: 'standard' | 'combined' | 'event'
+  /** イベント受け取りのイベント ID */
+  event_id?: string
   /** お名前 */
   customer_name: string
   /** 確認メールの送り先 */
@@ -108,6 +112,20 @@ export interface OrderPayload {
 
 /** 注文 1 件（管理画面の一覧で見る形） */
 export interface Order {
+  /** 受け取り方法（従来の注文では省略される） */
+  delivery_method?: 'standard' | 'combined' | 'event'
+  /** 受け取りイベント ID */
+  event_id?: string | null
+  /** イベント名 */
+  event_name?: string | null
+  /** 引換番号 */
+  pickup_code?: string | null
+  /** 通知状態（送信中または結果不明は sending） */
+  cod_notification_state?: string | null
+  /** 着払い送料の通知日時 */
+  cod_shipping_notified_at?: string | null
+  /** 通知済み着払い送料 */
+  cod_shipping_fee?: number | null
   /** 注文の ID（UUID。画面の注文番号は先頭の区切りを大文字にしたもの） */
   id: string
   /** お名前 */

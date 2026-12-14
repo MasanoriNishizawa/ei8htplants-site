@@ -220,7 +220,9 @@ class TestAttemptLifecycle:
         sb, http, resend = _env()
         assert _send(sb, http, resend).status_code == 200
         snap_updates = [c[1]['snapshot'] for c in sb.attempts.calls if c[0] == 'update' and 'snapshot' in c[1]]
-        assert snap_updates == [_snap()]
+        expected = _snap()
+        expected['order'].update({'delivery_method': 'standard', 'event_id': None, 'event_name': None, 'pickup_code': None})
+        assert snap_updates == [expected]
         assert 'nonce-from-square' not in str(sb.attempts.calls)
         saved_order, saved_items = sb.attempts.saved[0]
         assert saved_order['customer_name'] == 'テスト太郎' and saved_order['total'] == _TOTAL

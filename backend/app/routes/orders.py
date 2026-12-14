@@ -12,13 +12,15 @@
 import hashlib
 import json
 import logging
+import secrets
+import string
 import uuid
 from datetime import datetime, timezone
 from typing import Callable, Literal, Optional
 
 import requests as http
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, PrivateAttr, field_validator, model_validator
 from requests.exceptions import ConnectTimeout, RequestException, Timeout
 
 from ..auth import require_auth
@@ -37,6 +39,9 @@ from ..db_utils import execute_or_404, fetch_one_or_404, first_or_404
 from ..mail import send_mail
 from ..rate_limit import client_ip, order_limiter
 from ..utils.errors import error_summary
+from ..utils.dates import is_past_event
+from ..utils.event_visibility import is_event_published
+from ..utils.ids import is_uuid
 from ..utils.formatting import fmt_yen
 from .shipping import PUBLIC_UNAVAILABLE_MESSAGE, MAX_FEE, ShippingRatesUnavailable, SIZES, get_shipping_rates
 
@@ -119,6 +124,23 @@ class OrderBody(BaseModel):
     # 購入画面に表示した送料（円、任意）。指定があってサーバーの計算と違えば、決済の前に 409 を返す。None なら照合しない
     expected_shipping_fee: Optional[int] = Field(default=None, ge=0, le=MAX_ORDER_SHIPPING, strict=True)
 
+    # 受け取り方法とイベント。イベント名・番号はサーバーが確定する。
+    delivery_method: Literal['standard', 'combined', 'event'] = 'standard'
+    event_id: Optional[str] = Field(default=None, max_length=64)
+    _event_name: Optional[str] = PrivateAttr(default=None)
+    _pickup_code: Optional[str] = PrivateAttr(default=None)
+
+    @model_validator(mode='after')
+    def _validate_delivery(self):
+        """受け取り方法とイベント指定の組み合わせを検証する。"""
+        if self.delivery_method == 'event':
+            if not self.event_id or not is_uuid(self.event_id):
+                raise ValueError('イベントを選択してください')
+            self.event_id = str(uuid.UUID(self.event_id))
+        elif self.event_id is not None:
+            raise ValueError('イベント受け取り以外ではイベントを指定できません')
+        return self
+
     @field_validator('checkout_id')
     @classmethod
     def _normalize_checkout_id(cls, v: Optional[str]) -> Optional[str]:
@@ -152,6 +174,11 @@ class OrderStatusPatch(BaseModel):
     carrier: Optional[str] = Field(default=None, max_length=50)
     # 追跡番号（発送にするときだけ使う）
     tracking_number: Optional[str] = Field(default=None, max_length=100)
+
+
+class CodShippingNotificationBody(BaseModel):
+    """発送後に確定した着払い送料（円）。"""
+    fee: int = Field(ge=0, le=MAX_ORDER_SHIPPING, strict=True)
 
 
 class _PaymentUncertain(Exception):
@@ -232,7 +259,7 @@ def _find_order_by_checkout_id(checkout_id: str) -> Optional[dict]:
         注文の行（id・prefecture）。無ければ None
     """
     # 1. checkout_id で 1 件だけ引く（内容の照合に使う prefecture も読む）
-    rows = admin_supabase.table('orders').select('id, prefecture').eq('checkout_id', checkout_id).limit(1).execute().data
+    rows = admin_supabase.table('orders').select('id, prefecture, delivery_method, event_id').eq('checkout_id', checkout_id).limit(1).execute().data
     return rows[0] if rows else None
 
 
@@ -264,7 +291,7 @@ def _existing_order_response(existing: dict, body: 'OrderBody', expected_fingerp
     # 2. 明細があれば、内容の照合（指定時）をして成功応答
     if items:
         if expected_fingerprint and existing.get('prefecture') and all(i.get('product_id') for i in items):
-            stored = _fingerprint_of([(i['product_id'], i['quantity']) for i in items], existing['prefecture'])
+            stored = _delivery_fingerprint(_fingerprint_of([(i['product_id'], i['quantity']) for i in items], existing['prefecture']), existing.get('delivery_method') or 'standard', existing.get('event_id'))
             if stored != expected_fingerprint:
                 raise HTTPException(409, _MISMATCH_MESSAGE)
         return {'order_id': existing['id']}
@@ -730,7 +757,14 @@ def _send_confirmation(order: dict, body: OrderBody, product_map: dict, payment_
             address_parts.append(body.address_line2)
         # 変数の内容: address_text: 配送先住所をまとめた表示文字列、text: 生成または解析する本文。
         address_text = '\n'.join(address_parts)
-        # 2. 本文を組み立てて送る
+        # 2. 受け取り方法に応じた案内を組み立てる。
+        if body.delivery_method == 'event':
+            delivery_text = f'【受け取りイベント】  {body._event_name}\n【引換番号】  {body._pickup_code}\n当日は引換番号をご提示ください。\n'
+        elif body.delivery_method == 'combined':
+            delivery_text = f'【お届け先】\n{address_text}\n準備ができ次第、ヤマト運輸の着払いで発送し、発送後に送料をお知らせします。\n'
+        else:
+            delivery_text = f'【お届け先】\n{address_text}\n'
+        # 3. 本文を組み立てて送る。
         text = (
             f'{body.customer_name} 様\n\n'
             'この度はei8ht plantsにてご注文いただきありがとうございます。\n'
@@ -743,8 +777,7 @@ def _send_confirmation(order: dict, body: OrderBody, product_map: dict, payment_
             f'  小計    {fmt_yen(order["subtotal"])}\n'
             f'  送料    {fmt_yen(order["shipping_fee"])}\n'
             f'  合計    {fmt_yen(order["total"])}（税込）\n\n'
-            '【お届け先】\n'
-            f'{address_text}\n'
+            f'{delivery_text}'
             '─────────────────\n\n'
             '■ キャンセルについて\n'
             '決済完了後のキャンセル・返品はお承りしておりません。\n'
@@ -934,6 +967,7 @@ def _save_order(body: OrderBody, product_map: dict[str, dict], subtotal: int, sh
         'total': subtotal + shipping_fee,
         'status': 'paid',
         'square_payment_id': payment_id,
+        **_delivery_columns(body),
     }
     if body.checkout_id:
         # 購入ごとの UUID（UNIQUE なので同じ購入の二重保存は DB が拒否する）
@@ -988,6 +1022,14 @@ def _fingerprint_of(pairs: list[tuple[str, int]], prefecture: str) -> str:
     return hashlib.sha256(material.encode('utf-8')).hexdigest()
 
 
+def _delivery_fingerprint(base: str, method: str, event_id: Optional[str]) -> str:
+    """通常配送の旧指紋を保ち、他の受け取り方法とイベントを照合する。"""
+    if method == 'standard':
+        return base
+    value = json.dumps([base, method, event_id], ensure_ascii=False, separators=(',', ':'))
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()
+
+
 def _checkout_fingerprint(body: 'OrderBody') -> str:
     """注文の入力から購入内容の指紋を作る（商品 ID と数量を商品 ID 順にそろえたもの + 都道府県）。
 
@@ -998,7 +1040,7 @@ def _checkout_fingerprint(body: 'OrderBody') -> str:
         sha256 の 16 進文字列（64 文字）
     """
     # 1. カートの各行から (商品 ID, 数量) を取り出して指紋にする
-    return _fingerprint_of([(item.product_id, item.quantity) for item in body.items], body.prefecture)
+    return _delivery_fingerprint(_fingerprint_of([(item.product_id, item.quantity) for item in body.items], body.prefecture), body.delivery_method, body.event_id)
 
 
 def _now_iso() -> str:
@@ -1430,6 +1472,12 @@ def _payment_confirmed(payment_id: str, square_order_id: str, total: int) -> boo
     )
 
 
+def _delivery_columns(body: OrderBody) -> dict:
+    """注文に保存する受け取り方法と確定済みイベント情報を返す。"""
+    return {'delivery_method': body.delivery_method, 'event_id': body.event_id,
+            'event_name': body._event_name, 'pickup_code': body._pickup_code}
+
+
 def _build_snapshot(body: 'OrderBody', product_map: dict, subtotal: int, shipping_fee: int, total: int) -> dict:
     """決済の前に確定する購入内容（snapshot）を作る。カード情報（source_id）は入れない。
 
@@ -1446,6 +1494,7 @@ def _build_snapshot(body: 'OrderBody', product_map: dict, subtotal: int, shippin
     # 1. 注文の列と、商品ごとの購入時点の名前・単価・数量をまとめる
     return {
         'order': {
+            **_delivery_columns(body),
             'customer_name': body.customer_name,
             'customer_email': str(body.customer_email),
             'customer_phone': body.customer_phone,
@@ -1490,7 +1539,11 @@ def _body_from_snapshot(snapshot: dict, checkout_id: str) -> tuple['OrderBody', 
         items=[{'product_id': i['product_id'], 'quantity': i['quantity']} for i in snapshot['items']],
         source_id='-',
         checkout_id=checkout_id,
+        delivery_method=order.get('delivery_method') or 'standard',
+        event_id=order.get('event_id'),
     )
+    body._event_name = order.get('event_name')
+    body._pickup_code = order.get('pickup_code')
     # 2. 購入時点の商品名・単価
     product_map = {i['product_id']: {'name': i['product_name'], 'price': i['price']} for i in snapshot['items']}
     return body, product_map
@@ -1901,7 +1954,24 @@ def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict
         HTTPException(409): expected_shipping_fee があり、サーバーの送料と違う（detail は code 付きの辞書）
         HTTPException(503): 送料表・商品の発送サイズを確認できない（既定額で決済しない）
     """
-    # 1. 送料表を読む（注文 1 回につき 1 回だけ）。障害は 503（在庫にはまだ触っていない）
+    # 1. 公開中かつ終了前のイベントを、決済前に確定する。
+    if body.delivery_method == 'event':
+        try:
+            rows = admin_supabase.table('events').select('*').eq('id', body.event_id).limit(1).execute().data
+        except Exception as e:
+            logger.error('イベント確認に失敗しました: %s', error_summary(e))
+            raise HTTPException(503, 'イベントを確認できません。時間をおいてお試しください。')
+        event = rows[0] if rows else None
+        if not event or not is_event_published(event) or is_past_event(event):
+            raise HTTPException(400, '選択されたイベントは受け付けていません。')
+        body._event_name = event['name']
+        body._pickup_code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(16))
+    # 2. まとめて発送とイベント受け取りは決済時の送料が 0 円。
+    if body.delivery_method != 'standard':
+        if body.expected_shipping_fee is not None and body.expected_shipping_fee != 0:
+            raise _shipping_changed_error(0)
+        return 0, {}, {}
+    # 3. 送料表を読む（注文 1 回につき 1 回だけ）。障害は 503（在庫にはまだ触っていない）
     try:
         rates = get_shipping_rates()
     except ShippingRatesUnavailable:
@@ -1949,7 +2019,10 @@ def _recheck_shipping(body: 'OrderBody', product_map: dict[str, dict], rates: di
         HTTPException(409): 計算し直した送料の合計が違う（detail は shipping_fee_changed、shipping_fee は新しい合計）
         HTTPException(503): 発送サイズが 8 サイズ以外
     """
-    # 1. product_map の発送サイズで計算し直す（列が無い行は None になり 503）
+    # 1. 送料 0 円の受け取り方法は再計算しない。
+    if body.delivery_method != 'standard':
+        return {}
+    # 2. product_map の発送サイズで計算し直す（列が無い行は None になり 503）
     fee, breakdown = _compute_shipping(body, rates, {k: v.get('shipping_size') for k, v in product_map.items()})
     # 2. 違えば決済前に 409
     if fee != expected_fee:
@@ -2193,6 +2266,47 @@ def get_order(order_id: str, _=Depends(require_auth)) -> dict:
     return {**order, 'items': items}
 
 
+@router.post('/{order_id}/cod-shipping-notification')
+def notify_cod_shipping(order_id: str, body: CodShippingNotificationBody, _=Depends(require_auth)) -> dict:
+    """発送済みのまとめて発送注文について、確定した着払い送料をメールで知らせる。
+
+    送信前に対象行を確保し、同時操作や送信結果不明時の重複送信を防ぐ。
+    Returns: 通知状態を更新した注文。送信結果不明時は手動確認が必要。
+    """
+    if not RESEND_API_KEY:
+        raise HTTPException(503, 'メール送信が設定されていません。')
+    order = fetch_one_or_404(admin_supabase.table('orders').select('*').eq('id', order_id))
+    if order.get('delivery_method') != 'combined' or order.get('status') not in ('shipped', 'delivered'):
+        raise HTTPException(409, '発送済みのまとめて発送注文のみ通知できます。')
+    # 1. 条件付き更新により、この通知を一度だけ確保する。
+    result = (admin_supabase.table('orders').update({'cod_notification_state': 'sending', 'cod_shipping_fee': body.fee})
+              .eq('id', order_id).eq('delivery_method', 'combined').in_('status', ['shipped', 'delivered'])
+              .is_('cod_notification_state', 'null').execute().data)
+    if not result:
+        raise HTTPException(409, '通知済み、または送信結果の確認が必要です。')
+    order = result[0]
+    # 2. 送信結果が不明なら sending のままにし、自動再送しない。
+    try:
+        email_id = send_mail(RESEND_API_KEY, {
+            'from': SENDER, 'to': [order['customer_email']],
+            'subject': f'着払い送料のお知らせ（注文番号: {_order_no(order_id)}）| ei8ht plants',
+            'text': (f"{order['customer_name']} 様\n\nご注文の商品をヤマト運輸の着払いで発送しました。\n"
+                     f"着払い送料は {fmt_yen(body.fee)} です。お受け取り時にお支払いください。\n\n"
+                     f"注文番号: {_order_no(order_id)}\n\n{SITE_ORIGIN}/official/contact\n" + NO_REPLY_NOTE),
+        })
+        if not email_id:
+            raise RuntimeError('メール送信結果の ID がありません')
+        updated = (admin_supabase.table('orders').update({'cod_notification_state': 'sent',
+                   'cod_shipping_notified_at': _now_iso()}).eq('id', order_id)
+                   .eq('cod_notification_state', 'sending').execute().data)
+        if not updated:
+            raise RuntimeError('メール送信結果を保存できません')
+        return updated[0]
+    except Exception as e:
+        logger.error('着払い送料の通知結果を確認できません: %s', error_summary(e))
+        raise HTTPException(502, '送信結果を確認できません。再送せず管理者に確認してください。')
+
+
 def _send_shipping_notification(order: dict) -> None:
     """発送完了メールを購入者に送信する。配送会社と追跡番号が設定されていれば追跡URLも付記する。
 
@@ -2235,7 +2349,9 @@ def _send_shipping_notification(order: dict) -> None:
             '─────────────────\n'
             f'【注文番号】  {order_no}\n'
             f'【お届け先】\n{address}\n'
-            f'【合計金額】  {fmt_yen(order["total"])}（税込・送料込）'
+            f'【合計金額】  {fmt_yen(order["total"])}（税込）\n'
+            + ('着払い送料は発送後に別途お知らせします。\n' if order.get('delivery_method') == 'combined' else '')
+            +
             f'{tracking_lines}'
             '─────────────────\n\n'
             '商品のお届けまでしばらくお待ちください。\n'
@@ -2281,7 +2397,7 @@ def update_order_status(order_id: str, body: OrderStatusPatch, _=Depends(require
     # 2. 対象注文を更新し、存在しない ID は 404 にする。
     # 変数の内容: updated: 更新後の注文行。
     updated = first_or_404(execute_or_404(admin_supabase.table('orders').update(patch).eq('id', order_id)))
-    # 3. 発送済みへの変更なら通知メールを送り、更新後の行を返す。
-    if body.status == 'shipped':
+    # 3. イベント受け取りは配送しないため、発送通知を送らない。
+    if body.status == 'shipped' and updated.get('delivery_method') != 'event':
         _send_shipping_notification(updated)
     return updated

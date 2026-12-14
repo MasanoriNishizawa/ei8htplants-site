@@ -25,6 +25,13 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
      */
     create: (body: OrderPayload) =>
       request<{ order_id: string }>('/orders', { method: 'POST', body: JSON.stringify(body) }),
+    /** 発送後に実際の着払い送料を通知する。
+     * @param id - 注文 ID
+     * @param fee - 実際の送料（円）
+     * @returns 通知結果
+     */
+    notifyCodShipping: (id: string, fee: number) =>
+      authRequest<Order>(`/orders/${id}/cod-shipping-notification`, { method: 'POST', body: JSON.stringify({ fee }) }),
     /**
      * 管理画面から注文一覧を取得する。
      * 1. 認証付きで GET /orders を呼び出す

@@ -20,6 +20,7 @@ vi.mock('../../../../lib/api/api', async (importActual) => {
         list: vi.fn(),
         get: vi.fn(),
         updateStatus: vi.fn(),
+        notifyCodShipping: vi.fn(),
       },
     },
   }
@@ -234,5 +235,23 @@ describe('管理画面の発送情報', () => {
     // 2. 保留中の API 応答を完了させ、成功後のモーダル終了を確認する。
     finishUpdate?.(SHIPPED_ORDER)
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '発送情報の入力' })).toBeNull())
+  })
+})
+
+
+describe('着払い送料の通知状態', () => {
+  it('送信結果が未確定なら通知済みと表示せず再送を防ぐ', async () => {
+    vi.mocked(api.orders.get).mockResolvedValue({ ...DETAIL, status: 'shipped', delivery_method: 'combined', cod_notification_state: 'sending', cod_shipping_fee: 1250 })
+    const dialog = await openOrderDetail()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('送信結果の確認が必要')
+    expect(within(dialog).queryByText(/通知済み/)).toBeNull()
+    expect(within(dialog).getByRole('button', { name: '着払い送料を通知' })).toBeDisabled()
+  })
+
+  it('送信済みなら金額を表示して再送を防ぐ', async () => {
+    vi.mocked(api.orders.get).mockResolvedValue({ ...DETAIL, status: 'shipped', delivery_method: 'combined', cod_notification_state: 'sent', cod_shipping_fee: 1250 })
+    const dialog = await openOrderDetail()
+    expect(within(dialog).getByText('通知済み: ¥1,250')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '着払い送料を通知' })).toBeDisabled()
   })
 })

@@ -37,6 +37,7 @@ vi.mock('../../../lib/api/api', async (importActual) => {
       products: { get: vi.fn() },
       shipping: { getFees: vi.fn(), getPrefectures: vi.fn() },
       orders: { create: vi.fn() },
+      events: { list: vi.fn() },
     },
   }
 })
@@ -88,6 +89,7 @@ beforeEach(() => {
   vi.mocked(api.products.get).mockReset().mockResolvedValue(PRODUCT)
   vi.mocked(api.shipping.getFees).mockReset().mockResolvedValue(feesOf(FEES_TOKYO))
   vi.mocked(api.orders.create).mockReset()
+  vi.mocked(api.events.list).mockReset().mockResolvedValue([{ id: 'event-1', name: '植物イベント', start_date: '2027-01-01', location: '東京', is_published: true, is_past: false }] as never)
 })
 
 /**
@@ -122,8 +124,14 @@ async function renderCheckout() {
  * @param includeOptional - 電話・建物名・備考も入力する場合は true
  * @returns なし
  */
-async function fillAndSubmit(includeOptional = true) {
+async function fillAndSubmit(includeOptional = true, delivery: 'standard' | 'combined' | 'event' = 'standard') {
   const { container } = await renderCheckout()
+  if (delivery === 'combined') fireEvent.click(screen.getByRole('radio', { name: 'まとめて発送（着払い）' }))
+  if (delivery === 'event') {
+    fireEvent.click(screen.getByRole('radio', { name: 'イベント受け取り' }))
+    await screen.findByRole('option', { name: /植物イベント/ })
+    fireEvent.change(screen.getByLabelText('受け取りイベント'), { target: { value: 'event-1' } })
+  }
   // 1. 入力欄（id の末尾で探す。言語に左右されない）
   /**
    * 項目 ID の末尾を指定して、対応するフォーム入力欄を取得する。
@@ -150,7 +158,7 @@ async function fillAndSubmit(includeOptional = true) {
     fireEvent.change(field('note'), { target: { value: '平日の午後に配達希望' } })
   }
   // 2. 送料が決まってから送る
-  await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledWith('東京都'))
+  if (delivery === 'standard') await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledWith('東京都'))
   await act(async () => {})
   fireEvent.submit(container.querySelector('form')!)
 }
@@ -1087,5 +1095,27 @@ describe('Checkout の商品の取り直し（キャッシュ・ボタン・古�
     expect(screen.getAllByText('¥4,000').length).toBeGreaterThan(0)
     // 古い応答が先に届いても、最新の取り直しが終わっていれば注文ボタンは有効
     await waitFor(() => expect(orderButton()).toBeEnabled())
+  })
+})
+
+
+describe('Checkout の受け取り方法', () => {
+  it.each(['combined', 'event'] as const)('%s を選ぶと決済時送料 0 円で注文する', async (delivery) => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-delivery' } as never)
+    await fillAndSubmit(true, delivery)
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(vi.mocked(api.orders.create).mock.calls[0][0]).toMatchObject({
+      delivery_method: delivery, expected_shipping_fee: 0,
+      event_id: delivery === 'event' ? 'event-1' : undefined,
+    })
+    expect(api.shipping.getFees).not.toHaveBeenCalled()
+  })
+
+  it('イベントを選ばず送信すると注文しない', async () => {
+    const { container } = await renderCheckout()
+    fireEvent.click(screen.getByRole('radio', { name: 'イベント受け取り' }))
+    await screen.findByRole('option', { name: /植物イベント/ })
+    fireEvent.submit(container.querySelector('form')!)
+    expect(api.orders.create).not.toHaveBeenCalled()
   })
 })
