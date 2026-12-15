@@ -2321,6 +2321,21 @@ describe('Checkout のタブ間の排他制御（Web Locks）と承認の結び�
   })
 })
 
+describe('Checkout のイベント開催期間', () => {
+  it('複数日は開始日と終了日、同日と終了日なしは開始日だけを表示する', async () => {
+    vi.mocked(api.events.list).mockResolvedValue([
+      { id: 'multi', name: '複数日', start_date: '2027-01-01', end_date: '2027-01-03', location: '東京', is_published: true, is_past: false },
+      { id: 'same', name: '同日', start_date: '2027-02-01', end_date: '2027-02-01', location: '大阪', is_published: true, is_past: false },
+      { id: 'single', name: '終了日なし', start_date: '2027-03-01', end_date: null, location: '京都', is_published: true, is_past: false },
+    ] as never)
+    await renderCheckout()
+    fireEvent.click(screen.getByRole('radio', { name: 'イベント受け取り' }))
+    expect(await screen.findByRole('option', { name: '複数日（2027-01-01〜2027-01-03 / 東京）' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '同日（2027-02-01 / 大阪）' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '終了日なし（2027-03-01 / 京都）' })).toBeInTheDocument()
+  })
+})
+
 describe('Checkout の購入 ID を安全に保持できない場合', () => {
   it('Web Locks 非対応なら注文せず保存済み ID を保持する', async () => {
     removeNavigatorLocks()

@@ -1103,7 +1103,11 @@ export default function Checkout() {
                   <label htmlFor={`${uid}-event`}>{t('受け取りイベント', 'Pickup event')}</label>
                   <select id={`${uid}-event`} required value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={eventsStatus !== 'idle'} style={{ display: 'block', width: '100%', marginTop: 8, padding: 10 }}>
                     <option value="">{t('イベントを選択してください', 'Select an event')}</option>
-                    {events.map((event) => <option key={event.id} value={event.id}>{event.name}（{event.start_date} / {event.location}）</option>)}
+                    {events.map((event) => (
+                      <option key={event.id} value={event.id}>
+                        {event.name}（{event.start_date}{event.end_date && event.end_date !== event.start_date ? `〜${event.end_date}` : ''} / {event.location}）
+                      </option>
+                    ))}
                   </select>
                   {eventsStatus === 'loading' && <p>{t('イベントを読み込み中...', 'Loading events...')}</p>}
                   {eventsStatus === 'error' && <p role="alert">{t('イベントを取得できませんでした。ページを再読み込みしてください。', 'Could not load events. Please reload the page.')}</p>}
