@@ -27,13 +27,13 @@
 | 401 Unauthorized | Bearerトークン未送信または無効。`POST /api/reserve/webhook/resend` は、`RESEND_WEBHOOK_SECRET` を設定しているときに署名が正しくない・古い場合 |
 | 403 Forbidden | ログインはできているが、`ADMIN_ALLOWED_EMAILS` を設定していて、そのメールアドレスが一覧にない（メールが取れない場合も）。一覧にない人は 401 ではなく 403 になる。ログインが必要な API と、ログインの有無で応答が変わる API（`optional_auth`）の両方で起きる。未設定のときは起きない（本文は `Forbidden`） |
 | 402 Payment Required | Square の決済に失敗した（`POST /api/orders`） |
-| 404 Not Found | リソースが存在しない |
-| 409 Conflict | WSセッションが満席・在庫不足・送料表が他の画面で変更された（`PUT /api/shipping/rates`）・注文の送料が購入画面の送料と違う（`POST /api/orders`。`detail` は辞書） |
+| 404 Not Found | リソースが存在しない。`POST /api/orders/recover` は封鎖が確定した場合 `detail.code = checkout_sealed` を返す。 |
+| 409 Conflict | WSセッションが満席・在庫不足・送料表が他の画面で変更された（`PUT /api/shipping/rates`）・商品の価格が購入画面の表示と違う（`POST /api/orders` の `detail` が辞書 `{"code": "price_changed", ...}`。2026-12-15）・注文の送料が購入画面の送料と違う（`POST /api/orders`。`detail` は辞書） |
 | 422 Unprocessable Entity | Pydanticバリデーションエラー（型不一致・必須フィールド欠如・長さや数量の上限を超えた・管理者が入れる URL が `http://`・`https://` で始まらない等） |
 | 429 Too Many Requests | 公開の書き込み API の送りすぎ。同じ送り元 IP から、お問い合わせ・WS予約・予約のキャンセル・注文はそれぞれの API ごとに 1 分間 5 回まで、AI チャットは 1 分間 10 回まで（下の「回数制限の送り元 IP」） |
 | 500 Internal Server Error | Supabase接続エラー・メール設定不備・注文の保存の失敗（お支払いは完了）・予期しない例外（`サーバーでエラーが発生しました。時間をおいて再度お試しください。`）等 |
 | 502 Bad Gateway | 決済サービス（Square）につながらない・応答が読めない・応答を待つ間に時間切れ（結果が分からない失敗は同じキーで 1 回再送してもなお失敗した場合）・Square の注文の作成に失敗した・注文の合計が合わない（`POST /api/orders`） |
-| 503 Service Unavailable | AI チャットの設定（`GEMINI_API_KEY`）が無い・送料表を確認できない（送料の API・注文。2026-12-14） |
+| 503 Service Unavailable | AI チャットの設定（`GEMINI_API_KEY`）が無い・送料表を確認できない（送料の API・注文。2026-12-14）・前回の注文の状況をいま確認できない（`POST /api/orders/recover` の `detail` が辞書 `{"code": "recover_unavailable", ...}`。2026-12-15） |
 
 **2026-10-22 からの変更（確定）**
 
@@ -1634,6 +1634,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
   "source_id": "Square のカードのトークン", // required
   "checkout_id": "uuid",             // optional（2026-12-14 追加）。購入手続きごとの識別子（UUID）
   "expected_shipping_fee": 1000,     // optional。購入画面に出した送料（円）
+  "expected_subtotal": 5000,         // optional（2026-12-15 追加）。購入画面に出した商品の小計（円。送料を除く）
   "delivery_method": "standard",    // optional。standard / combined / event
   "event_id": null                  // event のとき必須の UUID。それ以外では指定しない
 }
@@ -1649,6 +1650,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 3. 商品を読み、無ければ `404`（`商品が見つかりません`。商品 ID が UUID の形でないときも同じ。2026-10-23）、非公開なら `400`（`この商品は現在購入できません: 商品名`）
 4. 在庫が足りなければ `409`（`在庫が不足しています: 商品名、…`）
 5. 商品ごとに在庫を減らす（`decrement_stock`）。ほかの注文と同時で足りなくなったら、減らした分を戻して `409`
+6-0. （`checkout_id` 付き。2026-12-15 追加。手順 5 の在庫の確保のあと、**手順 6 で Square の注文を作る直前**）その試行がまだ `processing`（試行の番号も同じ）かを 1 つの更新で確かめ、違えば `500`（注文の受付に失敗しました）で止めて Square には触れない。5 分を過ぎて止まっていた要求が再開したとき、その間に `POST /api/orders/recover` が `failed` に確定していた・別の要求が次の試行に進めていた場合に、決済へ進まないための確認
 6. 小計 + 送料 を Square で決済する。まず Square の注文 API（`POST /v2/orders`）で、商品の明細（`line_items`。商品名・数量・税込単価）と送料（`service_charges`。名前は `送料`、`calculation_phase` は `TOTAL_PHASE`、固定額。送料が 0 円なら付けない）を分けた注文を作る（2026-12-14 追加。Square の売上・領収書に商品と送料が別々に出る）。Square の応答の注文 ID（空でない文字列）・合計（通貨 `JPY`・整数）・金額がサーバー計算の合計と一致することを確かめてから、決済 API（`POST /v2/payments`）に `order_id` と合計額を渡す。サイトの `orders` に小計・送料・合計を記録する。通常発送の送料は商品ごとの発送サイズと個数から合計し、まとめて発送とイベント受け取りは 0 円。結果ごとに次のとおり（2026-10-23 に今のコードに合わせた）
    - 注文 API の失敗・時間切れ・つながらない・応答の形が不正・通貨や金額の不一致 → まだ決済していないので在庫を戻して `502`（`決済サービスでエラーが発生しました。時間をおいて再度お試しください。`。接続の時間切れだけは `決済サービスにつながりませんでした。…`）。Square の詳細な説明は利用者に見せず、ログに残す。管理者への「決済結果不明」のメールは送らない
    - カードが拒否された・Square が 4xx（429 を含む）を返した → 在庫を戻して `402`（Square の説明。無ければ・本文が読めなければ固定文言 `決済に失敗しました`）。最初の送信（先行する不明な試行が無い）の 4xx は未決済と確定できるので再送せず、作った注文を取り消す。先行する不明な試行があるときは、`errors` 先頭の `category` が `PAYMENT_METHOD_ERROR`（カード拒否など）の 4xx だけを 402 とし、それ以外の 4xx（429・`category` なし・本文なし）は下の「決済されたか不明」と同じ扱い
@@ -1669,18 +1671,50 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 | ステータス | 意味 |
 |---|---|
 | `409` | `expected_shipping_fee` がサーバーの送料と違う。`detail` は文字ではなく辞書: `{"code": "shipping_fee_changed", "message": "送料が変更されました。金額をご確認のうえ、もう一度お試しください。", "shipping_fee": 今の送料}`。購入画面は送料表と商品の情報を取り直して送料と合計を直し、「送料が変更されました（新しい送料: ○○円）。合計金額をご確認のうえ、もう一度購入ボタンを押してください。」と出す。`expected_shipping_fee` を付けないときは照合しない |
-| `422` | `expected_shipping_fee` が整数でない（小数・文字・`true`/`false`）・0 未満・1,000,000,000（10 億円）超。上限は、入力の上限から出た理論上の最大（50 行 × 99 個 × 送料 1 件の上限 100,000 円 = 4.95 億円）に余裕を持たせた値。以前は 1 億円としていたが、個数ぶんの合計では足りないので 10 億円にした |
+| `409` | `expected_subtotal` がサーバーの小計（DB の今の価格 × 個数の合計）と違う（2026-12-15 追加）。`detail` は辞書: `{"code": "price_changed", "message": "商品の価格が変わりました。最新の価格をご確認のうえ、もう一度お試しください。", "subtotal": 今の小計, "shipping_fee": 今の送料（計算できなければ null）}`。在庫の確保・Square より前に止まる。送料も違うときは、`shipping_fee_changed` ではなく **`price_changed` を優先** して返す。`checkout_id` 付きで、事前チェックが失敗した直後に同じ `checkout_id` の行を別タブが作っていれば、`shipping_fee_changed` と同じく行を読み直して既存の試行の判定に載せる。行を作ったあとの商品の読み直しでも、同じ照合をする（管理者が価格を変えた場合）。既に行がある再送では、購入内容の控え（`snapshot`）が正なので照合しない |
+| `422` | `expected_subtotal` が整数でない・0 未満・上限（`MAX_ORDER_SUBTOTAL` = 50 行 × 99 個 × 1 個の価格の上限 2,147,483,647 円）超。`expected_shipping_fee` が整数でない（小数・文字・`true`/`false`）・0 未満・1,000,000,000（10 億円）超。上限は、入力の上限から出た理論上の最大（50 行 × 99 個 × 送料 1 件の上限 100,000 円 = 4.95 億円）に余裕を持たせた値。以前は 1 億円としていたが、個数ぶんの合計では足りないので 10 億円にした |
 | `400` | 未対応の都道府県。または商品代金 + 送料が 1 円未満（`金額が 0 円の注文は受け付けられません。`） |
 | `503` | 通常発送で送料表を確認できない（`送料を確認できませんでした。時間をおいて、もう一度お試しください。`）。既定の金額では決済しない。`checkout_id` 付きでも、すでに支払い済みの再送の復旧では送料を読まないので、この `503` にはならない |
+
+`expected_subtotal` を省くと、商品の小計は照合しない（古い画面との互換）。
 
 **`checkout_id` を付けたときに増えるステータス**（2026-12-14 追加）:
 
 | ステータス | 意味 |
 |---|---|
 | `409` | 同じ `checkout_id` が別の購入内容（商品・数量・都道府県・受け取り方法・イベント ID）で使われた（`この購入手続きは別の内容で行われています。…`。注文番号は返さない）。在庫不足（`在庫が不足しています: …`、在庫の確保の競合は `在庫が不足しています（他の注文と競合しました）`）の `409` もある |
-| `429` | 同じ購入の前の処理が続いている、または同時に届いた別の要求との競合に負けた（`前の処理が続いています。少し待ってからご確認ください。`）。在庫にも Square にも触れていない。送りすぎの `429` とは別 |
+| `429` | 同じ購入の前の処理が続いている、または同時に届いた別の要求との競合に負けた（`前の処理が続いています。少し待ってからご確認ください。`）。在庫にも Square にも触れていない。送りすぎの `429` とは別。**在庫を確保する時点で、自分の試行がほかの要求に追い越されていた場合も同じ `429`**（2026-12-15 追加。例: 止まっていた古い要求が再開したとき、その間に recover が試行を `failed` にし、別のタブが次の試行を始めていた）。この場合は在庫は減らさず、画面は購入 ID を保つ。**本当の在庫不足は従来どおり `409`**（`在庫が不足しています（他の注文と競合しました）`）で、画面は購入 ID を消してよい |
 | `500` | `checkout_attempts`・旧注文の照会・在庫の DB 関数のエラー（`注文の受付に失敗しました。時間をおいて再度お試しください。`。決済の前に止めたので、お金は動いていない）。または、決済は成功したが注文の保存（`attempt_save_order`）に失敗した（`注文処理中にエラーが発生しました。お支払いは完了しています。…`。状態は決済済みのまま残り、管理者に「課金済み注文レコード作成失敗」の通知が届く。同じ購入の再送で保存だけがやり直される） |
 | `502` | 結果不明の購入を Square に照会しても確認できない（`決済の確認中です。お問い合わせください。`）。在庫は戻さず、管理者に重大通知（件名「決済結果不明（再送）」）を送る |
+
+---
+
+### POST /api/orders/recover（2026-12-15 追加）
+
+前回の注文（同じ `checkout_id` の購入）の状況を確かめ、決済済みで保存されていない注文があれば保存する。Square で決済が済んだのに注文の保存に失敗し、さらに送料表が読めない（503）ときでも、購入画面が復旧できるようにするための窓口。認証は不要（`POST /api/orders` と同じ）。
+
+```json
+{ "checkout_id": "uuid" }       // required。購入画面が購入ごとに作った UUID。UUID でなければ 422
+```
+
+**新しい決済は始めず、送料表も商品の価格も読まない**。判定と復旧は、表 `checkout_attempts` の行と、その購入内容の控え（`snapshot`）だけで行う。入力が `checkout_id` だけなので、購入内容の照合（指紋）はしない（控えを正とする）。回数制限は `POST /api/orders` と共有する（同じ送り元 IP から 1 分間に 5 回まで）。
+
+**レスポンス `200`**: `{"order_id": "uuid"}`（`POST /api/orders` の成功と同じ形）。完了済みの注文、または今回復旧して保存した注文。
+
+| ステータス | 意味 |
+|---|---|
+| `404` | 確認・復旧できる注文がなく、対象 ID の封鎖が確定した。`detail` は `{"code": "checkout_sealed", "message": "確認できる注文はありません。新しい購入手続きでご注文ください。"}`。遅れて到着した同じ ID の注文を防ぐ。封鎖不能・結果不明なら 503。 |
+| `422` | `checkout_id` が UUID でない |
+| `429` | 回数制限。または 5 分以内の処理中（前の処理が続いている。状態は変えない） |
+| `500` | Square 未設定（照会が必要なとき）、`checkout_attempts`・注文の DB エラー、`completed` なのに注文が無い・明細が無い、決済済みの注文の保存に失敗 |
+| `502` | Square で支払いを確認できない（`POST /api/orders` の再送と同じ。状態は `uncertain` のまま） |
+| `503` | いまは状況を確認できない。`detail` は辞書 `{"code": "recover_unavailable", "message": "いまは注文の状況を確認できません。時間をおいてもう一度お試しください。"}`。次の場合: Square の取り消しを確認したあと、または Square の注文 ID が無い試行を `failed` に確定したあと、または `failed` で在庫が残っていた試行で、在庫の返却の呼び出しが失敗した（在庫は確保中のまま。管理者へ重大通知。次の recover か `POST /api/orders` が返却をやり直す）／試行の行が無いときの `orders` の照会に失敗した／封鎖ができない・結果を確認できない／処理中に別のタブが行を変え、1 回読み直して判定し直しても、もう一度食い違った |
+
+判定: `completed` なら注文を 200 で返し、直近の `processing` は 429。支払いを確認できれば復旧する。注文が無く未決済と確定した場合は対象 ID を封鎖してから 404 を返す。競合時は読み直し、確定できなければ 503。詳しくは [DD-04](04_バックエンドロジック.md) の「26-3-2」。
+
+**競合の読み直し**（2026-12-15 追加）: 在庫を返す直前に、別のタブの `POST /api/orders` が次の試行に進めていた場合は、行を 1 回読み直して判定し直す（最新が処理中なら `429`、完了なら `200`、読み直しても再び食い違えば `503`）。**個人情報の控え（`snapshot`）の扱い**: 失敗に確定するとき、在庫を確保していなければ、同じ更新で控えを消す。在庫を確保していれば、在庫の返却のときに消える。在庫が無い `failed` の行に控えが残っていれば、recover が消す（失敗しても応答は 404 のまま）。
+
+**試行の行が無いとき**: 旧注文を照会し、注文がなければ封鎖行を挿入する。別の注文処理と競合した場合は読み直し、封鎖を確認できたときだけ `checkout_sealed` の 404 を返す。
 
 ---
 
@@ -2236,6 +2270,7 @@ api.products.updateStock(id, stock)      → PATCH  /api/products/{id}/stock  (a
 api.products.subscribeRestock(body)      → POST   /api/restock-subscriptions  ← 2026-12-06 追加
 api.products.confirmRestock(token)       → POST   /api/restock-subscriptions/confirm  ← 2026-12-06 追加
 api.orders.create(body)                  → POST   /api/orders
+api.orders.recover(checkoutId)           → POST   /api/orders/recover  ← 2026-12-15 追加（認証不要。前回の注文の状況の確認）
 api.orders.list()                        → GET    /api/orders  (auth)
 api.orders.get(id)                       → GET    /api/orders/{id}  (auth)
 api.orders.updateStatus(id, status, carrier?, trackingNumber?) → PATCH /api/orders/{id}  (auth)
@@ -2290,4 +2325,4 @@ api.uploadVideo(file)                    → POST   /api/upload/video  (auth)  �
 
 2026-10-21 から、`getAccessToken()` は Supabase のプログラム（`lib/supabase.ts`）を呼ばれたときに初めて読み込む（`await import('./supabase')`）。公開ページだけを見る人が読み込まないようにして、最初の表示を速くするため。
 
-*最終更新: 2026-12-15（PUT /api/shipping/rates の同時保存の扱いを更新）／2026-12-15（PUT /api/products の stock 省略時の扱い・expected_shipping_fee の上限 10 億円の根拠）／2026-12-15（発送サイズ別送料 API と注文の送料計算を更新）／2026-12-14（PUT /shipping/rates に 401・403 を追記）／2026-12-14（送料 API（GET・PUT /api/shipping/rates）を追加。注文に expected_shipping_fee・409・503・合計 0 円の 400 を追記）／2026-12-14（POST /api/orders: 3 回目の修正に合わせた。attempt_advance・保存は在庫が確保中のときだけ・明細の無い既存注文）／2026-12-14（POST /api/orders: 2 回目の修正に合わせた。返金の確認・返却失敗の扱い・注文 ID の無い試行の決着）／2026-12-14（POST /api/orders: 作り直しに合わせた。購入内容の控え・在庫の DB 関数・GetPayment での確認・指紋からメールを外した）／2026-12-14（POST /api/orders: checkout_attempts による途中経過の記録と、409・429・500・502 の追加）／2026-12-14（POST /api/orders: 既存の注文の明細の確認と、checkout_id が無いときの保存）／2026-12-14（POST /api/orders に checkout_id（二重請求の防止）を追加）／2026-12-14（POST /api/orders の確定失敗の判定を 4xx 基準にし、先行する不明な試行のあとの扱いを追記）／2026-12-14（POST /api/orders の再送の条件・4xx/5xx・結果不明のメールを更新）／2026-12-14（POST /api/orders に Square の再送と注文の取り消しを追記）／2026-12-14（POST /api/orders に Square の注文作成の手順と 502 の条件を追記）／2026-12-13（GET /api/products/{product_id} に、ログイン付きの呼び出しとプレビューの注記を追記。api.products.get の第 2 引数を追記）／2026-12-11（予約者宛ての確認メールから備考を外した）／2026-12-11（セキュリティ修正の追従: 許可リストの 0 件、URL のホスト名、Webhook の鍵・時刻、依存パッケージの版）／2026-12-11（403 の追加、管理者が入れる URL の形（422）、ログインの許可リスト、Webhook の署名確認（401））／2026-12-11（イベントの公開／非公開 `is_published`・管理情報の `booth_size`・応募一覧の API `/api/event-applications` を追加）／2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
+*最終更新: 2026-12-15（フロント API 一覧に api.orders.recover を追加。共通ステータス表に price_changed・recover_unavailable・no_pending_order を追加。4-0 を 6-0 として位置を明確化）／2026-12-15（POST /api/orders の 429（在庫確保時の追い越し）・recover の競合の読み直しと snapshot の扱い）／2026-12-15（POST /api/orders/recover: Square 注文 ID の無い試行の先確定・旧形式の注文の照会・charged で取り消し済みの 404。POST /api/orders: 注文作成前の状態確認）／2026-12-15（POST /api/orders/recover を追加。POST /api/orders に expected_subtotal・409 price_changed を追加）／2026-12-15（PUT /api/shipping/rates の同時保存の扱いを更新）／2026-12-15（PUT /api/products の stock 省略時の扱い・expected_shipping_fee の上限 10 億円の根拠）／2026-12-15（発送サイズ別送料 API と注文の送料計算を更新）／2026-12-14（PUT /shipping/rates に 401・403 を追記）／2026-12-14（送料 API（GET・PUT /api/shipping/rates）を追加。注文に expected_shipping_fee・409・503・合計 0 円の 400 を追記）／2026-12-14（POST /api/orders: 3 回目の修正に合わせた。attempt_advance・保存は在庫が確保中のときだけ・明細の無い既存注文）／2026-12-14（POST /api/orders: 2 回目の修正に合わせた。返金の確認・返却失敗の扱い・注文 ID の無い試行の決着）／2026-12-14（POST /api/orders: 作り直しに合わせた。購入内容の控え・在庫の DB 関数・GetPayment での確認・指紋からメールを外した）／2026-12-14（POST /api/orders: checkout_attempts による途中経過の記録と、409・429・500・502 の追加）／2026-12-14（POST /api/orders: 既存の注文の明細の確認と、checkout_id が無いときの保存）／2026-12-14（POST /api/orders に checkout_id（二重請求の防止）を追加）／2026-12-14（POST /api/orders の確定失敗の判定を 4xx 基準にし、先行する不明な試行のあとの扱いを追記）／2026-12-14（POST /api/orders の再送の条件・4xx/5xx・結果不明のメールを更新）／2026-12-14（POST /api/orders に Square の再送と注文の取り消しを追記）／2026-12-14（POST /api/orders に Square の注文作成の手順と 502 の条件を追記）／2026-12-13（GET /api/products/{product_id} に、ログイン付きの呼び出しとプレビューの注記を追記。api.products.get の第 2 引数を追記）／2026-12-11（予約者宛ての確認メールから備考を外した）／2026-12-11（セキュリティ修正の追従: 許可リストの 0 件、URL のホスト名、Webhook の鍵・時刻、依存パッケージの版）／2026-12-11（403 の追加、管理者が入れる URL の形（422）、ログインの許可リスト、Webhook の署名確認（401））／2026-12-11（イベントの公開／非公開 `is_published`・管理情報の `booth_size`・応募一覧の API `/api/event-applications` を追加）／2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*

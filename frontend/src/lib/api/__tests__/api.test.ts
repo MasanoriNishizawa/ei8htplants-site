@@ -940,6 +940,54 @@ describe('api.orders', () => {
     expect(mockFetch.mock.calls[0][1]?.body).toBe('{"status":"shipped","carrier":"ヤマト運輸"}')
     expect(result).toEqual(response)
   })
+
+  it('FE-API-80: recover(checkoutId) は認証なしPOST /api/orders/recover に購入IDだけを送り注文IDを返す', async () => {
+    // 1. 前回の注文の確認APIの応答を用意する。
+    const response = { order_id: 'order-9' }
+    mockFetch = makeMockFetch(response)
+    vi.stubGlobal('fetch', mockFetch)
+
+    // 2. 購入 ID で確認し、URL・メソッド・本文（checkout_id だけ）・認証なし・応答を確かめる。
+    const result = await api.orders.recover('11111111-1111-4111-8111-111111111111')
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/orders/recover')
+    expect(mockFetch.mock.calls[0][1]).toMatchObject({ method: 'POST' })
+    expect(JSON.parse(mockFetch.mock.calls[0][1]?.body as string)).toEqual({ checkout_id: '11111111-1111-4111-8111-111111111111' })
+    expect(mockFetch.mock.calls[0][1]?.headers).not.toHaveProperty('Authorization')
+    expect(result).toEqual(response)
+  })
+
+  it('FE-API-81: recover の 404 no_pending_order は detail.code を持つ ApiError になる', async () => {
+    // 1. 確認できる注文が無いときの 404 応答を用意する。
+    mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      statusText: 'Not Found',
+      json: async () => ({ detail: { code: 'no_pending_order', message: '確認できる注文はありません。' } }),
+    })
+    vi.stubGlobal('fetch', mockFetch)
+
+    // 2. 例外のステータスと detail を確かめる（画面はこの detail.code で案内文を選ぶ）。
+    const err = await api.orders.recover('id-1').catch((e: unknown) => e)
+    expect(err).toMatchObject({ status: 404, detail: { code: 'no_pending_order' } })
+  })
+
+  it('FE-API-82: create(body) は expected_subtotal を本文に含めて送る', async () => {
+    // 1. 画面の小計を付けた注文内容を用意する。
+    mockFetch = makeMockFetch({ order_id: 'order-2' })
+    vi.stubGlobal('fetch', mockFetch)
+    const body = {
+      customer_name: '山田 花子', customer_email: 'hanako@example.com', postal_code: '100-0001',
+      prefecture: '東京都', city: '千代田区', address_line1: '千代田1-1',
+      items: [{ product_id: 'product-1', quantity: 2 }], source_id: 'square-token',
+      checkout_id: '11111111-1111-4111-8111-111111111111', expected_shipping_fee: 800, expected_subtotal: 7600,
+    }
+
+    // 2. 本文に expected_subtotal がそのまま入ることを確かめる。
+    await api.orders.create(body)
+    expect(JSON.parse(mockFetch.mock.calls[0][1]?.body as string)).toMatchObject({ expected_subtotal: 7600, expected_shipping_fee: 800 })
+  })
 })
 
 describe('api.articles', () => {

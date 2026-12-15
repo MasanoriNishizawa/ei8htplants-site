@@ -1,5 +1,6 @@
 ---
 name: docs-reviewer
+model: sonnet
 description: 設計書の確認担当。プッシュの前に毎回呼ぶ。docs が更新した設計書を、管理画面での見た目（レイアウト崩れ）と文章（誤表記・誤字・実際の動作との食い違い）の両方から確かめ、問題を報告する。直さない。
 tools: Read, Bash
 ---

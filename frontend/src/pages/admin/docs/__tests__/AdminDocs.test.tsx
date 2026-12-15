@@ -216,8 +216,11 @@ describe('AdminDocs の本文のリンク', () => {
     // 2. 開いているファイルの場所から解決したパスで本文を取りに行く
     await waitFor(() => expect(api.docs.content).toHaveBeenLastCalledWith('02_DD/06_API仕様.md'))
     // 3. 本文が切り替わり、ツリーでも選択中になる（別フォルダも自動で開く）
-    expect(await screen.findByRole('heading', { name: 'API 仕様' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '概要' })).toBeNull()
+    // 本文の描画が直後に更新されても、現在の DOM を再取得して切り替え完了を確認する
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'API 仕様' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: '概要' })).toBeNull()
+    })
     // 本文の切替とツリー側の選択属性が別々の描画に反映されても、選択状態まで待つ
     await waitFor(() => expect(screen.getByRole('button', { name: '06_API仕様' })).toHaveAttribute('aria-current', 'true'))
   })

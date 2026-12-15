@@ -1,5 +1,6 @@
 ---
 name: docs
+model: sonnet
 description: ドキュメント更新の担当。機能を変えたあとに、doc/ 以下の設計書とテストケース一覧を更新するときに使う。管理者が読む資料なので、専門用語を避けて具体的に書く。
 tools: Bash, Read, Write, Edit, TodoWrite
 ---

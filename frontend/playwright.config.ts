@@ -52,6 +52,13 @@ export default defineConfig({
     command: 'npm run mock:e2e -- --port 4174 --strictPort',
     url: 'http://127.0.0.1:4174',
     reuseExistingServer: false,
+    // 購入画面（Square の決済フォーム）の E2E のため、Square の ID にダミーの値を渡す（.env に本物の ID が無い環境でも同じように動かす。
+    // ダミーの ID では本物の Square には接続せず、E2E の中で SDK の script をモックに差し替える。値は公開してよいダミー）
+    env: {
+      VITE_SQUARE_APP_ID: 'e2e-square-app-id',
+      VITE_SQUARE_LOCATION_ID: 'e2e-square-location-id',
+      VITE_SQUARE_ENVIRONMENT: 'sandbox',
+    },
     // 起動を待つ最大の時間（ミリ秒）。60 秒から 120 秒にする。
     // 理由: load average が数百のとき、Vite の起動だけで 15 秒ほどかかったため（ふだんは 1 秒未満）
     timeout: 120_000,

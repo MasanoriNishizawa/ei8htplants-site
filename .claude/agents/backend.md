@@ -1,5 +1,6 @@
 ---
 name: backend
+model: sonnet
 description: バックエンド（backend/ 以下の FastAPI・Supabase）の実装・修正担当。API の追加・変更、DB の読み書きなどを任せるときに使う。
 tools: Bash, Read, Write, Edit, TodoWrite
 ---

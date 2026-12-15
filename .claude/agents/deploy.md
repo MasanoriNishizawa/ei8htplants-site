@@ -1,5 +1,6 @@
 ---
 name: deploy
+model: sonnet
 description: リリース前の確認を補助する担当。ビルド・差分・機密情報の確認結果をPMへ報告する。コミット・プッシュは行わない。
 tools: Bash, Read, TodoWrite
 ---

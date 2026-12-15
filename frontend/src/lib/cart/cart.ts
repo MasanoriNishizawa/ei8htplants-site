@@ -9,6 +9,8 @@ import { CartCtx, type CartContext } from './cartContext'
 
 export { CartProvider } from './CartProvider'
 export type { CartItem } from './cartContext'
+// 購入画面が「localStorage に保存されているカート」（別タブの変更を含む）を読むために使う
+export { CART_STORAGE_KEY, loadCart } from './cartContext'
 
 /**
  * カートの操作関数と状態を取得するフック

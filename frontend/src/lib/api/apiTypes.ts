@@ -27,6 +27,8 @@ export type {
   ProductBody,
   ProductUpdateBody,
   OrderPayload,
+  OrderRecoverPayload,
+  OrderCreateResult,
   Order,
   OrderItem,
   OrderDetail,

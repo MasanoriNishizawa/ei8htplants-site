@@ -1,5 +1,6 @@
 ---
 name: frontend
+model: sonnet
 description: フロントエンド（frontend/src 以下の React 画面・コンポーネント）の実装・修正担当。画面の追加・変更、UI 調整、管理画面・公開ページの改修を任せるときに使う。
 tools: Bash, Read, Write, Edit, TodoWrite
 ---

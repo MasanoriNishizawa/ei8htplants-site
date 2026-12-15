@@ -1,5 +1,6 @@
 ---
 name: qa
+model: opus
 description: 実装後のレビューとデグレ（既存機能の不具合）確認の代わりの担当。通常のレビューは Codex CLI（scripts/codex_review.sh）が行う。Codex が使えないとき（未インストール・ログイン切れ・利用上限）と、Codex が PM として実装した変更をレビューするときだけ、PM が呼ぶ。コードは直さず、問題点を報告する。
 tools: Bash, Read, TodoWrite
 ---

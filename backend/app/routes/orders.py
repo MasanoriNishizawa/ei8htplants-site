@@ -72,6 +72,12 @@ MAX_ITEMS_PER_ORDER = 50
 # 50 行 × 99 個 × 1 件の運賃の上限 100,000 円（shipping.MAX_FEE）= 4.95 億円。
 # 運賃表を上限いっぱいにした正当な表示額（例: 11 商品 × 99 個 × 100,000 円 = 1.089 億円）も通るよう、余裕を持たせて 10 億円にする。
 MAX_ORDER_SHIPPING = 1_000_000_000
+# 商品 1 個の価格の上限（円）。products.price は PostgreSQL の INTEGER なので、その最大値（2^31 - 1）
+MAX_PRODUCT_PRICE = 2_147_483_647
+# 1 回の注文の商品の小計の上限（円）。expected_subtotal の検証に使う。
+# 入力上限から導く理論上の最大 = 50 行（MAX_ITEMS_PER_ORDER）× 99 個（MAX_QUANTITY_PER_ITEM）× 1 個の価格の上限
+# （約 10.6 兆円。JavaScript の Number で正確に扱える 2^53 未満）。正当な表示額は必ずこの範囲に入る
+MAX_ORDER_SUBTOTAL = MAX_ITEMS_PER_ORDER * MAX_QUANTITY_PER_ITEM * MAX_PRODUCT_PRICE
 # 注文のステータス。paid=支払済・shipped=発送済・delivered=配達完了・cancelled=キャンセル
 OrderStatus = Literal['paid', 'shipped', 'delivered', 'cancelled']
 
@@ -123,6 +129,10 @@ class OrderBody(BaseModel):
     checkout_id: Optional[str] = Field(default=None, max_length=64)
     # 購入画面に表示した送料（円、任意）。指定があってサーバーの計算と違えば、決済の前に 409 を返す。None なら照合しない
     expected_shipping_fee: Optional[int] = Field(default=None, ge=0, le=MAX_ORDER_SHIPPING, strict=True)
+    # 購入画面に表示した商品の小計（円、任意）。指定があってサーバーが DB の価格から計算した小計と違えば、
+    # 在庫の確保・決済の前に 409（code=price_changed）を返す。None なら照合しない（古い画面との互換）。
+    # 範囲外（負・MAX_ORDER_SUBTOTAL 超え）や整数以外は 422
+    expected_subtotal: Optional[int] = Field(default=None, ge=0, le=MAX_ORDER_SUBTOTAL, strict=True)
 
     # 受け取り方法とイベント。イベント名・番号はサーバーが確定する。
     delivery_method: Literal['standard', 'combined', 'event'] = 'standard'
@@ -159,10 +169,50 @@ class OrderBody(BaseModel):
         if v is None:
             return None
         # 2. UUID として読めなければ不正（大文字・波括弧つきなどの表記ゆれは正規形にそろえる）
-        try:
-            return str(uuid.UUID(v))
-        except (ValueError, AttributeError, TypeError):
-            raise ValueError('checkout_id の形式が不正です')
+        return _normalize_uuid_text(v)
+
+
+def _normalize_uuid_text(v: str) -> str:
+    """checkout_id の文字列を UUID として検証し、小文字ハイフン区切りの正規形にそろえる（OrderBody・RecoverBody で共用）。
+
+    Args:
+        v: 入力された checkout_id
+
+    Returns:
+        正規形の UUID 文字列
+
+    Raises:
+        ValueError: UUID として読めないとき（Pydantic の検証で 422 になる）
+    """
+    # 1. UUID として読めれば正規形の文字列にし、読めなければ不正
+    try:
+        return str(uuid.UUID(v))
+    except (ValueError, AttributeError, TypeError):
+        raise ValueError('checkout_id の形式が不正です')
+
+
+class RecoverBody(BaseModel):
+    """前回の注文の状況を確かめる窓口（POST /api/orders/recover）の入力。"""
+
+    # 購入画面が 1 回の購入ごとに作った UUID 文字列（必須）。形式が不正なら 422
+    checkout_id: str = Field(max_length=64)
+
+    @field_validator('checkout_id')
+    @classmethod
+    def _normalize_checkout_id(cls, v: str) -> str:
+        """checkout_id を UUID として検証し、正規形にそろえる。
+
+        Args:
+            v: 入力された checkout_id
+
+        Returns:
+            正規形の UUID 文字列
+
+        Raises:
+            ValueError: UUID として読めないとき（422 になる）
+        """
+        # 1. 共通の検証に任せる
+        return _normalize_uuid_text(v)
 
 
 class OrderStatusPatch(BaseModel):
@@ -263,7 +313,7 @@ def _find_order_by_checkout_id(checkout_id: str) -> Optional[dict]:
     return rows[0] if rows else None
 
 
-def _existing_order_response(existing: dict, body: 'OrderBody', expected_fingerprint: Optional[str] = None) -> dict:
+def _existing_order_response(existing: dict, body: Optional['OrderBody'], expected_fingerprint: Optional[str] = None) -> dict:
     """保存済みの同じ checkout_id の注文について、明細が揃っていれば成功応答を返す。
 
     注文本体だけ保存されて明細（order_items）が無い状態は、成功扱いにすると明細の無い注文を見逃すので、
@@ -271,7 +321,8 @@ def _existing_order_response(existing: dict, body: 'OrderBody', expected_fingerp
 
     Args:
         existing: 既存の注文の行（id・prefecture を含む）
-        body: 今回の注文の入力（通知の宛名に使う）
+        body: 今回の注文の入力（通知の宛名に使う）。前回の注文の確認窓口（recover）からは購入者が分からないので None
+            （通知の顧客欄は「不明」になる）
         expected_fingerprint: 今回の購入内容の指紋。渡すと、保存済みの明細・都道府県から作った指紋と照合し、
             違えば 409（別の購入者・別の内容に注文 ID を返さない）。商品が削除されて照合できない明細があるときは照合しない
 
@@ -297,11 +348,13 @@ def _existing_order_response(existing: dict, body: 'OrderBody', expected_fingerp
         return {'order_id': existing['id']}
     # 3. 無ければ管理者に知らせて 500
     logger.critical('同じ checkout_id の注文に明細がありません（注文 ID: %s）', existing['id'])
+    # 変数の内容: customer: 通知に載せる顧客の表示（入力が無い確認窓口からは「不明」）。
+    customer = f'{body.customer_name} <{body.customer_email}>' if body is not None else '不明（注文 ID から確認してください）'
     _notify_admin_critical(
         '注文の明細欠落',
         '同じ購入の再送で、保存済みの注文に明細（order_items）が無いことを確認しました。成功扱いにしていません。\n\n'
         f'注文 ID: {existing["id"]}\n'
-        f'顧客: {body.customer_name} <{body.customer_email}>\n\n'
+        f'顧客: {customer}\n\n'
         'Square の決済と注文の内容を確認し、手動で明細を補ってください。',
     )
     raise HTTPException(500, '注文の確認中にエラーが発生しました。お支払い済みの可能性があります。お問い合わせページよりご連絡ください。')
@@ -1185,21 +1238,36 @@ def _attempt_advance(checkout_id: str, attempt_no: int, reason: str) -> Optional
     return data if isinstance(data, int) and not isinstance(data, bool) else None
 
 
-def _attempt_update_strict(checkout_id: str, attempt_no: int, values: dict,
-                           from_status: Optional[tuple] = None) -> bool:
-    """試行の行を更新し、本当に更新できたかを返す（決済の前提になる記録に使う。失敗は False）。
+# 変数の内容: _UPDATE_OK・_UPDATE_NO_MATCH・_UPDATE_ERROR: _attempt_update_outcome の結果。
+#   _UPDATE_OK: 1 行以上更新できた。
+#   _UPDATE_NO_MATCH: UPDATE は成功したが、条件（試行の番号・遷移元の status・列の条件）に合う行が無く 0 行だった。
+#   _UPDATE_ERROR: DB エラー（通信の失敗など）で、更新できたかどうかも分からない（ログは記録済み）。
+_UPDATE_OK = 'updated'
+_UPDATE_NO_MATCH = 'no_match'
+_UPDATE_ERROR = 'error'
+
+
+def _attempt_update_outcome(checkout_id: str, attempt_no: int, values: dict,
+                            from_status: Optional[tuple] = None, null_columns: tuple = (),
+                            match_in: Optional[dict] = None) -> str:
+    """試行の行を条件付きで更新し、「更新できた」「条件に合わず 0 行」「DB エラー」を区別して返す。
+
+    _attempt_update_strict（True / False だけを返す）の中身。「条件に合わない」と「DB エラー」で
+    次の動きを変えたい呼び出し側（_fail_attempt の snapshot の扱いなど）は、こちらを直接使う。
+    引数の意味は _attempt_update_strict と同じ。
 
     Args:
         checkout_id: 購入ごとの UUID
         attempt_no: 今の試行の番号（一致する行だけ更新する）
         values: 更新する列（updated_at は自動で付ける）
-        from_status: 遷移元の status の一覧。渡すと、今の status がその中にあるときだけ更新する
-            （遅れて来た処理が completed などを巻き戻さないため）。None なら status は条件にしない
+        from_status: 遷移元の status の一覧（None なら status は条件にしない）
+        null_columns: 今の値が NULL であることを条件にする列名の一覧
+        match_in: status 以外の列について「今の値が一覧のどれか」を条件にする辞書（None なら条件にしない）
 
     Returns:
-        更新できたら True。DB エラーや 0 行（条件に合わなかった）なら False（呼び出し側が決済に進まない）
+        _UPDATE_OK（更新できた）・_UPDATE_NO_MATCH（0 行）・_UPDATE_ERROR（DB エラー。ERROR ログを記録済み）のどれか
     """
-    # 1. 更新して、更新された行があるかを見る。例外は握りつぶさずログに残して False
+    # 1. 更新して、更新された行があるかを見る。例外は握りつぶさずログに残して _UPDATE_ERROR
     try:
         query = (
             admin_supabase.table('checkout_attempts')
@@ -1208,11 +1276,46 @@ def _attempt_update_strict(checkout_id: str, attempt_no: int, values: dict,
         )
         if from_status:
             query = query.in_('status', list(from_status))
+        # 1-1. 空であるべき列の条件（PostgREST の「is.null」）を足す
+        for column in null_columns:
+            query = query.is_(column, 'null')
+        # 1-2. status 以外の列の「値が一覧のどれか」の条件（PostgREST の「in.(...)」）を足す
+        for column, allowed in (match_in or {}).items():
+            query = query.in_(column, list(allowed))
         res = query.execute()
-        return bool(res.data)
     except Exception as e:
         logger.error('checkout_attempts の必須の記録に失敗しました: %s', error_summary(e))
-        return False
+        return _UPDATE_ERROR
+    # 2. 返ってきた行があれば更新できた。無ければ条件に合う行が無かった
+    return _UPDATE_OK if res.data else _UPDATE_NO_MATCH
+
+
+def _attempt_update_strict(checkout_id: str, attempt_no: int, values: dict,
+                           from_status: Optional[tuple] = None, null_columns: tuple = (),
+                           match_in: Optional[dict] = None) -> bool:
+    """試行の行を更新し、本当に更新できたかを返す（決済の前提になる記録に使う。失敗は False）。
+
+    条件（試行の番号・遷移元の status・空であるべき列）は 1 つの UPDATE 文の WHERE に入るので、
+    同じ行を同時に更新する別の要求とは DB の行ロックで直列になる（確かめてから書くまでの間に割り込まれない）。
+
+    Args:
+        checkout_id: 購入ごとの UUID
+        attempt_no: 今の試行の番号（一致する行だけ更新する）
+        values: 更新する列（updated_at は自動で付ける。空の辞書なら updated_at だけを更新する＝状態の確認に使える）
+        from_status: 遷移元の status の一覧。渡すと、今の status がその中にあるときだけ更新する
+            （遅れて来た処理が completed などを巻き戻さないため）。None なら status は条件にしない
+        null_columns: 今の値が NULL であることを条件にする列名の一覧（例: ('square_order_id',)。
+            元の要求が Square の注文 ID を保存したあとの行を、recover が failed にしないために使う）。空なら条件にしない
+        match_in: status 以外の列について「今の値が一覧のどれか」を条件にする辞書（列名 → 許す値の一覧。
+            例: {'stock_state': ['none']}。在庫を確保していない行だけ snapshot を消すときに使う）。None なら条件にしない
+
+    Returns:
+        更新できたら True。DB エラーや 0 行（条件に合わなかった）なら False（呼び出し側が決済に進まない）。
+        2 つを区別したいときは _attempt_update_outcome を使う
+    """
+    # 1. 更新は _attempt_update_outcome に任せ、「更新できた」だけを True にする（DB エラーのログはそちらで記録済み）
+    return _attempt_update_outcome(checkout_id, attempt_no, values, from_status,
+                                   null_columns=null_columns, match_in=match_in) == _UPDATE_OK
 
 
 def _attempt_mark(checkout_id: Optional[str], attempt_no: int, values: dict, from_status: Optional[tuple] = None) -> None:
@@ -1236,8 +1339,56 @@ def _attempt_mark(checkout_id: Optional[str], attempt_no: int, values: dict, fro
         logger.error('checkout_attempts の状態の記録に失敗しました（%s）', values.get('status'))
 
 
+class _AttemptSuperseded(HTTPException):
+    """POST /api/orders の途中で、自分の試行がほかの要求に追い越された（試行の番号・status・在庫の状態が変わった）ことを表す 429。
+
+    例: 在庫確保の前に止まっていた古い要求が再開したとき、その間に recover が failed に確定し、別タブが同じ checkout_id で
+    次の試行を始めていた。この場合は在庫不足（409）ではないので、画面が共有の checkout_id を消さないよう、
+    処理中と同じ 429（_BUSY_MESSAGE）で返す（画面は 429 では checkout_id を保つ）。
+    HTTPException の子なので、そのまま応答になる。_create_order_with_attempts は、この例外のときは自分の試行ではない行を
+    触らないよう、後始末（_fail_attempt）を呼ばない。
+    """
+
+    def __init__(self) -> None:
+        """処理中と同じ 429 を作る。
+
+        Returns:
+            なし。
+        """
+        # 1. 既存の処理中の 429 と同じ形（detail は文字列の _BUSY_MESSAGE）にする
+        super().__init__(429, _BUSY_MESSAGE)
+
+
+def _attempt_still_mine(checkout_id: str, attempt_no: int) -> bool:
+    """在庫確保が拒否されたあとに行を読み直し、まだ自分の試行（在庫確保の前の状態）のままかを返す。
+
+    attempt_reserve_stock は、在庫不足と「試行の番号・status・在庫の状態が合わない（ほかの要求に追い越された）」を
+    同じ false で返す。行を読み直して、試行の番号が同じ・status が processing・stock_state が none なら、
+    拒否の理由は在庫不足（または数量の不正）と判断できる。試行の番号は増える一方で、同じ番号の試行が failed などから
+    processing に戻ることも無いので、関数が false を返したあとに読み直しても、競合を在庫不足と取り違えない。
+
+    Args:
+        checkout_id: 購入ごとの UUID
+        attempt_no: 自分の試行の番号
+
+    Returns:
+        まだ自分の試行（processing・在庫未確保）なら True。行が無い・試行の番号・status・在庫の状態が違えば False
+
+    Raises:
+        HTTPException(500): 読み直しの DB エラー（5xx なので画面は checkout_id を保つ。まだ決済していない）
+    """
+    # 1. 行を読み直す（DB エラーは _attempt_get が 500 にする）
+    row = _attempt_get(checkout_id)
+    # 2. 自分の試行のまま在庫確保の前の状態かを確かめる
+    return bool(row) and row.get('attempt_no') == attempt_no and row.get('status') == 'processing' \
+        and row.get('stock_state') == 'none'
+
+
 def _reserve_attempt_stock(checkout_id: str, attempt_no: int, items: list[dict]) -> None:
     """DB 関数 attempt_reserve_stock で、試行の在庫を原子的に確保する（全商品まとめて 1 トランザクション）。
+
+    関数が false を返したときは、行を読み直して「在庫不足」と「ほかの要求に追い越された（試行の競合）」を分ける。
+    SQL の戻り値は変えていない（030 の関数のまま。追加の SQL は不要）。
 
     Args:
         checkout_id: 購入ごとの UUID
@@ -1245,8 +1396,10 @@ def _reserve_attempt_stock(checkout_id: str, attempt_no: int, items: list[dict])
         items: snapshot の商品の一覧（product_id・quantity を使う）
 
     Raises:
-        HTTPException(409): 在庫が足りない・他の注文と競合した場合（在庫は 1 つも減らない）
-        HTTPException(500): 関数の呼び出しに失敗した場合（まだ決済していない）
+        HTTPException(409): 在庫が足りない場合（在庫は 1 つも減らない。画面は checkout_id を消してよい）
+        _AttemptSuperseded(429): 試行がほかの要求に追い越されていた場合（recover が failed にした・別タブが次の試行に
+            進めた など。在庫は減らしていない。画面は checkout_id を保つ）
+        HTTPException(500): 関数の呼び出し、または読み直しに失敗した場合（まだ決済していない）
     """
     # 1. 関数を呼ぶ
     try:
@@ -1258,9 +1411,15 @@ def _reserve_attempt_stock(checkout_id: str, attempt_no: int, items: list[dict])
     except Exception as e:
         logger.error('在庫の確保（attempt_reserve_stock）に失敗しました: %s', error_summary(e))
         raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
-    # 2. false は、在庫不足または他の注文との競合（DB 側で何も減らしていない）
-    if not ok:
+    if ok:
+        return
+    # 2. false は DB 側で何も減らしていない。行を読み直して、自分の試行のままなら在庫不足（409）
+    if _attempt_still_mine(checkout_id, attempt_no):
         raise HTTPException(409, '在庫が不足しています（他の注文と競合しました）')
+    # 3. 自分の試行ではなくなっていた（試行の競合）。在庫不足の 409 にすると画面が共有の checkout_id を消し、
+    #    次の試行が決済済みで応答が届いていないときに、押し直しで別の ID の再決済につながるので 429 にする
+    logger.warning('在庫の確保の前に試行がほかの要求に追い越されていました（checkout %s・試行 %s）', checkout_id[:8], attempt_no)
+    raise _AttemptSuperseded()
 
 
 def _release_attempt_stock(checkout_id: str, attempt_no: int) -> Optional[bool]:
@@ -1286,7 +1445,18 @@ def _release_attempt_stock(checkout_id: str, attempt_no: int) -> Optional[bool]:
         return None
 
 
-def _fail_attempt(checkout_id: str, attempt_no: int, square_order_id: Optional[str] = None) -> None:
+# 変数の内容: _FAIL_DONE・_FAIL_RELEASE_ERROR・_FAIL_NOT_UPDATED: _fail_attempt の結果。
+#   _FAIL_DONE: 在庫の返却（または返却済みの確認）のあと status を failed にできた。
+#   _FAIL_RELEASE_ERROR: 在庫の返却の呼び出し自体が失敗した（在庫が戻ったか分からない。status は今のまま）。
+#   _FAIL_NOT_UPDATED: status を failed にできなかった（遷移元の status・試行の番号が合わない＝別の要求が先に進めた、
+#     または DB エラー）。recover はこのとき行を読み直して判定し直す。
+_FAIL_DONE = 'failed'
+_FAIL_RELEASE_ERROR = 'release_error'
+_FAIL_NOT_UPDATED = 'not_updated'
+
+
+def _fail_attempt(checkout_id: str, attempt_no: int, square_order_id: Optional[str] = None,
+                  from_status: tuple = ('processing',)) -> str:
     """確定失敗（カード拒否など、お金が動いていないと分かっている）の後始末。在庫を 1 度だけ戻し、試行を failed にする。
 
     Square の注文の取り消しは、失敗の種類ごとに呼び出し側が「試みて」いる（失敗してもログのみで続けるので、
@@ -1294,16 +1464,26 @@ def _fail_attempt(checkout_id: str, attempt_no: int, square_order_id: Optional[s
     在庫の返却の呼び出し自体が失敗したときは、status を failed にしない（stock_state は reserved のまま）。
     管理者に CRITICAL を通知し、status は今のまま残す。同じ識別子の再送が来ると、5 分後に照会が
     Square の注文の取り消しを確かめ、在庫の返却をやり直して新しい試行に進む。
+    在庫を確保していない（stock_state=none、在庫確保の前の失敗）・返却済みの行は、failed にする UPDATE で snapshot
+    （氏名・メール・住所）も NULL にする（返却の関数は reserved のときしか snapshot を消さないため、個人情報が残らないように）。
+    snapshot を残したまま failed にするのは stock_state が reserved の行だけ（UPDATE の条件で限る）。最初の UPDATE が
+    DB エラーのときは 2 回目に進まず、status を今のまま残して _FAIL_NOT_UPDATED を返す（snapshot を残した failed を作らない）。
 
     Args:
         checkout_id: 購入ごとの UUID
         attempt_no: 今の試行の番号
         square_order_id: Square の注文 ID（通知に載せる。作る前なら None）
+        from_status: failed にしてよい遷移元の status。既定は processing だけ。recover で Square の注文が取り消し済み・
+            支払いなしと確認できた試行は ('processing', 'uncertain') を渡す（charged・completed は巻き戻さない）
 
     Returns:
-        なし。
+        結果の種類（POST /api/orders の流れでは使わず、recover だけが見て応答を分ける）。
+        - _FAIL_DONE: status を failed にできた（在庫は今回戻した、または既に戻っていた）
+        - _FAIL_RELEASE_ERROR: 在庫の返却の呼び出しが失敗した（管理者に通知済み。status は今のまま）
+        - _FAIL_NOT_UPDATED: status を failed にできなかった（試行の番号・遷移元の status が合わない、または DB エラー。
+          返却が DB に拒否された（False）＝試行が先に進んだ場合も、ここで 0 行になってこの結果になる）
     """
-    # 1. 在庫を戻す（stock_state が reserved のときだけ。戻し済みなら何もしない）
+    # 1. 在庫を戻す（stock_state が reserved のときだけ。戻し済み・試行の番号が違うなら何もせず False）
     released = _release_attempt_stock(checkout_id, attempt_no)
     # 2. 返却の呼び出しが失敗したら failed にせず、管理者に知らせる（個人情報は入れない）
     if released is None:
@@ -1318,9 +1498,33 @@ def _fail_attempt(checkout_id: str, attempt_no: int, square_order_id: Optional[s
             '回収されないときは、Square で注文が取り消し済みで支払いが無いことを確認してから、管理画面で在庫を足さず、SQL Editor で attempt_release_stock(checkout_id, 試行の番号) を呼んでください'
             '（checkout_attempts の checkout_id は先頭 8 文字で検索できます）。',
         )
-        return
-    # 3. failed にする（processing からだけ。記録に失敗しても、次の再送が在庫の戻し漏れを直す）
-    _attempt_mark(checkout_id, attempt_no, {'status': 'failed'}, ('processing',))
+        return _FAIL_RELEASE_ERROR
+    # 3. failed にする（試行の番号が一致し、from_status からのときだけ。記録に失敗しても、次の再送が在庫の戻し漏れを直す）
+    #    3-1. 在庫を確保していない（none）か返却済み（released）の行は、同じ UPDATE で snapshot（氏名・メール・住所）も消す。
+    #         在庫確保の前に失敗した（在庫不足・価格の変更など）試行では、返却の関数が snapshot を消さないため。
+    #         stock_state を UPDATE の条件に入れるので、確保中（reserved）の行の snapshot は消さない（在庫の返却に数量が要る）
+    # 変数の内容: cleared: 3-1 の UPDATE の結果（_UPDATE_OK・_UPDATE_NO_MATCH・_UPDATE_ERROR のどれか）
+    cleared = _attempt_update_outcome(checkout_id, attempt_no, {'status': 'failed', 'snapshot': None}, from_status,
+                                      match_in={'stock_state': ['none', 'released']})
+    if cleared == _UPDATE_OK:
+        return _FAIL_DONE
+    #    3-2. 3-1 が DB エラーだったときは、2 回目の UPDATE に進まない。進むと、一時的なエラーのあとで 2 回目だけが成功した場合に、
+    #         在庫未確保（none）の行が snapshot（氏名・メール・住所）を残したまま failed になる（画面は在庫不足で購入 ID を捨てるので、
+    #         後で recover が消す保証もない）。status は今のまま（processing など）残し、ほかの「記録に失敗」と同じく
+    #         _FAIL_NOT_UPDATED を返す（POST /api/orders は既存のエラー応答を続け、recover は行を読み直して判定し直す）
+    if cleared == _UPDATE_ERROR:
+        logger.error('checkout_attempts の状態の記録に失敗しました（failed・snapshot の消去）')
+        return _FAIL_NOT_UPDATED
+    #    3-3. 条件に合わなかった（在庫が確保中のまま。返却が snapshot の欠けで拒否されたなど）ときは、snapshot に触れずに failed にする。
+    #         この UPDATE にも stock_state='reserved' を条件に入れ、snapshot を残して failed にするのは在庫が確保中の行だけに限る
+    #         （確保中の行の snapshot は、在庫の返却に数量が要るので消さない。返却の関数が戻すときに消す）。
+    #         3-1 と 3-3 の間に行が none / released に変わっていたら 0 行になり、snapshot を残したまま failed にはしない
+    if _attempt_update_strict(checkout_id, attempt_no, {'status': 'failed'}, from_status,
+                              match_in={'stock_state': ['reserved']}):
+        return _FAIL_DONE
+    # 4. 更新できなかった（別の要求が先に進めた・在庫の状態が変わった・DB エラー）。ログに残し、判断は呼び出し側に任せる
+    logger.error('checkout_attempts の状態の記録に失敗しました（failed）')
+    return _FAIL_NOT_UPDATED
 
 
 def _square_get(path: str) -> Optional[dict]:
@@ -1670,8 +1874,13 @@ def _uncertain_502(checkout_id: str, attempt_no: int, status: str, square_order_
     return HTTPException(502, '決済の確認中です。お問い合わせください。')
 
 
-def _resolve_attempt(body: 'OrderBody', row: dict) -> tuple[Optional[dict], int]:
+def _resolve_attempt(cid: str, row: dict, allow_advance: bool = True) -> tuple[Optional[dict], int]:
     """結果不明（uncertain・charged・5 分を過ぎた processing）の試行を、Square に照会して決着させる。
+
+    POST /api/orders の再送（allow_advance=True）と、前回の注文の確認窓口 POST /api/orders/recover
+    （allow_advance=False）の両方から使う。allow_advance=False のときは、下の「新しい試行に進む」分岐の代わりに
+    404（code=no_pending_order）を返し、attempt_advance を呼ばない。Square の注文が取り消し済み・支払いなしと確認できたときだけは、
+    在庫を attempt_release_stock で戻して試行を failed（決済なし）に確定させる（試行の切り替えは次の POST /api/orders に任せる）。
 
     在庫は前の要求が確保済み（stock_state=reserved）なので、ここでは再確保しない。購入内容は今回の入力ではなく
     行の snapshot を使う。
@@ -1682,24 +1891,34 @@ def _resolve_attempt(body: 'OrderBody', row: dict) -> tuple[Optional[dict], int]
       在庫を 1 度だけ戻し、attempt_no を 1 増やして新しい試行に進む
     - 確認できない（取り消し失敗・まだ OPEN・不明・照会失敗）: 新しい試行には進まず uncertain のまま 502 と管理者通知
     - Square の注文 ID が無い（charged 以外）: 決済に必要な square_order_id の保存が決済の前提なので、決済は行われていない。
-      在庫を 1 度だけ戻して新しい試行に進む（502 のまま固まらない）
+      在庫を 1 度だけ戻して新しい試行に進む（502 のまま固まらない）。recover（allow_advance=False）では新しい試行には
+      進めず、_fail_unlinked_attempt で「Square の注文 ID が空のまま」を条件に failed に確定させてから在庫を 1 度だけ戻し、404 にする
+      （止まっていた元の要求が再開しても、failed の試行では Square の注文 ID を保存できないので決済に進まない）
     - 在庫が返却済み（stock_state=released）: 返却は未払いの確認後にしか行わないので、確認済みとして新しい試行に進む
+      （recover では状態を変えずに 404）
 
     Args:
-        body: 今回の注文の入力（checkout_id の取り出しにだけ使う。購入内容は snapshot を使う）
+        cid: 購入ごとの UUID（正規形）。購入内容は今回の入力ではなく行の snapshot を使う
         row: checkout_attempts の行
+        allow_advance: 未払い・未決済と確定したときに新しい試行に進めてよいか（recover からは False）
 
     Returns:
         (成功応答, 試行の番号)。成功応答が None なら、新しい試行（試行の番号）として通常の流れに進む
+        （allow_advance=False のときは None を返さない）
 
     Raises:
+        HTTPException(404): allow_advance=False で、復旧するもの（支払い済みの注文）が無いと確定した場合
         HTTPException(429): 競合に負けた場合
         HTTPException(500): 未払い確定後の在庫の返却に失敗した場合
         HTTPException(502): 結果を確認できない場合
+        HTTPException(503): allow_advance=False で、取り消し済みの確認後、または Square の注文 ID が無い試行を
+            failed にしたあとの在庫の返却の呼び出しが失敗した場合（code=recover_unavailable。在庫は確保中のまま、管理者に通知済み）
+        _AttemptChanged: allow_advance=False で、取り消し済みの確認後に failed にできなかった、または Square の注文 ID が
+            無い試行を failed にできなかった（元の要求が注文 ID を保存した・試行が先に進んだ・状態が変わった）場合。
+            recover_order が行を読み直す
     """
     # 変数の内容: cid: 購入の UUID、attempt_no: 今の試行の番号、status: 試行の status、sq_id: Square の注文 ID（無ければ None）、
     #   snapshot: 決済の前に確定した購入内容（無ければ None）、payment_id: 分かっている支払い ID、kind: Square の注文の分類。
-    cid = body.checkout_id
     attempt_no = row['attempt_no']
     status = row['status']
     sq_id = row.get('square_order_id')
@@ -1712,10 +1931,14 @@ def _resolve_attempt(body: 'OrderBody', row: dict) -> tuple[Optional[dict], int]
     #    ・Square の注文 ID が無い（charged 以外。注文 ID の保存は決済の前提なので、決済は送られていない）
     #    （関数の中の行ロック下でも、Square 注文 ID が NULL のままかを確かめ直す）
     #    （charged は支払い済みの記録なので、在庫が released でも未払いとは扱わない。手動返却のあとでも支払いを確かめる）
+    #    recover（allow_advance=False）は進めずに 404（復旧するものが無い）。ただし Square の注文 ID が無いまま止まった試行は、
+    #    在庫が確保されたまま残らないよう、failed に確定させて在庫を返してから 404 にする（_fail_unlinked_attempt）
     if stock_state == 'released' and status != 'charged':
-        return _advance_to_next_attempt(cid, attempt_no, 'square_canceled')
+        return _advance_or_no_pending(cid, attempt_no, 'square_canceled', allow_advance)
     if not sq_id and status != 'charged':
-        return _advance_to_next_attempt(cid, attempt_no, 'no_square_order')
+        if not allow_advance:
+            _fail_unlinked_attempt(cid, attempt_no, stock_state)
+        return _advance_or_no_pending(cid, attempt_no, 'no_square_order', allow_advance)
     # 2. 購入内容か Square の注文 ID が無ければ照会できない
     if not isinstance(snapshot, dict) or not sq_id:
         raise _uncertain_502(cid, attempt_no, status, sq_id)
@@ -1746,7 +1969,199 @@ def _resolve_attempt(body: 'OrderBody', row: dict) -> tuple[Optional[dict], int]
     if kind != 'canceled':
         raise _uncertain_502(cid, attempt_no, status, sq_id)
     # 7. 取り消し済みで支払いなしと確認できた。在庫を戻して新しい試行へ（1 つのトランザクション）
-    return _advance_to_next_attempt(cid, attempt_no, 'square_canceled')
+    if allow_advance:
+        return _advance_to_next_attempt(cid, attempt_no, 'square_canceled')
+    # 7-1. recover（allow_advance=False）は新しい試行には進めず、在庫だけを DB 関数 attempt_release_stock で 1 度だけ戻し
+    #      （reserved のときだけ戻すので二重に戻らない）、試行を failed（決済なし）に確定させてから 404 にする。
+    #      次に同じ checkout_id で POST /api/orders が来ると、既存どおり failed から新しい試行に進む（在庫は released なので再び戻さない）。
+    #      charged は支払い済みの記録なので、ここでは在庫に触れない（巻き戻さない）
+    if status in ('processing', 'uncertain'):
+        outcome = _fail_attempt(cid, attempt_no, sq_id, from_status=('processing', 'uncertain'))
+        # 7-2. 返却の呼び出しが失敗した（DB 障害など）: 在庫が確保中のままかもしれないので「注文は無い」とは言わず、
+        #      再確認できる 503 にする（管理者への通知は _fail_attempt で済んでいる。画面に再注文を案内させない）
+        if outcome == _FAIL_RELEASE_ERROR:
+            raise _recover_unavailable_error()
+        # 7-3. failed にできなかった（照会の間に別タブの POST /api/orders が次の試行に進めた・状態が変わった）:
+        #      古い試行の結果で 404 にせず、recover_order に行を読み直させて最新の状態で判定し直す
+        if outcome == _FAIL_NOT_UPDATED:
+            raise _AttemptChanged()
+    raise _no_pending_error()
+
+
+class _AttemptChanged(Exception):
+    """recover の処理中に、試行の行が別の要求によって変わった（試行の番号・status が食い違った）ことを知らせる内部の例外。
+
+    recover_order が受け取り、行を 1 回だけ読み直して判定し直す。HTTPException ではないので、
+    万一ほかの経路に漏れても成功扱いにはならない（500 になる）。
+    """
+
+
+# 変数の内容: _RECOVER_UNAVAILABLE_DETAIL: recover で、いまは状況を確認できない（在庫の返却の失敗・状態の食い違いが続いた）
+#   ときの 503 の detail。画面は「時間をおいてもう一度」の案内にする（再注文は案内しない）。
+_RECOVER_UNAVAILABLE_DETAIL = {
+    'code': 'recover_unavailable',
+    'message': 'いまは注文の状況を確認できません。時間をおいてもう一度お試しください。',
+}
+
+
+def _recover_unavailable_error() -> HTTPException:
+    """前回の注文の確認窓口（recover）で、いまは状況を確認できないときの 503 を作る。
+
+    Returns:
+        detail が {"code": "recover_unavailable", "message": ...} の HTTPException(503)（raise は呼び出し側）
+    """
+    # 1. 共有の辞書を書き換えられないよう、写しを詰める
+    return HTTPException(503, dict(_RECOVER_UNAVAILABLE_DETAIL))
+
+
+# 変数の内容: _NO_PENDING_DETAIL: 前回の注文の確認窓口（recover）で、確認・復旧できる注文が無いときの 404 の detail。
+_NO_PENDING_DETAIL = {'code': 'no_pending_order', 'message': '確認できる注文はありません。'}
+
+
+def _no_pending_error() -> HTTPException:
+    """前回の注文の確認窓口（recover）で、確認・復旧できる注文が無いときの 404 を作る。
+
+    Returns:
+        detail が {"code": "no_pending_order", "message": ...} の HTTPException(404)（raise は呼び出し側）
+    """
+    # 1. 共有の辞書を書き換えられないよう、写しを詰める
+    return HTTPException(404, dict(_NO_PENDING_DETAIL))
+
+
+def _advance_or_no_pending(cid: str, attempt_no: int, reason: str, allow_advance: bool) -> tuple[None, int]:
+    """未払い・未決済と確定した試行について、新しい試行に進める（POST /api/orders）か 404 にする（recover）かを分ける。
+
+    Args:
+        cid: 購入ごとの UUID
+        attempt_no: 今（古い）の試行の番号
+        reason: attempt_advance に渡す理由
+        allow_advance: True なら _advance_to_next_attempt で進める。False なら何も変えずに 404
+
+    Returns:
+        (None, 新しい試行の番号)（allow_advance=True のときだけ）
+
+    Raises:
+        HTTPException(404): allow_advance=False のとき（code=no_pending_order）
+        HTTPException(429・500): _advance_to_next_attempt と同じ
+    """
+    # 1. recover からは状態を変えずに「復旧するものが無い」を返す
+    if not allow_advance:
+        raise _no_pending_error()
+    # 2. POST /api/orders の再送は従来どおり次の試行に進める
+    return _advance_to_next_attempt(cid, attempt_no, reason)
+
+
+def _fail_unlinked_attempt(cid: str, attempt_no: int, stock_state: Optional[str]) -> None:
+    """recover 専用。Square の注文 ID を保存する前に止まった試行を failed に確定させてから、確保した在庫を 1 度だけ戻す。
+
+    対象は、5 分を過ぎた processing、または uncertain（Square の注文作成が時間切れなど）で、square_order_id が空のもの。
+    square_order_id の保存が決済の前提なので、この試行では決済は送られていない。
+
+    順序を「failed に確定 → 在庫の返却」にしている理由（_fail_attempt は「返却 → failed」の順）:
+    返却を先にすると、返却と failed の更新の間に、止まっていた元の要求が再開して Square の注文 ID を保存し
+    （status はまだ processing なので保存できてしまう）決済まで進み、在庫を戻したまま支払いが成立しうる。
+    先に「試行の番号が同じ・status が processing / uncertain・square_order_id と square_payment_id が空」を条件に
+    1 つの UPDATE で failed にすれば、その後の元の要求は processing を条件にした注文 ID の保存（と Square の注文を
+    作る前の状態の確認）に失敗するので、Square の注文作成・決済に進まない。逆に元の要求が先に ID を保存していれば、
+    ここの UPDATE が 0 行になる（_AttemptChanged で読み直し、Square への照会の経路に乗る）。
+
+    snapshot（氏名・メール・住所）の扱い:
+    - 在庫を確保していない行（stock_state=none。snapshot を保存したあと、在庫確保の前に止まった）は、failed にする
+      同じ UPDATE で snapshot も NULL にする。返却の関数は reserved のときしか snapshot を消さないため、ここで消さないと
+      個人情報が残る。在庫の返却は不要なので呼ばない。
+    - 在庫を確保済みの行（reserved）は snapshot を残して failed にし、返却の関数（attempt_release_stock）が在庫を戻すときに
+      snapshot も消す（数量を snapshot から読むため、先に消してはいけない）。
+    どちらも、読んだときの stock_state を UPDATE の条件に入れる（読んでから更新するまでに、止まっていた元の要求が
+    在庫を確保していたら 0 行になり、_AttemptChanged で読み直す）。
+
+    Args:
+        cid: 購入ごとの UUID
+        attempt_no: 今の試行の番号
+        stock_state: 判定に使った行の stock_state（'none' または 'reserved'。None なら条件にしない）
+
+    Returns:
+        なし。failed に確定し、在庫を戻した（または確保していなかった・既に戻っていた）とき正常に戻る（呼び出し側が 404 にする）
+
+    Raises:
+        _AttemptChanged: failed にできなかった（元の要求が Square の注文 ID を保存した・在庫を確保した・試行が先に進んだ・
+            状態が変わった、または DB エラー）、または返却の直前に試行が先に進んだ。recover_order が行を 1 回だけ読み直して判定し直す
+        HTTPException(503): failed にしたあと、在庫の返却（attempt_release_stock）の呼び出しが失敗した
+            （code=recover_unavailable。status は failed・在庫は確保中のまま。管理者に CRITICAL を通知する。
+            次の recover か、同じ checkout_id の POST /api/orders（attempt_advance）が返却をやり直す）
+    """
+    # 変数の内容: values: failed にする UPDATE の値（在庫未確保なら snapshot も消す）、
+    #   match_in: 読んだときの stock_state を条件にする辞書（stock_state が分からなければ None）。
+    values: dict = {'status': 'failed'}
+    if stock_state == 'none':
+        values['snapshot'] = None
+    match_in = {'stock_state': [stock_state]} if stock_state else None
+    # 1. 条件付きで failed にする（試行の番号・遷移元の status・Square の注文 ID と支払い ID が空のまま・stock_state が同じ）
+    if not _attempt_update_strict(cid, attempt_no, values, ('processing', 'uncertain'),
+                                  null_columns=('square_order_id', 'square_payment_id'), match_in=match_in):
+        logger.warning('recover で Square の注文 ID が無い試行を failed にできませんでした（checkout %s・試行 %s）', cid[:8], attempt_no)
+        raise _AttemptChanged()
+    # 2. 在庫を確保していなければ、戻すものは無い（snapshot は 1 で消した）
+    if stock_state == 'none':
+        return
+    # 3. 在庫を 1 度だけ戻す（reserved のときだけ戻り、snapshot も消える）。失敗は 503、試行が先に進んでいれば読み直し
+    _release_failed_attempt_stock(cid, attempt_no)
+
+
+def _release_failed_attempt_stock(cid: str, attempt_no: int) -> None:
+    """recover 専用。failed に確定した試行の在庫を attempt_release_stock で 1 度だけ戻す。呼び出しの失敗は通知して 503 にする。
+
+    failed は「お金が動いていない」と確定した状態なので、在庫を戻してよい（attempt_advance の 'failed' も同じく戻す）。
+    stock_state が reserved のときだけ戻るので、二重には戻らない。
+
+    Args:
+        cid: 購入ごとの UUID
+        attempt_no: 今の試行の番号
+
+    返却の関数が false（戻さなかった）を返したときは、行を読み直す。試行の番号が変わっていれば（failed にした直後、
+    返却の前に別タブの POST /api/orders が attempt_advance で次の試行に進めた）、古い試行の結果で「処理済み（404）」と
+    言わず、_AttemptChanged で recover_order に最新の行で判定し直させる。試行の番号が同じなら、在庫は確保中ではなかった
+    （返却済み・未確保）ので、戻すものは無い。
+
+    Args:
+        cid: 購入ごとの UUID
+        attempt_no: 今の試行の番号
+
+    Returns:
+        なし（戻した・戻すものが無かった）
+
+    Raises:
+        HTTPException(503): attempt_release_stock の呼び出し、または false のあとの読み直しが失敗した場合
+            （code=recover_unavailable。呼び出しの失敗は管理者に通知済み）
+        _AttemptChanged: 返却が false で、読み直すと試行の番号が変わっていた（または行が無かった）場合
+    """
+    # 1. 返却する。True は戻した、None は呼び出しの失敗（在庫が戻ったか分からない）
+    released = _release_attempt_stock(cid, attempt_no)
+    if released:
+        return
+    if released is False:
+        # 1-1. 戻さなかった。行を読み直し、試行が先に進んでいないかを確かめる（読み直しの失敗は「注文は無い」と
+        #      言い切れないので 503）
+        try:
+            latest = _attempt_get(cid)
+        except HTTPException:
+            raise _recover_unavailable_error()
+        if not latest or latest.get('attempt_no') != attempt_no:
+            logger.warning('recover の在庫の返却の前に試行が先に進んでいました（checkout %s・試行 %s）', cid[:8], attempt_no)
+            raise _AttemptChanged()
+        # 1-2. 同じ試行のまま: 在庫は確保中ではなかった（返却済み・未確保）ので、戻すものは無い
+        return
+    # 2. 管理者に知らせて（個人情報は入れない）、再注文を案内しない 503 にする
+    _notify_admin_critical(
+        '在庫の返却に失敗',
+        '決済していない（Square の注文 ID が無い）購入を failed に確定しましたが、確保した在庫の返却'
+        '（attempt_release_stock）に失敗しました。在庫は確保中のままです。\n\n'
+        f'checkout_id（先頭8文字）: {cid[:8]}\n'
+        f'試行の番号: {attempt_no}\n\n'
+        'お客様が前回の注文の確認（recover）か同じ購入手続きをもう一度行うと、返却が自動でやり直されます。'
+        '回収されないときは、管理画面で在庫を足さず、SQL Editor で attempt_release_stock(checkout_id, 試行の番号) を呼んでください'
+        '（checkout_attempts の checkout_id は先頭 8 文字で検索できます）。',
+    )
+    raise _recover_unavailable_error()
 
 
 def _advance_to_next_attempt(cid: str, attempt_no: int, reason: str) -> tuple[None, int]:
@@ -1778,8 +2193,8 @@ def _begin_attempt(body: 'OrderBody', fingerprint: str,
     Args:
         body: 注文の入力（checkout_id があるときだけ呼ぶ）
         fingerprint: 購入内容の指紋
-        precheck: 新しい購入（行がまだ無い）のとき、行を作る直前に呼ぶ検査（送料の照合など。失敗は例外で投げる）。
-            再送・復旧の経路では呼ばない
+        precheck: 新しい購入（行がまだ無い）のとき、行を作る直前に呼ぶ検査（商品の小計・送料の照合など。失敗は例外で投げる）。
+            再送・復旧の経路では呼ばない（行の snapshot が正なので、価格・送料の変更では止めない）
 
     Returns:
         (成功応答, 試行の番号)。成功応答が None なら通常の流れ（購入内容の確定・在庫確保から）に進む
@@ -1821,23 +2236,64 @@ def _begin_attempt(body: 'OrderBody', fingerprint: str,
     # 3-1. 別の購入内容なら、注文番号などを一切返さず 409
     if row.get('fingerprint') != fingerprint:
         raise HTTPException(409, _MISMATCH_MESSAGE)
+    # 3-2. 以降の status ごとの判定（完了済み・処理中・結果不明・失敗）は recover と共通
+    return _judge_existing_attempt(cid, row, body, allow_advance=True)
+
+
+def _judge_existing_attempt(cid: str, row: dict, body: Optional['OrderBody'],
+                            allow_advance: bool) -> tuple[Optional[dict], int]:
+    """既に行がある試行を、status ごとに振り分ける（POST /api/orders の再送と recover の共通部分）。
+
+    指紋（購入内容）の照合は呼び出し側の役目（POST /api/orders は照合してから呼ぶ。recover は入力が
+    checkout_id だけなので照合せず、行の snapshot を正とする）。
+
+    Args:
+        cid: 購入ごとの UUID（正規形）
+        row: checkout_attempts の行
+        body: 今回の注文の入力（明細欠落の通知の宛名に使う）。recover からは None
+        allow_advance: 未決済と確定した試行を新しい試行に進めてよいか。
+            True（POST /api/orders）なら進めて (None, 新しい番号) を返す。False（recover）なら進めずに 404
+
+    Returns:
+        (成功応答, 試行の番号)。成功応答が None なら新しい試行として通常の流れに進む（allow_advance=True のときだけ）
+
+    Raises:
+        HTTPException(404): allow_advance=False で、復旧するものが無い場合（code=no_pending_order）
+        HTTPException(429): 前の処理が続いている・競合に負けた場合
+        HTTPException(500): completed なのに注文が無い・想定外の status・DB エラーの場合
+        HTTPException(502): 結果不明の購入を確認できない場合
+        HTTPException(503): allow_advance=False で、在庫の返却の呼び出しが失敗した場合（code=recover_unavailable。
+            failed で在庫が確保中のまま残っていた行の返却し直しの失敗も含む）
+        _AttemptChanged: allow_advance=False で、処理中に行が別の要求によって変わった場合（_resolve_attempt と同じ）
+    """
     status = row.get('status')
-    # 3-2. 完了済みなら、既存の注文（明細の確認つき）を返す
+    # 1. 完了済みなら、既存の注文（明細の確認つき）を返す
     if status == 'completed':
         existing = _find_order_by_checkout_id(cid)
         if existing:
             return _existing_order_response(existing, body), row['attempt_no']
         logger.critical('checkout_attempts は completed ですが注文が見つかりません（checkout %s）', cid[:8])
         raise HTTPException(500, '注文の確認中にエラーが発生しました。お支払い済みの可能性があります。お問い合わせページよりご連絡ください。')
-    # 3-3. 処理中（5 分以内）は待たせる。5 分を過ぎた processing は結果不明として照会する
+    # 2. 処理中（5 分以内）は待たせる。5 分を過ぎた processing は結果不明として照会する
     if status == 'processing' and _is_recent(row.get('updated_at')):
         raise HTTPException(429, _BUSY_MESSAGE)
     if status in ('processing', 'uncertain', 'charged'):
-        return _resolve_attempt(body, row)
-    # 3-4. 未決済と確定済みなら、在庫の返却漏れも含めて DB 関数で、試行の番号を 1 増やして新しい試行に進む
+        return _resolve_attempt(cid, row, allow_advance)
+    # 3. 未決済と確定済みなら、在庫の返却漏れも含めて DB 関数で、試行の番号を 1 増やして新しい試行に進む
+    #    （recover は進めずに 404。復旧する支払い済みの注文は無い。ただし在庫が確保中のまま残っていれば
+    #    （recover が failed に確定したあとの返却が失敗していたとき）、ここで 1 度だけ返却し直す。失敗は 503）
     if status == 'failed':
-        return _advance_to_next_attempt(cid, row['attempt_no'], 'failed')
-    # 3-5. 想定外の status
+        if not allow_advance and row.get('stock_state') == 'reserved':
+            _release_failed_attempt_stock(cid, row['attempt_no'])
+        elif not allow_advance and row.get('snapshot') is not None:
+            # 3-1. 在庫を確保していない（none）・返却済みなのに snapshot（個人情報）が残っている failed の行（この修正より前に
+            #      作られた行など）は、ここで消す。stock_state を条件にするので確保中の行には触れない。
+            #      できたらする処理（失敗はログだけで、応答は 404 のまま。POST /api/orders の attempt_advance でも消える）
+            if not _attempt_update_strict(cid, row['attempt_no'], {'snapshot': None}, ('failed',),
+                                          match_in={'stock_state': ['none', 'released']}):
+                logger.warning('recover で failed の試行の snapshot を消せませんでした（checkout %s）', cid[:8])
+        return _advance_or_no_pending(cid, row['attempt_no'], 'failed', allow_advance)
+    # 4. 想定外の status（DB の異常。復旧の可否が分からないので recover でも 404 にせず 500）
     logger.error('checkout_attempts の status が想定外です: %s', status)
     raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
 
@@ -1936,6 +2392,131 @@ def _shipping_changed_error(shipping_fee: int) -> HTTPException:
         'message': '送料が変更されました。金額をご確認のうえ、もう一度お試しください。',
         'shipping_fee': shipping_fee,
     })
+
+
+def _price_changed_error(subtotal: int, shipping_fee: Optional[int]) -> HTTPException:
+    """商品の小計が購入画面で見た値（expected_subtotal）と違うときの 409 を作る。
+
+    Args:
+        subtotal: サーバーが DB の価格から今計算した商品の小計（円）
+        shipping_fee: サーバーが計算した送料の合計（円）。計算できていなければ None（画面は送料も取り直す）
+
+    Returns:
+        detail が {"code": "price_changed", "message", "subtotal", "shipping_fee"} の HTTPException(409)
+    """
+    # 1. 画面に出す文言と、新しい小計・送料を詰めた辞書を作る（フロントは code で 409 の種類を見分ける）
+    # 2. HTTPException(409) に包んで返す（raise は呼び出し側）
+    return HTTPException(409, {
+        'code': 'price_changed',
+        'message': '商品の価格が変わりました。最新の価格をご確認のうえ、もう一度お試しください。',
+        'subtotal': subtotal,
+        'shipping_fee': shipping_fee,
+    })
+
+
+def _fee_from_error(error: Optional[HTTPException]) -> Optional[int]:
+    """送料の照合の 409（shipping_fee_changed）から、サーバーが計算した送料を取り出す。
+
+    Args:
+        error: 送料の計算・照合で起きた例外（無ければ None）
+
+    Returns:
+        shipping_fee_changed の 409 なら、その送料（円）。それ以外（503・400 など計算できていない）は None
+    """
+    # 1. detail が code 付きの辞書で、送料の変更のときだけ金額を返す
+    detail = error.detail if error is not None else None
+    if isinstance(detail, dict) and detail.get('code') == 'shipping_fee_changed':
+        fee = detail.get('shipping_fee')
+        return fee if isinstance(fee, int) and not isinstance(fee, bool) else None
+    return None
+
+
+def _subtotal_of(body: 'OrderBody', product_map: dict[str, dict]) -> int:
+    """商品の行の価格と数量から、商品の小計（円）を計算する。
+
+    Args:
+        body: 注文の入力
+        product_map: product_id → 商品の行（price を含む）
+
+    Returns:
+        小計（円）
+    """
+    # 1. 各行の「単価 × 数量」を足す
+    return sum(product_map[item.product_id]['price'] * item.quantity for item in body.items)
+
+
+def _resolve_fee_and_price(body: 'OrderBody') -> tuple[int, dict[int, dict], dict[int, dict[str, int]]]:
+    """決済前の事前チェック。送料を計算・照合し（_resolve_shipping_fee）、expected_subtotal があれば商品の小計も照合する。
+
+    商品の価格と送料の両方が画面の表示と違うときは price_changed を優先する（画面が商品と送料の両方を取り直すため）。
+    送料を計算できなかった（503 など）うえで価格も違うときも price_changed にし、shipping_fee は null にする。
+    expected_subtotal が無ければ従来どおり送料だけを見る（商品は読まない）。
+
+    Args:
+        body: 注文の入力
+
+    Returns:
+        _resolve_shipping_fee と同じ (送料の合計, 内訳, 使った送料表)
+
+    Raises:
+        HTTPException(409): 小計が違う（code=price_changed）、または送料が違う（code=shipping_fee_changed）
+        HTTPException(400・404・503): _resolve_shipping_fee・_load_products と同じ
+    """
+    # 1. 送料を計算・照合する。失敗は覚えておき、価格の照合を先に済ませてから投げる（price_changed を優先するため）
+    # 変数の内容: fee_result: 送料の計算結果（失敗なら None）、fee_error: 送料の計算・照合の失敗（無ければ None）。
+    fee_result: Optional[tuple[int, dict[int, dict], dict[int, dict[str, int]]]] = None
+    fee_error: Optional[HTTPException] = None
+    try:
+        fee_result = _resolve_shipping_fee(body)
+    except HTTPException as e:
+        fee_error = e
+    # 2. 画面の小計の指定があれば、DB の価格で小計を計算して照合する
+    if body.expected_subtotal is not None:
+        try:
+            product_map = _load_products(body)
+        except HTTPException:
+            # 商品を読めない・買えないときは、送料側の失敗があればそちらを優先して返す（従来の応答と同じにする）
+            if fee_error is not None:
+                raise fee_error
+            raise
+        subtotal = _subtotal_of(body, product_map)
+        if subtotal != body.expected_subtotal:
+            fee = fee_result[0] if fee_result is not None else _fee_from_error(fee_error)
+            raise _price_changed_error(subtotal, fee)
+    # 3. 価格に問題が無ければ、送料の失敗をそのまま返す
+    if fee_error is not None:
+        raise fee_error
+    return fee_result
+
+
+def _check_subtotal(body: 'OrderBody', product_map: dict[str, dict], subtotal: int,
+                    rates: dict[int, dict[str, int]], shipping_fee: int) -> None:
+    """商品を読み直した結果の小計を、購入画面で見た小計（expected_subtotal）と照合する。在庫確保・決済の前に呼ぶ。
+
+    事前チェック（_resolve_fee_and_price）のあと、商品を読み直すまでの間に管理者が価格を変えた場合や、
+    事前チェックを通らない経路（失敗した試行から新しい試行に進んだ場合）でも照合するために使う。
+
+    Args:
+        body: 注文の入力
+        product_map: _load_products が返した商品の行（price・shipping_size を含む）
+        subtotal: product_map から計算した小計（円）
+        rates: 先の送料計算で使った送料表（409 に載せる送料の計算にだけ使う）
+        shipping_fee: 先に照合・確保した送料の合計（円）
+
+    Raises:
+        HTTPException(409): expected_subtotal があり、小計と違う（code=price_changed）
+    """
+    # 1. 指定が無い・一致するなら何もしない
+    if body.expected_subtotal is None or body.expected_subtotal == subtotal:
+        return
+    # 2. 409 に載せる送料を、読み直した発送サイズで計算する（送料 0 円の受け取り方法はそのまま。計算できなければ None）
+    fee: Optional[int] = shipping_fee
+    if body.delivery_method == 'standard':
+        try:
+            fee, _ = _compute_shipping(body, rates, {k: v.get('shipping_size') for k, v in product_map.items()})
+        except HTTPException:
+            fee = None
+    raise _price_changed_error(subtotal, fee)
 
 
 def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict[int, dict[str, int]]]:
@@ -2038,7 +2619,9 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
     """checkout_id 付きの注文の流れ。checkout_attempts を唯一の状態の源にして、在庫・決済・保存を進める。
 
     1. 旧注文の照会 → 試行の振り分け（_begin_attempt）。2. 購入内容を snapshot に確定して保存し、在庫を原子的に確保。
-    3. Square の注文を作って ID を保存し、決済。4. 決済成功（payment.status=COMPLETED）を記録し、snapshot から注文を保存。
+    3. 試行がまだ processing かを確かめてから Square の注文を作り、ID を（processing を条件に）保存して決済
+    （recover が failed に確定した試行では、Square の注文作成・決済に進まない）。
+    4. 決済成功（payment.status=COMPLETED）を記録し、snapshot から注文を保存。
 
     Args:
         body: 注文の入力（checkout_id あり）。送料はこの中で（新しい購入・新しい試行のときだけ）引いて照合する
@@ -2057,9 +2640,29 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
     fee_box: list[tuple[int, dict[int, dict], dict[int, dict[str, int]]]] = []
 
     def _fee() -> tuple[int, dict[int, dict], dict[int, dict[str, int]]]:
-        """送料（合計と内訳）を（まだなら）計算して返す。409・503・400 はそのまま投げる。"""
+        """送料（合計と内訳）を（まだなら）計算して返す。商品の小計の照合（expected_subtotal 指定時）も同時に行う（事前照合）。
+
+        _begin_attempt の precheck（新しい行を作る直前）と、試行が決まったあとの購入内容の確定の両方から呼ばれる。
+        ここでの送料表・送料の計算と事前照合のための商品の読み込みは最初の 1 回だけにする（fee_box に結果を入れて再利用する）。
+        ただし、商品はこの事前照合とは別に、行を作ったあと（購入内容の確定の段階。在庫確保の前）に呼び出し側が
+        _load_products で必ず読み直し、その価格で小計（_check_subtotal）と送料（_recheck_shipping）を照合し直す。
+        小計指定付きの新規注文では商品を 2 回読む（事前照合で 1 回、在庫確保の前の読み直しで 1 回）。
+        小計の指定が無い場合や、failed から新しい試行に進んだ（precheck を通らない）場合は、事前照合で商品を読まないので、
+        商品を読むのは在庫確保の前の 1 回だけ。
+
+        Returns:
+            (送料の合計（円）, 発送サイズごとの内訳 {サイズ: {"quantity": 個数, "amount": 小計}},
+             計算に使った送料表 {サイズ: {都道府県名: 送料}}) のタプル
+
+        Raises:
+            HTTPException(409): 商品の小計が違う（price_changed）・送料が違う（shipping_fee_changed）場合
+            HTTPException(503): 送料表・発送サイズを確認できない場合
+            HTTPException(400): 未対応の都道府県・購入できない商品などの場合
+        """
+        # 1. まだ計算していなければ、小計の照合と送料の計算をして入れ物に入れる（失敗は例外のまま呼び出し側へ）
+        # 2. 入れ物の値（1 回目の計算結果）を返す
         if not fee_box:
-            fee_box.append(_resolve_shipping_fee(body))
+            fee_box.append(_resolve_fee_and_price(body))
         return fee_box[0]
 
     early, attempt_no = _begin_attempt(body, _checkout_fingerprint(body), precheck=_fee)
@@ -2068,11 +2671,16 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
     # 2. 購入内容（価格・送料・合計）を確定して snapshot に保存し、在庫を確保する。
     #    確保前に失敗したら試行を failed にして押し直しを通す（行の更新に失敗したら決済にも在庫確保にも進まない）
     try:
+        # 2-1. 送料（precheck で計算済みならその値。failed から新しい試行に進んだときはここで初めて計算する）
         shipping_fee, shipping_breakdown, shipping_rates = _fee()
+        # 2-2. 在庫確保の前に商品を必ず読み直す（小計指定付きの新規注文では、precheck の事前照合に続いて 2 回目の読み込み。
+        #      事前照合のあとに管理者が価格・発送サイズを変えていても、ここで読んだ値で照合し、snapshot に入れる）
         product_map = _load_products(body)
+        # 読み直した価格で小計を計算し、画面の小計と違えば 409（price_changed。送料の照合より先に見る）
+        subtotal = _subtotal_of(body, product_map)
+        _check_subtotal(body, product_map, subtotal, shipping_rates, shipping_fee)
         # 商品を読んだ時点の発送サイズで送料を計算し直す（読み込みの間の商品更新で送料が変わっていたら 409）
         shipping_breakdown = _recheck_shipping(body, product_map, shipping_rates, shipping_fee)
-        subtotal = sum(product_map[item.product_id]['price'] * item.quantity for item in body.items)
         total = subtotal + shipping_fee
         if total < 1:
             raise HTTPException(400, _ZERO_TOTAL_MESSAGE)
@@ -2080,7 +2688,13 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
         if not _attempt_update_strict(cid, attempt_no, {'snapshot': snapshot}, ('processing',)):
             raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
         _reserve_attempt_stock(cid, attempt_no, snapshot['items'])
+    except _AttemptSuperseded:
+        # 2-x. 試行がほかの要求に追い越されていた（在庫は減らしていない）。この行はもう自分の試行ではないので、
+        #      後始末（failed への更新）はせず、そのまま 429 を返す（画面は checkout_id を保つ）
+        raise
     except Exception:
+        # 2-y. 在庫確保の前後の失敗: 在庫を戻し（確保していれば）、試行を failed にする。在庫を確保していなければ
+        #      snapshot（氏名・メール・住所）も同じ更新で消す（_fail_attempt）
         _fail_attempt(cid, attempt_no)
         raise
 
@@ -2088,6 +2702,14 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
     # 変数の内容: square_order_id: 先に作った Square の注文 ID（作成前の失敗では None）、payment_id: 決済の支払い ID。
     square_order_id = None
     try:
+        # 3-0. Square に触れる前に、この試行がまだ processing（試行の番号も同じ）かを 1 つの UPDATE で確かめる
+        #      （updated_at だけを更新する。5 分を過ぎて止まっていた要求が再開したとき、その間に recover が
+        #      failed に確定させた・別の要求が次の試行に進めた試行のまま、Square の注文を作らない）。
+        #      確かめてから注文 ID を保存するまでの間に状態が変わっても、下の 3-2 の保存が processing を条件にしている
+        #      ので保存できず、作った注文を取り消して決済には進まない（支払いを防ぐのは 3-2 の条件）
+        if not _attempt_update_strict(cid, attempt_no, {}, ('processing',)):
+            logger.error('Square の注文を作る前に試行の状態が変わっていました（checkout %s・試行 %s）', cid[:8], attempt_no)
+            raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
         # 3-1. 商品明細と送料を分けた注文を先に作る
         square_order_id, square_order_version = _create_square_order(
             [(product_map[i.product_id]['name'], product_map[i.product_id]['price'], i.quantity) for i in body.items],
@@ -2137,9 +2759,11 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown
     # 1. 商品の確認と在庫の確保
     # 変数の内容: product_map: 注文対象の商品情報、reserved: 決済失敗時に戻す在庫、subtotal: 商品小計、item: 小計へ加える注文商品、total: 送料を含む決済額。
     product_map = _load_products(body)
+    # 読み直した価格で小計を計算し、画面の小計と違えば 409（price_changed。送料の照合より先に見る）
+    subtotal = _subtotal_of(body, product_map)
+    _check_subtotal(body, product_map, subtotal, shipping_rates, shipping_fee)
     # 商品を読んだ時点の発送サイズで送料を計算し直す（読み込みの間の商品更新で送料が変わっていたら 409）
     shipping_breakdown = _recheck_shipping(body, product_map, shipping_rates, shipping_fee)
-    subtotal = sum(product_map[item.product_id]['price'] * item.quantity for item in body.items)
     total = subtotal + shipping_fee
     # 合計が 1 円未満の注文は、在庫確保の前に断る
     if total < 1:
@@ -2212,6 +2836,8 @@ def create_order(body: OrderBody, request: Request) -> dict:
         HTTPException(402): Square 決済が失敗した場合
         HTTPException(404): 商品が存在しない場合
         HTTPException(409): 在庫不足・在庫競合、同じ checkout_id が別の購入内容に使われた場合、
+            expected_subtotal が商品の小計と違う場合（detail は {"code": "price_changed", "message", "subtotal",
+            "shipping_fee"（計算できなければ null）} の辞書。送料も違うときはこちらを優先）、
             または expected_shipping_fee が送料と違う場合（detail は {"code": "shipping_fee_changed", ...} の辞書）
         HTTPException(429): 同じ IP から短時間に送りすぎた、または同じ購入の処理が続いている・競合した場合
         HTTPException(500): Square 未設定、旧注文・checkout_attempts の DB エラー（決済の前）、または注文の保存失敗の場合
@@ -2224,10 +2850,162 @@ def create_order(body: OrderBody, request: Request) -> dict:
     # 2. checkout_id の有無で流れを分ける。
     #    checkout_id なし: 送料を最初に引いて照合する（503・400・409。在庫・決済の前）。
     #    checkout_id あり: 再送の復旧を送料表の障害に巻き込まないため、新しい購入のときだけ流れの中で引く
+    #    どちらも、expected_subtotal があれば商品の小計を送料より先に照合する（price_changed を優先）
     if body.checkout_id:
         return _create_order_with_attempts(body)
-    fee, breakdown, rates = _resolve_shipping_fee(body)
+    fee, breakdown, rates = _resolve_fee_and_price(body)
     return _create_order_plain(body, fee, breakdown, rates)
+
+
+@router.post('/recover')
+def recover_order(body: RecoverBody, request: Request) -> dict:
+    """前回の注文（同じ checkout_id の購入）の状況を確かめ、決済済みで保存されていない注文があれば保存する。
+
+    Square で決済が済んだのに注文の保存に失敗し、さらに送料表を読めない（503）ときでも、購入画面が復旧できるように
+    するための窓口。新しい決済（Square の注文作成・支払い）は始めず、送料表も商品の価格も読まない。
+    判定と復旧は checkout_attempts の行と、その snapshot（決済の前に確定した購入内容）だけで行う。
+    入力が checkout_id だけなので、購入内容の照合（指紋）はしない（行の snapshot を正とする）。
+
+    Args:
+        body: {"checkout_id": UUID}
+        request: 回数制限に使う送り元の IP を読むためのリクエスト
+
+    Returns:
+        {"order_id": "<uuid>"}（POST /api/orders の成功と同じ形）。次のどれか:
+        - completed の試行の注文
+        - 今回復旧して保存した注文（決済済みで未保存だったもの）
+        - 試行の行が無く、orders.checkout_id に明細付きの注文がある旧形式（030 より前）の注文（指紋は照合しない）
+
+    Raises:
+        HTTPException(404): 復旧するもの（決済済みの未保存の注文）が無いと確定した場合
+            （detail は {"code": "no_pending_order", "message": "確認できる注文はありません。"}）。次の場合がある:
+            - 試行の行が無く、orders にも同じ checkout_id の注文が無い（状態は変えない）
+            - failed・在庫を返却済み（released）の試行（状態は変えない。ただし failed で在庫が確保中のまま残っていれば、
+              先に attempt_release_stock で 1 度だけ戻す）
+            - uncertain・5 分を過ぎた processing で、Square の注文 ID が無い（決済していない）試行。
+              副作用として、「試行の番号が同じ・status が processing / uncertain・Square の注文 ID と支払い ID が空のまま」を
+              条件に試行を failed に確定させてから、確保していた在庫を attempt_release_stock で 1 度だけ戻す
+              （止まっていた元の要求が再開しても、failed の試行では Square の注文作成・決済に進まない）
+            - uncertain・5 分を過ぎた processing で、Square の注文が取り消し済み・支払いなしと確認できた試行。
+              副作用として、確保していた在庫を attempt_release_stock で 1 度だけ戻し（Square の注文が OPEN なら先に取り消す）、
+              試行を failed にする
+            どの場合も試行の番号は変えず、新しい試行・新しい決済には進めない（次の POST /api/orders が failed から新しい試行に進む）
+        HTTPException(422): checkout_id が UUID でない場合
+        HTTPException(429): 同じ IP から短時間に送りすぎた（POST /api/orders と回数を共有）、
+            または 5 分以内の processing（前の処理が続いている。状態は変えない）の場合。
+            照会の間に別タブが新しい試行に進めた場合も、読み直した最新の行が処理中なら 429
+        HTTPException(500): Square 未設定（照会が必要なとき）、checkout_attempts の DB エラー、
+            completed なのに注文が無い、既存の注文（completed・旧形式）に明細が無い（管理者に通知する）、
+            決済済みの注文の保存に失敗した場合
+        HTTPException(502): Square で支払いを確認できない場合（POST /api/orders の再送と同じ。状態は uncertain のまま）
+        HTTPException(503): いまは状況を確認できない場合（detail は {"code": "recover_unavailable", "message":
+            "いまは注文の状況を確認できません。時間をおいてもう一度お試しください。"}）。次の場合がある:
+            - Square の取り消しを確認したあと、在庫の返却（attempt_release_stock）の呼び出しが失敗した
+              （在庫は確保中・status は今のまま。管理者に CRITICAL を通知する）
+            - Square の注文 ID が無い試行を failed にしたあと、または failed で在庫が残っていた試行で、在庫の返却の呼び出しが
+              失敗した（在庫は確保中・status は failed。管理者に CRITICAL を通知する。次の recover か POST /api/orders が返却をやり直す）
+            - 試行の行が無く、旧形式の注文の照会（orders）に失敗した
+            - 処理中に行が別の要求で変わり、読み直して判定し直しても、もう一度食い違った
+    """
+    # 1. 回数制限（POST /api/orders と同じ制限を共有する）
+    order_limiter.check(client_ip(request))
+    cid = body.checkout_id
+    # 2. 404 の前に対象 ID を封鎖する。注文と競合したら最新行で一度だけ判定し直す。
+    for _ in range(2):
+        row = _attempt_get(cid)
+        try:
+            return _recover_legacy_order(cid) if row is None else _recover_judge(cid, row)
+        except _AttemptChanged:
+            continue
+        except HTTPException as exc:
+            if exc.status_code != 404 or not isinstance(exc.detail, dict) or exc.detail.get('code') != 'no_pending_order':
+                raise
+        # 3. 旧形式注文が存在しないことを再確認してから、同じ主キーの挿入・更新を直列化する。
+        try:
+            existing = _find_order_by_checkout_id(cid)
+            if existing:
+                return _existing_order_response(existing, None)
+            sealed = admin_supabase.rpc('attempt_seal_recovery', {
+                'p_checkout_id': cid, 'p_attempt_no': row['attempt_no'] if row else None,
+            }).execute().data
+            if not isinstance(sealed, bool):
+                raise ValueError('封鎖結果の形式が不正です')
+            if not sealed:
+                continue
+            # 4. 封鎖直前に保存された旧形式注文を見落とさない。
+            existing = _find_order_by_checkout_id(cid)
+            if existing:
+                return _existing_order_response(existing, None)
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error('recover の購入 ID 封鎖に失敗しました: %s', error_summary(e))
+            raise _recover_unavailable_error()
+        raise HTTPException(404, {'code': 'checkout_sealed', 'message': '確認できる注文はありません。新しい購入手続きでご注文ください。'})
+    logger.warning('recover の対象が変更されたため確認できません（checkout %s）', cid[:8])
+    raise _recover_unavailable_error()
+
+
+def _recover_legacy_order(cid: str) -> dict:
+    """recover で試行の行が無いとき、旧形式（030 より前）の注文を orders.checkout_id で照会して返す。
+
+    030 より前の注文は checkout_attempts に行が無く、orders.checkout_id だけに記録がある。POST /api/orders の再送は
+    その注文を返す（_lookup_legacy_order）ので、recover も同じ注文を同じ形で返す。入力が checkout_id だけなので、
+    購入内容（指紋）の照合はしない（completed の行から既存の注文を返すときと同じ）。
+
+    Args:
+        cid: 購入ごとの UUID（正規形）
+
+    Returns:
+        {"order_id": "<uuid>"}（明細付きの既存の注文）
+
+    Raises:
+        HTTPException(404): 注文も無い（code=no_pending_order。状態は何も変えない）
+        HTTPException(500): 注文はあるが明細が無い・明細の確認に失敗した（_existing_order_response と同じく管理者に通知する）
+        HTTPException(503): orders の照会に失敗した（code=recover_unavailable。「注文は無い」と言い切れないので
+            再注文を案内させない）
+    """
+    # 1. orders を checkout_id で引く。照会の失敗は 404 ではなく 503（時間をおいて再確認させる）
+    try:
+        existing = _find_order_by_checkout_id(cid)
+    except Exception as e:
+        logger.error('recover で旧注文の照会に失敗しました: %s', error_summary(e))
+        raise _recover_unavailable_error()
+    # 2. 注文が無ければ、確認できる注文は無い
+    if not existing:
+        raise _no_pending_error()
+    # 3. 明細の有無を確かめて返す（明細が無ければ明細欠落の通知と 500。購入者は分からないので body は None）
+    return _existing_order_response(existing, None)
+
+
+def _recover_judge(cid: str, row: dict) -> dict:
+    """recover の 1 回分の判定。Square 設定の確認と、既存の試行の判定（新しい試行には進めない）を行う。
+
+    Args:
+        cid: 購入ごとの UUID（正規形）
+        row: checkout_attempts の行（最初に読んだもの、または読み直したもの）
+
+    Returns:
+        {"order_id": "<uuid>"}（完了済みの注文、または今回復旧して保存した注文）
+
+    Raises:
+        HTTPException: recover_order の Raises と同じ（404・429・500・502・503）
+        _AttemptChanged: 処理中に行が別の要求で変わった場合（呼び出し側が読み直す）
+    """
+    # 1. Square への照会が要る状態（結果不明・決済済み・5 分を過ぎた処理中）で Square が未設定なら、POST と同じく 500
+    status = row.get('status')
+    if status == 'blocked':
+        raise _no_pending_error()
+    needs_square = status in ('uncertain', 'charged') or (status == 'processing' and not _is_recent(row.get('updated_at')))
+    if needs_square and not SQUARE_ACCESS_TOKEN:
+        raise HTTPException(500, 'Square が設定されていません')
+    # 2. 完了済み → 既存の注文、処理中 → 429、決済済み・結果不明 → 既存の復旧、それ以外 → 404（新しい試行には進めない）
+    result, _ = _judge_existing_attempt(cid, row, None, allow_advance=False)
+    if result is None:
+        # 3. allow_advance=False では起きない想定。念のため状態を変えずに「復旧するものが無い」扱いにする
+        logger.error('recover で想定外の判定結果になりました（checkout %s）', cid[:8])
+        raise _no_pending_error()
+    return result
 
 
 @router.get('')

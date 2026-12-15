@@ -22,13 +22,92 @@ export function shippingFeeChangedFee(err: unknown): number | null {
 }
 
 /**
+ * 注文の 409 が「商品の価格が変わった」もの（detail が辞書 {code: 'price_changed', ...}）かを返す。
+ * 画面の小計（expected_subtotal）とサーバーの小計が違い、決済の前に止まったことを表す（決済はされていない）。
+ * 送料も違っていた場合もサーバーは price_changed を返すので、送料変更の 409 より先に判定してよい。
+ * 1. 409 の ApiError 以外は対象外
+ * 2. detail が辞書で code が price_changed のときだけ true
+ * @param err - catch で受け取った値
+ * @returns 価格変更の 409 なら true
+ */
+export function isPriceChangedError(err: unknown): boolean {
+  // 1. 409 の ApiError 以外は対象外
+  if (!(err instanceof ApiError) || err.status !== 409) return false
+  // 2. detail が辞書で、code が価格変更のものだけを対象にする
+  const d = err.detail
+  if (typeof d !== 'object' || d === null) return false
+  return (d as { code?: unknown }).code === 'price_changed'
+}
+
+/**
+ * 前回の注文の確認（POST /orders/recover）の 404 が「確認できる注文が無い」もの（detail.code が no_pending_order）かを返す。
+ * 1. 404 の ApiError 以外は対象外
+ * 2. detail が辞書で code が no_pending_order のときだけ true
+ * @param err - catch で受け取った値
+ * @returns 確認できる注文が無い 404 なら true
+ */
+export function isNoPendingOrderError(err: unknown): boolean {
+  // 1. 404 の ApiError 以外は対象外
+  if (!(err instanceof ApiError) || err.status !== 404) return false
+  // 2. detail が辞書で、code が no_pending_order のものだけを対象にする
+  const d = err.detail
+  if (typeof d !== 'object' || d === null) return false
+  return (d as { code?: unknown }).code === 'no_pending_order'
+}
+
+/**
+ * 前回の注文の確認（POST /orders/recover）の 503 が「いまは確認できない」もの（detail.code が recover_unavailable）かを返す。
+ * サーバー側で確認の仕組みが一時的に使えないことを表す（注文が無いと確定したわけではないので、購入 ID は保持する）。
+ * 1. 503 の ApiError 以外は対象外
+ * 2. detail が辞書で code が recover_unavailable のときだけ true
+ * @param err - catch で受け取った値
+ * @returns いまは確認できない 503 なら true
+ */
+export function isRecoverUnavailableError(err: unknown): boolean {
+  // 1. 503 の ApiError 以外は対象外
+  if (!(err instanceof ApiError) || err.status !== 503) return false
+  // 2. detail が辞書で、code が recover_unavailable のものだけを対象にする
+  const d = err.detail
+  if (typeof d !== 'object' || d === null) return false
+  return (d as { code?: unknown }).code === 'recover_unavailable'
+}
+
+/**
+ * 前回の注文の確認（POST /orders/recover）に失敗したときに画面へ出す文言を作る。
+ * 1. 確認できる注文が無い 404（no_pending_order）は専用の文言を返す
+ * 2. いまは確認できない 503（recover_unavailable）は、時間をおいての再試行を促す文言を返す
+ * 3. それ以外（429・502・5xx・通信失敗など）は注文の送信と同じ分類（orderErrorMessage）を使う
+ * @param err - catch で受け取った値
+ * @param t - 現在の表示言語に合わせる翻訳関数
+ * @returns 画面に表示する文言
+ */
+export function recoverErrorMessage(err: unknown, t: Translate): string {
+  // 1. 確認できる注文が無い
+  if (isNoPendingOrderError(err)) {
+    return t(
+      '確認できる注文はありません。送料の読み込みが戻ってから、もう一度ご注文ください。',
+      'There is no order to check. Please place your order again once the shipping fee can be loaded.',
+    )
+  }
+  // 2. いまは確認できない（サーバー側の確認の仕組みが一時的に使えない）
+  if (isRecoverUnavailableError(err)) {
+    return t(
+      'いまは注文の状況を確認できません。時間をおいてもう一度お試しください。',
+      'We cannot check the status of your order right now. Please try again later.',
+    )
+  }
+  // 3. 既存の分類
+  return orderErrorMessage(err, t)
+}
+
+/**
  * 注文の送信に失敗したときに画面へ出す文言を作る。
  * ApiError の message は開発向けの形式なので表示せず、ステータスと detail から案内文を選ぶ。
  * 1. 429・422 は専用の文言を返す
  * 2. 402 は Square の説明があれば案内に添える
  * 3. 500・502 は detail の内容で決済状態に応じた案内を返す
  * 4. 409・404・400 は detail を優先し、それ以外は共通文を返す
- *    （409 のうち送料が変わったものは detail が辞書なので、最新の送料を入れた専用の文言にする）
+ *    （409 のうち価格が変わったもの・送料が変わったものは detail が辞書なので、それぞれ専用の文言にする。価格の変更を優先する）
  * @param err - catch で受け取った値
  * @param t - 現在の表示言語に合わせる翻訳関数
  * @returns 画面に表示する注文エラー文
@@ -88,6 +167,14 @@ export function orderErrorMessage(err: unknown, t: Translate): string {
 
   // 5. 購入できない商品・在庫不足などはステータス別の案内を返す
   if (err.status === 409) {
+    // 商品の価格が変わった 409（detail が辞書）は、決済前なので最新の価格の確認と押し直しを促す
+    // （送料も変わっていてもサーバーは price_changed を返すので、送料変更より先に見る）
+    if (isPriceChangedError(err)) {
+      return t(
+        '商品の価格が変わりました。最新の価格をご確認のうえ、もう一度お試しください。',
+        'The price of an item has changed. Please check the latest price and try again.',
+      )
+    }
     // 送料が変わった 409（detail が辞書）は、決済前なので買い直しを促す
     /** サーバーの最新の送料（送料変更の 409 でなければ null） */
     const newFee = shippingFeeChangedFee(err)

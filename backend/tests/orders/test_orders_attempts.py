@@ -12,6 +12,7 @@ from fastapi import HTTPException
 
 import pytest
 
+from app.routes import orders as orders_module
 from app.routes.orders import OrderBody, _checkout_fingerprint
 from app.routes.shipping import build_default_rates
 from tests.orders.test_orders import ORDER_REQUEST, _fake_response
@@ -327,14 +328,30 @@ class TestAttemptLifecycle:
         assert sb.attempts.stock['product-1'] == 5
 
     def test_snapshotの保存に失敗したら在庫確保にも決済にも進まない(self):
-        """snapshot の更新が失敗したら、在庫を確保せず、Square にも触れず、500 で failed になること。"""
+        """snapshot の更新が失敗したら、在庫を確保せず、Square にも触れず、500 で failed になること。
+
+        snapshot の保存（値が入った snapshot の UPDATE）だけを 0 行にする。以前は lose_columns={'snapshot'} を使っていたが、
+        それだと後始末の「failed にして snapshot を NULL にする」UPDATE まで 0 行になり、実際の DB では起きない形になる
+        （_fail_attempt は在庫未確保の行を snapshot を残して failed にしないため、その形では failed にならない）。
+        """
         sb, http, resend = _env()
-        sb.attempts.lose_columns = {'snapshot'}
-        resp = _send(sb, http, resend)
+        # 変数の内容: real_update: 差し替える前の _attempt_update_strict（snapshot の保存以外はそのまま通す）。
+        real_update = orders_module._attempt_update_strict
+
+        def lose_snapshot_save(cid, attempt_no, values, from_status=None, null_columns=(), match_in=None):
+            """値の入った snapshot の保存だけを「更新できなかった（False）」にし、ほかの更新は本来どおり行う。"""
+            # 1. snapshot の保存なら DB に送らず False、それ以外は本来の更新
+            if values.get('snapshot') is not None:
+                return False
+            return real_update(cid, attempt_no, values, from_status, null_columns, match_in)
+
+        with patch('app.routes.orders._attempt_update_strict', side_effect=lose_snapshot_save):
+            resp = _send(sb, http, resend)
         assert resp.status_code == 500
         assert 'attempt_reserve_stock' not in _rpc_names(sb)
         http.post.assert_not_called()
-        assert sb.attempts.rows[CID_A]['status'] == 'failed'
+        row = sb.attempts.rows[CID_A]
+        assert row['status'] == 'failed' and row['snapshot'] is None
 
     def test_snapshotの更新が失敗したら決済の前に500(self):
         """表の update がすべて失敗すると、必須の記録（snapshot）に失敗するので決済の前に 500 で止まること。"""

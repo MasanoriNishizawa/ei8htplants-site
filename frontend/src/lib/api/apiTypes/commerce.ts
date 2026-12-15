@@ -108,6 +108,23 @@ export interface OrderPayload {
   checkout_id: string
   /** 購入画面に表示した送料（円）。サーバーの送料と違うと 409（code: shipping_fee_changed）で止まる。送料未取得なら省略 */
   expected_shipping_fee?: number
+  /**
+   * 購入画面に表示した商品の小計（円。送料を含まない）。サーバーが最新の価格で計算した小計と違うと、
+   * 決済の前に 409（code: price_changed）で止まる。送料も違う場合も price_changed が優先される。省略すると照合しない
+   */
+  expected_subtotal?: number
+}
+
+/** 前回の注文の状況の確認（POST /orders/recover）に送る内容。新しい決済は始めない */
+export interface OrderRecoverPayload {
+  /** この端末に保存済みの購入 ID（前回の注文の送信に使った checkout_id） */
+  checkout_id: string
+}
+
+/** 注文の確定・前回の注文の確認が成功したときの応答（画面で使う項目だけ） */
+export interface OrderCreateResult {
+  /** 注文 ID（UUID） */
+  order_id: string
 }
 
 /** 注文 1 件（管理画面の一覧で見る形） */

@@ -7,6 +7,8 @@
  * - お客様情報・住所入力欄の必須属性、ラベル、入力形式、自動補完、表示順
  * - controlled state に入力した全項目が注文 payload に反映されること
  * - 各入力欄の maxLength（lib/constants の INPUT_MAX_LENGTH）
+ * - expected_subtotal（商品の小計の照合）と価格変更の 409（price_changed）のあとの取り直し
+ * - 送料の読み込みに失敗したときの「前回の注文の状況を確認する」（api.orders.recover）
  *
  * Square の決済フォームは本物を読み込まない。
  * 1. jsdom の URL を本番のホスト名にして（先頭の @vitest-environment-options）、localhost の案内に入らないようにする
@@ -14,19 +16,24 @@
  * 3. window.Square をモックにし、画面が足した SDK の script 要素の onload を手で呼ぶ（jsdom は外部の script を読まない）
  * api（商品の取り直し・送料・注文）はモックにして本番には接続しない
  */
-import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within, cleanup } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import type { ComponentType } from 'react'
+import type { CartContext } from '../../../lib/cart/cartContext'
 import { api, ApiError, type Product } from '../../../lib/api/api'
 import { LangProvider } from '../../../lib/lang/lang'
-import { CartProvider } from '../../../lib/cart/cart'
+import { CartProvider, useCart } from '../../../lib/cart/cart'
 import { CART_STORAGE_KEY } from '../../../lib/cart/cartContext'
 import CheckoutOrderSummary from '../../../components/checkout/CheckoutOrderSummary'
 import CheckoutPaymentSection from '../../../components/checkout/CheckoutPaymentSection'
-import { CHECKOUT_ID_STORAGE_KEY, resetCheckoutId } from '../../../lib/cart/checkout/checkoutId'
+import {
+  CHECKOUT_ID_STORAGE_KEY, COMPLETED_CHECKOUTS_STORAGE_KEY, findCompletedCheckout, makeSignature, recordCompletedCheckout, resetCheckoutId,
+} from '../../../lib/cart/checkout/checkoutId'
 import type { CartItem } from '../../../lib/cart/cart'
 import type { ShippingLine } from '../../../lib/shop/shippingSizes'
+import { CHECKOUT_LOCK_NAME, CHECKOUT_LOCK_TIMEOUT_MS } from '../../../lib/cart/checkout/checkoutLock'
+import { createFakeLockManager, installNavigatorLocks, removeNavigatorLocks, type FakeLockManager } from '../../../lib/cart/checkout/__tests__/fakeLockManager'
 
 // 使う api の関数だけをモックする（ApiError などの実装はそのまま）
 vi.mock('../../../lib/api/api', async (importActual) => {
@@ -36,7 +43,7 @@ vi.mock('../../../lib/api/api', async (importActual) => {
     api: {
       products: { get: vi.fn() },
       shipping: { getFees: vi.fn(), getPrefectures: vi.fn() },
-      orders: { create: vi.fn() },
+      orders: { create: vi.fn(), recover: vi.fn() },
       events: { list: vi.fn() },
     },
   }
@@ -48,6 +55,9 @@ const PRODUCT: Product = {
   is_published: true, display_order: 1, category: null, brands: ['ei8htplants'], created_at: '2026-01-01T00:00:00Z', shipping_size: 60,
 } as Product
 
+/** カート（p-1 を 1 個）・東京都・通常発送の署名（実際の購入 ID と一緒に保存される形） */
+const TOKYO_SIGNATURE = makeSignature([{ product_id: 'p-1', quantity: 1 }], '東京都')
+
 /** 東京都のサイズ別送料（60 サイズは 800 円。表示の確認用の値） */
 const FEES_TOKYO: Record<string, number> = { '60': 800, '80': 1000, '100': 1500, '120': 1800, '140': 2200, '160': 2600, '180': 3200, '200': 4000 }
 
@@ -58,6 +68,21 @@ const FEES_TOKYO: Record<string, number> = { '60': 800, '80': 1000, '100': 1500,
  * @returns 応答の形
  */
 const feesOf = (fees: Record<string, number>, prefecture = '東京都') => ({ prefecture, fees })
+
+/**
+ * 完了ページの代わり。「注文完了」と、画面から渡された state（注文 ID・名前・メール）を JSON で出す
+ * @returns 完了ページの代わりの要素
+ */
+function CompleteStub() {
+  /** 完了ページへの遷移で渡された state */
+  const { state } = useLocation()
+  return (
+    <div>
+      <p>注文完了</p>
+      <pre data-testid="complete-state">{JSON.stringify(state)}</pre>
+    </div>
+  )
+}
 
 /** stubEnv のあとに読み込む Checkout の部品 */
 let Checkout: ComponentType
@@ -77,11 +102,13 @@ beforeAll(async () => {
 })
 
 afterAll(() => {
+  removeNavigatorLocks()
   vi.unstubAllEnvs()
   delete (window as unknown as { Square?: unknown }).Square
 })
 
 beforeEach(() => {
+  installNavigatorLocks(createFakeLockManager().manager)
   localStorage.clear()
   resetCheckoutId()
   localStorage.setItem('site-lang', 'ja')
@@ -89,6 +116,7 @@ beforeEach(() => {
   vi.mocked(api.products.get).mockReset().mockResolvedValue(PRODUCT)
   vi.mocked(api.shipping.getFees).mockReset().mockResolvedValue(feesOf(FEES_TOKYO))
   vi.mocked(api.orders.create).mockReset()
+  vi.mocked(api.orders.recover).mockReset()
   vi.mocked(api.events.list).mockReset().mockResolvedValue([{ id: 'event-1', name: '植物イベント', start_date: '2027-01-01', location: '東京', is_published: true, is_past: false }] as never)
 })
 
@@ -103,7 +131,7 @@ async function renderCheckout() {
         <MemoryRouter initialEntries={['/official/checkout']}>
           <Routes>
             <Route path="/official/checkout" element={<Checkout />} />
-            <Route path="/official/order/complete" element={<p>注文完了</p>} />
+            <Route path="/official/order/complete" element={<CompleteStub />} />
           </Routes>
         </MemoryRouter>
       </CartProvider>
@@ -737,6 +765,9 @@ describe('Checkout の checkout_id（二重請求の防止）', () => {
     await fillAndSubmit()
     await screen.findByText('注文完了')
     expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBeNull()
+    // 完了した購入として記録される（同じ内容の次の注文は確認が出るので、ここでは記録を消して「新しい ID」だけを確かめる）
+    expect(findCompletedCheckout(makeSignature([{ product_id: 'p-1', quantity: 1 }], '東京都'))?.orderId).toBe('o-1')
+    localStorage.removeItem(COMPLETED_CHECKOUTS_STORAGE_KEY)
     cleanup()
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 1 }]))
     await fillAndSubmit()
@@ -765,9 +796,9 @@ describe('Checkout の内容が変わったときの注文の確認', () => {
     const card = await getCard()
     card.tokenize.mockClear()
     await again()
-    // 1. 赤字の注意文と type=submit の確認ボタンが出る
-    const button = await screen.findByRole('button', { name: '内容を確認して注文する' })
-    expect(button).toHaveAttribute('type', 'submit')
+    // 1. 赤字の注意文と type=button の確認ボタンが出る（Enter の暗黙の送信で押されないよう submit にしない）
+    const button = await screen.findByRole('button', { name: '前回の注文の状況を確認する' })
+    expect(button).toHaveAttribute('type', 'button')
     expect(screen.getByText(/カートの内容が変わりました/)).toBeInTheDocument()
     // 2. 確認前は決済も注文も送らず、購入 ID はそのまま
     expect(card.tokenize).not.toHaveBeenCalled()
@@ -775,16 +806,12 @@ describe('Checkout の内容が変わったときの注文の確認', () => {
     expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBe(idBefore)
   })
 
-  it('確認ボタンを押すと、新しい checkout_id で注文が送られる', async () => {
+  it('未解決の前回注文を確認するまで新しい注文を送らない', async () => {
     const again = await sentThenChanged()
     await again()
-    const button = await screen.findByRole('button', { name: '内容を確認して注文する' })
-    fireEvent.click(button)
-    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
-    const calls = vi.mocked(api.orders.create).mock.calls
-    expect(calls[1][0].checkout_id).toMatch(UUID_RE)
-    expect(calls[1][0].checkout_id).not.toBe(calls[0][0].checkout_id)
-    expect(calls[1][0].delivery_method).toBe('combined')
+    expect(await screen.findByRole('button', { name: '前回の注文の状況を確認する' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '内容を確認して注文する' })).not.toBeInTheDocument()
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
   })
 
   it('署名が同じなら確認なしで、同じ checkout_id で再送される', async () => {
@@ -801,14 +828,14 @@ describe('Checkout の内容が変わったときの注文の確認', () => {
   it('確認の表示のあとにカートの内容がさらに変わると、確認は消え、また求める', async () => {
     const again = await sentThenChanged()
     await again()
-    await screen.findByRole('button', { name: '内容を確認して注文する' })
+    await screen.findByRole('button', { name: '前回の注文の状況を確認する' })
     // 1. 最初の署名に戻すと確認は消える
     fireEvent.click(screen.getByRole('radio', { name: '通常発送' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: '内容を確認して注文する' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: '前回の注文の状況を確認する' })).not.toBeInTheDocument())
     // 2. また変えて送ろうとすると、確認が出直す（注文は 1 回のまま）
     fireEvent.click(screen.getByRole('radio', { name: 'まとめて発送（着払い）' }))
     await again()
-    expect(await screen.findByRole('button', { name: '内容を確認して注文する' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '前回の注文の状況を確認する' })).toBeInTheDocument()
     expect(api.orders.create).toHaveBeenCalledTimes(1)
   })
 
@@ -830,15 +857,9 @@ describe('Checkout の内容が変わったときの注文の確認', () => {
     await act(async () => {})
     expect(api.orders.create).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('alert')).toHaveTextContent('カートの内容が変わりました')
-    const button = screen.getByRole('button', { name: '内容を確認して注文する' })
-    // 4. 確認後は、数量 1 と新しい checkout_id で送られる
-    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-20' } as never)
-    fireEvent.click(button)
-    await screen.findByText('注文完了')
-    const second = vi.mocked(api.orders.create).mock.calls[1][0]
-    expect(second.items).toEqual([{ product_id: 'p-1', quantity: 1 }])
-    expect(second.checkout_id).toMatch(UUID_RE)
-    expect(second.checkout_id).not.toBe(firstId)
+    expect(screen.getByRole('button', { name: '前回の注文の状況を確認する' })).toBeEnabled()
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toContain(firstId)
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -1222,5 +1243,1106 @@ describe('Checkout の受け取り方法', () => {
     await screen.findByRole('option', { name: /植物イベント/ })
     fireEvent.submit(container.querySelector('form')!)
     expect(api.orders.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('Checkout の expected_subtotal（商品の小計の照合）と価格変更の 409', () => {
+  /** 価格変更の 409（決済前に止まった） */
+  const priceConflict = () => new ApiError(409, '409', { code: 'price_changed', message: '商品の価格が変わりました', subtotal: 4000, shipping_fee: 800 })
+  /** 価格変更の 409 の文言 */
+  const PRICE_MSG = '商品の価格が変わりました。最新の価格をご確認のうえ、もう一度お試しください。'
+
+  it('注文の本文に、画面に出している商品の小計が expected_subtotal として付く（1 商品 3,800 円 × 1）', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[0][0].expected_subtotal).toBe(3800)
+  })
+
+  it('複数商品・複数個のときは「価格 × 個数」の合計が expected_subtotal になり、送料は含まない', async () => {
+    const productB: Product = { ...PRODUCT, id: 'p-2', name: '鉢 M', price: 5200, shipping_size: 100 }
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 2 }, { product: productB, quantity: 1 }]))
+    vi.mocked(api.products.get).mockImplementation((id: string) => Promise.resolve(id === 'p-2' ? productB : PRODUCT))
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    // 3800 × 2 + 5200 = 12800（送料 3100 は含まない）
+    expect(vi.mocked(api.orders.create).mock.calls[0][0]).toMatchObject({ expected_subtotal: 12800, expected_shipping_fee: 3100 })
+  })
+
+  it('まとめて発送でも expected_subtotal が付く', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-1' } as never)
+    await fillAndSubmit(true, 'combined')
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[0][0]).toMatchObject({ expected_subtotal: 3800, expected_shipping_fee: 0 })
+  })
+
+  it('価格変更の 409 では専用の文言が出て、送料の表と商品をキャッシュなし（fresh=true）で取り直し、新しい価格の小計で送り直せる', async () => {
+    // 1. 開いたとき・都道府県を選んだときは 3,800 円、409 のあとの取り直しでは 4,000 円
+    vi.mocked(api.products.get).mockResolvedValueOnce(PRODUCT).mockResolvedValueOnce(PRODUCT).mockResolvedValue({ ...PRODUCT, price: 4000 })
+    vi.mocked(api.orders.create).mockRejectedValueOnce(priceConflict())
+    await fillAndSubmit()
+    // 2. 文言
+    expect(await screen.findByRole('alert')).toHaveTextContent(PRICE_MSG)
+    // 3. 送料の表も取り直し（2 回目）、商品は fresh=true で取り直す
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.some((c) => c[2] === true)).toBe(true))
+    // 4. 画面の価格が新しい価格に変わる（4000 + 送料 800 = 4800）
+    await waitFor(() => expect(screen.getByText('¥4,800')).toBeInTheDocument())
+    // 5. 押し直すと、同じ checkout_id と新しい小計で送られる
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-2' } as never)
+    await act(async () => {})
+    fireEvent.submit(document.querySelector('form')!)
+    await screen.findByText('注文完了')
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].expected_subtotal).toBe(4000)
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('価格変更の 409 のあとも購入 ID は捨てない（localStorage の ID がそのまま・押し直しも同じ checkout_id）', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(priceConflict())
+    const again = await submitTwice()
+    await screen.findByRole('alert')
+    const saved = localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)
+    expect(saved).not.toBeNull()
+    expect(JSON.parse(saved!).id).toBe(vi.mocked(api.orders.create).mock.calls[0][0].checkout_id)
+    // 別タブで localStorage が消えても、この画面の保持で同じ ID を送る
+    localStorage.removeItem(CHECKOUT_ID_STORAGE_KEY)
+    await again()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(2))
+    const calls = vi.mocked(api.orders.create).mock.calls
+    expect(calls[1][0].checkout_id).toBe(calls[0][0].checkout_id)
+  })
+
+  it('detail に送料（shipping_fee）があっても、価格変更の 409 は送料変更の文言ではなく価格変更の文言になる', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(409, '409', { code: 'price_changed', message: 'x', subtotal: 4000, shipping_fee: 1500 }))
+    await fillAndSubmit()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(PRICE_MSG)
+    expect(alert).not.toHaveTextContent('送料が変更されました')
+  })
+
+  it.each(['combined', 'event'] as const)('%s で価格変更の 409 のときは、送料は取得せず商品だけを fresh=true で取り直し、ID は保つ', async (delivery) => {
+    vi.mocked(api.orders.create).mockRejectedValue(priceConflict())
+    await fillAndSubmit(true, delivery)
+    expect(await screen.findByRole('alert')).toHaveTextContent(PRICE_MSG)
+    // 商品は fresh=true で取り直す
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.some((c) => c[2] === true)).toBe(true))
+    // 送料の表は取得しない
+    expect(api.shipping.getFees).not.toHaveBeenCalled()
+    // 購入 ID は捨てない
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(vi.mocked(api.orders.create).mock.calls[0][0].checkout_id)
+  })
+})
+
+describe('Checkout の「前回の注文の状況を確認する」（送料の読み込みに失敗したとき）', () => {
+  /** 確認ボタンの名前 */
+  const RECOVER_BUTTON = '前回の注文の状況を確認する'
+  /** 保存済みの購入 ID（前回の訪問で保存された想定） */
+  const SAVED_ID = '22222222-2222-4222-8222-222222222222'
+
+  /**
+   * 前回の訪問で保存された購入 ID を localStorage に入れる
+   * @returns 戻り値なし。
+   */
+  const seedSavedId = () => localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: SAVED_ID }))
+
+  /**
+   * 送料の取得が失敗する状態で画面を開き、名前・メール・東京都を入れる
+   * @returns 戻り値なし。
+   */
+  async function openWithFeeError() {
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', '送料を確認できませんでした。'))
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-name"]')!, { target: { value: '山田 花子' } })
+    fireEvent.change(container.querySelector('[id$="-email"]')!, { target: { value: 'hanako@example.com' } })
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalled())
+    await screen.findByRole('button', { name: '送料を再取得' })
+  }
+
+  it('送料の読み込みに失敗しても、保存済みの購入 ID が無ければ確認ボタンは出ない', async () => {
+    await openWithFeeError()
+    expect(screen.queryByRole('button', { name: RECOVER_BUTTON })).not.toBeInTheDocument()
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBeNull()
+  })
+
+  it('送料の読み込みに成功しているときは、保存済みの購入 ID があっても確認ボタンは出ない', async () => {
+    seedSavedId()
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥800'))
+    expect(screen.queryByRole('button', { name: RECOVER_BUTTON })).not.toBeInTheDocument()
+  })
+
+  it('送料の読み込みに失敗し、保存済みの購入 ID があると、説明文と確認ボタンが出る（フォームは送信しない type=button）', async () => {
+    seedSavedId()
+    await openWithFeeError()
+    const button = await screen.findByRole('button', { name: RECOVER_BUTTON })
+    expect(button).toHaveAttribute('type', 'button')
+    expect(button).toBeEnabled()
+    expect(screen.getByText(/送料を読み込めないため、いまは注文できません/)).toBeInTheDocument()
+  })
+
+  it('押すと保存済みの購入 ID で確認し、成功すると ID を捨ててカートを空にし、注文 ID だけを渡して完了ページへ移り、完了を記録する', async () => {
+    seedSavedId()
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'o-recovered' })
+    await openWithFeeError()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    // 1. 保存済みの ID で確認し、新しい注文は送らない
+    expect(api.orders.recover).toHaveBeenCalledTimes(1)
+    expect(api.orders.recover).toHaveBeenCalledWith(SAVED_ID)
+    expect(api.orders.create).not.toHaveBeenCalled()
+    // 2. 購入 ID は捨て、カートは空
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBeNull()
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toEqual([])
+    // 3. 完了ページには注文 ID だけを渡す（今のフォームの名前・メールは前回の注文のものと限らない）
+    expect(JSON.parse(screen.getByTestId('complete-state').textContent ?? 'null')).toEqual({ orderId: 'o-recovered' })
+    // 4. 完了した購入として記録される
+    expect(findCompletedCheckout(TOKYO_SIGNATURE)).toMatchObject({ id: SAVED_ID, orderId: 'o-recovered' })
+  })
+
+  it('名前・メールが未入力でも確認でき、完了ページには注文 ID だけを渡す', async () => {
+    seedSavedId()
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'o-only-id' })
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new TypeError('Failed to fetch'))
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByText('注文完了')
+    expect(JSON.parse(screen.getByTestId('complete-state').textContent ?? 'null')).toEqual({ orderId: 'o-only-id' })
+  })
+
+  it('この画面で送信済み（502）の購入 ID があれば、localStorage から消えていても、その ID で確認する', async () => {
+    // 1. 東京都で送信して 502（結果不明）
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    const sentId = vi.mocked(api.orders.create).mock.calls[0][0].checkout_id
+    // 2. 別タブで localStorage の ID が消え、大阪府に変えると送料の読み込みが失敗する
+    localStorage.removeItem(CHECKOUT_ID_STORAGE_KEY)
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', null))
+    fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: '大阪府' } })
+    // 3. 確認ボタンが出て、送信済みの ID で確認する
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'o-sent' })
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByText('注文完了')
+    expect(api.orders.recover).toHaveBeenCalledWith(sentId)
+  })
+
+  it('封鎖済み 404 なら確認した ID を削除する', async () => {
+    seedSavedId()
+    vi.mocked(api.orders.recover).mockRejectedValue(new ApiError(404, '404', { code: 'checkout_sealed' }))
+    await openWithFeeError()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    expect(await screen.findByText(/前回の注文は成立していません/)).toBeInTheDocument()
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBeNull()
+    expect(api.orders.create).not.toHaveBeenCalled()
+  })
+
+  it('封鎖の応答前に別の ID が保存されたらその ID は残す', async () => {
+    seedSavedId()
+    let reject: (reason: unknown) => void = () => {}
+    vi.mocked(api.orders.recover).mockReturnValue(new Promise((_resolve, fail) => { reject = fail }))
+    await openWithFeeError()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    await waitFor(() => expect(api.orders.recover).toHaveBeenCalledWith(SAVED_ID))
+    const other = '33333333-3333-4333-8333-333333333333'
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: other }))
+    await act(async () => reject(new ApiError(404, '404', { code: 'checkout_sealed' })))
+    expect(await screen.findByText(/前回の注文は成立していません/)).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(other)
+  })
+
+  it('404 no_pending_order のときは案内文を出し、画面に留まり、購入 ID は保持する（ボタンはまた押せる）', async () => {
+    seedSavedId()
+    vi.mocked(api.orders.recover).mockRejectedValue(new ApiError(404, '404', { code: 'no_pending_order', message: '確認できる注文はありません。' }))
+    await openWithFeeError()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    expect(await screen.findByText('確認できる注文はありません。送料の読み込みが戻ってから、もう一度ご注文ください。')).toHaveAttribute('role', 'alert')
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(SAVED_ID)
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+  })
+
+  it.each([
+    ['429', new ApiError(429, '429', null), '送信回数の上限に達しました。しばらく待ってからもう一度お試しください。'],
+    ['502（確認できませんでした）', new ApiError(502, '502', '決済の結果を確認できませんでした。お問い合わせください。'), '決済の結果を確認できませんでした。お問い合わせください。'],
+    ['通信の失敗', new TypeError('Failed to fetch'), '注文処理に失敗しました。もう一度お試しください。'],
+  ])('%s のときは注文の送信と同じ文言を出し、購入 ID は保持する', async (_label, err, message) => {
+    seedSavedId()
+    vi.mocked(api.orders.recover).mockRejectedValue(err)
+    await openWithFeeError()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(SAVED_ID)
+  })
+
+  it('確認している間はボタンが無効で「確認しています...」になり、二度押しも注文の送信もされない', async () => {
+    seedSavedId()
+    let resolve: (v: { order_id: string }) => void = () => {}
+    vi.mocked(api.orders.recover).mockReturnValue(new Promise((r) => { resolve = r }))
+    await openWithFeeError()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    // 1. 確認中はボタンが無効
+    const loading = await screen.findByRole('button', { name: '確認しています...' })
+    expect(loading).toBeDisabled()
+    fireEvent.click(loading)
+    expect(api.orders.recover).toHaveBeenCalledTimes(1)
+    // 2. 確認中にフォームを送っても注文は送らず、待つよう案内する
+    fireEvent.submit(document.querySelector('form')!)
+    await act(async () => {})
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(screen.getByText('前回の注文の状況を確認しています。少しお待ちください。')).toBeInTheDocument()
+    // 3. 応答が来ると完了ページへ
+    await act(async () => { resolve({ order_id: 'o-late' }) })
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+  })
+
+  it('確認に失敗したあと「送料を再取得」で送料が読めるようになると、確認の枠と文言は消える', async () => {
+    seedSavedId()
+    vi.mocked(api.orders.recover).mockRejectedValue(new ApiError(404, '404', { code: 'no_pending_order', message: 'x' }))
+    await openWithFeeError()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByText(/確認できる注文はありません/)
+    vi.mocked(api.shipping.getFees).mockResolvedValue(feesOf(FEES_TOKYO))
+    fireEvent.click(screen.getByRole('button', { name: '送料を再取得' }))
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥800'))
+    expect(screen.queryByRole('button', { name: RECOVER_BUTTON })).not.toBeInTheDocument()
+    expect(screen.queryByText(/確認できる注文はありません/)).not.toBeInTheDocument()
+  })
+
+  it('まとめて発送では送料を読まないので、保存済みの購入 ID があっても確認ボタンは出ない', async () => {
+    seedSavedId()
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', null))
+    await renderCheckout()
+    fireEvent.click(screen.getByRole('radio', { name: 'まとめて発送（着払い）' }))
+    fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: RECOVER_BUTTON })).not.toBeInTheDocument()
+  })
+})
+
+describe('Checkout の前回の注文の確認（別タブ・遅延応答・空カート・503）', () => {
+  /** 確認ボタンの名前 */
+  const RECOVER_BUTTON = '前回の注文の状況を確認する'
+  /** 保存済みの購入 ID */
+  const SAVED_ID = '33333333-3333-4333-8333-333333333333'
+  /** 別タブ・新しい購入が保存した別の購入 ID */
+  const OTHER_ID = '44444444-4444-4444-8444-444444444444'
+  /** 2 つ目の商品（確認中にカートへ足す） */
+  const PRODUCT2: Product = { ...PRODUCT, id: 'p-2', name: '鉢 M' } as Product
+
+  /** カートの操作を取り出すための入れ物（CartProbe が入れる） */
+  let cartApi: CartContext | null = null
+
+  /**
+   * カートの操作（add など）をテストから呼べるよう取り出す部品
+   * @returns 何も描画しない
+   */
+  function CartProbe() {
+    cartApi = useCart()
+    return null
+  }
+
+  /**
+   * 購入 ID を保存する
+   * @param id - 保存する ID
+   * @returns 戻り値なし。
+   */
+  const seedId = (id: string, signature: string = TOKYO_SIGNATURE) => localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature, id }))
+
+  /**
+   * CartProbe 付きで購入画面を開く（SDK の読み込みは待たない。確認の枠だけ使うテスト用）
+   * @returns render の結果
+   */
+  function renderWithProbe() {
+    cartApi = null
+    return render(
+      <LangProvider>
+        <CartProvider>
+          <CartProbe />
+          <MemoryRouter initialEntries={['/official/checkout']}>
+            <Routes>
+              <Route path="/official/checkout" element={<Checkout />} />
+              <Route path="/official/order/complete" element={<CompleteStub />} />
+            </Routes>
+          </MemoryRouter>
+        </CartProvider>
+      </LangProvider>,
+    )
+  }
+
+  /**
+   * 送料の取得が失敗する状態で画面を開き、東京都を選ぶ（確認の枠が出る）
+   * @returns render の結果
+   */
+  async function openWithFeeError() {
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', null))
+    const result = renderWithProbe()
+    fireEvent.change(result.container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await screen.findByRole('button', { name: RECOVER_BUTTON })
+    return result
+  }
+
+  /** @returns 保存中の購入 ID（無ければ null） */
+  const storedId = () => {
+    const raw = localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as { id: string }).id : null
+  }
+
+  it('確認中に localStorage の購入 ID が別の値になると、成功しても別の ID は消えず、カートも空にせず遷移せず案内だけ出る', async () => {
+    seedId(SAVED_ID)
+    let resolve: (v: { order_id: string }) => void = () => {}
+    vi.mocked(api.orders.recover).mockReturnValue(new Promise((r) => { resolve = r }))
+    await openWithFeeError()
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByRole('button', { name: '確認しています...' })
+    // 別タブが別の購入 ID を保存する
+    seedId(OTHER_ID)
+    await act(async () => { resolve({ order_id: 'o-late' }) })
+    // 別の購入が進んでいるので、カートは空にせず完了ページへも進まず、完了していた案内だけ出る
+    expect(await screen.findByRole('status')).toHaveTextContent('前回の注文は完了していました')
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
+    expect(api.orders.recover).toHaveBeenCalledWith(SAVED_ID)
+    expect(storedId()).toBe(OTHER_ID)
+  })
+
+  it('確認中にカートが変わると、成功してもカートは空にならず遷移せず、「前回の注文は完了していました」が出る', async () => {
+    seedId(SAVED_ID)
+    let resolve: (v: { order_id: string }) => void = () => {}
+    vi.mocked(api.orders.recover).mockReturnValue(new Promise((r) => { resolve = r }))
+    await openWithFeeError()
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByRole('button', { name: '確認しています...' })
+    // 確認中に別の商品がカートに入る
+    act(() => { cartApi!.add(PRODUCT2, 1) })
+    await act(async () => { resolve({ order_id: 'abcd1234-0000-4000-8000-000000000000' }) })
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('前回の注文は完了していました（注文番号 ABCD1234）。')
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(2)
+    // 確認が済んだ ID は捨てている
+    expect(storedId()).toBeNull()
+  })
+
+  it('確認中に画面を離れる（アンマウント）と、成功してもカートを空にしない', async () => {
+    seedId(SAVED_ID)
+    let resolve: (v: { order_id: string }) => void = () => {}
+    vi.mocked(api.orders.recover).mockReturnValue(new Promise((r) => { resolve = r }))
+    const { unmount } = await openWithFeeError()
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByRole('button', { name: '確認しています...' })
+    unmount()
+    await act(async () => { resolve({ order_id: 'o-late' }) })
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(storedId()).toBeNull()
+  })
+
+  it('カートが空でも保存済みの購入 ID があれば確認の枠が出て、成功すると完了ページへ移る', async () => {
+    localStorage.setItem(CART_STORAGE_KEY, '[]')
+    seedId(SAVED_ID)
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'o-empty' })
+    renderWithProbe()
+    expect(screen.getByText('カートに商品がありません。')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(api.orders.recover).toHaveBeenCalledWith(SAVED_ID)
+    expect(JSON.parse(screen.getByTestId('complete-state').textContent ?? 'null')).toEqual({ orderId: 'o-empty' })
+    expect(storedId()).toBeNull()
+  })
+
+  it('カートが空で保存済みの購入 ID も無ければ、確認の枠は出ない', async () => {
+    localStorage.setItem(CART_STORAGE_KEY, '[]')
+    renderWithProbe()
+    await screen.findByText('カートに商品がありません。')
+    expect(screen.queryByRole('button', { name: RECOVER_BUTTON })).not.toBeInTheDocument()
+  })
+
+  it('都道府県が未選択でも、保存済みの購入 ID があれば確認の枠が出る（ID が無ければ出ない）', async () => {
+    seedId(SAVED_ID)
+    renderWithProbe()
+    expect(await screen.findByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+    cleanup()
+    localStorage.clear()
+    resetCheckoutId()
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 1 }]))
+    renderWithProbe()
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: RECOVER_BUTTON })).not.toBeInTheDocument()
+  })
+
+  it('503 recover_unavailable のときは「いまは注文の状況を確認できません」を出し、購入 ID とカートを保持する', async () => {
+    seedId(SAVED_ID)
+    vi.mocked(api.orders.recover).mockRejectedValue(new ApiError(503, '503', { code: 'recover_unavailable', message: 'x' }))
+    await openWithFeeError()
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    const alert = await screen.findByText('いまは注文の状況を確認できません。時間をおいてもう一度お試しください。')
+    expect(alert).toHaveAttribute('role', 'alert')
+    expect(storedId()).toBe(SAVED_ID)
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+  })
+})
+
+describe('Checkout の完了した購入の記録（別タブの二重決済防止）', () => {
+  /** 完了済みの購入の購入 ID */
+  const DONE_ID = '55555555-5555-4555-8555-555555555555'
+  /** 完了済みの注文 ID（画面には先頭の区切りまでを大文字にした注文番号が出る） */
+  const DONE_ORDER = 'abcd1234-0000-4000-8000-000000000000'
+  /** 確認の枠の文言 */
+  const CONFIRM_TEXT = '同じ内容のご注文が完了しています（注文番号 ABCD1234）。もう一度注文する場合は下のボタンを押してください。'
+
+  /**
+   * 今の内容（p-1 を 1 個・東京都・通常発送）と同じ署名の完了記録を、localStorage に入れる（別タブで完了した想定）
+   * @returns 戻り値なし。
+   */
+  const seedCompleted = () => recordCompletedCheckout(DONE_ID, TOKYO_SIGNATURE, DONE_ORDER)
+
+  /**
+   * 通常発送で入力して送信し、Square のカード入力欄の tokenize の呼び出し回数を数える準備もする
+   * @returns tokenize のモック
+   */
+  async function submitAndGetTokenize() {
+    const card = await (window as unknown as { Square: { payments: () => { card: () => Promise<{ tokenize: ReturnType<typeof vi.fn> }> } } }).Square.payments().card()
+    card.tokenize.mockClear()
+    await fillAndSubmit()
+    await act(async () => {})
+    return card.tokenize
+  }
+
+  it('同じ内容の完了記録があると、決済も注文も送らず、注文番号入りの確認の枠と「もう一度注文する」が出る', async () => {
+    seedCompleted()
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-new' } as never)
+    const tokenize = await submitAndGetTokenize()
+    const alert = await screen.findByText(CONFIRM_TEXT)
+    expect(alert.closest('[role="alert"]')).not.toBeNull()
+    const button = screen.getByRole('button', { name: 'もう一度注文する' })
+    expect(button).toHaveAttribute('type', 'button')
+    // 確認前は決済（トークン化）も注文も送らず、完了ページにも進まない
+    expect(tokenize).not.toHaveBeenCalled()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+  })
+
+  it('「もう一度注文する」を押すと、完了済みとは別の新しい購入 ID で注文が送られ、完了ページへ移る', async () => {
+    // 完了済みの購入 ID が localStorage にも残っている状態（別タブで応答を受け取れなかった想定）
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: DONE_ID }))
+    seedCompleted()
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-new' } as never)
+    await submitAndGetTokenize()
+    fireEvent.click(await screen.findByRole('button', { name: 'もう一度注文する' }))
+    await screen.findByText('注文完了')
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+    const sentId = vi.mocked(api.orders.create).mock.calls[0][0].checkout_id
+    expect(sentId).toMatch(UUID_RE)
+    expect(sentId).not.toBe(DONE_ID)
+    // 新しい注文も完了として記録される
+    expect(findCompletedCheckout(TOKYO_SIGNATURE)?.orderId).toBe('o-new')
+  })
+
+  it('完了記録が別の内容（別のカート）のものなら、確認なしでそのまま注文される', async () => {
+    recordCompletedCheckout(DONE_ID, makeSignature([{ product_id: 'p-9', quantity: 1 }], '東京都'), DONE_ORDER)
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-new' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('24 時間を過ぎた完了記録は無視され、確認なしでそのまま注文される', async () => {
+    recordCompletedCheckout(DONE_ID, TOKYO_SIGNATURE, DONE_ORDER, Date.now() - 24 * 60 * 60 * 1000 - 1000)
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-new' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('確認の枠が出たあと、都道府県を変えて内容が変わると枠は消える', async () => {
+    seedCompleted()
+    await submitAndGetTokenize()
+    await screen.findByText(CONFIRM_TEXT)
+    fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: '大阪府' } })
+    await waitFor(() => expect(screen.queryByText(CONFIRM_TEXT)).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'もう一度注文する' })).not.toBeInTheDocument()
+  })
+
+  it('通常の注文が成功すると完了が記録され、同じ内容でもう一度開いて送ろうとすると確認の枠が出る', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: DONE_ORDER } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(findCompletedCheckout(TOKYO_SIGNATURE)?.orderId).toBe(DONE_ORDER)
+    // 同じカートを別タブで開き直した想定（localStorage の記録だけが引き継がれる）
+    cleanup()
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 1 }]))
+    await fillAndSubmit()
+    expect(await screen.findByText(CONFIRM_TEXT)).toBeInTheDocument()
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('502 のあと前回の注文の確認で完了がわかると、その購入が完了として記録される', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    const sentId = vi.mocked(api.orders.create).mock.calls[0][0].checkout_id
+    // 大阪府に変えると送料が読めなくなり、確認ボタンが出る
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', null))
+    fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: '大阪府' } })
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: DONE_ORDER })
+    fireEvent.click(await screen.findByRole('button', { name: '前回の注文の状況を確認する' }))
+    await screen.findByText('注文完了')
+    // 記録の署名は「送信した内容（東京都）」。今の画面（大阪府）ではない
+    expect(findCompletedCheckout(TOKYO_SIGNATURE)).toMatchObject({ id: sentId, orderId: DONE_ORDER })
+    expect(JSON.parse(localStorage.getItem(COMPLETED_CHECKOUTS_STORAGE_KEY)!)).toHaveLength(1)
+  })
+})
+
+describe('Checkout の前回の注文の確認で完了がわかったときのカートの扱い', () => {
+  /** 確認ボタンの名前 */
+  const RECOVER_BUTTON = '前回の注文の状況を確認する'
+  /** 保存済みの購入 ID */
+  const SAVED_ID = '66666666-6666-4666-8666-666666666666'
+  /** 注文 ID */
+  const ORDER = 'abcd1234-0000-4000-8000-000000000000'
+  /** 「完了していた」の案内 */
+  const DONE_NOTICE = '前回の注文は完了していました（注文番号 ABCD1234）。'
+
+  /**
+   * 購入 ID を署名つきで保存し、送料が読めない状態で画面を開いて東京都を選ぶ
+   * @param signature - 保存する署名
+   * @returns 戻り値なし。
+   */
+  async function openWithSigned(signature: string) {
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature, id: SAVED_ID }))
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', null))
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await screen.findByRole('button', { name: RECOVER_BUTTON })
+  }
+
+  it('署名のカートと今のカートが同じなら、カートを空にして注文 ID だけを渡し完了ページへ移る', async () => {
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: ORDER })
+    await openWithSigned(TOKYO_SIGNATURE)
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByText('注文完了')
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toEqual([])
+    expect(JSON.parse(screen.getByTestId('complete-state').textContent ?? 'null')).toEqual({ orderId: ORDER })
+  })
+
+  it('署名のカートが今のカートと違うと、カートは空にせず遷移せず、完了していた案内だけ出す', async () => {
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: ORDER })
+    await openWithSigned(makeSignature([{ product_id: 'p-9', quantity: 1 }], '東京都'))
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    expect(await screen.findByText(DONE_NOTICE)).toBeInTheDocument()
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
+  })
+
+  it("署名が読めない（'previous'）ときもカートを空にせず、案内だけ出す", async () => {
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: ORDER })
+    await openWithSigned('previous')
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    expect(await screen.findByText(DONE_NOTICE)).toBeInTheDocument()
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
+  })
+
+  it('確認している間に別タブが localStorage のカートだけを書き換えると、画面のカートが同じでもカートを空にしない', async () => {
+    let resolve: (v: { order_id: string }) => void = () => {}
+    vi.mocked(api.orders.recover).mockReturnValue(new Promise((r) => { resolve = r }))
+    await openWithSigned(TOKYO_SIGNATURE)
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    await screen.findByRole('button', { name: '確認しています...' })
+    // 別タブがカートに別の商品を入れた（この画面の state には届かない）
+    const other = { ...PRODUCT, id: 'p-2', name: '鉢 M' }
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: PRODUCT, quantity: 1 }, { product: other, quantity: 1 }]))
+    await act(async () => { resolve({ order_id: ORDER }) })
+    expect(await screen.findByText(DONE_NOTICE)).toBeInTheDocument()
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(2)
+  })
+})
+
+describe('Checkout の確認の枠（送料 API は成功でも送料を確定できないとき）', () => {
+  /** 確認ボタンの名前 */
+  const RECOVER_BUTTON = '前回の注文の状況を確認する'
+  /** 保存済みの購入 ID */
+  const SAVED_ID = '77777777-7777-4777-8777-777777777777'
+
+  beforeEach(() => {
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: SAVED_ID }))
+  })
+
+  /**
+   * 東京都を選ぶ
+   * @returns 戻り値なし。
+   */
+  async function openAndSelectTokyo() {
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalled())
+  }
+
+  it('送料 API は成功でも商品の再取得が通信失敗なら、送料を読み込めない案内と確認ボタンが出る', async () => {
+    vi.mocked(api.products.get).mockRejectedValue(new TypeError('Failed to fetch'))
+    await openAndSelectTokyo()
+    expect(await screen.findByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+    expect(screen.getByText(/送料を読み込めないため、いまは注文できません/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '送料を再取得' })).toBeInTheDocument()
+  })
+
+  it('送料 API は成功でも商品の再取得が null（500 のエラー）なら、確認ボタンが出る', async () => {
+    vi.mocked(api.products.get).mockRejectedValue(new ApiError(500, '500', null))
+    await openAndSelectTokyo()
+    expect(await screen.findByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+  })
+
+  it('送料表にカートのサイズが無いときも、確認ボタンが出る', async () => {
+    vi.mocked(api.shipping.getFees).mockResolvedValue(feesOf({ '100': 1500 }))
+    await openAndSelectTokyo()
+    expect(await screen.findByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+    expect(screen.getByText(/送料を読み込めないため、いまは注文できません/)).toBeInTheDocument()
+  })
+
+  it('送料が確定できているとき（商品も送料表も正常）は、確認ボタンは出ない', async () => {
+    await openAndSelectTokyo()
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥800'))
+    expect(screen.queryByRole('button', { name: RECOVER_BUTTON })).not.toBeInTheDocument()
+  })
+})
+
+describe('Checkout の価格変更の 409 の応答待ちにお届け方法を切り替えたとき', () => {
+  it('まとめて発送に切り替えても、今のカートの商品を fresh=true で取り直し、小計が新しい価格になる', async () => {
+    // 1. 409 が届くまでは 3,800 円、届いたあとの取り直しでは 4,000 円
+    let afterConflict = false
+    vi.mocked(api.products.get).mockImplementation(() => Promise.resolve(afterConflict ? { ...PRODUCT, price: 4000 } : PRODUCT))
+    let reject: (e: unknown) => void = () => {}
+    vi.mocked(api.orders.create).mockReturnValue(new Promise((_, rej) => { reject = rej }))
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    // 2. 応答待ちの間にまとめて発送へ切り替える（通常発送の送料の取り直しは走らない）
+    fireEvent.click(screen.getByRole('radio', { name: 'まとめて発送（着払い）' }))
+    await act(async () => {})
+    vi.mocked(api.products.get).mockClear()
+    vi.mocked(api.shipping.getFees).mockClear()
+    // 3. 価格変更の 409 が届く
+    afterConflict = true
+    await act(async () => { reject(new ApiError(409, '409', { code: 'price_changed', message: '商品の価格が変わりました', subtotal: 4000, shipping_fee: 800 })) })
+    // 4. 商品は fresh=true で取り直され、小計と合計が新しい価格になる。送料の表は取り直さない
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.some((c) => c[0] === 'p-1' && c[2] === true)).toBe(true))
+    await waitFor(() => expect(screen.getByText('小計').parentElement).toHaveTextContent('¥4,000'))
+    expect(api.shipping.getFees).not.toHaveBeenCalled()
+  })
+})
+
+describe('Checkout の送信直前の再確認（カードのトークン化を待つ間に状態が変わったとき）', () => {
+  /** 完了済みの購入の購入 ID */
+  const DONE_ID = '88888888-8888-4888-8888-888888888881'
+  /** 別の内容の購入の購入 ID */
+  const OTHER_ID = '88888888-8888-4888-8888-888888888882'
+  /** 完了済みの注文 ID（画面には先頭の区切りまでを大文字にした注文番号が出る） */
+  const DONE_ORDER = 'abcd1234-0000-4000-8000-000000000000'
+
+  /**
+   * トークン化を呼ぶ時点で止めて送信する。戻り値の resolveToken を呼ぶとトークン化が済む
+   * @returns トークン化を済ませる関数
+   */
+  async function submitHoldingTokenize() {
+    const card = await (window as unknown as { Square: { payments: () => { card: () => Promise<{ tokenize: ReturnType<typeof vi.fn> }> } } }).Square.payments().card()
+    card.tokenize.mockClear()
+    let resolveToken: () => void = () => {}
+    card.tokenize.mockImplementationOnce(() => new Promise((r) => { resolveToken = () => r({ status: 'OK', token: 'tok-1' }) }))
+    await fillAndSubmit()
+    await waitFor(() => expect(card.tokenize).toHaveBeenCalledTimes(1))
+    return () => act(async () => { resolveToken() })
+  }
+
+  it('トークン化を待つ間に同じ内容の完了記録が入ると、注文は送られず「もう一度注文する」の枠が出る', async () => {
+    const resolveToken = await submitHoldingTokenize()
+    // 別タブで同じ内容の注文が完了した
+    recordCompletedCheckout(DONE_ID, TOKYO_SIGNATURE, DONE_ORDER)
+    await resolveToken()
+    expect(await screen.findByText(/同じ内容のご注文が完了しています（注文番号 ABCD1234）/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'もう一度注文する' })).toBeEnabled()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+  })
+
+  it('トークン化を待つ間に別の内容の購入 ID が保存されると、注文は送られず内容変更の確認が出て、保存された ID は変わらない', async () => {
+    const resolveToken = await submitHoldingTokenize()
+    // 別タブが別のカート（数量 2）の購入 ID を保存した
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: makeSignature([{ product_id: 'p-1', quantity: 2 }], '東京都'), id: OTHER_ID }))
+    await resolveToken()
+    expect(await screen.findByRole('button', { name: '前回の注文の状況を確認する' })).toBeEnabled()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(OTHER_ID)
+  })
+
+  it('トークン化を待つ間に何も変わらなければ、そのまま注文が送られる', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-ok' } as never)
+    const resolveToken = await submitHoldingTokenize()
+    await resolveToken()
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Checkout を開き直したときの内容変更の確認（保存済みの購入 ID と今の内容が違うとき）', () => {
+  /** 保存済みの購入 ID */
+  const SAVED_ID = '99999999-9999-4999-8999-999999999991'
+  /** 保存済みの購入の署名（数量 2。今のカートは数量 1 なので違う内容になる） */
+  const OTHER_SIGNATURE = makeSignature([{ product_id: 'p-1', quantity: 2 }], '東京都')
+  /** 開き直した画面の注意文（断定しない文言） */
+  const REOPEN_TEXT = /前回の手続きが完了していない可能性がありますが、完了している場合もあります/
+  /** 前回の注文の状況を確認するボタンの名前 */
+  const RECOVER_BUTTON = '前回の注文の状況を確認する'
+
+  beforeEach(() => {
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: OTHER_SIGNATURE, id: SAVED_ID }))
+  })
+
+  it('別の内容の購入 ID が保存された状態で送信すると、注文は送られず、断定しない文言と「前回の注文の状況を確認する」が出て、保存済みの ID は変わらない', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-new' } as never)
+    await fillAndSubmit()
+    expect(await screen.findByText(REOPEN_TEXT)).toBeInTheDocument()
+    // この画面で送った注文ではないので「カートの内容が変わりました」とは言わない
+    expect(screen.queryByText(/カートの内容が変わりました/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+    expect(screen.getByRole('button', { name: RECOVER_BUTTON })).toHaveAttribute('type', 'button')
+    // 確認前は注文を送らず、保存済みの ID を上書きしない（前回の注文を確認する ID を失わない）
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!)).toEqual({ signature: OTHER_SIGNATURE, id: SAVED_ID })
+  })
+
+  it('枠の中の「前回の注文の状況を確認する」を押すと、保存済みの購入 ID で確認する（新しい注文は送らない）', async () => {
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'abcd1234-0000-4000-8000-000000000000' })
+    await fillAndSubmit()
+    fireEvent.click(await screen.findByRole('button', { name: RECOVER_BUTTON }))
+    await waitFor(() => expect(api.orders.recover).toHaveBeenCalledWith(SAVED_ID))
+    expect(api.orders.recover).toHaveBeenCalledTimes(1)
+    expect(api.orders.create).not.toHaveBeenCalled()
+  })
+
+  it('別の購入 ID が未解決なら新しい注文を送らず保存済み ID を保持する', async () => {
+    await fillAndSubmit()
+    expect(await screen.findByRole('button', { name: RECOVER_BUTTON })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '内容を確認して注文する' })).not.toBeInTheDocument()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(SAVED_ID)
+  })
+
+  it('保存済みの署名が今の内容と同じなら、確認なしで保存済みの購入 ID のまま送られる', async () => {
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: SAVED_ID }))
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-same' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(vi.mocked(api.orders.create).mock.calls[0][0].checkout_id).toBe(SAVED_ID)
+  })
+})
+
+describe('Checkout の前回の注文の確認で、保存中のカートを読めないとき', () => {
+  /** 保存済みの購入 ID */
+  const SAVED_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+
+  it('確認が成功しても、カートを空にせず遷移せず、「前回の注文は完了していました」の案内だけ出す', async () => {
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: SAVED_ID }))
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'abcd1234-0000-4000-8000-000000000000' })
+    vi.mocked(api.shipping.getFees).mockRejectedValue(new ApiError(503, '503', null))
+    const { container } = await renderCheckout()
+    fireEvent.change(container.querySelector('[id$="-prefecture"]')!, { target: { value: '東京都' } })
+    const button = await screen.findByRole('button', { name: '前回の注文の状況を確認する' })
+    // 確認ボタンを押した後、カートの保存先（localStorage のカート）だけを読めなくする
+    const original = Storage.prototype.getItem
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+      if (key === CART_STORAGE_KEY) throw new Error('storage blocked')
+      return original.call(this, key)
+    })
+    try {
+      fireEvent.click(button)
+      expect(await screen.findByText('前回の注文は完了していました（注文番号 ABCD1234）。')).toBeInTheDocument()
+      expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    } finally {
+      spy.mockRestore()
+    }
+    // カートは空にされていない
+    expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
+  })
+})
+
+describe('Checkout の価格変更の 409 と都道府県の切り替え', () => {
+  /**
+   * 注文の応答待ちにして送信し、応答待ちの間に大阪府へ切り替える
+   * @returns 注文の失敗を返す関数
+   */
+  async function submitThenSwitchToOsaka() {
+    vi.mocked(api.shipping.getFees).mockImplementation(async (pref: string) => feesOf(FEES_TOKYO, pref))
+    let reject: (e: unknown) => void = () => {}
+    vi.mocked(api.orders.create).mockReturnValue(new Promise((_, rej) => { reject = rej }) as never)
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    fireEvent.change(document.querySelector('[id$="-prefecture"]')!, { target: { value: '大阪府' } })
+    await waitFor(() => expect(api.shipping.getFees).toHaveBeenCalledWith('大阪府'))
+    await act(async () => {})
+    vi.mocked(api.products.get).mockClear()
+    return (err: unknown) => act(async () => { reject(err) })
+  }
+
+  it('価格変更の 409 は、都道府県を変えていても今のカートの商品を fresh=true で取り直し、価格変更の案内も出す', async () => {
+    const fail = await submitThenSwitchToOsaka()
+    await fail(new ApiError(409, '409', { code: 'price_changed', message: '商品の価格が変わりました', subtotal: 4000, shipping_fee: 800 }))
+    await waitFor(() => expect(vi.mocked(api.products.get).mock.calls.some((c) => c[0] === 'p-1' && c[2] === true)).toBe(true))
+    expect(await screen.findByText('商品の価格が変わりました。最新の価格をご確認のうえ、もう一度お試しください。')).toBeInTheDocument()
+  })
+
+  it('送料変更だけの 409 は、過去の都道府県に対する応答なので捨てる（商品の取り直しも案内も出ない）', async () => {
+    const fail = await submitThenSwitchToOsaka()
+    await fail(new ApiError(409, '409', { code: 'shipping_fee_changed', message: '変更', shipping_fee: 1500 }))
+    await act(async () => {})
+    expect(vi.mocked(api.products.get).mock.calls.some((c) => c[2] === true)).toBe(false)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('Checkout の応答待ちの間に別の購入 ID が保存されたとき（送った ID のときだけ捨てる）', () => {
+  /** 応答待ちの間に別タブが保存した別の購入 ID */
+  const OTHER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+  /** 別の内容（数量 2）の購入 ID として保存する */
+  const saveOther = () => localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: makeSignature([{ product_id: 'p-1', quantity: 2 }], '東京都'), id: OTHER_ID }))
+
+  /**
+   * 注文を応答待ちにして送信し、応答を返す関数を返す
+   * @returns 応答（成功・失敗）を返す関数
+   */
+  async function submitPending() {
+    let resolve: (v: { order_id: string }) => void = () => {}
+    let reject: (e: unknown) => void = () => {}
+    vi.mocked(api.orders.create).mockReturnValue(new Promise((res, rej) => { resolve = res; reject = rej }) as never)
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    return {
+      succeed: () => act(async () => { resolve({ order_id: 'o-late' }) }),
+      fail: (e: unknown) => act(async () => { reject(e) }),
+    }
+  }
+
+  it('成功の応答待ちの間に別の購入 ID が保存されると、成功しても別の ID は消えない', async () => {
+    const { succeed } = await submitPending()
+    saveOther()
+    await succeed()
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(OTHER_ID)
+  })
+
+  it('成功の応答待ちの間に別の ID が無ければ、従来どおり購入 ID を捨てる', async () => {
+    const { succeed } = await submitPending()
+    await succeed()
+    await screen.findByText('注文完了')
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBeNull()
+  })
+
+  it('400 の応答待ちの間に別の購入 ID が保存されると、失敗しても別の ID は消えない', async () => {
+    const { fail } = await submitPending()
+    saveOther()
+    await fail(new ApiError(400, '400', 'この商品は購入できません'))
+    expect(await screen.findByText('この商品は購入できません')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(OTHER_ID)
+  })
+
+  it('400 の応答待ちの間に別の ID が無ければ、従来どおり購入 ID を捨てる', async () => {
+    const { fail } = await submitPending()
+    await fail(new ApiError(400, '400', 'この商品は購入できません'))
+    await screen.findByText('この商品は購入できません')
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBeNull()
+  })
+
+  it('429 では購入 ID を捨てずに保持する（決済の状況が不明なため）', async () => {
+    const { fail } = await submitPending()
+    const sentId = vi.mocked(api.orders.create).mock.calls[0][0].checkout_id
+    await fail(new ApiError(429, '429', 'rate'))
+    await screen.findByText('送信回数の上限に達しました。しばらく待ってからもう一度お試しください。')
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!).id).toBe(sentId)
+  })
+})
+
+describe('Checkout のタブ間の排他制御（Web Locks）と承認の結び付け', () => {
+  /** 保存済みの購入 ID */
+  const SAVED_ID = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+  /** 別のタブが保存した購入 ID */
+  const OTHER_TAB_ID = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2'
+  /** 完了済みの購入 ID（1 件目・2 件目） */
+  const DONE_ID_1 = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc3'
+  const DONE_ID_2 = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc4'
+  /** 別の内容（数量 2）の署名 */
+  const OTHER_SIGNATURE = makeSignature([{ product_id: 'p-1', quantity: 2 }], '東京都')
+  /** 別のタブが手続き中のときの案内 */
+  const LOCK_NOTICE = '別のタブで注文の手続き中です。終わるまでお待ちください。'
+  /** 時間切れの文言 */
+  const LOCK_TIMEOUT_TEXT = '別のタブでの注文の手続きが終わりませんでした。時間をおいてもう一度お試しください。'
+  /** 前回の注文の状況を確認するボタンの名前 */
+  const RECOVER_BUTTON = '前回の注文の状況を確認する'
+
+  /** 偽の LockManager */
+  let fake: FakeLockManager
+
+  beforeEach(() => {
+    fake = createFakeLockManager()
+    installNavigatorLocks(fake.manager)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    removeNavigatorLocks()
+  })
+
+  /**
+   * Square のカード入力欄のモックを返す
+   * @returns tokenize を持つカード入力欄のモック
+   */
+  const getCard = async () => (await (window as unknown as { Square: { payments: () => { card: () => Promise<{ tokenize: ReturnType<typeof vi.fn> }> } } }).Square.payments().card())
+
+  /**
+   * 次のトークン化を止める（返す関数を呼ぶと済む）
+   * @returns トークン化を済ませる関数
+   */
+  async function holdNextTokenize() {
+    const card = await getCard()
+    let resolveToken: () => void = () => {}
+    card.tokenize.mockImplementationOnce(() => new Promise((r) => { resolveToken = () => r({ status: 'OK', token: 'tok-1' }) }))
+    return { card, resolve: () => act(async () => { resolveToken() }) }
+  }
+
+  /** 注文系のボタン（注文を確定する／処理中...） */
+  const orderButton = () => screen.getByRole('button', { name: /注文を確定する|処理中/ })
+
+  it('別のタブがロック中に注文すると、案内が出て注文ボタンは無効のまま create は呼ばれず、空くと送られて案内が消える', async () => {
+    const other = fake.holdExternally(CHECKOUT_LOCK_NAME)
+    await other.acquired
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    await fillAndSubmit()
+    const notice = await screen.findByText(LOCK_NOTICE)
+    expect(notice).toHaveAttribute('role', 'status')
+    expect(orderButton()).toBeDisabled()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    // 別のタブが終わると送られる（502 で画面に留まるので、案内とボタンの状態が見える）
+    other.release()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByText(LOCK_NOTICE)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: /注文を確定する/ })).toBeEnabled())
+  })
+
+  it('ロックが空いていれば案内は出ず、そのまま送られる', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-free' } as never)
+    await fillAndSubmit()
+    await screen.findByText('注文完了')
+    expect(screen.queryByText(LOCK_NOTICE)).not.toBeInTheDocument()
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('ロックが 60 秒空かないと時間切れの文言が出て、create は呼ばれず、保存済みの購入 ID は変わらない', async () => {
+    // 進めた時間が実時間にも連動するので、待ち（waitFor）は止まらない
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: SAVED_ID }))
+    const other = fake.holdExternally(CHECKOUT_LOCK_NAME)
+    await other.acquired
+    await fillAndSubmit()
+    await screen.findByText(LOCK_NOTICE)
+    await act(async () => { await vi.advanceTimersByTimeAsync(CHECKOUT_LOCK_TIMEOUT_MS) })
+    expect(await screen.findByText(LOCK_TIMEOUT_TEXT)).toBeInTheDocument()
+    expect(screen.queryByText(LOCK_NOTICE)).not.toBeInTheDocument()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(JSON.parse(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)!)).toEqual({ signature: TOKYO_SIGNATURE, id: SAVED_ID })
+    // 時間切れのあと、ロックが空いても勝手には送られない
+    other.release()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(api.orders.create).not.toHaveBeenCalled()
+  })
+
+  it('「前回の注文の状況を確認する」も、別のタブがロック中は recover を呼ばず案内を出し、空くと保存済みの ID で確認する', async () => {
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: OTHER_SIGNATURE, id: SAVED_ID }))
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'o-recovered' })
+    // 1. ロックが空いている間に送信して、内容変更の確認の枠を出す
+    await fillAndSubmit()
+    const recoverButton = await screen.findByRole('button', { name: RECOVER_BUTTON })
+    // 2. 別のタブがロックを持った状態で押す
+    const other = fake.holdExternally(CHECKOUT_LOCK_NAME)
+    await other.acquired
+    fireEvent.click(recoverButton)
+    await screen.findByText(LOCK_NOTICE)
+    expect(api.orders.recover).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '確認しています...' })).toBeDisabled()
+    // 3. 空くと確認が走る
+    other.release()
+    await waitFor(() => expect(api.orders.recover).toHaveBeenCalledWith(SAVED_ID))
+    // 保存済みの購入は今のカートと内容が違うので、カートは空にせず、完了していた案内だけが出る
+    expect(await screen.findByText(/前回の注文は完了していました/)).toBeInTheDocument()
+    expect(screen.queryByText(LOCK_NOTICE)).not.toBeInTheDocument()
+    expect(api.orders.create).not.toHaveBeenCalled()
+  })
+
+  it('「もう一度注文する」の承認後、トークン化を待つ間に同じ署名の別の完了記録が入ると、create は呼ばれず新しい注文番号で確認が出直す', async () => {
+    recordCompletedCheckout(DONE_ID_1, TOKYO_SIGNATURE, 'abcd1234-0000-4000-8000-000000000000', Date.now() - 60_000)
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-new' } as never)
+    await fillAndSubmit()
+    const repeat = await screen.findByRole('button', { name: 'もう一度注文する' })
+    const hold = await holdNextTokenize()
+    fireEvent.click(repeat)
+    await waitFor(() => expect(hold.card.tokenize).toHaveBeenCalled())
+    // 別のタブで、同じ内容の別の注文が完了した
+    recordCompletedCheckout(DONE_ID_2, TOKYO_SIGNATURE, 'ffff9999-0000-4000-8000-000000000000')
+    await hold.resolve()
+    expect(await screen.findByText(/同じ内容のご注文が完了しています（注文番号 FFFF9999）/)).toBeInTheDocument()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(screen.queryByText('注文完了')).not.toBeInTheDocument()
+    // 新しい記録も承認すると送られる
+    fireEvent.click(screen.getByRole('button', { name: 'もう一度注文する' }))
+    await screen.findByText('注文完了')
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('502 のあと同じ署名の別の購入 ID が保存されて押し直すと、「別のご注文の手続きが進んでいます」が出て「内容の異なる」は出ず、確認は別タブの ID で行う', async () => {
+    vi.mocked(api.orders.create).mockRejectedValue(new ApiError(502, '502', null))
+    await fillAndSubmit()
+    await waitFor(() => expect(api.orders.create).toHaveBeenCalledTimes(1))
+    await screen.findByText('決済サービスでエラーが発生しました。時間をおいて再度お試しください。')
+    // 別のタブが、同じ内容で別の購入 ID を保存した
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: OTHER_TAB_ID }))
+    fireEvent.submit(document.querySelector('form')!)
+    expect(await screen.findByText(/この端末で、別のご注文の手続きが進んでいます（別のタブなど）/)).toBeInTheDocument()
+    expect(screen.queryByText(/内容の異なる/)).not.toBeInTheDocument()
+    // 2 回目の注文は送られていない
+    expect(api.orders.create).toHaveBeenCalledTimes(1)
+    // 枠の確認ボタンは別のタブの ID で確認する
+    vi.mocked(api.orders.recover).mockResolvedValue({ order_id: 'o-other' })
+    fireEvent.click(screen.getByRole('button', { name: RECOVER_BUTTON }))
+    await waitFor(() => expect(api.orders.recover).toHaveBeenCalledWith(OTHER_TAB_ID))
+  })
+})
+
+describe('Checkout の購入 ID を安全に保持できない場合', () => {
+  it('Web Locks 非対応なら注文せず保存済み ID を保持する', async () => {
+    removeNavigatorLocks()
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature: TOKYO_SIGNATURE, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }))
+    const before = localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)
+    await fillAndSubmit()
+    expect(await screen.findByText(/このブラウザでは安全に注文できません/)).toBeInTheDocument()
+    expect(api.orders.create).not.toHaveBeenCalled()
+    expect(api.orders.recover).not.toHaveBeenCalled()
+    expect(localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)).toBe(before)
+  })
+
+  it('購入 ID を保存できなければ注文しない', async () => {
+    const original = Storage.prototype.setItem
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === CHECKOUT_ID_STORAGE_KEY) throw new Error('保存できない')
+      return original.call(this, key, value)
+    })
+    try {
+      await fillAndSubmit()
+      expect(await screen.findByText(/購入情報を安全に保存できないため/)).toBeInTheDocument()
+      expect(api.orders.create).not.toHaveBeenCalled()
+    } finally { spy.mockRestore() }
   })
 })

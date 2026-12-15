@@ -29,6 +29,8 @@ class _Query:
         self._filters: dict = {}
         # 変数の内容: _in_filters: in_ で足された条件（列名 → 許す値の一覧）。
         self._in_filters: dict = {}
+        # 変数の内容: _null_columns: is_(列, 'null') で足された「列が NULL である」条件の列名の一覧。
+        self._null_columns: list = []
 
     def insert(self, row: dict) -> '_Query':
         """挿入を指定する。
@@ -97,6 +99,24 @@ class _Query:
         self._in_filters[key] = list(values)
         return self
 
+    def is_(self, key: str, value: str) -> '_Query':
+        """「列 IS NULL」の条件を足す（PostgREST の is.null。'null' 以外の値は使わないので受け付けない）。
+
+        Args:
+            key: 列名
+            value: 'null' だけ
+
+        Returns:
+            自分自身
+
+        Raises:
+            AssertionError: value が 'null' 以外のとき（テストの前提の確認）
+        """
+        # 1. 'null' の条件だけを覚える
+        assert value == 'null'
+        self._null_columns.append(key)
+        return self
+
     def limit(self, _n: int) -> '_Query':
         """件数の指定（件数は無視する）。
 
@@ -143,6 +163,7 @@ class _Query:
             r for r in st.rows.values()
             if all(r.get(k) == v for k, v in self._filters.items())
             and all(r.get(k) in vs for k, vs in self._in_filters.items())
+            and all(r.get(k) is None for k in self._null_columns)
         ]
         # 4. 更新: 条件に合う行だけを書き換える。競合に負けた状況は lose_updates で 0 行にして再現する
         if self._op == 'update':
@@ -269,6 +290,8 @@ class FakeAttempts:
         if name in self.rpc_errors:
             return _Rpc(None, self.rpc_errors[name])
         # 2. 関数ごとの処理
+        if name == 'attempt_seal_recovery':
+            return _Rpc(self._seal_recovery(params))
         if name == 'attempt_reserve_stock':
             return _Rpc(self._reserve(params))
         if name == 'attempt_release_stock':
@@ -276,6 +299,24 @@ class FakeAttempts:
         if name == 'attempt_advance':
             return _Rpc(self._advance(params))
         return _Rpc(self._save(params))
+
+    def _seal_recovery(self, p: dict) -> bool:
+        """復旧済み ID を封鎖し、進行中の試行とは競合させる。"""
+        cid, number = p['p_checkout_id'], p['p_attempt_no']
+        row = self.rows.get(cid)
+        if row is None and number is None:
+            self.seed(cid, fingerprint='-', status='blocked')
+            return True
+        if row is None:
+            return False
+        if row['status'] == 'blocked':
+            return True
+        if number is None or row['attempt_no'] != number:
+            return False
+        if (row['status'] == 'failed' and row['stock_state'] in ('none', 'released')) or (row['status'] in ('processing', 'uncertain') and row['stock_state'] == 'released'):
+            row.update(status='blocked', fingerprint='-', snapshot=None)
+            return True
+        return False
 
     def _reserve(self, p: dict) -> bool:
         """attempt_reserve_stock の再現。条件を満たし在庫が足りるときだけ、全商品を減らして reserved にする。

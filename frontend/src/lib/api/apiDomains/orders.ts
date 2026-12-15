@@ -1,4 +1,4 @@
-import type { Order, OrderDetail, OrderPayload } from '../apiTypes'
+import type { Order, OrderCreateResult, OrderDetail, OrderPayload, OrderRecoverPayload } from '../apiTypes'
 
 /** 認証不要の JSON API 呼び出しを受け取る型 */
 type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
@@ -8,7 +8,7 @@ type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
 
 /**
  * 注文領域の API 操作を作成する。通信と認証は api.ts の共通関数へ委ねる。
- * 1. 注文確定は認証不要の request、それ以外の注文管理操作は authRequest を使う
+ * 1. 注文確定（create）と前回の注文の状況の確認（recover）は認証不要の request、それ以外の注文管理操作は authRequest を使う
  * 2. 既存の URL・HTTP メソッド・JSON 本文・応答型を保って操作を返す
  * @param request - 認証不要の共通 JSON リクエスト
  * @param authRequest - 認証付きの共通 JSON リクエスト
@@ -24,7 +24,21 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
      * @returns 作成された注文の ID
      */
     create: (body: OrderPayload) =>
-      request<{ order_id: string }>('/orders', { method: 'POST', body: JSON.stringify(body) }),
+      request<OrderCreateResult>('/orders', { method: 'POST', body: JSON.stringify(body) }),
+    /**
+     * 前回の注文の状況を確認する（送料の読み込みに失敗していても使える）。
+     * サーバーは新しい決済を始めず、保存済みの購入 ID の注文が完了していれば注文 ID を返す。
+     * 1. 購入 ID だけを JSON にする
+     * 2. 認証不要で POST /orders/recover を呼び出す
+     *    （確認できる注文が無いと 404 detail.code: no_pending_order、処理中は 429、結果不明は 502 など）
+     * @param checkoutId - この端末に保存済みの購入 ID
+     * @returns 確認できた注文の ID（POST /orders の成功と同じ形）
+     */
+    recover: (checkoutId: string) =>
+      request<OrderCreateResult>('/orders/recover', {
+        method: 'POST',
+        body: JSON.stringify({ checkout_id: checkoutId } satisfies OrderRecoverPayload),
+      }),
     /** 発送後に実際の着払い送料を通知する。
      * @param id - 注文 ID
      * @param fee - 実際の送料（円）

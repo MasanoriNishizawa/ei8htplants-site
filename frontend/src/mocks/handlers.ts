@@ -231,6 +231,12 @@ const store = {
 let mockSeq = 0
 
 /**
+ * 注文の送信（POST /api/orders）が成功した購入 ID と注文 ID の対応（購入 ID → 注文 ID）。
+ * 前回の注文の確認（POST /api/orders/recover）で、完了済みの注文を返すのに使う。resetSavedMockData で空に戻る
+ */
+const mockCompletedCheckouts: Record<string, string> = {}
+
+/**
  * モックの ID を作る
  * @param prefix - 種類を見分ける頭の文字（例: 'article'）
  * @returns 「頭の文字-通し番号」の ID
@@ -476,6 +482,8 @@ export function resetSavedMockData(): void {
   store.chatQa = []
   mockShippingRates = initialMockShippingRates()
   mockShippingVersion = 'v1'
+  // 4. 注文の送信が成功した購入 ID の記録を消す
+  for (const key of Object.keys(mockCompletedCheckouts)) delete mockCompletedCheckouts[key]
   store.applications = MOCK_EVENT_APPLICATIONS.map((a) => ({ ...a }))
 }
 
@@ -1058,7 +1066,22 @@ export const handlers = [
   http.post('/api/orders', async ({ request }) => {
     // 表示した送料がモックの送料と違えば、決済前の 409（送料変更）を返す
     /** 画面から送られた注文の内容（送料の確認に使う項目だけ） */
-    const body = (await request.json()) as { prefecture?: string; items?: { product_id: string; quantity: number }[]; expected_shipping_fee?: number }
+    const body = (await request.json()) as { prefecture?: string; items?: { product_id: string; quantity: number }[]; expected_shipping_fee?: number; expected_subtotal?: number; checkout_id?: string }
+    // 1. 表示した小計がモックの価格の小計と違えば、決済前の 409（価格変更）を返す（送料の違いより優先）。
+    //    モックに無い商品が含まれるときは価格が分からないので照合しない
+    /** 注文の各行に対応するモックの商品（見つからなければ undefined） */
+    const lineProducts = (body.items ?? []).map((item) => ({ item, product: store.products.find((p) => p.id === item.product_id) }))
+    if (body.expected_subtotal !== undefined && lineProducts.every((l) => l.product !== undefined)) {
+      /** サーバー側（モック）の商品の小計 */
+      const subtotal = lineProducts.reduce((sum, l) => sum + l.item.quantity * (l.product?.price ?? 0), 0)
+      if (body.expected_subtotal !== subtotal) {
+        return HttpResponse.json(
+          { detail: { code: 'price_changed', message: '商品の価格が変わりました', subtotal, shipping_fee: body.expected_shipping_fee ?? 0 } },
+          { status: 409 },
+        )
+      }
+    }
+    // 2. 表示した送料の照合
     if (body.expected_shipping_fee !== undefined) {
       /** サーバー側（モック）の送料の合計（各商品の「個数 × そのサイズの送料」の合計。商品が見つからなければ 60 サイズ） */
       const current = (body.items ?? []).reduce((sum, item) => {
@@ -1073,7 +1096,26 @@ export const handlers = [
         )
       }
     }
-    return HttpResponse.json({ order_id: newMockId('order') })
+    // 3. 注文 ID を作り、前回の注文の確認で返せるよう購入 ID と対応させて覚える
+    /** 作った注文 ID */
+    const orderId = newMockId('order')
+    if (body.checkout_id) mockCompletedCheckouts[body.checkout_id] = orderId
+    return HttpResponse.json({ order_id: orderId })
+  }),
+
+  // 前回の注文の状況の確認（新しい決済は始めない）。この購入 ID の注文がモックで成功していれば注文 ID、無ければ 404 no_pending_order
+  http.post('/api/orders/recover', async ({ request }) => {
+    /** 画面から送られた購入 ID */
+    const body = (await request.json()) as { checkout_id?: string }
+    /** その購入 ID で完了した注文 ID（無ければ undefined） */
+    const orderId = body.checkout_id ? mockCompletedCheckouts[body.checkout_id] : undefined
+    if (!orderId) {
+      return HttpResponse.json(
+        { detail: { code: 'no_pending_order', message: '確認できる注文はありません。' } },
+        { status: 404 },
+      )
+    }
+    return HttpResponse.json({ order_id: orderId })
   }),
 
   // 注文の一覧（管理画面。空）
