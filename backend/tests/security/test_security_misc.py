@@ -22,7 +22,7 @@ from app.auth import optional_auth, require_auth
 from app.db_utils import fetch_one_or_404, fetch_one_or_none, first_or_404, next_display_order
 from app.utils.errors import error_summary
 from app.utils.ids import is_uuid
-from tests._helpers import PostgrestError, as_admin, invalid_uuid_error, not_found_error
+from tests._helpers import PostgrestError, as_admin, invalid_token_error, invalid_uuid_error, not_found_error
 
 # 例外の文字列に入っている「外に出してはいけない」内容
 SECRET_TEXT = 'secret-detail user@example.com password=hunter2'
@@ -780,7 +780,7 @@ class TestCommonParts:
         assert first_or_404(MagicMock(data=[{'id': 1}, {'id': 2}])) == {'id': 1}
 
     def test_optional_authはヘッダーなしならFalseで有効なトークンならTrue(self):
-        """ヘッダーが無ければ未ログイン（False）、有効なトークンなら True を返すこと。
+        """ヘッダーが無ければ未ログイン（False）、管理者の有効なトークンなら True を返すこと。
 
         Returns:
             なし。
@@ -790,7 +790,10 @@ class TestCommonParts:
         mock_sb = MagicMock()
         # 変数の内容: mock_sb.auth.get_user.return_value: モック呼び出しの返却値。
         mock_sb.auth.get_user.return_value = MagicMock(user={'id': 'u1'})
-        with patch('app.auth.supabase', mock_sb):
+        # 変数の内容: mock_db: admin_users の検索で u1 の 1 行を返す（管理者として登録済み）モック。
+        mock_db = MagicMock()
+        mock_db.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = [{'user_id': 'u1'}]
+        with patch('app.auth.supabase', mock_sb), patch('app.auth.admin_supabase', mock_db):
             assert optional_auth(None) is False
             assert optional_auth('Bearer good') is True
         mock_sb.auth.get_user.assert_called_once_with('good')
@@ -808,28 +811,32 @@ class TestCommonParts:
         # 変数の内容: mock_sb: 公開用 Supabase クライアントのモック。
         # 1. ヘッダーがあるのにトークンが無効・形が違うときは 401 を投げる（未ログイン扱いにしない）。
         mock_sb = MagicMock()
-        # 変数の内容: mock_sb.auth.get_user.side_effect: モック呼び出し時に返す例外または副作用。
-        mock_sb.auth.get_user.side_effect = Exception('invalid')
+        # 変数の内容: mock_sb.auth.get_user.side_effect: Supabase がトークンを無効と答えたときの例外（AuthApiError の 401）。
+        mock_sb.auth.get_user.side_effect = invalid_token_error()
         # 変数の内容: e: except で捕捉した処理例外。
         with patch('app.auth.supabase', mock_sb), pytest.raises(HTTPException) as e:
             optional_auth(header)
         assert e.value.status_code == 401
 
-    def test_require_authはSupabaseの例外も401にそろえる(self):
-        """Supabase の SDK が例外を投げても 500 ではなく 401 になること。
+    def test_require_authはSupabaseの想定外の例外を503にし原文を出さない(self):
+        """Supabase の SDK が想定外の例外（通信障害など）を投げたら、500 でも 401 でもなく 503 になること。
+
+        正常な管理者を障害のたびにログアウトさせないため 401 にはしない。detail は一般的な文言で、例外の原文は出さない。
 
         Returns:
             なし。
         """
         # 変数の内容: mock_sb: 公開用 Supabase クライアントのモック。
-        # 1. Supabase の SDK が例外を投げても 500 ではなく 401 になること。
+        # 1. get_user が想定外の例外を投げるようにして require_auth を呼ぶ。
         mock_sb = MagicMock()
-        # 変数の内容: mock_sb.auth.get_user.side_effect: モック呼び出し時に返す例外または副作用。
-        mock_sb.auth.get_user.side_effect = RuntimeError('network')
+        # 変数の内容: mock_sb.auth.get_user.side_effect: 通信障害を表す想定外の例外。
+        mock_sb.auth.get_user.side_effect = RuntimeError('network secret-detail')
         # 変数の内容: e: except で捕捉した処理例外。
         with patch('app.auth.supabase', mock_sb), pytest.raises(HTTPException) as e:
             require_auth('Bearer t')
-        assert e.value.status_code == 401
+        # 2. 503 で、detail に例外の原文が入っていないこと。
+        assert e.value.status_code == 503
+        assert 'secret-detail' not in str(e.value.detail)
 
     def test_error_summaryは例外の文字列を含めず型とコードだけを返す(self):
         """ログ用の要約は「型名(code=…)」だけで、例外の文字列（個人情報を含みうる）を入れないこと。

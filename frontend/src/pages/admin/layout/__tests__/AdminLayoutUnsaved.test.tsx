@@ -19,10 +19,16 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { lazy, useState } from 'react'
 import AdminLayout from '../AdminLayout'
+import { api } from '../../../../lib/api/api'
 import { useUnsavedChanges, UNSAVED_LEAVE_MESSAGE } from '../UnsavedChanges'
 import { supabase } from '../../../../lib/supabase'
 
 // Supabase クライアントのモック（ログイン済み）
+// 管理者の確認（GET /api/admin/me）は常に成功として返す（確認中は子が出ないため、各テストは findBy* で待つ）
+beforeEach(() => {
+  vi.spyOn(api.admin, 'me').mockResolvedValue({ ok: true })
+})
+
 vi.mock('../../../../lib/supabase', () => ({
   supabase: {
     auth: {

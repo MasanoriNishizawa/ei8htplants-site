@@ -20,6 +20,7 @@ import { createProductsApi } from './apiDomains/products'
 import { createOrdersApi } from './apiDomains/orders'
 import { createReserveApi } from './apiDomains/reserve'
 import { createUploadsApi } from './apiDomains/uploads'
+import { createAdminApi } from './apiDomains/admin'
 
 /** API の URL の頭（同じオリジンの /api。開発中は Vite のプロキシでバックエンドへ送る） */
 const BASE = '/api'
@@ -223,6 +224,8 @@ async function authRequestText(path: string): Promise<string> {
 
 /** バックエンドへの API 呼び出しをまとめたオブジェクト */
 export const api = {
+  /** 管理者かどうかの確認（管理画面に入るときに使う） */
+  admin: createAdminApi(authRequest),
   /** ダッシュボードの統計カード用データ */
   ...createDashboardStatsApi(request, authRequest),
   /** 画像・動画の Storage アップロード操作 */

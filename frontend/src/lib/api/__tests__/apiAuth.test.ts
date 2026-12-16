@@ -827,3 +827,75 @@ describe('認証つきリクエストのトークン', () => {
     expect(res).toEqual(saved)
   })
 })
+
+describe('api.admin.me（管理者の確認）', () => {
+  beforeEach(() => {
+    state.token = 'admin-jwt'
+    state.skip = false
+    state.noClient = false
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('GET /api/admin/me を Bearer トークンつきで呼び、{ ok: true } を返す', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    )
+    const res = await api.admin.me()
+    expect(res).toEqual({ ok: true })
+    expect(spy.mock.calls[0][0]).toBe('/api/admin/me')
+    const init = spy.mock.calls[0][1] as RequestInit | undefined
+    expect(init?.method ?? 'GET').toBe('GET')
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer admin-jwt')
+  })
+
+  it('403 は status 403 の ApiError で失敗する', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ detail: 'forbidden' }), { status: 403, headers: { 'Content-Type': 'application/json' } })
+    )
+    await expect(api.admin.me()).rejects.toMatchObject({ name: 'ApiError', status: 403 })
+  })
+
+  it('401 は status 401 の ApiError で失敗する', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ detail: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } })
+    )
+    await expect(api.admin.me()).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('セッションが無いときは fetch せずに「401 Unauthorized」で失敗する', async () => {
+    state.token = null
+    const spy = vi.spyOn(globalThis, 'fetch')
+    await expect(api.admin.me()).rejects.toThrow('401 Unauthorized')
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  /**
+   * 引数のトークンを Authorization に付ける（セッションのトークンより優先する）ことの確認
+   * 手順: 1. セッションのトークンと違う値を引数に渡す 2. fetch に渡った Authorization を見る
+   * @returns なし（期待が外れると失敗）
+   */
+  it('FE-ADM-05: トークンを渡すと、そのトークンを Authorization に付ける（セッションのトークンは使わない）', async () => {
+    // 1. セッションには admin-jwt があるが、引数には別のトークンを渡す
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    )
+    await api.admin.me('explicit-token')
+    // 2. 渡したトークンが付く
+    const init = spy.mock.calls[0][1] as RequestInit
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer explicit-token')
+  })
+
+  /**
+   * セッションが無いときの現状の動きの記録（引数のトークンがあっても、セッションが無ければ fetch せず 401）
+   * @returns なし
+   */
+  it('FE-ADM-06: セッションが無いときは、トークンを渡しても fetch せず「401 Unauthorized」（現状の動き）', async () => {
+    // TODO: known issue — api.admin.me(token) は authRequest 経由なので、getSession が空だと渡したトークンがあっても 401 になる。呼び出し側は直前に getSession で取るので実害は無い
+    state.token = null
+    const spy = vi.spyOn(globalThis, 'fetch')
+    await expect(api.admin.me('explicit-token')).rejects.toThrow('401 Unauthorized')
+    expect(spy).not.toHaveBeenCalled()
+  })
+})

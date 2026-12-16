@@ -5,6 +5,8 @@ streamlit.testing.v1.AppTest で確かめるテスト。
 - ログイン後のデータ取得（lib.context.load_all）と requests.get もモックにして、本番の Supabase には届かないようにする
   （requests.get のモックは、呼ばれたかどうかの確認にも使う）
 - 環境変数は架空の値（conftest.py の fake_env）だけを使う
+- 閲覧の許可は、既定で「許可リスト（ANALYTICS_ALLOWED_EMAILS）に EMAIL がある・admin_users には無い」にする
+  （admin_users の検索 lib.auth.lookup_admin_user はモック。テストごとに結果や障害を差し替える）
 """
 
 from __future__ import annotations
@@ -19,17 +21,29 @@ import streamlit as st
 from streamlit.proto.TextInput_pb2 import TextInput as TextInputProto
 from streamlit.testing.v1 import AppTest
 
+import lib.auth
 import lib.context
 from lib.auth import (
     LOCK_SECONDS,
+    MSG_ACCOUNT_CHANGED,
+    MSG_AUTH_UNAVAILABLE,
     MSG_BAD_CREDENTIALS,
+    MSG_CHECK_UNAVAILABLE,
     MSG_LOCKED,
     MSG_NETWORK_ERROR,
     MSG_NOT_ALLOWED,
+    MSG_SESSION_EXPIRED,
     SESSION_EMAIL,
+    SESSION_EMAIL_CONFIRMED,
     SESSION_FAIL_COUNT,
     SESSION_LAST_FAIL,
+    SESSION_LOGIN_AT,
+    SESSION_MAX_AGE,
     SESSION_PASSWORD_INPUT,
+    SESSION_USER_CHECKED_AT,
+    SESSION_USER_ID,
+    USER_RECHECK_INTERVAL,
+    AdminLookupError,
 )
 
 # 確かめる app.py の場所（このファイルから見て1つ上）
@@ -39,6 +53,10 @@ APP_PATH = str(Path(__file__).resolve().parents[1] / "app.py")
 EMAIL = "admin@example.com"
 # ログインフォームへ入力する架空パスワード
 PASSWORD = "S3cret-Pass!word"
+# 認証応答に入る架空のユーザー ID（uuid の形）
+USER_ID = "11111111-2222-3333-4444-555555555555"
+# 認証応答の user（ID あり・メール確認済み）
+USER = {"id": USER_ID, "email": EMAIL, "email_confirmed_at": "2026-01-01T00:00:00Z"}
 
 # ログインの設定がないときのメッセージ（require_login が出す文言の一部）
 MSG_NO_SETTINGS = "ログインの設定がありません"
@@ -74,8 +92,30 @@ def post(monkeypatch):
     Returns:
         requests.post のモック応答を返す。"""
     # 変数の内容: mock: 対象依存処理を置き換えるモック。
-    mock = MagicMock(return_value=_response(200, {"access_token": "tok-SECRET", "user": {"email": EMAIL}}))
+    mock = MagicMock(return_value=_response(200, {"access_token": "tok-SECRET", "user": USER}))
     monkeypatch.setattr(requests, "post", mock)
+    return mock
+
+
+@pytest.fixture(autouse=True)
+def admin_lookup(monkeypatch):
+    """閲覧の許可の既定を決める（各テストで自動的に使う）。
+
+    1. ANALYTICS_ALLOWED_EMAILS を EMAIL にする（conftest の isolate_env が消したあとに入れる）
+    2. admin_users の検索（lib.auth.lookup_admin_user）を「登録なし」を返すモックにする。
+       return_value を True にすると登録あり、side_effect に AdminLookupError を入れると障害になる
+
+    Args:
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+
+    Returns:
+        lookup_admin_user のモック。"""
+    # 1. 許可リストにテスト用アカウントを入れる
+    monkeypatch.setenv("ANALYTICS_ALLOWED_EMAILS", EMAIL)
+    # 2. admin_users の検索をモックにする
+    # 変数の内容: mock: admin_users の検索を置き換えるモック（既定は登録なし）。
+    mock = MagicMock(return_value=False)
+    monkeypatch.setattr(lib.auth, "lookup_admin_user", mock)
     return mock
 
 
@@ -283,10 +323,15 @@ def test_ログイン後はセッションにパスワードもトークンも�
         なし。"""
     # 変数の内容: at: Streamlit AppTest の現在の画面状態。
     at = _submit(_new_app())
-    # 1. アプリが置いたセッションのキーは auth_email だけ（ログイン成功後は失敗回数も消える）
+    # 1. アプリが置いたセッションのキーはメール・ユーザー ID・メール確認の有無・ログイン時刻・ユーザーを確かめた時刻だけ
+    #    （ログイン成功後は失敗回数も消える）
     # app_keys: Streamlitフォーム管理用キーを除いた、アプリが保持するセッションキー。
     app_keys = {k for k in at.session_state.keys() if not k.startswith("FormSubmitter")}
-    assert app_keys == {SESSION_EMAIL}
+    assert app_keys == {
+        SESSION_EMAIL, SESSION_USER_ID, SESSION_EMAIL_CONFIRMED, SESSION_LOGIN_AT, SESSION_USER_CHECKED_AT,
+    }
+    assert at.session_state[SESSION_USER_ID] == USER_ID
+    assert at.session_state[SESSION_EMAIL_CONFIRMED] is True
     # 2. アプリが置いた値にパスワード・トークンが含まれない
     # （Streamlit 内部のウィジェット状態にパスワードが残らないかは
     #   test_ログイン後に画面を最後まで描くとパスワード欄の値がセッションの内部状態に残らない で確かめる）
@@ -355,7 +400,7 @@ def test_ログイン前に失敗していても成功すれば失敗回数が�
     # 変数の内容: at: 操作を反映した Streamlit AppTest の画面状態。
     at = _submit(at)
     assert at.session_state[SESSION_FAIL_COUNT] == 1
-    post.return_value = _response(200, {"user": {"email": EMAIL}})
+    post.return_value = _response(200, {"user": USER})
     # 変数の内容: at: 操作を反映した Streamlit AppTest の画面状態。
     at = _submit(at)
     assert at.session_state[SESSION_EMAIL] == EMAIL
@@ -479,7 +524,7 @@ def test_5回続けて失敗すると6回目はロック表示になりrequests_
     assert at.session_state[SESSION_FAIL_COUNT] == 5
     assert post.call_count == 5
     # 2. 6回目はロック。正しいパスワードでも Supabase に問い合わせない
-    post.return_value = _response(200, {"user": {"email": EMAIL}})
+    post.return_value = _response(200, {"user": USER})
     # 変数の内容: at: ロック中の6回目送信後の Streamlit AppTest 画面。
     at = _submit(at)
     assert MSG_LOCKED in _errors(at)
@@ -642,11 +687,132 @@ def test_許可リストの判定は入力ではなくSupabaseが返したメー
         なし。"""
     # 1. 許可リストの判定は入力ではなくSupabaseが返したメールで行うことを確認する。
     monkeypatch.setenv("ANALYTICS_ALLOWED_EMAILS", "owner@example.com")
-    post.return_value = _response(200, {"user": {"email": "other@example.com"}})
+    post.return_value = _response(200, {"user": {**USER, "email": "other@example.com"}})
     # 変数の内容: at: Streamlit AppTest の現在の画面状態。
     at = _submit(_new_app(), email="owner@example.com")
     assert MSG_NOT_ALLOWED in _errors(at)
     assert SESSION_EMAIL not in at.session_state
+
+
+@pytest.mark.parametrize("allowed", [None, "", "  ", ","], ids=["未設定", "空文字", "空白だけ", "有効項目0件"])
+def test_許可リストが空でadmin_usersにも無ければ拒否され全員許可にはならない(fake_env, monkeypatch, post, data_get, allowed):
+    """許可リストが未設定・空でも全員許可にはせず、admin_users にも無ければ拒否されることを確認する（fail closed）。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        allowed: ANALYTICS_ALLOWED_EMAILS の値（None なら未設定）。
+
+    Returns:
+        なし。"""
+    # load_all: 本番データ取得を置き換えるモック。破棄値は未使用。
+    load_all, _ = data_get
+    # 1. 許可リストを空にする（admin_users の検索は既定で登録なし）
+    if allowed is None:
+        monkeypatch.delenv("ANALYTICS_ALLOWED_EMAILS", raising=False)
+    else:
+        monkeypatch.setenv("ANALYTICS_ALLOWED_EMAILS", allowed)
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    # 2. 拒否され、失敗回数に数え、ダッシュボードは描かれない
+    assert MSG_NOT_ALLOWED in _errors(at)
+    assert SESSION_EMAIL not in at.session_state
+    assert at.session_state[SESSION_FAIL_COUNT] == 1
+    load_all.assert_not_called()
+
+
+def test_admin_usersに登録があれば許可リストが空でもメール未確認でもログインできる(
+    fake_env, monkeypatch, post, data_get, admin_lookup
+):
+    """admin_users にユーザー ID があれば、許可リストが空・メール未確認でもログインできることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        admin_lookup: admin_users の検索のモック。
+
+    Returns:
+        なし。"""
+    # 1. 許可リストを空にし、メール未確認の応答・admin_users は登録ありにする
+    monkeypatch.delenv("ANALYTICS_ALLOWED_EMAILS", raising=False)
+    post.return_value = _response(200, {"user": {"id": USER_ID, "email": EMAIL}})
+    admin_lookup.return_value = True
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    # 2. ログインでき、admin_users はトークンのユーザー ID で引いている
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert at.session_state[SESSION_EMAIL_CONFIRMED] is False
+    admin_lookup.assert_any_call(USER_ID)
+
+
+def test_許可リストにあってもメール未確認なら拒否される(fake_env, post, data_get):
+    """許可リストにあっても、応答の email_confirmed_at が無い（未確認）なら拒否されることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # 1. email_confirmed_at が無い応答（許可リストは既定で EMAIL、admin_users は登録なし）
+    post.return_value = _response(200, {"user": {"id": USER_ID, "email": EMAIL}})
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    assert MSG_NOT_ALLOWED in _errors(at)
+    assert SESSION_EMAIL not in at.session_state
+
+
+def test_admin_usersの障害時は許可リストに無ければ確認できない案内で失敗回数に数えない(
+    fake_env, monkeypatch, post, data_get, admin_lookup
+):
+    """admin_users を調べられず許可リストでも通らないときは、確認できない案内を出して止め、失敗回数に数えないことを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        admin_lookup: admin_users の検索のモック。
+
+    Returns:
+        なし。"""
+    # load_all: 本番データ取得を置き換えるモック。破棄値は未使用。
+    load_all, _ = data_get
+    # 1. 許可リストは別のメールだけ、admin_users は障害にする
+    monkeypatch.setenv("ANALYTICS_ALLOWED_EMAILS", "owner@example.com")
+    admin_lookup.side_effect = AdminLookupError()
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    # 2. 確認できない案内で止まり、ログインもダッシュボードの描画もしない
+    assert MSG_CHECK_UNAVAILABLE in _errors(at)
+    assert MSG_NOT_ALLOWED not in _errors(at)
+    assert SESSION_EMAIL not in at.session_state
+    assert SESSION_FAIL_COUNT not in at.session_state
+    load_all.assert_not_called()
+
+
+def test_admin_usersの障害時も許可リストで通る人はログインできる(fake_env, post, data_get, admin_lookup):
+    """admin_users を調べられなくても、許可リストで通る人（確認済み）はログインできることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        admin_lookup: admin_users の検索のモック。
+
+    Returns:
+        なし。"""
+    # 1. admin_users は障害（許可リストは既定で EMAIL）
+    admin_lookup.side_effect = AdminLookupError()
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert MSG_CHECK_UNAVAILABLE not in _errors(at)
 
 
 # ---------------------------------------------------------------- ログアウト
@@ -675,8 +841,10 @@ def test_ログアウトするとauth_emailが消えてログインフォーム�
     # 変数の内容: at: 操作を反映した Streamlit AppTest の画面状態。
     at = logout.click().run()
     assert not at.exception
-    # 2. セッションからメールが消え、ログインフォームだけになる
+    # 2. セッションからメール・ユーザー ID・メール確認の有無が消え、ログインフォームだけになる
     assert SESSION_EMAIL not in at.session_state
+    assert SESSION_USER_ID not in at.session_state
+    assert SESSION_EMAIL_CONFIRMED not in at.session_state
     assert _is_login_form(at)
     assert all(not c.value.startswith("ログイン中") for c in at.sidebar.caption)
     # 3. ログアウト後の描画ではデータを読み込まない
@@ -726,7 +894,7 @@ def test_ログイン後に許可リストからアドレスを外して再実�
 
 
 def test_ログイン後に許可リストを別のアドレスだけにして再実行してもダッシュボードは描かれない(fake_env, monkeypatch, post, data_get):
-    # 許可リストが未設定の状態でログインし、あとから別のアドレスだけを許可するよう設定された場合
+    # 許可リストに入った状態でログインし、あとから別のアドレスだけを許可するよう設定された場合
     """ログイン後に許可リストを別のアドレスだけにして再実行してもダッシュボードは描かれないことを確認する。
 
     Args:
@@ -752,36 +920,106 @@ def test_ログイン後に許可リストを別のアドレスだけにして�
     assert load_all.call_count == calls_before
 
 
-@pytest.mark.parametrize("allowed", [None, "", "  "], ids=["未設定", "空文字", "空白だけ"])
-def test_許可リストが未設定や空のままなら再実行してもログイン状態が続く(fake_env, monkeypatch, post, data_get, allowed):
-    """許可リストが未設定や空のままなら再実行してもログイン状態が続くことを確認する。
+def test_admin_usersに登録があれば許可リストが空でも再実行後もログイン状態が続き問い合わせはキャッシュ任せ(
+    fake_env, monkeypatch, post, data_get, admin_lookup
+):
+    """admin_users に登録がある人は、許可リストが空でも描き直すたびに確かめ直され、ログイン状態が続くことを確認する。
 
     Args:
         fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
         monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
         post: requests.post を差し替えた認証リクエストのモック。
         data_get: load_all と requests.get を遮断する pytest フィクスチャ。
-        allowed: ログインを許可するメールアドレス一覧。
+        admin_lookup: admin_users の検索のモック。
 
     Returns:
         なし。"""
-    # 1. 許可リストが未設定や空のままなら再実行してもログイン状態が続くことを確認する。
     # load_all: 本番データ取得を置き換えるモック。破棄値は未使用。
     load_all, _ = data_get
-    if allowed is not None:
-        monkeypatch.setenv("ANALYTICS_ALLOWED_EMAILS", allowed)
+    # 1. 許可リストを空にし、admin_users は登録ありにしてログインする
+    monkeypatch.delenv("ANALYTICS_ALLOWED_EMAILS", raising=False)
+    admin_lookup.return_value = True
     # 変数の内容: at: Streamlit AppTest の現在の画面状態。
     at = _submit(_new_app())
-    # 2回描き直してもログインしたまま、ダッシュボードが描かれ続ける
+    # 2. 2回描き直してもログインしたまま、ダッシュボードが描かれ続ける（毎回ユーザー ID で確かめ直す）
     for _ in range(2):
-        # 変数の内容: calls_before: ログアウトや再実行の前に記録したデータ取得呼び出し回数。
+        # 変数の内容: calls_before: 再実行の前に記録したデータ取得・admin_users の確認の呼び出し回数。
         calls_before = load_all.call_count
+        checks_before = admin_lookup.call_count
         at.run()
         assert not at.exception
         assert at.session_state[SESSION_EMAIL] == EMAIL
         assert f"ログイン中: {EMAIL}" in [c.value for c in at.sidebar.caption]
         assert len(at.text_input) == 0
         assert load_all.call_count > calls_before
+        assert admin_lookup.call_count > checks_before
+    admin_lookup.assert_called_with(USER_ID)
+    assert post.call_count == 1
+
+
+def test_ログイン後にadmin_usersから消されたら再実行でログアウトされる(fake_env, monkeypatch, post, data_get, admin_lookup):
+    """admin_users 経由でログインした人が登録を消されたら、次の描画でログアウトされることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        admin_lookup: admin_users の検索のモック。
+
+    Returns:
+        なし。"""
+    # 1. 許可リストを空にし、admin_users は登録ありにしてログインする
+    monkeypatch.delenv("ANALYTICS_ALLOWED_EMAILS", raising=False)
+    admin_lookup.return_value = True
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    # 2. 登録を消して描き直すと、ログアウトされてフォームに戻る
+    admin_lookup.return_value = False
+    at.run()
+    assert SESSION_EMAIL not in at.session_state
+    assert SESSION_USER_ID not in at.session_state
+    assert _is_login_form(at)
+
+
+def test_ログイン後にadmin_usersの障害が起きてもログアウトせず案内で止まり復旧すれば続く(
+    fake_env, monkeypatch, post, data_get, admin_lookup
+):
+    """ログイン中に admin_users を調べられなくなったら、ダッシュボードは描かずに案内で止まり（ログアウトはしない）、
+    復旧すればそのままログイン状態が続くことを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        admin_lookup: admin_users の検索のモック。
+
+    Returns:
+        なし。"""
+    # load_all: 本番データ取得を置き換えるモック。破棄値は未使用。
+    load_all, _ = data_get
+    # 1. 許可リストを空にし、admin_users は登録ありにしてログインする
+    monkeypatch.delenv("ANALYTICS_ALLOWED_EMAILS", raising=False)
+    admin_lookup.return_value = True
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    # 2. 障害にして描き直すと、案内で止まり、データは読まない。ログイン状態は残る
+    admin_lookup.side_effect = AdminLookupError()
+    # 変数の内容: calls_before: 障害の前に記録したデータ取得の呼び出し回数。
+    calls_before = load_all.call_count
+    at.run()
+    assert not at.exception
+    assert MSG_CHECK_UNAVAILABLE in _errors(at)
+    assert load_all.call_count == calls_before
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert len(at.text_input) == 0
+    # 3. 復旧すれば、認証をやり直さずにダッシュボードが描かれる
+    admin_lookup.side_effect = None
+    at.run()
+    assert MSG_CHECK_UNAVAILABLE not in _errors(at)
+    assert load_all.call_count > calls_before
     assert post.call_count == 1
 
 
@@ -916,3 +1154,374 @@ def test_config_tomlでエラーの詳細を画面に出さない設定になっ
     # XSRF 保護・CORS を無効にしていない（README の約束）
     assert config.get("server", {}).get("enableXsrfProtection", True) is True
     assert config.get("server", {}).get("enableCORS", True) is True
+
+
+# ---------------------------------------------------------------- 認証サーバーの混雑・一時障害
+
+
+def _warnings(at: AppTest) -> list[str]:
+    """画面に出ている警告メッセージ（ログアウトさせた理由など）の一覧。
+
+    Args:
+        at: 描画済みの Streamlit AppTest。
+
+    Returns:
+        警告メッセージの文字列のリスト。"""
+    # 1. st.warning の要素から文字列だけを取り出す
+    return [w.value for w in at.warning]
+
+
+@pytest.mark.parametrize("status", [429, 500, 503], ids=["429", "500", "503"])
+def test_認証サーバーの混雑や障害は案内を出し失敗回数に数えない(fake_env, post, data_get, status):
+    """Supabase Auth が 429・500・503 を返したら、資格情報エラーではなく混雑・一時障害の案内を出し、
+    失敗回数に数えないことを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        status: 認証 API が返す HTTP ステータス。
+
+    Returns:
+        なし。"""
+    # 1. 認証 API がエラーを返すようにして送信する
+    post.return_value = _response(status, {"error_code": "over_request_rate_limit"} if status == 429 else None)
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    # 2. 混雑・一時障害の案内が出て、資格情報エラーにも失敗回数にもならない
+    assert not at.exception
+    assert MSG_AUTH_UNAVAILABLE in _errors(at)
+    assert MSG_BAD_CREDENTIALS not in _errors(at)
+    assert SESSION_FAIL_COUNT not in at.session_state
+    assert SESSION_EMAIL not in at.session_state
+    assert _is_login_form(at)
+
+
+def test_認証サーバーの障害が5回以上続いても正しい認証情報ならロックされずにログインできる(fake_env, post, data_get):
+    """429・503 が 6 回続いても失敗回数は増えず、復旧すれば正しい認証情報でロックされずにログインできることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _new_app()
+    # 1. 429 と 503 を交互に 6 回返す（ロックの上限 5 回を超える）
+    # n: 送信の回数（0 から数える）。
+    for n in range(6):
+        post.return_value = _response(429 if n % 2 == 0 else 503)
+        # 変数の内容: at: 送信後の画面状態。
+        at = _submit(at)
+        assert MSG_AUTH_UNAVAILABLE in _errors(at)
+        assert MSG_LOCKED not in _errors(at)
+    assert SESSION_FAIL_COUNT not in at.session_state
+    assert post.call_count == 6
+    # 2. 復旧すれば、正しい認証情報でそのままログインできる
+    post.return_value = _response(200, {"access_token": "tok-SECRET", "user": USER})
+    at = _submit(at)
+    assert MSG_LOCKED not in _errors(at)
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert post.call_count == 7
+
+
+def test_資格情報の誤りと障害が混ざっても数えるのは資格情報の誤りだけ(fake_env, post, data_get):
+    """400（パスワードの誤り）と 500（障害）が混ざったとき、失敗回数は 400 の回数だけ増えることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _new_app()
+    # 1. 400 → 500 → 400 の順に返す
+    # status, expected: 返すステータスと、そのあとの失敗回数の期待値。
+    for status, expected in ((400, 1), (500, 1), (400, 2)):
+        post.return_value = _response(status, {"error_code": "invalid_credentials"} if status == 400 else None)
+        # 変数の内容: at: 送信後の画面状態。
+        at = _submit(at)
+        assert at.session_state[SESSION_FAIL_COUNT] == expected
+
+
+# ---------------------------------------------------------------- ログインの有効期限
+
+
+def test_ログインすると時刻が記録されログイン時刻からの期限内は再描画しても続く(fake_env, post, data_get):
+    """ログインするとログイン時刻とユーザーを確かめた時刻が入り、期限内の再描画ではログイン状態が続くことを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # 1. ログインすると時刻が入る
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    assert at.session_state[SESSION_LOGIN_AT] == pytest.approx(time.time(), abs=10)
+    assert at.session_state[SESSION_USER_CHECKED_AT] == at.session_state[SESSION_LOGIN_AT]
+    # 2. 期限内（7 時間 59 分）なら再描画してもログイン状態が続く。ユーザーの確かめ直しは時期が来ていないので呼ばない
+    # 変数の内容: get: requests.get のモック（ユーザーの確かめ直しが呼ばれていないことの確認に使う）。
+    _, get = data_get
+    at.session_state[SESSION_LOGIN_AT] = time.time() - SESSION_MAX_AGE + 60
+    at.run()
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert not _is_login_form(at)
+    get.assert_not_called()
+
+
+def test_ログインから8時間たつと再描画でログアウトされ期限切れの案内が出る(fake_env, post, data_get):
+    """ログインから SESSION_MAX_AGE（8 時間）たつと、再描画でログアウトしてログイン画面に戻り、期限切れの案内が出ることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # load_all: 本番データ取得を置き換えるモック。
+    load_all, _ = data_get
+    # 1. ログインしてから、ログイン時刻を 8 時間前にする
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    at.session_state[SESSION_LOGIN_AT] = time.time() - SESSION_MAX_AGE - 1
+    # 変数の内容: calls_before: 期限切れの前に記録したデータ取得の呼び出し回数。
+    calls_before = load_all.call_count
+    at.run()
+    # 2. ログアウトされ、案内付きのログイン画面に戻る。データは読まない
+    assert not at.exception
+    assert SESSION_EMAIL not in at.session_state
+    assert SESSION_LOGIN_AT not in at.session_state
+    assert SESSION_USER_CHECKED_AT not in at.session_state
+    assert MSG_SESSION_EXPIRED in _warnings(at)
+    assert _is_login_form(at)
+    assert load_all.call_count == calls_before
+    # 3. もう一度ログインすれば入れる（認証を呼び直す）
+    at = _submit(at)
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert post.call_count == 2
+
+
+def test_ログイン時刻が無いセッションは期限切れとして扱う(fake_env, post, data_get):
+    """ログイン時刻を持たないセッション（以前の版でログインしたものなど）は、期限切れとしてログアウトさせることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # 1. ログイン時刻を消して再描画する
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    del at.session_state[SESSION_LOGIN_AT]
+    at.run()
+    # 2. ログアウトされる
+    assert SESSION_EMAIL not in at.session_state
+    assert MSG_SESSION_EXPIRED in _warnings(at)
+    assert _is_login_form(at)
+
+
+# ---------------------------------------------------------------- Supabase のユーザーの確かめ直し（許可リスト経由）
+
+
+def _route_admin_user(get: MagicMock, result) -> None:
+    """requests.get のモックを、Supabase Auth の管理用 API（/auth/v1/admin/users/）だけに答えるようにする。
+
+    それ以外の URL（データ取得など）は今までどおり失敗させ、本番には届かないようにする。
+
+    Args:
+        get: data_get が差し替えた requests.get のモック
+        result: 管理用 API の結果。例外ならそれを投げ、それ以外は応答として返す
+
+    Returns:
+        なし。"""
+
+    def _fake_get(url, *args, **kwargs):
+        """管理用 API だけに result で答える requests.get の代わり。
+
+        Args:
+            url: 呼ばれた URL。
+            *args: そのほかの位置引数（使わない）。
+            **kwargs: そのほかの名前付き引数（使わない）。
+
+        Returns:
+            管理用 API なら result の応答。"""
+        # 1. 管理用 API 以外は失敗させる
+        if "/auth/v1/admin/users/" not in url:
+            raise RuntimeError("テスト用：通信しない")
+        # 2. 例外なら投げ、応答ならそのまま返す
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    # 3. requests.get のモックの動きを差し替える
+    get.side_effect = _fake_get
+
+
+def _login_and_make_recheck_due(post: MagicMock) -> AppTest:
+    """ログインしてから、ユーザーを確かめた時刻を USER_RECHECK_INTERVAL 秒より前にして、次の描画で確かめ直す状態にする。
+
+    Args:
+        post: requests.post を差し替えた認証リクエストのモック（ログインに使う）
+
+    Returns:
+        確かめ直しの時期が来た、ログイン済みの AppTest
+    """
+    # 1. ログインする
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _submit(_new_app())
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    # 2. ユーザーを確かめた時刻を、間隔より 1 秒前にする
+    at.session_state[SESSION_USER_CHECKED_AT] = time.time() - USER_RECHECK_INTERVAL - 1
+    return at
+
+
+def test_許可リスト経由で300秒たつとユーザーを確かめ直し変わっていなければ続く(fake_env, post, data_get):
+    """許可リスト経由の人は 300 秒たつと管理用 API でユーザーを確かめ直し、変わっていなければログイン状態が続き、
+    確かめた時刻が更新されることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # get: requests.get のモック。
+    _, get = data_get
+    # 1. 管理用 API はログイン時と同じユーザーを返す
+    _route_admin_user(get, _response(200, USER))
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _login_and_make_recheck_due(post)
+    at.run()
+    # 2. ログイン状態が続き、確かめた時刻が今になる。認証（パスワード）は呼び直さない
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert at.session_state[SESSION_USER_CHECKED_AT] == pytest.approx(time.time(), abs=10)
+    assert not _is_login_form(at)
+    assert post.call_count == 1
+    # 変数の内容: admin_calls: 管理用 API への呼び出し。
+    admin_calls = [c for c in get.call_args_list if "/auth/v1/admin/users/" in c.args[0]]
+    assert len(admin_calls) == 1
+    assert admin_calls[0].args[0].endswith(f"/auth/v1/admin/users/{USER_ID}")
+    # 3. 間隔内の再描画ではもう呼ばない
+    at.run()
+    assert len([c for c in get.call_args_list if "/auth/v1/admin/users/" in c.args[0]]) == 1
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        _response(404, {"code": 404, "error_code": "user_not_found", "msg": "User not found"}),
+        _response(200, {**USER, "email": "changed@example.com"}),
+        _response(200, {**USER, "email_confirmed_at": None}),
+    ],
+    ids=["ユーザー削除", "メール変更", "未確認に戻った"],
+)
+def test_ログイン後にユーザー削除やメール変更があると再描画でログアウトされる(fake_env, post, data_get, response):
+    """ログイン後に Supabase のユーザーが削除された・メールが変わった・未確認になったら、許可リストに元のメールが
+    残っていても、確かめ直しの再描画でログアウトしてログイン画面に戻り、案内が出ることを確認する。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        response: 管理用 API の応答。
+
+    Returns:
+        なし。"""
+    # load_all, get: データ取得と requests.get のモック。
+    load_all, get = data_get
+    _route_admin_user(get, response)
+    # 1. ログインし、確かめ直しの時期にしてから描き直す
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _login_and_make_recheck_due(post)
+    # 変数の内容: calls_before: 確かめ直しの前に記録したデータ取得の呼び出し回数。
+    calls_before = load_all.call_count
+    at.run()
+    # 2. ログアウトされ、案内付きのログイン画面に戻る。データは読まない
+    assert not at.exception
+    assert SESSION_EMAIL not in at.session_state
+    assert SESSION_USER_ID not in at.session_state
+    assert MSG_ACCOUNT_CHANGED in _warnings(at)
+    assert _is_login_form(at)
+    assert load_all.call_count == calls_before
+
+
+@pytest.mark.parametrize(
+    "result",
+    [requests.ConnectionError("down"), requests.Timeout("t"), _response(503)],
+    ids=["接続エラー", "タイムアウト", "503"],
+)
+def test_ユーザーの確かめ直しの障害ではログアウトせず案内で止まり復旧すれば続く(fake_env, post, data_get, result):
+    """管理用 API を呼べない（通信エラー・503）ときは、ログアウトせずに「確認できませんでした」の案内で止め、
+    データは読まず、復旧すればそのままログイン状態が続くことを確認する（admin_users の障害時と同じ扱い）。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        result: 管理用 API の障害（例外または応答）。
+
+    Returns:
+        なし。"""
+    # load_all, get: データ取得と requests.get のモック。
+    load_all, get = data_get
+    _route_admin_user(get, result)
+    # 1. ログインし、確かめ直しの時期にしてから描き直す
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _login_and_make_recheck_due(post)
+    # 変数の内容: checked_before: 障害の前の、ユーザーを確かめた時刻。
+    checked_before = at.session_state[SESSION_USER_CHECKED_AT]
+    # 変数の内容: calls_before: 障害の前に記録したデータ取得の呼び出し回数。
+    calls_before = load_all.call_count
+    at.run()
+    # 2. 案内で止まり、ログアウトしない。確かめた時刻は更新しない
+    assert not at.exception
+    assert MSG_CHECK_UNAVAILABLE in _errors(at)
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert at.session_state[SESSION_USER_CHECKED_AT] == checked_before
+    assert load_all.call_count == calls_before
+    assert len(at.text_input) == 0
+    # 3. 復旧すれば続く
+    _route_admin_user(get, _response(200, USER))
+    at.run()
+    assert MSG_CHECK_UNAVAILABLE not in _errors(at)
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert load_all.call_count > calls_before
+    assert post.call_count == 1
+
+
+def test_admin_users経由の人はユーザーの確かめ直しを行わない(fake_env, monkeypatch, post, data_get, admin_lookup):
+    """許可リストではなく admin_users で入っている人には、管理用 API の確かめ直しをしないことを確認する
+    （admin_users の結果は ADMIN_CHECK_TTL のキャッシュで確かめ直している）。
+
+    Args:
+        fake_env: 架空の Supabase 接続情報を設定する pytest フィクスチャ。
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+        post: requests.post を差し替えた認証リクエストのモック。
+        data_get: load_all と requests.get を遮断する pytest フィクスチャ。
+        admin_lookup: admin_users の検索のモック。
+
+    Returns:
+        なし。"""
+    # get: requests.get のモック。
+    _, get = data_get
+    _route_admin_user(get, AssertionError("管理用 API は呼ばれないはず"))
+    # 1. 許可リストを空にし、admin_users は登録ありにしてログインする
+    monkeypatch.delenv("ANALYTICS_ALLOWED_EMAILS", raising=False)
+    admin_lookup.return_value = True
+    # 変数の内容: at: Streamlit AppTest の現在の画面状態。
+    at = _login_and_make_recheck_due(post)
+    at.run()
+    # 2. ログイン状態が続き、管理用 API は呼ばない
+    assert at.session_state[SESSION_EMAIL] == EMAIL
+    assert not [c for c in get.call_args_list if "/auth/v1/admin/users/" in c.args[0]]

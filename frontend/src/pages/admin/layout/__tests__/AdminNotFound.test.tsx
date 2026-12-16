@@ -4,13 +4,19 @@
  *   「ページが見つかりません」・開こうとした URL・ダッシュボードへのリンクが出る
  * ルートの組み方は App.tsx（/admin の中の path="*"）と同じにする。Supabase はモックにして本番に接続しない
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import AdminLayout from '../AdminLayout'
+import { api } from '../../../../lib/api/api'
 import AdminNotFound from '../AdminNotFound'
 
 // Supabase クライアントのモック（ログイン済みのセッションを返す）
+// 管理者の確認（GET /api/admin/me）は常に成功として返す（確認中は子が出ないため、各テストは findBy* で待つ）
+beforeEach(() => {
+  vi.spyOn(api.admin, 'me').mockResolvedValue({ ok: true })
+})
+
 vi.mock('../../../../lib/supabase', () => ({
   supabase: {
     auth: {

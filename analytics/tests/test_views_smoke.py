@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -32,7 +33,13 @@ from streamlit.testing.v1 import AppTest
 import lib.context
 import lib.data
 import lib.ga
-from lib.auth import SESSION_EMAIL
+from lib.auth import (
+    SESSION_EMAIL,
+    SESSION_EMAIL_CONFIRMED,
+    SESSION_LOGIN_AT,
+    SESSION_USER_CHECKED_AT,
+    SESSION_USER_ID,
+)
 from lib.context import ALL_YEARS
 
 # 確かめる app.py の場所（このファイルから見て1つ上）
@@ -418,6 +425,22 @@ def clear_cache():
     st.cache_data.clear()
 
 
+@pytest.fixture(autouse=True)
+def _allow_test_account(monkeypatch):
+    """テスト用アカウント（EMAIL）を閲覧の許可リスト（ANALYTICS_ALLOWED_EMAILS）に入れる。
+
+    許可リストが空でも全員許可にはしないため、ログイン済みとして画面を描くテストではリストに入れておく
+    （admin_users の検索は通信になるので使わない。conftest が requests.get を止めている）。
+
+    Args:
+        monkeypatch: 依存値を一時差し替えする pytest フィクスチャ。
+
+    Returns:
+        なし。"""
+    # 1. 許可リストにテスト用アカウントだけを入れる
+    monkeypatch.setenv("ANALYTICS_ALLOWED_EMAILS", EMAIL)
+
+
 @pytest.fixture
 def use_data(monkeypatch):
     """lib.context.load_all をモックにし、渡した行を返すようにする関数を返す。
@@ -477,8 +500,17 @@ def _login_app() -> AppTest:
     #    AppTest に架空の Secrets を渡すと、描画のあいだ st.secrets がこれに差し替わり、ファイルは読まれない
     #    （読まれると本物の値が環境変数に入り、許可リストで架空のアカウントがログアウトされる）
     at.secrets = {"TEST_ONLY_DUMMY": "not-a-secret"}
-    # 2. ログイン済みにする（lib/auth.py の require_login はこの値があれば通す）
+    # 2. ログイン済みにする（lib/auth.py の require_login は、メール・ユーザー ID・メール確認済みがあり、
+    #    メールが許可リストにあれば通す。許可リストは autouse の _allow_test_account が EMAIL にしている）
     at.session_state[SESSION_EMAIL] = EMAIL
+    at.session_state[SESSION_USER_ID] = "11111111-2222-3333-4444-555555555555"
+    at.session_state[SESSION_EMAIL_CONFIRMED] = True
+    # 3. ログインの有効期限（8 時間）とユーザーの確かめ直し（300 秒ごと）の起点を今にする。
+    #    無いと期限切れでログアウトされ、確かめ直しは通信になる（conftest が requests.get を止めている）
+    # 変数の内容: logged_in_at: ログインした時刻として入れる現在時刻。
+    logged_in_at = time.time()
+    at.session_state[SESSION_LOGIN_AT] = logged_in_at
+    at.session_state[SESSION_USER_CHECKED_AT] = logged_in_at
     return at.run()
 
 

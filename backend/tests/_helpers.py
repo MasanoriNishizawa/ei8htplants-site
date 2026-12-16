@@ -2,9 +2,12 @@
 
 - PostgREST の「見つからない」例外（PGRST116・22P02）を作る
 - 管理者ログイン（optional_auth / require_auth）を差し替える
+- Supabase Auth が「トークンが無効」と答えたときの例外を作る
 """
 from contextlib import contextmanager
 from typing import Iterator
+
+from gotrue.errors import AuthApiError
 
 from app.auth import optional_auth, require_auth
 from app.main import app
@@ -46,6 +49,22 @@ def invalid_uuid_error() -> PostgrestError:
     """
     # 1. uuid 列に UUID でない文字列を渡したときの例外（22P02）を返す。
     return PostgrestError('22P02', 'invalid input syntax for type uuid')
+
+
+def invalid_token_error(status: int = 401) -> AuthApiError:
+    """Supabase Auth がトークンを無効と答えたときに get_user が投げる例外（AuthApiError の 4xx）を返す。
+
+    app.auth は、この例外を 401（無効なトークン）として扱う。通信障害（AuthRetryableError）や
+    想定外の例外は 503 になるので、「無効なトークン」のテストではこの例外を使う。
+
+    Args:
+        status: Supabase Auth が返した HTTP ステータス（既定 401。期限切れの 403 なども 4xx なら無効扱い）
+
+    Returns:
+        AuthApiError の例外
+    """
+    # 1. Supabase Auth の 4xx の応答を表す例外を作る。
+    return AuthApiError('invalid JWT', status, 'bad_jwt')
 
 
 @contextmanager

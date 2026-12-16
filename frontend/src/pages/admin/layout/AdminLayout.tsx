@@ -1,6 +1,8 @@
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { Suspense, useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../../../lib/supabase'
+import { api, ApiError } from '../../../lib/api/api'
 import { SKIP_ADMIN_AUTH } from '../../../lib/devAuth'
 import PageLoading from '../../../components/loadError/PageLoading'
 import { UnsavedChangesProvider, useConfirmLeave } from './UnsavedChanges'
@@ -74,18 +76,46 @@ const navStyle = ({ isActive }: { isActive: boolean }, sub = false): React.CSSPr
 /** メニューを出さずにページ本体だけを出す管理画面のパスの頭（「ページ画像の編集」の iframe の中のプレビュー） */
 const BARE_PATH_PREFIX = '/admin/page-preview/'
 
+/** 管理者の確認の結果（ok: 管理者 / error: 通信エラー・500 などで確認できなかった） */
+type AdminVerdict = { userId: string; status: 'ok' | 'error' }
+
+/** 管理者でない会員でログインしたときにログイン画面へ出す文言 */
+const MSG_FORBIDDEN = 'このアカウントには管理画面の権限がありません。'
+/** 認証が切れていた（401）ときにログイン画面へ出す文言 */
+const MSG_EXPIRED = 'ログインの有効期限が切れました。もう一度ログインしてください。'
+/** 管理者の確認ができなかったときに出す文言 */
+const MSG_VERIFY_FAILED = '確認できませんでした。時間をおいてもう一度お試しください。'
+
+/**
+ * セッションから「ユーザーが変わったか」を見分ける ID を取り出す
+ * @param session - Supabase のセッション（無ければ null）
+ * @returns ユーザー ID（セッションが無ければ null。ユーザー情報が取れないモックでは固定の文字列）
+ */
+function sessionKey(session: Session | null): string | null {
+  if (!session) return null
+  return session.user?.id ?? 'session'
+}
+
 /**
  * 管理画面全体のレイアウト。Supabase 認証を担い、未認証時はログインフォームを表示する
  * 「ページ画像の編集」のプレビュー（/admin/page-preview/:brand/:page?）は、ログインを確かめたうえで、メニューを出さずにページ本体だけを出す
- * @returns 確認中は何も出さず、未ログインならログインフォーム、ログイン済みなら管理画面の枠（プレビューならページ本体だけ）
+ * ログインしていても、サーバーで管理者と確認できる（GET /api/admin/me が 200）まで中身は出さない
+ * @returns 確認中は何も出さず、未ログインならログインフォーム、管理者と確認できたら管理画面の枠（プレビューならページ本体だけ）。
+ *          確認できなかったときは再試行の画面
  */
 export default function AdminLayout() {
   /** 今のパス（メニューを出さないプレビューかを見分ける） */
   const { pathname } = useLocation()
   /** 最初のセッションの確認中か（確認中は何も表示しない） */
   const [checking, setChecking] = useState(true)
-  /** ログインしているか */
-  const [authed, setAuthed] = useState(false)
+  /** ログイン中のユーザーの ID（未ログインなら null。開発用のログイン省略モードでは固定の文字列） */
+  const [userId, setUserId] = useState<string | null>(null)
+  /** 管理者の確認の結果（どのユーザーについての結果かを持つ。まだ結果が無ければ null） */
+  const [verdict, setVerdict] = useState<AdminVerdict | null>(null)
+  /** 管理者の確認をやり直した回数（再試行ボタンで増やし、確認の effect を動かし直す） */
+  const [retryCount, setRetryCount] = useState(0)
+  /** ログイン画面に出す、管理画面に入れなかった理由（403・401 のとき。無ければ空） */
+  const [notice, setNotice] = useState('')
   /** ログインフォームの ID（メールアドレス） */
   const [email, setEmail] = useState('')
   /** ログインフォームのパスワード */
@@ -105,23 +135,137 @@ export default function AdminLayout() {
   useEffect(() => {
     // 1. 開発用のログイン省略モード（本番ビルドでは常に false）。判定は lib/devAuth.ts にまとめている
     if (SKIP_ADMIN_AUTH) {
-      setAuthed(true)
+      setUserId('dev-skip-auth')
+      setVerdict({ userId: 'dev-skip-auth', status: 'ok' })
       setChecking(false)
       return
     }
     if (!supabase) { setChecking(false); return }
-    // 2. 今のセッション
+    /** 認証の通知（onAuthStateChange）を 1 回でも受け取ったか。受け取ったあとに届いた初回 getSession の結果は古いので捨てる */
+    let authEventSeen = false
+    // 2. 今のセッション（より新しい認証の通知を受け取っていたら、この結果は反映しない）
     supabase.auth.getSession()
-      .then(({ data }) => setAuthed(!!data.session))
-      .catch(() => setAuthed(false))
+      .then(({ data }) => { if (!authEventSeen) setUserId(sessionKey(data.session)) })
+      .catch(() => { if (!authEventSeen) setUserId(null) })
       .finally(() => setChecking(false))
     // 3. 変化の購読（テストのモックなどで onAuthStateChange が無い場合は購読しない）
     /** 購読の登録結果（画面を閉じるときに購読をやめるため） */
     const sub = supabase.auth.onAuthStateChange?.((_event, session) => {
-      setAuthed(!!session)
+      // 通知のほうが新しいので、まだ getSession が返っていなくても確認中を終える
+      authEventSeen = true
+      setChecking(false)
+      // 同じユーザーのままなら値が変わらず再描画されない（トークンの更新で確認をやり直さない）
+      setUserId(sessionKey(session))
+      // ログアウト・セッション切れなら確認の結果も捨てる（同じユーザーで入り直したときに確認をやり直すため）
+      if (!session) { setVerdict(null); setPassword('') }
     })
     return () => sub?.data.subscription.unsubscribe()
   }, [])
+
+  /*
+   * ログイン中のユーザーが管理者かをサーバーに確かめる（ユーザーが変わったとき・再試行したときだけ）
+   * 1. 未ログイン・開発用のログイン省略モード・結果がすでにあるユーザーなら何もしない
+   * 2. api.admin.me() を呼ぶ。画面を離れた・ユーザーが変わったあとに終わった結果は無視する（cancelled）
+   * 3. 200: 管理者として表示する。403: ログアウトして権限なしの文言つきでログイン画面へ。
+   *    401: ログアウトして有効期限切れの文言つきでログイン画面へ。それ以外（通信エラー・500）: 入れずに再試行の画面を出す
+   */
+  useEffect(() => {
+    // 1. 確認が要らない場合
+    if (SKIP_ADMIN_AUTH || !userId || verdict?.userId === userId) return
+    /** この確認が古くなった（画面を離れた・ユーザーが変わった）か */
+    let cancelled = false
+    /** この確認の対象のユーザー ID */
+    const target = userId
+    // 2. サーバーに確かめる
+    //    確認の直前に getSession() で取ったセッションの「ユーザー ID」と「トークン」を同じものとして使い、
+    //    確認のあとにも同じユーザーのままかを確かめる（別タブでアカウントが切り替わったときに、別人の結果を記録しない）
+    void (async () => {
+      /** この確認に使ったアクセストークン（401・403 のとき、今のセッションのものと一致するかを確かめるため。取る前は null） */
+      let usedToken: string | null = null
+      try {
+        // 2-1. 確認の直前のセッション。対象ユーザーと違えば（別タブで切り替わった）この確認は捨て、今のユーザーで確認し直す
+        const { data: before } = await supabase!.auth.getSession()
+        if (cancelled) return
+        if (sessionKey(before.session) !== target) { setUserId(sessionKey(before.session)); return }
+        // 2-2. そのセッションのトークンで確認する（トークンが無いモックでは api.ts の既定の取得に任せる）
+        usedToken = before.session?.access_token ?? null
+        /** 管理者確認 API の応答（実行時には { ok: true } 以外が来ることもあるので、型を信用せず値で確かめる） */
+        const response: { ok?: unknown } | null | undefined = await api.admin.me(before.session?.access_token)
+        if (cancelled) return
+        // 2-3. 結果を反映する前にも、対象が変わっていないことを確かめる
+        const { data: after } = await supabase!.auth.getSession()
+        if (cancelled) return
+        if (sessionKey(after.session) !== target) { setUserId(sessionKey(after.session)); return }
+        // 2-4. 200 でも { ok: true } でなければ管理者とは確認できない（signOut はせず、再試行の画面にする）
+        if (response?.ok !== true) { setVerdict({ userId: target, status: 'error' }); return }
+        setVerdict({ userId: target, status: 'ok' })
+      } catch (err: unknown) {
+        if (cancelled) return
+        // 401: トークンが無い・無効（取得できなかった場合のローカルの 401 も含む）
+        /** 401 か（セッション切れの扱いにする） */
+        const unauthorized = err instanceof ApiError ? err.status === 401 : err instanceof Error && err.message === '401 Unauthorized'
+        /** 403 か（管理者でない会員の扱いにする） */
+        const forbidden = err instanceof ApiError && err.status === 403
+        // 3-0. 401・403 のときは、signOut の前に今のセッションが確認に使ったものと同じかを確かめる。
+        //      別タブで別ユーザーに切り替わった・トークンが更新された場合、古いトークンの結果で今のセッションを
+        //      ログアウトしないよう、結果を捨てて最新のセッションで確認し直す
+        if (forbidden || unauthorized) {
+          /** 今のセッション（取得に失敗したら null 扱いにせず、確認エラーとして再試行の画面に倒す） */
+          let current: Session | null
+          try {
+            current = (await supabase!.auth.getSession()).data.session
+          } catch {
+            if (!cancelled) setVerdict({ userId: target, status: 'error' })
+            return
+          }
+          if (cancelled) return
+          if (sessionKey(current) !== target) {
+            // 別のユーザー（または未ログイン）に変わっていた: そのユーザーで確認し直す
+            setUserId(sessionKey(current))
+            return
+          }
+          if ((current?.access_token ?? null) !== usedToken) {
+            // 同じユーザーでトークンだけ更新された: userId が変わらないので、再試行の回数を増やして確認を動かし直す
+            setVerdict(null)
+            setRetryCount((n) => n + 1)
+            return
+          }
+        }
+        if (forbidden) {
+          // 3. 管理者でない会員はこの端末だけログアウトして戻す
+          //    （既定の global だと、ほかの端末の会員のセッションまで切れるため local にする）
+          // 文言を先に入れる（signOut 中に届く SIGNED_OUT の通知でこの確認が cancelled になっても、文言が消えないように）
+          setNotice(MSG_FORBIDDEN)
+          setPassword('')
+          await supabase?.auth.signOut({ scope: 'local' }).catch(() => undefined)
+          if (cancelled) return
+          setUserId(null)
+        } else if (unauthorized) {
+          // 文言を先に入れる（signOut 中に届く SIGNED_OUT の通知でこの確認が cancelled になっても、文言が消えないように）
+          setNotice(MSG_EXPIRED)
+          setPassword('')
+          await supabase?.auth.signOut({ scope: 'local' }).catch(() => undefined)
+          if (cancelled) return
+          setUserId(null)
+        } else {
+          // 通信エラー・500 は、権限が確認できないので入れない側に倒す
+          setVerdict({ userId: target, status: 'error' })
+        }
+      }
+    })()
+    return () => { cancelled = true }
+    // verdict は effect の中で読むだけ。結果が入ったあとに再実行して二重に呼ばないよう、依存は userId と retryCount だけにする
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, retryCount])
+
+  /**
+   * 管理者の確認をやり直す（通信エラーの画面の「もう一度確認する」ボタン）
+   * @returns 戻り値なし。
+   */
+  const retryVerify = () => {
+    setVerdict(null)
+    setRetryCount((n) => n + 1)
+  }
 
   /**
    * ログインフォームの送信
@@ -141,9 +285,13 @@ export default function AdminLayout() {
     setError('')
     try {
       // 2. ログイン（Supabase の失敗は error で返る）
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) { setError(error.message); return }
-      setAuthed(true)
+      // ログイン成功。管理者かどうかの確認は userId の変化を受けて effect が行う
+      setNotice('')
+      // 認証に成功したらパスワードを state から消す（あとでログアウトされても入力値が残らないように。メールアドレスは残す）
+      setPassword('')
+      setUserId(sessionKey(data?.session ?? null) ?? 'session')
     } catch (err) {
       // 3. 通信の失敗など
       setError(err instanceof Error ? err.message : 'ログインに失敗しました')
@@ -159,15 +307,22 @@ export default function AdminLayout() {
    */
   const logout = async () => {
     if (!supabase) return
+    // パスワードの入力値が次のログイン画面に残らないよう、先に消す
+    setPassword('')
     await supabase.auth.signOut()
-    setAuthed(false)
+    setPassword('')
+    setVerdict(null)
+    setUserId(null)
   }
+
+  /** 今のユーザーについての確認の結果（結果が無い・別のユーザーのものなら確認中） */
+  const status: 'checking' | 'ok' | 'error' = verdict?.userId === userId ? (verdict?.status ?? 'checking') : 'checking'
 
   // 最初のセッションの確認中は何も出さない（ログイン画面が一瞬見えるのを防ぐ）
   if (checking) return null
 
   // 未ログインならログインフォーム
-  if (!authed) return (
+  if (!userId) return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: '#f5f5f7', padding: '20px' }}>
       <form onSubmit={login} style={{ background: '#ffffff', padding: 40, borderRadius: 4, boxShadow: '0 2px 24px rgba(40,35,20,0.08)', width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <h1 style={{ margin: '0 0 8px', fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 24, fontWeight: 300 }}>Admin</h1>
@@ -175,11 +330,29 @@ export default function AdminLayout() {
           style={{ padding: '10px 14px', border: '1px solid #dddde8', borderRadius: 4, fontSize: 16, fontFamily: 'inherit' }} />
         <input required type="password" aria-label="パスワード" autoComplete="current-password" placeholder="パスワード" value={password} onChange={(e) => setPassword(e.target.value)}
           style={{ padding: '10px 14px', border: '1px solid #dddde8', borderRadius: 4, fontSize: 16, fontFamily: 'inherit' }} />
-        {error && <p role="alert" style={{ color: '#c0392b', fontSize: 13, margin: 0 }}>{error}</p>}
+        {(error || notice) && <p role="alert" style={{ color: '#c0392b', fontSize: 13, margin: 0 }}>{error || notice}</p>}
         <button type="submit" disabled={submitting} style={{ padding: '12px', background: 'var(--c-ink)', color: '#fff', border: 'none', borderRadius: 4, fontSize: 15, cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.6 : 1 }}>
           {submitting ? 'ログイン中...' : 'ログイン'}
         </button>
       </form>
+    </div>
+  )
+
+  // 管理者の確認中: 中身（子の画面）は出さず、読み込み中の表示だけを出す
+  if (status === 'checking') return (
+    <div style={{ minHeight: '100vh', display: 'flex' }}>
+      <PageLoading />
+    </div>
+  )
+
+  // 確認できなかった（通信エラー・500）: 管理画面は出さず、再試行とログアウトの手段を出す
+  if (status === 'error') return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: '#f5f5f7', padding: '20px' }}>
+      <div style={{ background: '#ffffff', padding: 40, borderRadius: 4, boxShadow: '0 2px 24px rgba(40,35,20,0.08)', width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <p role="alert" style={{ margin: 0, fontSize: 14, color: 'var(--c-body)' }}>{MSG_VERIFY_FAILED}</p>
+        <button type="button" onClick={retryVerify} style={{ padding: '12px', background: 'var(--c-ink)', color: '#fff', border: 'none', borderRadius: 4, fontSize: 15, cursor: 'pointer' }}>もう一度確認する</button>
+        <button type="button" onClick={logout} style={{ padding: '10px', background: 'none', border: '1px solid #dddde8', borderRadius: 4, fontSize: 13, cursor: 'pointer', color: 'var(--c-muted)' }}>ログアウト</button>
+      </div>
     </div>
   )
 

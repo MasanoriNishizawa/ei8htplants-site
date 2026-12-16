@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import AdminLayout from '../AdminLayout'
+import { api } from '../../../../lib/api/api'
 
 // 分析ダッシュボードの公開 URL（仕様で決めた値）
 const ANALYTICS_URL = 'https://ei8htplants-analytics.streamlit.app'
@@ -25,6 +26,11 @@ const ANALYTICS_URL = 'https://ei8htplants-analytics.streamlit.app'
 const sessionHolder: { session: object | null } = { session: { user: { email: 'admin@example.com' } } }
 
 // Supabase クライアントのモック。getSession の結果だけを sessionHolder から返す
+// 管理者の確認（GET /api/admin/me）は常に成功として返す（確認中は子が出ないため、各テストは findBy* で待つ）
+beforeEach(() => {
+  vi.spyOn(api.admin, 'me').mockResolvedValue({ ok: true })
+})
+
 vi.mock('../../../../lib/supabase', () => ({
   supabase: {
     auth: {

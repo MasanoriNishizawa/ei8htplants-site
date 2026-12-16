@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 from app.main import app
 from app.auth import require_auth
-from tests._helpers import as_admin, not_found_error
+from tests._helpers import as_admin, invalid_token_error, not_found_error
 
 # --- テスト用サンプルデータ ---
 
@@ -137,8 +137,8 @@ class TestListArticles:
         # 変数の内容: mock_auth_sb: 認証用 Supabase クライアントのモック。
         # 1. Authorization ヘッダーがあってもトークンが無効なら 401（期限切れに気づけるよう未ログイン扱いにしない）。
         mock_auth_sb = MagicMock()
-        # 変数の内容: mock_auth_sb.auth.get_user.side_effect: モック呼び出し時に返す例外または副作用。
-        mock_auth_sb.auth.get_user.side_effect = Exception('invalid token')
+        # 変数の内容: mock_auth_sb.auth.get_user.side_effect: Supabase がトークンを無効と答えたときの例外（AuthApiError の 401）。
+        mock_auth_sb.auth.get_user.side_effect = invalid_token_error()
 
         with patch('app.auth.supabase', mock_auth_sb):
             # 変数の内容: resp: API から返されたレスポンス。

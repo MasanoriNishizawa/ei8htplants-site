@@ -1209,6 +1209,11 @@ export const handlers = [
   // 応募中に戻す（落選だけ）
   http.post('/api/event-applications/:id/reopen', ({ params }) => changeMockApplication(params.id as string, 'rejected', 'applied')),
 
+  // 管理者の確認（管理画面に入るとき。モックでは常に管理者として 200 を返す）
+  http.get('/api/admin/me', () => {
+    return HttpResponse.json({ ok: true })
+  }),
+
   // 価格計算の記録の一覧（/admin/price-calc 用。新しい順）
   http.get('/api/price-calc-entries', () => {
     return HttpResponse.json(store.priceCalc)

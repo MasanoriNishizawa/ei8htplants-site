@@ -104,7 +104,11 @@ def isolate_env(monkeypatch):
     # 2. 通信は既定で失敗させる。必要なテストだけがモックで上書きする
     monkeypatch.setattr(requests, "get", _blocked)
     monkeypatch.setattr(requests, "post", _blocked)
+    # 3. admin_users の検索結果の記憶（lib.auth のキャッシュ）を消し、前のテストの結果を持ち越さない
+    from lib import auth as _auth
+    _auth.clear_admin_cache()
     yield
+    _auth.clear_admin_cache()
 
 
 @pytest.fixture
