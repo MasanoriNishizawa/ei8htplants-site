@@ -63,7 +63,7 @@ export default function JournalArticle() {
   if (loading) {
     return (
       <div role="status" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ fontFamily: SANS, color: '#b4ada4', fontSize: 11, letterSpacing: 3 }}>{t('読み込み中...', 'Loading...')}</p>
+        <p style={{ fontFamily: SANS, color: '#b4ada4', fontSize: 12, letterSpacing: 3 }}>{t('読み込み中...', 'Loading...')}</p>
       </div>
     )
   }
@@ -120,17 +120,17 @@ export default function JournalArticle() {
             {article.tags.length > 0 && (
               <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
                 {article.tags.map((tag) => (
-                  <span key={tag} style={{ fontFamily: SANS, fontSize: 9, letterSpacing: '2.5px', color: '#c8c0b4', border: '1px solid rgba(200,192,180,0.4)', padding: '4px 12px', textTransform: 'uppercase' }}>
+                  <span key={tag} style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '2.5px', color: '#c8c0b4', border: '1px solid rgba(200,192,180,0.4)', padding: '4px 12px', textTransform: 'uppercase' }}>
                     {tag}
                   </span>
                 ))}
               </div>
             )}
-            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(28px, 5vw, 56px)', fontWeight: 300, color: heroUrl ? '#fffdf9' : '#1a1a18', margin: '0 0 16px', lineHeight: 1.25, letterSpacing: '0.02em', fontStyle: 'italic' }}>
+            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(28px, 5vw, 56px)', fontWeight: 300, color: heroUrl ? '#fffdf9' : '#1a1a18', margin: '0 0 16px', lineHeight: 1.25, letterSpacing: '0.02em' }}>
               {article.title}
             </h1>
             {article.published_at && (
-              <p style={{ fontFamily: SANS, fontSize: 11, color: heroUrl ? 'rgba(255,253,249,0.55)' : '#b4ada4', margin: 0, letterSpacing: '1.5px' }}>
+              <p style={{ fontFamily: SANS, fontSize: 12, color: heroUrl ? 'rgba(255,253,249,0.55)' : '#b4ada4', margin: 0, letterSpacing: '1.5px' }}>
                 {fmtDate(article.published_at)}
               </p>
             )}
@@ -140,9 +140,9 @@ export default function JournalArticle() {
 
       {/* パンくず */}
       <div style={{ background: 'var(--c-surface)', borderBottom: '1px solid var(--c-border)' }}>
-        <div style={{ maxWidth: 800, margin: '0 auto', padding: '12px 24px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 11, color: 'var(--c-faint)', letterSpacing: '1px' }}>
-          <Link to="/official/journal" style={{ color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '1px', textTransform: 'uppercase', fontSize: 10 }}>Journal</Link>
-          <span style={{ color: 'var(--c-faint)' }}>/</span>
+        <div style={{ maxWidth: 800, margin: '0 auto', padding: '12px 24px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '1px' }}>
+          <Link to="/official/journal" style={{ color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '1px', textTransform: 'uppercase', fontSize: 12 }}>Journal</Link>
+          <span style={{ color: 'var(--c-muted)' }}>/</span>
           <span style={{ color: 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{article.title}</span>
         </div>
       </div>
@@ -163,7 +163,7 @@ export default function JournalArticle() {
               ) : null
             }
             if (block.type === 'heading') return (
-              <h2 key={i} style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.4vw, 28px)', fontWeight: 400, color: 'var(--c-ink)', margin: '48px 0 20px', letterSpacing: '0.03em', lineHeight: 1.5, fontStyle: 'italic' }}>
+              <h2 key={i} style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.4vw, 28px)', fontWeight: 400, color: 'var(--c-ink)', margin: '48px 0 20px', letterSpacing: '0.03em', lineHeight: 1.5 }}>
                 {block.value}
               </h2>
             )
@@ -190,10 +190,10 @@ export default function JournalArticle() {
         {/* 関連商品 */}
         {linkedProducts.length > 0 && (
           <div style={{ borderTop: '1px solid var(--c-border)', marginTop: 64, paddingTop: 56 }}>
-            <p style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '4px', textTransform: 'uppercase', color: 'var(--c-faint)', margin: '0 0 6px' }}>
+            <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '4px', textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 6px' }}>
               Shop
             </p>
-            <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.2vw, 26px)', fontWeight: 300, color: 'var(--c-ink)', margin: '0 0 36px', fontStyle: 'italic' }}>
+            <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.2vw, 26px)', fontWeight: 300, color: 'var(--c-ink)', margin: '0 0 36px' }}>
               {t('記事で紹介した商品', 'Featured Products')}
             </h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 28 }}>
@@ -214,18 +214,18 @@ export default function JournalArticle() {
                   </Link>
                   <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: '0 0 12px' }}>
                     {formatYen(p.price)}
-                    <span style={{ fontSize: 10, color: 'var(--c-faint)', marginLeft: 5 }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
+                    <span style={{ fontSize: 12, color: 'var(--c-muted)', marginLeft: 5 }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
                   </p>
                   {/* 在庫があればカートに入れるボタン、無ければ「売り切れ」 */}
                   {p.stock > 0 ? (
                     <button
                       onClick={() => add(p)}
-                      style={{ padding: '9px 18px', background: 'var(--c-ink)', color: '#fffdf9', border: 'none', fontFamily: SANS, fontSize: 11, letterSpacing: '1.5px', cursor: 'pointer', textTransform: 'uppercase' }}
+                      style={{ padding: '9px 18px', background: 'var(--c-ink)', color: '#fffdf9', border: 'none', fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', cursor: 'pointer', textTransform: 'uppercase' }}
                     >
                       {t('カートに入れる', 'Add to Cart')}
                     </button>
                   ) : (
-                    <p style={{ fontFamily: SANS, fontSize: 11, color: '#c04040', margin: 0, letterSpacing: 1 }}>{t('売り切れ', 'Sold out')}</p>
+                    <p style={{ fontFamily: SANS, fontSize: 12, color: '#c04040', margin: 0, letterSpacing: 1 }}>{t('売り切れ', 'Sold out')}</p>
                   )}
                 </div>
               ))}
@@ -238,7 +238,7 @@ export default function JournalArticle() {
           <div style={{ marginBottom: 24 }}>
             <ShareButtons url={`${window.location.origin}/official/journal/${id}`} text={article.title} />
           </div>
-          <Link to="/official/journal" style={{ fontFamily: SANS, fontSize: 11, color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '2px', textTransform: 'uppercase' }}>
+          <Link to="/official/journal" style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '2px', textTransform: 'uppercase' }}>
             ← Back to Journal
           </Link>
         </div>

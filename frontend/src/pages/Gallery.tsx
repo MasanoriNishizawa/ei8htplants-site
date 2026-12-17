@@ -33,12 +33,12 @@ export default function Gallery() {
   return (
     <>
       <PageMeta title="Gallery" description="ei8ht plants、Habitat Oides、HUE の植物ギャラリー。" />
-      <div style={{ textAlign: 'center', padding: '50px 20px', background: '#f5f5f7' }}>
-        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 40, fontWeight: 300, letterSpacing: 6, textTransform: 'uppercase', margin: 0 }}>Gallery</h1>
+      <div style={{ textAlign: 'center', padding: '50px 20px', background: 'var(--c-bg)' }}>
+        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0 }}>{t('ギャラリー', 'Gallery')}</h1>
       </div>
 
       {/* ブランドの切り替えタブ */}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 0, borderBottom: '1px solid #dddde8', background: '#f5f5f7' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 0, borderBottom: '1px solid var(--c-border)', background: 'var(--c-bg)' }}>
         {[null, ...BRANDS.map((brand) => brand.name)].map((b) => (
           <button
             key={b ?? 'all'}

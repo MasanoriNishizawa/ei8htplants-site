@@ -122,7 +122,7 @@ export default function Cart() {
         {/* ヘッダー（Checkout と同じ見出しの作り） */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
           <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 24px' }}>
-            <p style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '3px', color: '#aaa', margin: '0 0 8px', textTransform: 'uppercase' }}>ei8ht plants</p>
+            <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: 'var(--c-muted)', margin: '0 0 8px', textTransform: 'uppercase' }}>ei8ht plants</p>
             <h1 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.06em' }}>{t('カート', 'Cart')}</h1>
           </div>
         </div>
@@ -178,7 +178,7 @@ export default function Cart() {
                     type="button"
                     aria-label={t(`${i.product.name} をカートから削除`, `Remove ${i.product.name} from cart`)}
                     onClick={() => remove(i.product.id)}
-                    style={{ fontFamily: SANS, fontSize: 11, color: '#717171', background: 'none', border: 'none', borderBottom: '1px solid #bbb', padding: 0, cursor: 'pointer' }}
+                    style={{ fontFamily: SANS, fontSize: 12, color: '#717171', background: 'none', border: 'none', borderBottom: '1px solid #bbb', padding: 0, cursor: 'pointer' }}
                   >
                     {t('削除', 'Remove')}
                   </button>
@@ -193,7 +193,7 @@ export default function Cart() {
               <span>{t('商品小計', 'Subtotal')}</span>
               <span data-testid="cart-subtotal">{formatYen(subtotal)}</span>
             </div>
-            <p style={{ fontFamily: SANS, fontSize: 11, color: '#aaa', margin: '6px 0 24px', textAlign: 'right' }}>
+            <p style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', margin: '6px 0 24px', textAlign: 'right' }}>
               {t('送料はご注文手続きで都道府県を選ぶと確定します', 'Shipping is determined at checkout after selecting your prefecture')}
             </p>
             <Link

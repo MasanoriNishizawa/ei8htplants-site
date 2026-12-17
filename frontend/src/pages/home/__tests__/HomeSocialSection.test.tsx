@@ -21,7 +21,7 @@ function renderSocialSection(lang: 'ja' | 'en') {
   )
 
   // 2. Instagram見出しを含むsectionを返し、以降の検索範囲を限定する。
-  const section = screen.getByText('Instagram').closest('section')
+  const section = screen.getByRole('heading', { name: lang === 'ja' ? 'Instagram をフォロー' : 'Follow us on Instagram' }).closest('section')
   if (!section) throw new Error('Instagramセクションが見つかりません')
   return { ...result, section }
 }

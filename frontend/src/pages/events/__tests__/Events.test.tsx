@@ -55,7 +55,7 @@ describe('Events ページ', () => {
     vi.mocked(api.events.list).mockReset()
   })
 
-  it('イベント一覧ページがレンダリングされる（"Events" 見出しが表示される）', async () => {
+  it('イベント一覧ページがレンダリングされる（「イベント」見出しが表示される）', async () => {
     // ページに "Events" という h1 見出しが表示されることを確認する
     vi.mocked(api.events.list).mockResolvedValue([])
     render(
@@ -65,7 +65,7 @@ describe('Events ページ', () => {
     )
     // h1 は同期的に表示される（useEffect より前にレンダリングされる）
     expect(screen.getByRole('heading', { level: 1 })).toBeDefined()
-    expect(screen.getByText('Events')).toBeDefined()
+    expect(screen.getByText('イベント')).toBeDefined()
   })
 
   it('API からイベントを取得してイベント名が表示される', async () => {
@@ -100,7 +100,7 @@ describe('Events ページ', () => {
     })
   })
 
-  it('?page=past で "Past Events" 見出しが表示される', async () => {
+  it('?page=past で 「過去のイベント」見出しが表示される', async () => {
     // URL クエリパラメータ page=past のとき "Past Events" ページが表示される
     vi.mocked(api.events.list).mockResolvedValue([])
     render(
@@ -108,7 +108,7 @@ describe('Events ページ', () => {
         <Events />
       </MemoryRouter>
     )
-    expect(screen.getByText('Past Events')).toBeDefined()
+    expect(screen.getByText('過去のイベント')).toBeDefined()
   })
 
   it('?page=past でイベントが空のとき「過去のイベントはありません。」と表示される', async () => {

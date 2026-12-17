@@ -41,13 +41,13 @@ describe('Gallery ページ', () => {
     vi.mocked(api.gallery.list).mockReset()
   })
 
-  it('ギャラリーページがレンダリングされる（"Gallery" 見出しが表示される）', async () => {
+  it('ギャラリーページがレンダリングされる（「ギャラリー」見出しが表示される）', async () => {
     // ページに "Gallery" という h1 見出しが表示されることを確認する
     vi.mocked(api.gallery.list).mockResolvedValue([])
     render(<Gallery />)
     // h1 は同期的に表示される
     expect(screen.getByRole('heading', { level: 1 })).toBeDefined()
-    expect(screen.getByText('Gallery')).toBeDefined()
+    expect(screen.getByText('ギャラリー')).toBeDefined()
   })
 
   it('画像が一覧表示される', async () => {

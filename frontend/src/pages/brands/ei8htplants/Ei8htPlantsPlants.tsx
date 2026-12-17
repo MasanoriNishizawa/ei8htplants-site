@@ -1,55 +1,63 @@
-import { Link } from 'react-router-dom'
+import { useEffect, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import PageMeta from '../../../components/PageMeta'
 import { useT } from '../../../lib/lang/lang'
-
-// 公開ページに並べる植物ラインごとの番号・名称・説明・マーク
-const LINES = [
-  { number: '01', name: 'Agave', ja: 'アガベ', copyJa: '鋸歯や葉先がつくる力強いシルエット。育つ環境によって変わる表情も魅力です。', copyEn: 'Sculptural rosettes, defined edges, and forms shaped by their growing conditions.', mark: 'A' },
-  { number: '02', name: 'Caudex', ja: '塊根植物', copyJa: '幹や根に蓄えられた時間を楽しむ植物。芽吹きや休眠を通じて季節を感じます。', copyEn: 'Plants that hold time in their trunks and roots, revealing the seasons through growth and dormancy.', mark: 'C' },
-  { number: '03', name: 'Shrubs', ja: '灌木・樹木', copyJa: '枝ぶりや葉の重なりに、自然の景色を感じるライン。鉢と合わせて仕立てます。', copyEn: 'Branching forms and layered foliage bring a sense of landscape into a pot.', mark: 'S' },
-  { number: '04', name: 'Succulents', ja: '多肉植物', copyJa: '小さな姿に詰まった多彩なフォルム。ひと鉢から始めやすい植物も揃えています。', copyEn: 'A wide range of compact forms, including plants that are easy to begin with.', mark: '∞' },
-]
+import { EI8HT_PLANT_LINES } from '../../../lib/brand/ei8htPlantLines'
 
 /**
  *  ei8ht plantsが扱う植物のラインを案内するページ。
+ *  植物の種類はブランドトップと同じ一覧（lib/brand/ei8htPlantLines.ts）から出す。
+ *  ブランドトップの一覧から #plant-01 などの付いた URL で開いたときは、その種類の説明までスクロールする。
  * @returns ei8ht plants の植物ライン紹介ページの React 要素。
  */
 export default function Ei8htPlantsPlants() {
   // 現在の表示言語に合わせて文言を選ぶ翻訳関数
   const t = useT()
+  // URL のハッシュ（#plant-01 など。ブランドトップの一覧から来たとき）
+  const { hash } = useLocation()
+
+  // ハッシュの付いた URL で開いたら、その種類の説明までスクロールする
+  // （App.tsx の ScrollToTop がページの先頭へ戻したあとに動くよう、描画のあとに行う）
+  useEffect(() => {
+    // 1. ハッシュが無ければ何もしない
+    if (!hash) return
+    // 2. ハッシュと同じ id の要素を探し、あればそこまでスクロールする（無い id は無視する）
+    const target = document.getElementById(decodeURIComponent(hash.slice(1)))
+    target?.scrollIntoView({ block: 'start' })
+  }, [hash])
 
   return (
     <div className="ep-editorial-page ep-plants-page">
       <PageMeta
         title="Plants"
-        description={t('アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。', 'Explore the agaves, caudiciform plants, shrubs, and succulents at ei8ht plants.')}
+        description={t('アガベ、塊根植物、灌木、多肉植物。ei8ht plantsが扱うビザールプランツをご紹介します。', 'The agaves, caudiciforms, shrubs and succulents of ei8ht plants.')}
       />
       {/* 植物ラインを紹介するページの導入 */}
       <section className="ep-plants-intro">
-        <p className="ep-editorial-kicker">01 / PLANT LINES</p>
         <h1>{t(<>育つ姿まで、<br /><em>好きになる。</em></>, <>Love the form.<br /><em>Enjoy the journey.</em></>)}</h1>
         <p className="ep-editorial-lead">{t('かたちも、育つ速さも、それぞれ違う。植物との暮らしに迎えたい一株を、個性豊かなラインから見つけてください。', 'Each plant has its own form and pace. Find a distinctive plant to welcome into your life.')}</p>
+        {/* 種類の目次（押すとページ内のその種類の説明へ移る。番号は付けない） */}
         <div className="ep-plants-index" aria-label={t('植物の種類', 'Plant lines')}>
-          {LINES.map((line) => <a key={line.number} href={`#plant-${line.number}`}>{line.number} <span>{t(line.ja, line.name)}</span></a>)}
+          {EI8HT_PLANT_LINES.map((line) => <a key={line.id} href={`#${line.id}`}>{t(line.nameJa, line.nameEn)}</a>)}
         </div>
       </section>
       {/* 扱う植物をラインごとに並べた紹介カード */}
       <section className="ep-plant-lines" aria-label={t('ei8ht plantsの植物', 'Plants at ei8ht plants')}>
-        {LINES.map((line, index) => (
-          <article className={`ep-plant-line ep-plant-line--${index + 1}`} id={`plant-${line.number}`} key={line.number}>
+        {EI8HT_PLANT_LINES.map((line, index) => (
+          <article className={`ep-plant-line ep-plant-line--${index + 1}`} id={line.id} key={line.id}>
             <div className="ep-plant-line-art" aria-hidden="true"><span>{line.mark}</span><i /><b /></div>
-            <div className="ep-plant-line-copy">
-              <p className="ep-editorial-kicker">{line.number} / {t(line.ja, line.name)}</p>
-              <h2>{line.name}<em>{t(line.ja, line.name)}</em></h2>
+            {/* 見出しは日本語表示なら「日本語名＋英語名」、英語表示なら英語名だけ（同じ名前を 2 回並べない） */}
+            <div className="ep-plant-line-copy" data-reveal>
+              <h2>{t(line.nameJa, line.nameEn)}{t<ReactNode>(<em>{line.nameEn}</em>, null)}</h2>
               <p>{t(line.copyJa, line.copyEn)}</p>
             </div>
           </article>
         ))}
       </section>
-      <section className="ep-editorial-endcap ep-plants-endcap">
-        <span>02 / FIND YOUR PLANT</span>
+      {/* オンラインストアへの案内（番号や英語の小さなラベルは付けない） */}
+      <section className="ep-editorial-endcap ep-plants-endcap" data-reveal>
         <h2>{t('今出会える植物を探す。', 'Find your next plant.')}</h2>
-        <Link to="/ei8htplants/shop">{t('オンラインストアへ', 'Visit the online store')} <span>↗</span></Link>
+        <Link to="/ei8htplants/shop">{t('オンラインストアへ', 'Visit the online store')} <span aria-hidden="true">→</span></Link>
       </section>
     </div>
   )

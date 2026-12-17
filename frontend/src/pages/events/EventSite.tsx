@@ -175,7 +175,7 @@ export default function EventSite() {
                 )}
                 {/* WS を開くイベントは右上に「Workshop」の印 */}
                 {event.has_workshop && (
-                  <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, background: 'var(--c-blue)', color: '#fff', fontSize: 11, fontWeight: 600, padding: '4px 10px', borderRadius: 20, letterSpacing: 0.5 }}>
+                  <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, background: 'var(--c-blue)', color: '#fff', fontSize: 12, fontWeight: 600, padding: '4px 10px', borderRadius: 20, letterSpacing: 0.5 }}>
                     Workshop
                   </div>
                 )}
@@ -242,8 +242,8 @@ export default function EventSite() {
 
             {/* コンセプト */}
             {pc.concept && (
-              <div style={{ marginBottom: 24, padding: '24px 20px', background: '#ffffff', borderRadius: 4, border: '1px solid #dddde8' }}>
-                <div style={{ fontSize: 11, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 14 }}>Concept</div>
+              <div style={{ marginBottom: 24, padding: '24px 20px', background: '#ffffff', borderRadius: 4, border: '1px solid var(--c-border)' }}>
+                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 14 }}>Concept</div>
                 <p style={{ fontSize: 15, lineHeight: 2.2, color: 'var(--c-body)', margin: 0, whiteSpace: 'pre-line' }}>{pc.concept}</p>
               </div>
             )}
@@ -251,12 +251,12 @@ export default function EventSite() {
             {/* 会場・地図（住所があるときだけ。Google マップを埋め込む） */}
             {address && (
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 11, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 12, paddingBottom: 10, borderBottom: '1px solid #dddde8' }}>Venue</div>
+                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 12, paddingBottom: 10, borderBottom: '1px solid var(--c-border)' }}>Venue</div>
                 <p style={{ fontSize: 13, color: 'var(--c-body)', margin: '0 0 4px' }}>{address}</p>
                 {pc.venue?.access && (
                   <p style={{ fontSize: 13, color: 'var(--c-muted)', margin: '0 0 12px' }}>{pc.venue.access}</p>
                 )}
-                <div style={{ borderRadius: 4, overflow: 'hidden', border: '1px solid #dddde8' }}>
+                <div style={{ borderRadius: 4, overflow: 'hidden', border: '1px solid var(--c-border)' }}>
                   <iframe
                     title={t('会場の地図', 'Venue map')}
                     src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&output=embed&z=15&hl=ja`}
@@ -272,7 +272,7 @@ export default function EventSite() {
             {/* ワークショップ（終了・アーカイブならお礼の文、予約制なら予約ページへのリンク） */}
             {event.has_workshop && (
               <div style={{ background: '#f2f2f7', border: '1px solid #c0c0d2', padding: '16px 20px', marginBottom: 24, borderRadius: 4 }}>
-                <div style={{ fontSize: 11, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 10 }}>Workshop</div>
+                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 10 }}>Workshop</div>
                 {/* 一部の日だけ実施するときは実施日を出す（終了・アーカイブでも記録として残す） */}
                 {wsDatesLabel && (
                   <p style={{ fontSize: 14, color: 'var(--c-body)', margin: '0 0 10px', lineHeight: 1.7 }}>
@@ -295,10 +295,10 @@ export default function EventSite() {
             {/* ラインナップ */}
             {pc.lineup && pc.lineup.length > 0 && (
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 11, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid #dddde8' }}>Lineup</div>
+                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid var(--c-border)' }}>Lineup</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
                   {pc.lineup.map((item, i) => (
-                    <div key={i} style={{ background: '#f5f5f8', borderRadius: 4, overflow: 'hidden', border: '1px solid #dddde8' }}>
+                    <div key={i} style={{ background: '#f5f5f8', borderRadius: 4, overflow: 'hidden', border: '1px solid var(--c-border)' }}>
                       {item.image_url && (
                         <img loading="lazy" decoding="async" src={item.image_url} alt={item.title} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', display: 'block' }} />
                       )}
@@ -315,17 +315,17 @@ export default function EventSite() {
             {/* ゲスト・出展者 */}
             {pc.guests && pc.guests.length > 0 && (
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 11, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid #dddde8' }}>Guests</div>
+                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid var(--c-border)' }}>Guests</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 16 }}>
                   {pc.guests.map((guest, i) => (
-                    <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', background: '#f5f5f8', borderRadius: 4, padding: '16px 12px', border: '1px solid #dddde8' }}>
+                    <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', background: '#f5f5f8', borderRadius: 4, padding: '16px 12px', border: '1px solid var(--c-border)' }}>
                       {guest.image_url ? (
-                        <img loading="lazy" decoding="async" src={guest.image_url} alt={guest.name} style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', marginBottom: 10, border: '1px solid #dddde8' }} />
+                        <img loading="lazy" decoding="async" src={guest.image_url} alt={guest.name} style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', marginBottom: 10, border: '1px solid var(--c-border)' }} />
                       ) : (
-                        <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#e4e4ee', marginBottom: 10, border: '1px solid #dddde8' }} />
+                        <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#e4e4ee', marginBottom: 10, border: '1px solid var(--c-border)' }} />
                       )}
                       <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--c-ink)', marginBottom: 2 }}>{guest.name}</div>
-                      {guest.role && <div style={{ fontSize: 11, letterSpacing: 1, color: 'var(--c-muted)', marginBottom: 6 }}>{guest.role}</div>}
+                      {guest.role && <div style={{ fontSize: 12, letterSpacing: 1, color: 'var(--c-muted)', marginBottom: 6 }}>{guest.role}</div>}
                       {guest.bio && <p style={{ fontSize: 12, color: 'var(--c-body)', lineHeight: 1.8, margin: '0 0 8px' }}>{guest.bio}</p>}
                       {guest.instagram_url && (
                         <a href={guest.instagram_url} target="_blank" rel="noopener noreferrer"
@@ -341,7 +341,7 @@ export default function EventSite() {
 
             {/* アーカイブ（お礼の見出し・文・写真） */}
             {isArchived && (
-              <div style={{ textAlign: 'center', background: '#f5f5f8', borderRadius: 4, padding: '40px 24px', border: '1px solid #dddde8' }}>
+              <div style={{ textAlign: 'center', background: '#f5f5f8', borderRadius: 4, padding: '40px 24px', border: '1px solid var(--c-border)' }}>
                 <h2 style={{ fontSize: 22, fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 16px' }}>
                   {pc.archive?.title ?? t('ご来場ありがとうございました', 'Thank you for visiting')}
                 </h2>
@@ -361,7 +361,7 @@ export default function EventSite() {
             )}
 
             {/* シェアボタン（URL は slug があれば slug） */}
-            <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid #dddde8' }}>
+            <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--c-border)' }}>
               <ShareButtons url={`${window.location.origin}/official/events/${event.slug ?? id}`} text={event.name} />
             </div>
           </div>

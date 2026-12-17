@@ -27,7 +27,7 @@ export default function HomeGallerySection({
       {/* 見出し行は最大幅と左右余白を揃え、見出しとリンクを横並びにする */}
       <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 clamp(20px, 4vw, 48px)', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 24 }}>
         {/* Gallery見出しは親から受け取った明朝体と共通の見出しサイズを使う */}
-        <h2 style={{ fontFamily, fontSize: 'var(--brand-type-subheading)', fontWeight: 300, fontStyle: 'italic', letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
+        <h2 style={{ fontFamily, fontSize: 'var(--brand-type-subheading)', fontWeight: 300, letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
           Gallery
         </h2>
         {/* 一覧リンクは本文用書体とメタ情報サイズに揃え、折り返さない */}

@@ -62,7 +62,7 @@ export default function CheckoutOrderSummary({
             </div>
             <div style={{ flex: 1 }}>
               <p style={{ fontFamily: sans, fontSize: 13, color: '#1c1c1c', margin: '0 0 3px', lineHeight: 1.5 }}>{i.product.name}</p>
-              <p style={{ fontFamily: sans, fontSize: 12, color: '#aaa', margin: 0 }}>× {i.quantity}</p>
+              <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', margin: 0 }}>× {i.quantity}</p>
             </div>
             <p style={{ fontFamily: serif, fontSize: 14, color: '#1c1c1c', margin: 0, whiteSpace: 'nowrap' }}>{formatYen(i.product.price * i.quantity)}</p>
           </div>
@@ -82,7 +82,7 @@ export default function CheckoutOrderSummary({
                 <span>
                   {t('送料', 'Shipping')}（{t(`${line.size}サイズ × ${line.quantity}個`, `Size ${line.size} × ${line.quantity}`)}）
                   {/* 商品名は小さく添える（長い名前は折り返す） */}
-                  <span style={{ display: 'block', fontSize: 11, color: '#aaa' }}>{line.name}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--c-muted)' }}>{line.name}</span>
                 </span>
                 <span style={{ whiteSpace: 'nowrap' }}>{formatYen(line.fee)}</span>
               </div>
@@ -106,7 +106,7 @@ export default function CheckoutOrderSummary({
         </div>
         {/* 送料が未確定のときの案内。未選択・取得中・取得失敗で文言を分ける */}
         {shippingFee === null && shippingStatus !== 'error' && (
-          <p style={{ fontFamily: sans, fontSize: 11, color: '#aaa', marginTop: 6, textAlign: 'right' }}>
+          <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', marginTop: 6, textAlign: 'right' }}>
             {shippingStatus === 'loading'
               ? t('送料を確認中...', 'Calculating shipping...')
               : t('都道府県選択後に確定', 'Determined after selecting prefecture')}
@@ -114,14 +114,14 @@ export default function CheckoutOrderSummary({
         )}
         {shippingStatus === 'error' && (
           <div role="alert" style={{ marginTop: 6, textAlign: 'right' }}>
-            <p style={{ fontFamily: sans, fontSize: 11, color: '#c0392b', margin: '0 0 6px', lineHeight: 1.7 }}>
+            <p style={{ fontFamily: sans, fontSize: 12, color: '#c0392b', margin: '0 0 6px', lineHeight: 1.7 }}>
               {t('送料を取得できませんでした。通信状況をご確認ください。', 'Could not get the shipping fee. Please check your connection.')}
             </p>
             {/* 送料の再取得ボタン（文字だけの小さなボタン） */}
             <button
               type="button"
               onClick={onRetryShipping}
-              style={{ fontFamily: sans, fontSize: 11, color: '#1c1c1c', background: 'none', border: '1px solid #ddd', padding: '4px 12px', cursor: 'pointer' }}
+              style={{ fontFamily: sans, fontSize: 12, color: '#1c1c1c', background: 'none', border: '1px solid #ddd', padding: '4px 12px', cursor: 'pointer' }}
             >
               {t('送料を再取得', 'Retry shipping')}
             </button>

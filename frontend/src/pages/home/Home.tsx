@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import EventPreview from '../../components/EventPreview'
-import { api, type Event, type GalleryImage, type Product, type Article } from '../../lib/api/api'
+import { api, type Event, type Product, type Article } from '../../lib/api/api'
 import { parseBlocks } from '../../lib/blocks'
 import PageMeta from '../../components/PageMeta'
 import { useT } from '../../lib/lang/lang'
 import { parseLocalDate } from '../../lib/localDate'
 import { TEXT_LOGO } from '../../lib/brand/brands'
-import HomeApproachSection from './HomeApproachSection'
-import HomeGallerySection from './HomeGallerySection'
 import HomeBrandShowcase from './HomeBrandShowcase'
 import HomeSocialSection from './HomeSocialSection'
 import HomeShopSection from './HomeShopSection'
@@ -51,17 +49,30 @@ const divider: React.CSSProperties = {
   border: 'none', borderTop: '1px solid var(--c-border)', margin: 0,
 }
 
+/** 各セクション（次のイベント・新着・ジャーナル）の外枠: 最大幅 1200px・画面幅に応じた上下左右の余白 */
+const sectionStyle: React.CSSProperties = {
+  maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px)',
+}
+
+/** セクションの見出し行: 左に見出し、右に一覧への下線リンクを下揃えで並べる */
+const sectionHeadStyle: React.CSSProperties = {
+  display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 28, gap: 16, flexWrap: 'wrap',
+}
+
+/** セクションの見出し（h2）: 明朝体・立体（斜体にしない）・中見出しの大きさ */
+const sectionTitleStyle: React.CSSProperties = {
+  fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 400, letterSpacing: '0.04em', margin: 0, color: 'var(--c-ink)',
+}
+
 /**
- * ホームページ。ヒーロー・ブランドストリップ・次回イベント・ショップ・ジャーナル・ギャラリーマーキーを表示する。
+ * ホームページ。大きな写真と 1 行のキャッチ・3 ブランドのカード・次回イベント・ショップの新着・ジャーナル・Instagram を表示する。
  * ヒーローの写真（official-hero）は、管理画面「ページ画像の編集」で保存した URL → プロジェクト内の画像（localSrc）の順で出す。
- * 管理画面のプレビュー（編集モード）では、ヒーローのフェードインを最初から終わった状態にし、写真の上に枠を重ねる。
+ * 管理画面のプレビュー（編集モード）では、ヒーローのフェードインと写真の拡大を止め（最初から終わった状態）、写真の上に枠を重ねる。
  * @returns トップページの画面
  */
 export default function Home() {
   // 次回のイベント（無ければ null。セクションごと出さない）
   const [nextEvent, setNextEvent] = useState<Event | null>(null)
-  // マーキーに流すギャラリーの写真
-  const [gallery, setGallery] = useState<GalleryImage[]>([])
   // ショップの新着 4 件
   const [products, setProducts] = useState<Product[]>([])
   // ジャーナルの新着 3 件
@@ -77,7 +88,7 @@ export default function Home() {
   // ヒーローの写真の URL（保存した URL → localSrc の順）
   const heroSrc = resolve(OFFICIAL_HERO_SLOT.key) ?? OFFICIAL_HERO_SLOT.localSrc ?? ''
 
-  // 1. 次回イベント・ギャラリー・商品・記事を並列で取得する。
+  // 1. 次回イベント・商品・記事を並列で取得する（ギャラリーはフッターの Gallery から開くので、ホームでは取得しない）。
   // トップページは失敗したセクションを出さないだけにする（「まだありません」のような誤った案内は出さない）
   useEffect(() => {
     // 1. 開催前のイベントを開始日の近い順に並べ、先頭を次回のイベントにする
@@ -88,9 +99,7 @@ export default function Home() {
       )
       setNextEvent(sorted[0] ?? null)
     }).catch(() => {})
-    // 2. ギャラリー（全ブランド）の写真をマーキーに渡す
-    api.gallery.list().then(setGallery).catch(() => {})
-    // 3. 商品と記事は先頭から決まった件数だけを新着枠に渡す
+    // 2. 商品と記事は先頭から決まった件数だけを新着枠に渡す
     api.products.list().then((p) => setProducts(p.slice(0, 4))).catch(() => {})
     api.articles.list().then((a) => setArticles(a.slice(0, 3))).catch(() => {})
   }, [])
@@ -108,49 +117,43 @@ export default function Home() {
     <>
       <PageMeta />
 
-      {/* ─── HERO ─── */}
-      <section className={`home-hero${loaded ? ' is-loaded' : ''}`}>
+      {/* ─── HERO ───（大きな写真・ロゴ・1 行のキャッチ・ブランドとショップへの導線だけを置く） */}
+      <section className={`home-hero${loaded ? ' is-loaded' : ''}${editMode ? ' is-static' : ''}`}>
         {heroSrc && <img className="home-hero-photo" src={heroSrc} alt={t('手のひらに載った小さな植物', 'A small plant resting in the palm of a hand')} fetchPriority="high" />}
         {/* 編集モードのときだけ、ヒーロー全体（背景の写真）の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
         <PageImageSlotTarget slotKey={OFFICIAL_HERO_SLOT.key} empty={!heroSrc} />
         <div className="home-hero-wash" aria-hidden="true" />
-        <div className="home-hero-topline">
-          <span>BOTANICAL OBJECTS / JAPAN</span>
-          <span>01 — 03</span>
-        </div>
         <div className="home-hero-copy">
           <img src={TEXT_LOGO} alt="ei8ht plants" />
-          <p className="home-hero-manifesto">Collect<br />the strange.</p>
+          {/* キャッチは 1 つだけ（ブランド一覧ページなどでは繰り返さない） */}
           <h1>{t(<>育て、仕立て、<br />ともに暮らす。</>, <>Grow it. Style it.<br />Live with it.</>)}</h1>
-          <Link to="/official/brands" className="home-hero-brands">{t('ブランドを見る', 'OUR BRANDS')} <span>↗</span></Link>
+          {/* 導線: 塗りの角ボタン（ブランド）と下線リンク（ショップ）の 2 種類 */}
+          <div className="home-hero-actions">
+            <Link to="/official/brands" className="site-btn">{t('ブランドを見る', 'Our brands')}</Link>
+            <Link to="/official/shop" className="site-link">{t('ショップへ', 'Visit the shop')} <span aria-hidden="true">→</span></Link>
+          </div>
         </div>
-        <p className="home-hero-caption">{t('植物のかたちと、暮らしのあいだ。', 'PLANT FORMS / EVERYDAY LIFE')}</p>
-        <a className="home-hero-scroll" href="#our-brands"><span />{t('スクロール', 'SCROLL')}</a>
       </section>
 
       <HomeBrandShowcase />
-
-      <HomeApproachSection
-        title={t(<>植物を育て、<br />景色を仕立て、<br /><em>ともに暮らす。</em></>, <>Grow plants.<br />Shape a place.<br /><em>Live together.</em></>)}
-        description={t('ひとつの植物から、部屋の景色や人とのつながりまで。私たちは植物と過ごす時間を、いくつもの形で提案します。', 'From one remarkable plant to a landscape shared with others, we explore the many ways plants can become part of everyday life.')}
-        action={<Link to="/official/concept">{t('私たちについて', 'OUR POINT OF VIEW')} <span>↗</span></Link>}
-      />
 
       <hr style={divider} />
 
       {/* ─── NEXT EVENT ───（開催前のイベントがあるときだけ） */}
       {nextEvent && (
         <>
-          <section style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px)' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 28, gap: 16 }}>
-              <h2 style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 300, fontStyle: 'italic', letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
-                Next Event
+          <section style={sectionStyle}>
+            <div style={sectionHeadStyle} data-reveal>
+              <h2 style={sectionTitleStyle}>
+                {t('次のイベント', 'Next event')}
               </h2>
-              <Link to="/official/events" style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '2px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                {t('全イベント →', 'All Events →')}
+              <Link to="/official/events" className="site-link">
+                {t('イベント一覧', 'All events')} <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <EventPreview event={nextEvent} horizontal />
+            <div data-reveal>
+              <EventPreview event={nextEvent} horizontal />
+            </div>
           </section>
           <hr style={divider} />
         </>
@@ -167,16 +170,16 @@ export default function Home() {
       {/* ─── JOURNAL ───（記事があるときだけ。1 件目は 2 列分の幅で抜粋も出す） */}
       {articles.length > 0 && (
         <>
-          <section style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px)' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 28, gap: 16 }}>
-              <h2 style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 300, fontStyle: 'italic', letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
-                Journal
+          <section style={sectionStyle}>
+            <div style={sectionHeadStyle} data-reveal>
+              <h2 style={sectionTitleStyle}>
+                {t('ジャーナル', 'Journal')}
               </h2>
-              <Link to="/official/journal" style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '2px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                All Articles →
+              <Link to="/official/journal" className="site-link">
+                {t('記事一覧', 'All articles')} <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <div className="home-journal-grid">
+            <div className="home-journal-grid" data-reveal>
               {articles.map((a, idx) => (
                 <Link key={a.id} to={`/official/journal/${a.id}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block', gridColumn: idx === 0 ? 'span 2' : undefined }} className={idx === 0 ? 'home-journal-card home-journal-featured' : 'home-journal-card'}>
                   <div style={{ display: idx === 0 ? undefined : 'flex', flexDirection: idx === 0 ? undefined : 'column', height: '100%' }}>
@@ -184,17 +187,17 @@ export default function Home() {
                       {a.image_urls[0] ? (
                         <img src={a.image_urls[0]} alt={a.title} className="home-zoom-img" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                       ) : (
-                        <div style={{ width: '100%', height: '100%', background: 'var(--c-faint)' }} />
+                        <div style={{ width: '100%', height: '100%', background: 'var(--c-placeholder, var(--c-border))' }} />
                       )}
                     </div>
                     {a.published_at && (
-                      <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', color: 'var(--c-faint)', margin: '0 0 8px', letterSpacing: '1.5px' }}>{fmtDate(a.published_at)}</p>
+                      <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', color: 'var(--c-muted)', margin: '0 0 8px', letterSpacing: '0.06em' }}>{fmtDate(a.published_at)}</p>
                     )}
                     <p style={{ fontFamily: SERIF, fontSize: idx === 0 ? 'var(--brand-type-emphasis)' : 'var(--brand-type-body-small)', color: 'var(--c-ink)', margin: '0 0 10px', lineHeight: 1.5, letterSpacing: '0.02em' }}>
                       {a.title}
                     </p>
                     {idx === 0 && articleExcerpt(a.content) && (
-                      <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-navigation)', color: 'var(--c-muted)', margin: '0 0 14px', lineHeight: 2 }}>
+                      <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-body-small)', color: 'var(--c-muted)', margin: '0 0 14px', lineHeight: 1.75 }}>
                         {articleExcerpt(a.content)}
                       </p>
                     )}
@@ -203,14 +206,6 @@ export default function Home() {
               ))}
             </div>
           </section>
-          <hr style={divider} />
-        </>
-      )}
-
-      {/* ─── GALLERY マーキー ───（写真があるときだけ。横に流れ続ける） */}
-      {gallery.length > 0 && (
-        <>
-          <HomeGallerySection gallery={gallery} fontFamily={SERIF} />
           <hr style={divider} />
         </>
       )}

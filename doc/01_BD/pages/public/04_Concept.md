@@ -2,7 +2,7 @@
 
 ## 概要
 
-ショップのフィロソフィーと3つのSpecialized Linesを紹介する静的ページ。外部APIへのアクセスはなく、各ブランドページへの導線を提供する。
+ショップの考え方（私たちの考え方）と3つのブランドを紹介する静的ページ。外部APIへのアクセスはなく、各ブランドページへの導線を提供する。
 
 ## URL / ルート
 
@@ -20,14 +20,14 @@
 
 ```
 ┌────────────────────────────────────┐
-│ ページヘッダー（"CONCEPT"）        │
+│ ページヘッダー（「コンセプト」）   │
 ├────────────────────────────────────┤
-│ Philosophy セクション              │
+│ 私たちの考え方（Our philosophy）   │
 │  ・フィロソフィーテキスト          │
 │   「植物は、育てるものであり、     │
 │    飾るもの。...」                 │
 ├────────────────────────────────────┤
-│ Specialized Lines セクション       │
+│ 3つのブランド（Our three brands） │
 │  ┌────────┐┌────────┐┌────────┐    │
 │  │ei8ht   ││Habitat ││HUE     │    │
 │  │plants  ││ Oides  ││        │    │
@@ -43,22 +43,22 @@
 - Habitat Oides：仕立て上げた作品の提供と、自分で仕立てる楽しさの提案（ワークショップ）
 - HUE by ei8ht plants：暮らしへの植物の提案（暮らしに植物を添えるお手伝い。植物を陶器の鉢に仕立てた一鉢。ビザールプランツも含む）
 
-各カードの説明文もこの位置づけに合わせている（Habitat Oides は「作品と、自分で仕立てるワークショップ」、HUE は「暮らしに植物を添える一鉢」）。
+各カードの説明文もこの位置づけに合わせている（Habitat Oides は「作品と、自分で仕立てるワークショップ」、HUE は「暮らしに植物を添える一鉢」）。なお、ホーム（[PG-01](01_Home.md)）と Our Brands のカードの HUE の説明は、2026-12-17 から「陶器の鉢に仕立てた、育てやすい植物。そのまま暮らしに迎えられます。」にした。
 
 ## Specialized Lines カード
 
-| ブランド | リンク先 | サブタイトル |
+| ブランド | リンク先 | サブタイトル（日本語 / 英語。2026-12-17 から日英で切り替わる） |
 |---|---|---|
-| ei8ht plants | `https://ei8htplants.com/ei8htplants` | Bizarre Plants（2026-12-06 から。それまでは `https://ei8htplants.com/`） |
-| Habitat Oides | `https://habitatoides.com/` | Habitat Style Materials & Plants |
-| HUE by ei8ht plants | `https://huebyei8htplants.com/` | Plants for Everyday Life（2026-12-06 から。それまでは Color Plants Selection） |
+| ei8ht plants | `https://ei8htplants.com/ei8htplants` | ビザールプランツ / Bizarre plants |
+| Habitat Oides | `https://habitatoides.com/` | 植物の景色を仕立てる / Shaping living landscapes |
+| HUE by ei8ht plants | `https://huebyei8htplants.com/` | 陶器の鉢に仕立てた植物 / Plants in ceramic pots |
 
 - カードはリンクで囲み、各ブランドのドメインへ移動する（ei8ht plants のカードは既存ドメイン内）
 - hover時に `translateY(-5px)` で浮き上がるアニメーション
-- 「詳しく見る →」テキスト表示
+- 「詳しく見る →」（英語 Learn more →）テキスト表示。2 つの見出しは日英で切り替わり、英語の小さな大文字ラベルはやめた
 
 ## CSS クラス
 
 - `.brand-line-grid`：3カラムグリッド（`index.css`）
 
-*最終更新: 2026-12-06（3ブランドの位置づけを追記。Habitat Oides・HUE のカードの説明文と HUE のサブタイトルを書き換えた）／2026-12-06（Specialized Lines の ei8ht plants カードのリンク先を、ブランドページの `/ei8htplants` にした）／2026-10-26（ブランドカードのドメイン別リンク先を反映）／2026-10-23（画面図の罫線をそろえた）*
+*最終更新: 2026-12-17（見出しを日英に（コンセプト / Concept）、英語の飾りを削除）／2026-12-06（3ブランドの位置づけを追記。Habitat Oides・HUE のカードの説明文と HUE のサブタイトルを書き換えた）／2026-12-06（Specialized Lines の ei8ht plants カードのリンク先を、ブランドページの `/ei8htplants` にした）／2026-10-26（ブランドカードのドメイン別リンク先を反映）／2026-10-23（画面図の罫線をそろえた）*

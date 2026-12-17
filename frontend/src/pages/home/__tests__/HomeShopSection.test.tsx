@@ -10,12 +10,12 @@ import { formatYen } from '../../../lib/format'
 
 describe('HomeShopSection の商品表示', () => {
   /** 商品一覧の順序・商品詳細URL・一覧URL・共通価格書式を確認する。 */
-  it('商品順と各リンク先、View All、円価格を表示する', () => {
+  it('商品順と各リンク先、すべての商品、円価格を表示する', () => {
     // 1. 既存の商品fixtureを使ってショップ領域を描画する。
     render(<MemoryRouter><HomeShopSection products={MOCK_PRODUCTS} /></MemoryRouter>)
 
     // 2. 商品カードがfixture順で並び、各詳細URLと価格が一致することを確認する。
-    const heading = screen.getByRole('heading', { name: 'Shop' })
+    const heading = screen.getByRole('heading', { name: 'ショップの新着' })
     const section = heading.closest('section')
     expect(section).not.toBeNull()
     if (!section) return
@@ -28,7 +28,7 @@ describe('HomeShopSection の商品表示', () => {
     })
 
     // 3. 商品一覧リンクは公式ショップへ遷移することを確認する。
-    expect(within(section).getByRole('link', { name: 'View All →' })).toHaveAttribute('href', '/official/shop')
+    expect(within(section).getByRole('link', { name: 'すべての商品' })).toHaveAttribute('href', '/official/shop')
   })
 
   /** 商品画像のsrc/altと、画像が無いときの正方形placeholderを確認する。 */
@@ -46,7 +46,7 @@ describe('HomeShopSection の商品表示', () => {
     // 3. 画像無しカードでは画像を描かず、既存の薄色placeholderを表示することを確認する。
     const placeholderCard = screen.getByRole('link', { name: /Image-less Pot/ })
     expect(within(placeholderCard).queryByRole('img')).not.toBeInTheDocument()
-    const placeholder = placeholderCard.querySelector('div[style*="--c-faint"]')
+    const placeholder = placeholderCard.querySelector('div[style*="--c-placeholder"]')
     expect(placeholder).toBeInTheDocument()
   })
 

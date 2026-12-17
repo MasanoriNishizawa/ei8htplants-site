@@ -40,16 +40,19 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
 }
 
-/** ヘッダーのリンク名・移った先のパス・ページのタイトル（PageMeta） */
-const HEADER_STEPS: { link: string; path: RegExp; title: string }[] = [
-  { link: 'Event', path: /\/official\/events$/, title: 'Events | ei8ht plants' },
-  { link: 'Gallery', path: /\/official\/gallery$/, title: 'Gallery | ei8ht plants' },
+/**
+ * リンク名・移った先のパス・ページのタイトル（PageMeta）・リンクのある場所
+ * （2026-12 変更: ヘッダーのナビは Brands・Events・Shop・Stockists・Concept・Contact の 6 項目。Gallery・Collaborations・Media はフッターの More 列、Home はロゴ）
+ */
+const HEADER_STEPS: { link: string; path: RegExp; title: string; where?: 'footer' | 'logo' }[] = [
+  { link: 'Events', path: /\/official\/events$/, title: 'Events | ei8ht plants' },
+  { link: 'Gallery', path: /\/official\/gallery$/, title: 'Gallery | ei8ht plants', where: 'footer' },
   { link: 'Concept', path: /\/official\/concept$/, title: 'Concept | ei8ht plants' },
   { link: 'Stockists', path: /\/official\/stockists$/, title: 'Stockists | ei8ht plants' },
-  { link: 'Collabs', path: /\/official\/collaborations$/, title: 'Collaborations | ei8ht plants' },
-  { link: 'Media', path: /\/official\/media$/, title: 'Media | ei8ht plants' },
+  { link: 'Collaborations', path: /\/official\/collaborations$/, title: 'Collaborations | ei8ht plants', where: 'footer' },
+  { link: 'Media', path: /\/official\/media$/, title: 'Media | ei8ht plants', where: 'footer' },
   { link: 'Contact', path: /\/official\/contact$/, title: 'Contact | ei8ht plants' },
-  { link: 'Home', path: /\/$/, title: 'ei8ht plants' },
+  { link: 'ei8ht plants', path: /\/$/, title: 'ei8ht plants', where: 'logo' },
 ]
 
 test.describe('画面ごとの読み込みにしたあとの公開ページの移動', () => {
@@ -65,7 +68,9 @@ test.describe('画面ごとの読み込みにしたあとの公開ページの�
     await expect(page.getByRole('navigation').first()).toBeVisible({ timeout: 20000 })
     // 2. 各リンクの URL・タイトル・読み込み完了・共通ナビを順に確かめる
     for (const step of HEADER_STEPS) {
-      await page.getByRole('navigation').first().getByRole('link', { name: step.link, exact: true }).click()
+      // リンクのある場所: ヘッダーのナビ（既定）・フッター（More 列）・ヘッダーのロゴ（Home へ）
+      const area = step.where === 'footer' ? page.getByRole('contentinfo') : step.where === 'logo' ? page.getByRole('banner') : page.getByRole('navigation').first()
+      await area.getByRole('link', { name: step.link, exact: true }).first().click()
       await expect(page).toHaveURL(step.path)
       await expect(page).toHaveTitle(step.title, { timeout: 15000 })
       await expectLoaded(page)

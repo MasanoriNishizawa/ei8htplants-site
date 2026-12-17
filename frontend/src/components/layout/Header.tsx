@@ -4,17 +4,18 @@ import { useLang } from '../../lib/lang/lang'
 import { useBodyScrollLock, skipNextScrollRestore } from '../../hooks/useBodyScrollLock'
 import { TEXT_LOGO } from '../../lib/brand/brands'
 
-/** ナビに並べるページ（end: true はそのパスちょうどのときだけ選択中にする） */
-const NAV_ITEMS = [
-  { to: '/', label: 'Home', end: true },
-  { to: '/official/events', label: 'Event' },
-  { to: '/official/gallery', label: 'Gallery' },
-  { to: '/official/concept', label: 'Concept' },
-  { to: '/official/stockists', label: 'Stockists' },
-  { to: '/official/collaborations', label: 'Collabs' },
-  { to: '/official/media', label: 'Media' },
-  { to: '/official/contact', label: 'Contact' },
+/**
+ * ナビに並べるページ（6 項目に絞る。ホームへはロゴから戻る）。
+ * Gallery・Collaborations・Media・Journal などはフッターのリンクから開く（ページ自体は残している）。
+ * end: true はそのパスちょうどのときだけ選択中にする
+ */
+const NAV_ITEMS: { to: string; label: string; end?: boolean }[] = [
   { to: '/official/brands', label: 'Brands' },
+  { to: '/official/events', label: 'Events' },
+  { to: '/official/shop', label: 'Shop' },
+  { to: '/official/stockists', label: 'Stockists' },
+  { to: '/official/concept', label: 'Concept' },
+  { to: '/official/contact', label: 'Contact' },
 ]
 
 /**
@@ -193,11 +194,6 @@ export default function Header() {
           {label}
         </NavLink>
       ))}
-
-      {/* Shop ボタン。ホバー時の色の反転は index.css の .header-shop-link */}
-      <Link to="/official/shop" className="header-shop-link">
-        Shop
-      </Link>
     </>
   )
 
@@ -217,7 +213,7 @@ export default function Header() {
           transition: 'border-color 0.3s',
         }}
       >
-        {/* ロゴ（トップページへ） */}
+        {/* ロゴ（トップページへ。ナビに Home を置かないので、ホームへの入口はこのロゴ） */}
         <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
           <img
             src={TEXT_LOGO}
@@ -227,7 +223,7 @@ export default function Header() {
         </Link>
 
         {/* PC 表示のナビ（スマホでは index.css で隠し、右上のメニューボタンを出す） */}
-        <nav className="header-nav-desktop" style={{ display: 'flex', gap: 24, alignItems: 'center' }}>
+        <nav className="header-nav-desktop" aria-label={lang === 'ja' ? 'サイト内のページ' : 'Site pages'} style={{ display: 'flex', gap: 28, alignItems: 'center' }}>
           {desktopNav}
           {/* 言語切り替えボタン。ホバー時の色は index.css の .header-lang-btn */}
           <button
@@ -343,7 +339,7 @@ export default function Header() {
             end={end}
             onClick={closeMenuAndReturnFocus}
             style={({ isActive }) => ({
-              fontSize: 'var(--brand-type-navigation)', fontWeight: 300, letterSpacing: '0.14em',
+              fontSize: 'var(--brand-type-navigation)', fontWeight: 500, letterSpacing: '0.1em',
               textDecoration: 'none', textTransform: 'uppercase',
               color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
               borderBottom: isActive ? '1px solid var(--c-ink)' : '1px solid transparent',
@@ -354,20 +350,8 @@ export default function Header() {
             {label}
           </NavLink>
         ))}
-        {/* 区切り線とショップへのリンク */}
+        {/* 区切り線（ページのリンクと言語切り替えのあいだ） */}
         <div style={{ height: '1px', background: 'var(--c-border)', margin: '4px 0' }} />
-        <NavLink
-          to="/official/shop"
-          onClick={closeMenuAndReturnFocus}
-          style={({ isActive }) => ({
-            fontSize: 'var(--brand-type-navigation)', fontWeight: 300, letterSpacing: '0.14em',
-            textDecoration: 'none', textTransform: 'uppercase',
-            color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
-            transition: 'color 0.2s',
-          })}
-        >
-          Shop
-        </NavLink>
         {/* 言語切り替えボタン（PC のナビと同じもの。スマホでは PC のナビを隠すので、メニューの中にも置く）。
             押してもメニューは閉じない */}
         <button

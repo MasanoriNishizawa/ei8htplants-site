@@ -120,18 +120,18 @@ export default function ReserveScheduleFields({
             {/* 枠が 0 件の日は時間を選ばないので、必須の印を出さない */}
             {!noSessionsForDate && <> <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span></>}
             {sessionsDisabled && (
-              <span style={{ textTransform: 'none', letterSpacing: 0, fontSize: 11, color: '#aaa', marginLeft: 8 }}>
+              <span style={{ textTransform: 'none', letterSpacing: 0, fontSize: 12, color: 'var(--c-muted)', marginLeft: 8 }}>
                 {t('（日付を先に選択してください）', '(Please select a date first)')}
               </span>
             )}
           </p>
           {/* 予約枠の取得の状態ごとの表示（取得中・失敗・枠なし・一覧） */}
           {sessionsStatus === 'loading' ? (
-            <p role="status" style={{ fontSize: 14, color: '#bbb', margin: 0 }}>{t('読み込み中...', 'Loading...')}</p>
+            <p role="status" style={{ fontSize: 14, color: 'var(--c-muted)', margin: 0 }}>{t('読み込み中...', 'Loading...')}</p>
           ) : sessionsStatus === 'error' ? (
             <div role="alert">
               <p style={{ fontSize: 14, color: '#c0392b', margin: '0 0 8px' }}>{t('予約枠を読み込めませんでした。', 'Could not load the time slots.')}</p>
-              <button type="button" onClick={onRetrySessions} style={{ padding: '6px 16px', border: '1px solid #dddde8', borderRadius: 4, background: 'none', cursor: 'pointer', fontSize: 13 }}>
+              <button type="button" onClick={onRetrySessions} style={{ padding: '6px 16px', border: '1px solid var(--c-border)', borderRadius: 4, background: 'none', cursor: 'pointer', fontSize: 13 }}>
                 {t('再読み込み', 'Retry')}
               </button>
             </div>

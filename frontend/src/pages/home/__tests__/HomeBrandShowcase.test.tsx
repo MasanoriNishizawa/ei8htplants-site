@@ -96,13 +96,13 @@ describe('HomeBrandShowcase の表示と操作', () => {
     const { section } = renderShowcase()
     const cards = section.querySelectorAll<HTMLAnchorElement>('.brand-strip-item')
 
-    // 2. メディア条件の変化を通知し、すべてのカードでロゴとView Brandが表示されるのを待つ
+    // 2. メディア条件の変化を通知し、すべてのカードでロゴと「ブランドサイトへ」が表示されるのを待つ
     listeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent))
     await waitFor(() => {
       BRAND_SHOWCASES.forEach((brand, index) => {
         const card = cards[index]
         within(card).getAllByRole('img', { name: brand.shortName }).forEach((logo) => expect(logo).toBeVisible())
-        expect(within(card).getByText('View Brand')).toBeVisible()
+        expect(within(card).getByText('ブランドサイトへ', { exact: false })).toBeVisible()
         expect(within(card).queryByText(brand.descJa)).not.toBeInTheDocument()
       })
     })

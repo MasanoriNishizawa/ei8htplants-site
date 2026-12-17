@@ -5,9 +5,6 @@ import { useApi } from '../hooks/useApi'
 import { useLang, useT } from '../lib/lang/lang'
 import { parseLocalDate } from '../lib/localDate'
 
-/** 見出し用（明朝体）の書体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-
 /**
  * YouTube URL から動画 ID を抽出する
  * @param url - youtube.com または youtu.be 形式の URL
@@ -96,7 +93,7 @@ function VideoCard({ item }: { item: MediaAppearance }) {
       {/* 公開日・タイトル・説明の余白と文字表現 */}
       <div style={{ padding: '14px 0 0' }}>
         {item.published_at && (
-          <p style={{ fontSize: 11, letterSpacing: 2, color: 'var(--c-muted)', margin: '0 0 6px', textTransform: 'uppercase' }}>
+          <p style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', margin: '0 0 6px', textTransform: 'uppercase' }}>
             {fmtDate(item.published_at, lang)}
           </p>
         )}
@@ -132,9 +129,6 @@ export default function Media() {
       <div style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(48px, 8vw, 96px) clamp(20px, 4vw, 48px)' }}>
         {/* ページの見出し */}
         <header style={{ marginBottom: 'clamp(40px, 6vw, 72px)' }}>
-          <p style={{ fontFamily: SERIF, fontSize: 11, letterSpacing: 4, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 12px' }}>
-            Media
-          </p>
           <h1 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 300, letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)', lineHeight: 1.3 }}>
             {t('出演情報', 'Appearances')}
           </h1>
@@ -146,7 +140,7 @@ export default function Media() {
         ) : error ? (
           <LoadError onRetry={reload} />
         ) : items.length === 0 ? (
-          <p style={{ color: 'var(--c-muted)', fontSize: 14 }}>{t('まだ登録されていません。', 'No appearances registered yet.')}</p>
+          <p style={{ color: 'var(--c-muted)', fontSize: 16 }}>{t('掲載情報は準備中です。', 'Coming soon.')}</p>
         ) : (
           <div style={{
             display: 'grid',

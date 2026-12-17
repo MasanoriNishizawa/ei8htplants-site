@@ -76,8 +76,8 @@ export default function CancelReservation() {
       <PageMeta title={t('予約キャンセル', 'Cancel Reservation')} description={t('ワークショップ予約のキャンセルはこちらから。', 'Cancel your workshop reservation here.')} />
       <div style={{ maxWidth: 480, margin: '0 auto', padding: '60px 20px 80px' }}>
         {/* ページの見出し */}
-        <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid #dddde8' }}>
-          <p style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 14px' }}>Habitat Oides</p>
+        <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
+          <p style={{ fontSize: 12, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 14px' }}>Habitat Oides</p>
           <h1 style={{ fontSize: 'clamp(22px, 5vw, 32px)', fontWeight: 200, letterSpacing: '0.1em', textTransform: 'uppercase', margin: 0, color: 'var(--c-ink)' }}>
             {t('予約キャンセル', 'Cancel Reservation')}
           </h1>
@@ -86,7 +86,7 @@ export default function CancelReservation() {
         {/* キャンセルが済んだら完了の案内とイベント一覧へのリンク、それまでは入力フォームを出す */}
         {status === 'done' ? (
           <div style={{ textAlign: 'center' }}>
-            <div style={{ background: '#f5f5f8', border: '1px solid #dddde8', borderRadius: 4, padding: '36px 28px', marginBottom: 32 }}>
+            <div style={{ background: '#f5f5f8', border: '1px solid var(--c-border)', borderRadius: 4, padding: '36px 28px', marginBottom: 32 }}>
               <p style={{ fontSize: 18, fontWeight: 300, color: 'var(--c-ink)', margin: '0 0 12px' }}>{t('キャンセルが完了しました', 'Cancellation complete')}</p>
               <p style={{ fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.8, margin: 0 }}>
                 {t(
@@ -95,19 +95,19 @@ export default function CancelReservation() {
                 )}
               </p>
             </div>
-            <Link to="/official/events" style={{ display: 'inline-block', padding: '12px 28px', border: '1px solid #dddde8', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
+            <Link to="/official/events" style={{ display: 'inline-block', padding: '12px 28px', border: '1px solid var(--c-border)', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
               {t('イベント一覧へ戻る', 'Back to Events')}
             </Link>
           </div>
         ) : (
-          <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4, padding: '36px' }}>
+          <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '36px' }}>
             <p style={{ fontSize: 14, color: 'var(--c-body)', lineHeight: 1.8, margin: '0 0 28px' }}>
               {t('確定メールに記載のキャンセルIDを入力してください。', 'Enter the cancellation ID from your confirmation email.')}
             </p>
 
             {/* キャンセル ID の入力欄 */}
             <div style={{ marginBottom: 24 }}>
-              <label htmlFor={inputId} style={{ display: 'block', fontSize: 11, letterSpacing: '1.5px', textTransform: 'uppercase', color: '#999', marginBottom: 8 }}>
+              <label htmlFor={inputId} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 8 }}>
                 {t('キャンセルID', 'Cancellation ID')}
               </label>
               <input

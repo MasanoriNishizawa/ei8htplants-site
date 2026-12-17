@@ -60,8 +60,8 @@ export default function CheckoutShippingAddressFields({
   }
   /** 入力欄の上に表示する小さなラベルの見た目 */
   const labelStyle: CSSProperties = {
-    display: 'block', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 11, letterSpacing: '1.5px',
-    color: '#aaa', marginBottom: 7,
+    display: 'block', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 12, letterSpacing: '1.5px',
+    color: 'var(--c-muted)', marginBottom: 7,
   }
 
   return (

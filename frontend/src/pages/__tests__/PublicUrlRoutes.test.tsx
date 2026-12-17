@@ -97,7 +97,7 @@ describe('/（公式ホーム）と /ei8htplants（ブランドページ）', ()
 
   it('FE-FB-08 /ei8htplants/zzz は NotFound で、ブランド用ヘッダーの中に出て、戻り先は /ei8htplants', async () => {
     openApp('/ei8htplants/zzz')
-    expect(await screen.findByRole('heading', { name: 'ページが見つかりません' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'お探しのページは見つかりませんでした。' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'トップページへ' })).toHaveAttribute('href', '/ei8htplants')
     expect(screen.getAllByRole('navigation', { name: 'ei8ht plants' }).length).toBeGreaterThan(0)
     expect(window.location.pathname).toBe('/ei8htplants/zzz')
@@ -105,7 +105,7 @@ describe('/（公式ホーム）と /ei8htplants（ブランドページ）', ()
 
   it('FE-FB-09 /zzz は NotFound で、戻り先は公式ホーム（/）', async () => {
     openApp('/zzz')
-    expect(await screen.findByRole('heading', { name: 'ページが見つかりません' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'お探しのページは見つかりませんでした。' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'トップページへ' })).toHaveAttribute('href', '/')
   })
 })

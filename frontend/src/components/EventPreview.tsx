@@ -99,10 +99,9 @@ export default function EventPreview({ event, horizontal = false }: Props) {
     <>
     {/* カード本体（横並びのときは index.css の .ep-horizontal で写真と文字を横に並べる） */}
     <div className={horizontal ? 'ep-horizontal' : ''} style={{
-      background: '#ffffff',
-      borderRadius: 4,
+      background: 'var(--c-surface)',
       overflow: 'hidden',
-      boxShadow: '0 2px 16px rgba(40,35,20,0.08)',
+      boxShadow: '0 2px 16px rgba(40,35,20,0.06)',
       border: '1px solid var(--c-border)',
       display: 'flex',
       flexDirection: 'column',
@@ -137,7 +136,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
           </button>
           {/* WS を開くイベントは右上に「Workshop」の印 */}
           {event.has_workshop && (
-            <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 10, background: 'var(--c-blue)', color: '#fff', fontSize: 10, fontWeight: 600, padding: '3px 9px', borderRadius: 20, letterSpacing: 0.5 }}>
+            <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 10, background: 'var(--c-blue)', color: '#fff', fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 20, letterSpacing: 0.5 }}>
               Workshop
             </div>
           )}
@@ -178,7 +177,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
                 href={BRAND_INSTAGRAM[brand] ?? '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ fontSize: 10, background: 'var(--c-ink)', color: '#fff', padding: '4px 10px', borderRadius: 20, letterSpacing: 0.8, textDecoration: 'none', fontWeight: 500 }}
+                style={{ fontSize: 12, background: 'var(--c-ink)', color: '#fff', padding: '4px 10px', borderRadius: 20, letterSpacing: 0.8, textDecoration: 'none', fontWeight: 500 }}
               >
                 {brand}
               </a>
@@ -186,12 +185,12 @@ export default function EventPreview({ event, horizontal = false }: Props) {
           </div>
         )}
 
-        <h3 style={{ fontSize: 15, margin: '0 0 12px', fontWeight: 500, lineHeight: 1.4, color: 'var(--c-ink)' }}>
+        <h3 style={{ fontSize: 17, margin: '0 0 12px', fontWeight: 500, lineHeight: 1.5, color: 'var(--c-ink)' }}>
           {event.name}
         </h3>
 
         {/* 日時・会場・ブース・住所（地図へのリンク）・公式サイトの枠 */}
-        <div style={{ fontSize: 13, color: 'var(--c-body)', background: '#f5f5f8', padding: '12px 14px', borderRadius: 4, border: '1px solid #dddde8', lineHeight: 1.8 }}>
+        <div style={{ fontSize: 14, color: 'var(--c-body)', background: 'var(--c-bg)', padding: '12px 14px', border: '1px solid var(--c-border)', lineHeight: 1.75 }}>
           <div>{dateLabel}</div>
           {/* time または daily_times のどちらかを表示する。daily_times は改行区切りなので pre-line で折り返す */}
           {(event.time || formatDailyTimes(event.daily_times, lang)) && (
@@ -247,9 +246,10 @@ export default function EventPreview({ event, horizontal = false }: Props) {
                 )}
               </p>
             ) : event.ws_requires_reservation ? (
+              // 予約への導線: 塗りの角ボタン（index.css の .site-btn）
               <Link
                 to={`/official/reserve?event_id=${event.id}`}
-                style={{ display: 'inline-block', fontSize: 12, color: '#1e3272', textDecoration: 'none', padding: '7px 16px', borderRadius: 20, border: '1px solid #1e3272', letterSpacing: 0.5, fontWeight: 500 }}
+                className="site-btn"
               >
                 {t('Habitat Style Workshop を予約する', 'Reserve Habitat Style Workshop')}
               </Link>
@@ -260,11 +260,12 @@ export default function EventPreview({ event, horizontal = false }: Props) {
         {/* イベントページに中身があるときだけ「詳細を見る」（URL は slug があれば slug） */}
         {hasSite && (
           <div style={{ marginTop: 16 }}>
+            {/* 詳細ページへの導線: 下線リンク（index.css の .site-link） */}
             <Link
               to={`/official/events/${event.slug ?? event.id}`}
-              style={{ display: 'inline-block', fontSize: 13, color: '#fff', textDecoration: 'none', padding: '9px 22px', borderRadius: 20, background: 'var(--c-ink)', fontWeight: 500, letterSpacing: 0.5 }}
+              className="site-link"
             >
-              {t('詳細を見る', 'View Details')}
+              {t('詳細を見る', 'View Details')} <span aria-hidden="true">→</span>
             </Link>
           </div>
         )}

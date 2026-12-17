@@ -23,8 +23,6 @@ const IG_LINKS: InstagramLink[] = [
 
 /** セクション見出し用の明朝体。 */
 const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** セクション補助文用のゴシック体。 */
-const SANS = "'Noto Sans JP', sans-serif"
 
 /**
  * 公式HOMEのInstagramリンクとシェアボタンを表示する。
@@ -38,8 +36,8 @@ export default function HomeSocialSection() {
   // 2. セクション下部に公式HOMEのURLと固定文言を使ったシェアボタンを表示する。
   return (
     <section style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px)', textAlign: 'center' }}>
-      <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '4px', color: 'var(--c-faint)', margin: '0 0 8px', textTransform: 'uppercase' }}>{t('フォロー', 'Follow us')}</p>
-      <p style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 300, fontStyle: 'italic', color: 'var(--c-ink)', margin: '0 0 clamp(28px, 4vw, 44px)', letterSpacing: '0.06em' }}>Instagram</p>
+      {/* 見出し: 明朝体・立体（斜体にしない）。小さな補足ラベルは付けず、1 行で役割が分かる文にする。画面に入るとふわっと表示する */}
+      <h2 data-reveal style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 clamp(28px, 4vw, 44px)', letterSpacing: '0.04em' }}>{t('Instagram をフォロー', 'Follow us on Instagram')}</h2>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 'clamp(24px, 5vw, 60px)', flexWrap: 'wrap' }}>
         {IG_LINKS.map(({ href, src, cls, brand }) => (
           <a

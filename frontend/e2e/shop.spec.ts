@@ -303,7 +303,7 @@ test.describe('ブランド別ショップ（ei8htplants.com 上の /habitatoide
     for (const path of ['/habitatoides/shop/cart', '/habitatoides/shop/checkout', '/habitatoides/shop/order/complete', '/hue/shop/cart', '/hue/shop/checkout', '/hue/shop/order/complete']) {
       await page.goto(path)
       await expect(page).toHaveURL(new RegExp(`${path}$`))
-      await expect(page.getByRole('heading', { name: 'ページが見つかりません' })).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: 'お探しのページは見つかりませんでした。' })).toHaveCount(0)
     }
   })
 

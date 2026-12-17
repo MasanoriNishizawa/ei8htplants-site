@@ -6,15 +6,23 @@ import { BRAND_SITE_URLS } from '../../lib/brand/siteHost'
 /** 特定商取引法のリンクを出すページのパス（ショップ・カート・チェックアウト・注文完了とその下の階層） */
 const SHOP_PATHS = ['/official/shop', '/official/cart', '/official/checkout', '/official/order', '/ei8htplants/shop', '/habitatoides/shop', '/hue/shop']
 
-/** 「Pages」の列に並べるサイト内のリンク（to: パス、label: 表示名） */
+/** 「Pages」の列に並べるサイト内のリンク（ヘッダーのナビと同じ並び＋ホーム。to: パス、label: 表示名） */
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
-  { to: '/official/events', label: 'Event' },
-  { to: '/official/gallery', label: 'Gallery' },
-  { to: '/official/concept', label: 'Concept' },
-  { to: '/official/stockists', label: 'Stockists' },
-  { to: '/official/contact', label: 'Contact' },
+  { to: '/official/brands', label: 'Brands' },
+  { to: '/official/events', label: 'Events' },
   { to: '/official/shop', label: 'Shop' },
+  { to: '/official/stockists', label: 'Stockists' },
+  { to: '/official/concept', label: 'Concept' },
+  { to: '/official/contact', label: 'Contact' },
+]
+
+/** 「More」の列に並べる、ヘッダーのナビから外したページへのリンク（ページ自体は残している） */
+const MORE_LINKS = [
+  { to: '/official/gallery', label: 'Gallery' },
+  { to: '/official/collaborations', label: 'Collaborations' },
+  { to: '/official/media', label: 'Media' },
+  { to: '/official/journal', label: 'Journal' },
 ]
 
 /** 「Brand」の列に並べるブランドページへのリンク */
@@ -27,11 +35,17 @@ const BRAND_LINKS = [
 /** ロゴの下に並べる、3 ブランドの Instagram のアカウントへのリンク */
 const IG_LINKS = BRANDS.map((b) => ({ href: b.instagramUrl, label: b.instagramHandle }))
 
-/** フッターの各リンク（Instagram・メニュー・ブランド）の文字の見た目（小さめ・大文字・薄い色） */
+/** フッターの各リンク（Instagram・メニュー・ブランド）の文字の見た目（13px・大文字・補足色。補足色は読める濃さ） */
 const linkStyle: React.CSSProperties = {
-  fontSize: 11, letterSpacing: '1.5px', textDecoration: 'none',
+  fontSize: 'var(--brand-type-caption)', letterSpacing: '0.08em', textDecoration: 'none',
   color: 'var(--c-muted)', transition: 'color 0.2s', textTransform: 'uppercase',
-  fontWeight: 300,
+  fontWeight: 400, lineHeight: 1.6,
+}
+
+/** 列の見出し（Pages・More・Brands）の文字の見た目（12px・補足色） */
+const columnHeadingStyle: React.CSSProperties = {
+  fontSize: 'var(--brand-type-meta)', letterSpacing: '0.12em', color: 'var(--c-muted)',
+  textTransform: 'uppercase', margin: '0 0 16px', fontWeight: 500,
 }
 
 /**
@@ -57,12 +71,12 @@ export default function Footer() {
           {/* ロゴ（トップへ）と Instagram のリンク */}
           <div style={{ minWidth: 180 }}>
             <Link to="/">
-              <img loading="lazy" decoding="async" src={TEXT_LOGO} alt="ei8ht plants" style={{ height: 22, display: 'block', marginBottom: 24, opacity: 0.7 }} />
+              <img loading="lazy" decoding="async" src={TEXT_LOGO} alt="ei8ht plants" style={{ height: 22, display: 'block', marginBottom: 24, opacity: 0.85 }} />
             </Link>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {IG_LINKS.map(({ href, label }) => (
                 <a key={href} href={href} target="_blank" rel="noopener noreferrer"
-                  style={{ ...linkStyle, fontSize: 10 }}
+                  style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)', textTransform: 'none' }}
                   onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
                   onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
                 >
@@ -75,7 +89,7 @@ export default function Footer() {
           <div style={{ display: 'flex', gap: '40px 56px', flexWrap: 'wrap' }}>
             {/* Pages: サイト内のページへのリンク */}
             <div>
-              <p style={{ fontSize: 9, letterSpacing: '2.5px', color: 'var(--c-faint)', textTransform: 'uppercase', margin: '0 0 16px' }}>Pages</p>
+              <p style={columnHeadingStyle}>Pages</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {NAV_LINKS.map(({ to, label }) => (
                   <Link key={to} to={to} style={linkStyle}
@@ -88,9 +102,24 @@ export default function Footer() {
               </div>
             </div>
 
-            {/* Brand: ブランドページへのリンク */}
+            {/* More: ヘッダーのナビから外したページ（Gallery・Collaborations・Media・Journal）へのリンク */}
             <div>
-              <p style={{ fontSize: 9, letterSpacing: '2.5px', color: 'var(--c-faint)', textTransform: 'uppercase', margin: '0 0 16px' }}>Brand</p>
+              <p style={columnHeadingStyle}>More</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {MORE_LINKS.map(({ to, label }) => (
+                  <Link key={to} to={to} style={linkStyle}
+                    onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
+                    onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            {/* Brands: ブランドページへのリンク */}
+            <div>
+              <p style={columnHeadingStyle}>Brands</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {BRAND_LINKS.map(({ href, label }) => (
                   <a key={href} href={href} target="_blank" rel="noopener noreferrer" style={linkStyle}
@@ -107,12 +136,12 @@ export default function Footer() {
 
         {/* 下段: 商標の注記と、プライバシーポリシー・特定商取引法・著作権表示 */}
         <div style={{ borderTop: '1px solid var(--c-border)', paddingTop: 28, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <p style={{ fontSize: 10, color: 'var(--c-faint)', margin: 0, letterSpacing: '0.5px', lineHeight: 1.8 }}>
+          <p style={{ fontSize: 'var(--brand-type-meta)', color: 'var(--c-muted)', margin: 0, letterSpacing: '0.02em', lineHeight: 1.7 }}>
             {t('※「HABITATSTYLE / ハビタットスタイル」は Shabomaniac! (およびTHE SUCCULENTIST)の登録商標です。', '※ "HABITATSTYLE" is a registered trademark of Shabomaniac! (and THE SUCCULENTIST).')}
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 24px' }}>
             {/* プライバシーポリシーは全ページに表示する（アクセス解析の利用を知らせるため） */}
-            <Link to="/official/privacy" style={{ ...linkStyle, fontSize: 10 }}
+            <Link to="/official/privacy" style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
             >
@@ -120,7 +149,7 @@ export default function Footer() {
             </Link>
             {/* 特定商取引法はショップ系のページだけ */}
             {showLegal && (
-              <Link to="/official/legal" style={{ ...linkStyle, fontSize: 10 }}
+              <Link to="/official/legal" style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
               >
@@ -129,14 +158,14 @@ export default function Footer() {
             )}
             {/* 送料表もショップ系のページだけ（購入前に送料を確かめられるようにする） */}
             {showLegal && (
-              <Link to="/official/shipping" style={{ ...linkStyle, fontSize: 10 }}
+              <Link to="/official/shipping" style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
               >
                 {t('送料表', 'Shipping Rates')}
               </Link>
             )}
-            <span style={{ fontSize: 10, color: 'var(--c-faint)', letterSpacing: '0.5px' }}>
+            <span style={{ fontSize: 'var(--brand-type-meta)', color: 'var(--c-muted)', letterSpacing: '0.02em' }}>
               &copy; {new Date().getFullYear()} ei8ht plants
             </span>
           </div>

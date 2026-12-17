@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { MOCK_GALLERY, MOCK_PRODUCTS } from '../src/mocks/data'
+import { MOCK_PRODUCTS } from '../src/mocks/data'
 
 // ei8ht plants のブランドサイトと公式サイトを別 URL・別ヘッダーで公開する導線を確認する
 // 2026-12-06 変更: URL を入れ替えた。ei8htplants.com の / は会社の公式ホーム、ei8ht plants のブランドページは /ei8htplants 配下
@@ -37,22 +37,10 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     await expect(page.locator('.home-hero')).toBeVisible()
     await expect(page.getByRole('navigation').getByRole('link', { name: 'Brands', exact: true })).toHaveAttribute('href', '/official/brands')
     await expect(page.getByRole('navigation', { name: 'ei8ht plants' })).toHaveCount(0)
-    // OUR APPROACH の表示・親から渡した紹介リンクも公式ホーム上で確認する。
-    const approach = page.locator('.home-action')
-    await expect(approach.getByRole('heading', { name: /植物を育て|Grow plants/ })).toBeVisible()
-    await expect(approach.getByText(/ひとつの植物から|From one remarkable plant/)).toBeVisible()
-    await expect(approach.getByRole('link', { name: /私たちについて|OUR POINT OF VIEW/ })).toHaveAttribute('href', '/official/concept')
-    // Galleryの見出し・全件ページへのリンクと、3枚の写真が切れ目なく2周する状態を確認する。
-    const galleryHeading = page.getByRole('heading', { name: 'Gallery' })
-    const gallerySection = page.locator('section').filter({ has: galleryHeading })
-    await expect(galleryHeading).toBeVisible()
-    await expect(gallerySection.getByRole('link', { name: 'View All →' })).toHaveAttribute('href', '/official/gallery')
-    const galleryImages = gallerySection.locator('img')
-    await expect(galleryImages).toHaveCount(MOCK_GALLERY.length * 2)
-    for (let index = 0; index < MOCK_GALLERY.length; index += 1) {
-      await expect(galleryImages.nth(index)).toHaveAttribute('src', MOCK_GALLERY[index].url)
-      await expect(galleryImages.nth(index + MOCK_GALLERY.length)).toHaveAttribute('src', MOCK_GALLERY[index].url)
-    }
+    // 2026-12 変更: ホームには OUR APPROACH の節とギャラリーの流れる写真を置かない（ギャラリーへはフッターの More 列から）。
+    await expect(page.locator('.home-action')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Gallery' })).toHaveCount(0)
+    await expect(page.locator('.home-marquee-viewport')).toHaveCount(0)
   })
 
   test('公式ホームのブランド紹介はPCでhover展開し、スマホで全カードの展開情報を表示する', /**
@@ -93,7 +81,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
       '植物と石、砂、鉢を重ねて仕立てた作品と、自分で仕立てる楽しさを。',
       '植物を陶器の鉢に仕立てて、暮らしに植物を添える。',
     ].entries()) {
-      await expect(cards.nth(index).getByText('View Brand')).toBeVisible()
+      await expect(cards.nth(index).getByText('ブランドサイトへ')).toBeVisible()
       await expect(cards.nth(index).locator('img').last()).toBeVisible()
       await expect(cards.nth(index).getByText(description, { exact: true })).toHaveCount(0)
       expect(await cards.nth(index).evaluate((card) => card.style.flex)).toBe('')
@@ -113,7 +101,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     async ({ page }) => {
     // 1. 公式HOMEを開き、Instagram見出しを含む領域を特定する。
     await page.goto('/')
-    const instagramHeading = page.getByText('Instagram', { exact: true })
+    const instagramHeading = page.getByRole('heading', { name: 'Instagram をフォロー' })
     const socialSection = page.locator('section').filter({ has: instagramHeading })
     await expect(instagramHeading).toBeVisible()
 
@@ -145,17 +133,17 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
   })
 
   test('公式サイトの Brands メニューを押すと OUR BRANDS ページへ遷移する', /**
-     * 「/」を開く、「Brands」をクリックする、URLが「\/official\/brands$」になること、「Our Brands\.」が画面に表示されることを確認する。
+     * 「/」を開く、「Brands」をクリックする、URLが「\/official\/brands$」になること、「3つのブランド」が画面に表示されることを確認する。
      * @param page 操作・検証対象の Playwright ページ。
      * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
      */
     async ({ page }) => {
     // 1. 公式サイトの HOME を開き、Brands メニューを選ぶ
     await page.goto('/')
-    await page.getByRole('link', { name: 'Brands', exact: true }).click()
+    await page.getByRole('banner').getByRole('link', { name: 'Brands', exact: true }).click()
     // 2. OUR BRANDS の URL とページ見出しに遷移することを確認する
     await expect(page).toHaveURL(/\/official\/brands$/)
-    await expect(page.getByRole('heading', { name: /Our Brands\./ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '3つのブランド' })).toBeVisible()
   })
 
   test('旧 /official URL は / へ転送され、クエリ・ハッシュを保って公式ホームを表示する', /**
@@ -234,7 +222,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
      */
     async ({ page }) => {
     await page.goto('/ei8htplants/zzz')
-    await expect(page.getByRole('heading', { name: 'ページが見つかりません' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'お探しのページは見つかりませんでした。' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'トップページへ' })).toHaveAttribute('href', '/ei8htplants')
     // /official 配下・ほかの存在しない URL の戻り先は公式ホーム（/）
     await page.goto('/zzz')
@@ -242,7 +230,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
   })
 
   test('旧 /brands URL から公式 OUR BRANDS へ移動する', /**
-     * 「/brands」を開く、URLが「\/official\/brands$」になること、「Our Brands\.」が画面に表示されることを確認する。
+     * 「/brands」を開く、URLが「\/official\/brands$」になること、「3つのブランド」が画面に表示されることを確認する。
      * @param page 操作・検証対象の Playwright ページ。
      * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
      */
@@ -251,7 +239,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     await page.goto('/brands')
 
     await expect(page).toHaveURL(/\/official\/brands$/)
-    await expect(page.getByRole('heading', { name: /Our Brands\./ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '3つのブランド' })).toBeVisible()
   })
 
   test('公式ホームのShopに商品3件と詳細リンク、View All、売切れを表示する', /**
@@ -262,7 +250,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     async ({ page }) => {
     // 1. /を開き、Shop見出しと商品fixtureと同じ3カードを確認する。
     await page.goto('/')
-    const heading = page.getByRole('heading', { name: 'Shop' })
+    const heading = page.getByRole('heading', { name: 'ショップの新着' })
     const section = page.locator('section').filter({ has: heading })
     const cards = section.locator('.home-shop-card')
     await expect(heading).toBeVisible()
@@ -274,7 +262,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
       await expect(cards.nth(index)).toContainText(product.name)
       await expect(cards.nth(index)).toContainText(`¥${product.price.toLocaleString('ja-JP')}`)
     }
-    await expect(section.getByRole('link', { name: 'View All →' })).toHaveAttribute('href', '/official/shop')
+    await expect(section.getByRole('link', { name: 'すべての商品' })).toHaveAttribute('href', '/official/shop')
 
     // 3. fixture内の在庫切れ商品にはSOLD OUTを表示し、在庫あり商品には表示しない。
     await expect(cards.nth(2).getByText('SOLD OUT', { exact: true })).toBeVisible()

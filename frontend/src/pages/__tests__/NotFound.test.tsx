@@ -1,6 +1,6 @@
 /**
  * 公開サイトの 404 ページ（pages/NotFound.tsx）のテスト
- * - 存在しない URL を開くと、公開サイトのレイアウト（ヘッダー）の中に「ページが見つかりません」とトップへ戻るリンクが出る
+ * - 存在しない URL を開くと、公開サイトのレイアウト（ヘッダー）の中に「お探しのページは見つかりませんでした。」とトップへ戻るリンクが出る
  * - 戻り先（2026-12-06 変更）: /ei8htplants 配下（/ei8htplants/zzz）は ei8ht plants のブランドホーム（/ei8htplants・ブランドのヘッダー）、
  *   それ以外（/official 配下を含む）は会社の公式ホーム（/・通常のヘッダー）
  * - 検索エンジンに登録させない noindex が付く
@@ -41,11 +41,11 @@ describe('公開サイトの NotFound', () => {
     localStorage.setItem('site-lang', 'ja')
   })
 
-  it('存在しない URL を開くと、ヘッダーのあるレイアウトの中に 404 と「ページが見つかりません」の見出しが出る', () => {
+  it('存在しない URL を開くと、ヘッダーのあるレイアウトの中に 404 と「お探しのページは見つかりませんでした。」の見出しが出る', () => {
     renderAt('/no-such-page')
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByText('404')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'ページが見つかりません' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'お探しのページは見つかりませんでした。' })).toBeInTheDocument()
   })
 
   it('「トップページへ」のリンクが / を指し、押すと会社の公式HOMEに切り替わる', async () => {
@@ -70,7 +70,7 @@ describe('公開サイトの NotFound', () => {
     renderAt('/ei8htplants/zzz')
     // ブランドのヘッダー（navigation「ei8ht plants」。PC 用とスマホのメニュー用の 2 つ）の中に 404 が出る
     expect(screen.getAllByRole('navigation', { name: 'ei8ht plants' }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('heading', { level: 1, name: 'ページが見つかりません' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'お探しのページは見つかりませんでした。' })).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'トップページへ' })
     expect(link).toHaveAttribute('href', '/ei8htplants')
     fireEvent.click(link)
@@ -89,11 +89,11 @@ describe('公開サイトの NotFound', () => {
     expect(document.querySelector('meta[name="robots"][content="noindex"]')).not.toBeNull()
   })
 
-  it('英語表示のときは「Page Not Found」と「Back to Home」になる', () => {
+  it('英語表示のときは「This page could not be found.」と「Back to home」になる', () => {
     localStorage.setItem('site-lang', 'en')
     renderAt('/no-such-page')
-    expect(screen.getByRole('heading', { level: 1, name: 'Page Not Found' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('heading', { level: 1, name: 'This page could not be found.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
     // 公式サイトの 404 では会社の公式ホーム（/）を指す
   })
 })

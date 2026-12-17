@@ -106,7 +106,7 @@ function RestockConfirmBody({ token }: { token: string }) {
           {/* ショップへ戻るリンク（確認が終わったあとに出す） */}
           {state !== 'loading' && state !== 'ready' && (
             <p style={{ margin: '32px 0 0' }}>
-              <Link to="/official/shop" style={{ fontFamily: SANS, fontSize: 13, color: '#aaa', textDecoration: 'none', letterSpacing: 1 }}>{t('← Shop 一覧に戻る', '← Back to Shop')}</Link>
+              <Link to="/official/shop" style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: 1 }}>{t('← Shop 一覧に戻る', '← Back to Shop')}</Link>
             </p>
           )}
         </div>

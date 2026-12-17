@@ -71,7 +71,7 @@ export default function Events() {
    * @returns 選択状態を反映した絞り込みボタン用 CSSProperties
    */
   const filterBtnStyle = (active: boolean): React.CSSProperties => ({
-    padding: '7px 16px', border: '1px solid #dddde8', borderRadius: 20, fontSize: 12,
+    padding: '7px 16px', border: '1px solid var(--c-border)', borderRadius: 20, fontSize: 12,
     letterSpacing: 1, cursor: 'pointer', fontFamily: 'inherit',
     background: active ? '#1c2417' : '#ffffff',
     color: active ? '#fff' : '#8a9a7e',
@@ -80,7 +80,7 @@ export default function Events() {
 
   // スマホ表示の絞り込みのプルダウン
   const selectStyle: React.CSSProperties = {
-    flex: 1, padding: '8px 10px', border: '1px solid #dddde8', borderRadius: 4,
+    flex: 1, padding: '8px 10px', border: '1px solid var(--c-border)', borderRadius: 4,
     fontSize: 13, fontFamily: 'inherit', background: '#ffffff', color: 'var(--c-body)', cursor: 'pointer',
   }
 
@@ -97,21 +97,21 @@ export default function Events() {
     <>
       <PageMeta title={isPast ? 'Past Events' : 'Events'} description="ei8ht plants のイベント・出展情報。ワークショップ予約も受け付けています。" />
       {/* ページの見出し */}
-      <div style={{ textAlign: 'center', padding: '50px 20px', background: '#f5f5f7' }}>
-        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 300, letterSpacing: 6, textTransform: 'uppercase', margin: 0 }}>
-          {isPast ? 'Past Events' : 'Events'}
+      <div style={{ textAlign: 'center', padding: '50px 20px', background: 'var(--c-bg)' }}>
+        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0 }}>
+          {isPast ? t('過去のイベント', 'Past events') : t('イベント', 'Events')}
         </h1>
       </div>
 
       {/* 絞り込み（イベントが 1 件以上あるときだけ出す。PC はボタン、スマホはプルダウン。どちらを出すかは index.css で切り替える） */}
       {!loading && sorted.length > 0 && (
-        <div style={{ background: '#f5f5f7', borderBottom: '1px solid #dddde8', padding: '14px 20px' }}>
+        <div style={{ background: 'var(--c-bg)', borderBottom: '1px solid var(--c-border)', padding: '14px 20px' }}>
           <div style={{ maxWidth: 1280, margin: '0 auto' }}>
 
             {/* PC 用の絞り込み: ブランド・月・WS のボタンの行（同じボタンをもう一度押すと解除） */}
             <div className="filter-pc">
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 10, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>Brand</span>
+                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('ブランド', 'Brand')}</span>
                 {BRAND_NAMES.map((b) => (
                   <button key={b} type="button" aria-pressed={brandFilter === b} style={filterBtnStyle(brandFilter === b)} onClick={() => setBrandFilter(brandFilter === b ? null : b)}>{b}</button>
                 ))}
@@ -119,14 +119,14 @@ export default function Events() {
               {/* 月の行は 2 か月以上あるときだけ */}
               {months.length > 1 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 8, borderTop: '1px solid #e0e0ea' }}>
-                  <span style={{ fontSize: 10, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>Month</span>
+                  <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('開催月', 'Month')}</span>
                   {months.map((m) => (
                     <button key={m} type="button" aria-pressed={monthFilter === m} style={filterBtnStyle(monthFilter === m)} onClick={() => setMonthFilter(monthFilter === m ? null : m)}>{formatMonthKey(m, lang)}</button>
                   ))}
                 </div>
               )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 8, borderTop: '1px solid #e0e0ea' }}>
-                <span style={{ fontSize: 10, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>WS</span>
+                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>WS</span>
                 <button type="button" aria-pressed={workshopFilter === true} style={filterBtnStyle(workshopFilter === true)} onClick={() => setWorkshopFilter(workshopFilter === true ? null : true)}>
                   {t('Workshop 開催', 'Workshop')}
                 </button>
@@ -144,7 +144,7 @@ export default function Events() {
             {/* スマホ用の絞り込み: ブランド・月のプルダウンと WS のチェックボックス */}
             <div className="filter-mobile">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 10, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>Brand</span>
+                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('ブランド', 'Brand')}</span>
                 <select aria-label={t('ブランドで絞り込む', 'Filter by brand')} value={brandFilter ?? ''} onChange={(e) => setBrandFilter(e.target.value || null)} style={selectStyle}>
                   <option value="">{t('すべてのブランド', 'All Brands')}</option>
                   {BRAND_NAMES.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -152,7 +152,7 @@ export default function Events() {
               </div>
               {months.length > 1 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: 10, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>Month</span>
+                  <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('開催月', 'Month')}</span>
                   <select aria-label={t('月で絞り込む', 'Filter by month')} value={monthFilter ?? ''} onChange={(e) => setMonthFilter(e.target.value || null)} style={selectStyle}>
                     <option value="">{t('すべての月', 'All Months')}</option>
                     {months.map((m) => <option key={m} value={m}>{formatMonthKey(m, lang)}</option>)}
@@ -160,7 +160,7 @@ export default function Events() {
                 </div>
               )}
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', paddingTop: 2 }}>
-                <span style={{ fontSize: 10, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>WS</span>
+                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>WS</span>
                 <input
                   type="checkbox"
                   checked={workshopFilter === true}
@@ -210,7 +210,7 @@ export default function Events() {
         <div style={{ textAlign: 'center', marginTop: 60 }}>
           <Link
             to={isPast ? '/official/events' : '/official/events?page=past'}
-            style={{ display: 'inline-block', padding: '12px 30px', background: '#ffffff', border: '1px solid #dddde8', color: 'var(--c-muted)', textDecoration: 'none', borderRadius: 4, fontSize: 16, letterSpacing: 2 }}
+            style={{ display: 'inline-block', padding: '12px 30px', background: '#ffffff', border: '1px solid var(--c-border)', color: 'var(--c-muted)', textDecoration: 'none', borderRadius: 4, fontSize: 16, letterSpacing: 2 }}
           >
             {isPast ? t('現在のイベントを見る', 'View upcoming events') : t('過去のイベントを見る', 'View past events')}
           </Link>

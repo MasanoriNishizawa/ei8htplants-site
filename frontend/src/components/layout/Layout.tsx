@@ -5,6 +5,25 @@ import Footer from './Footer'
 import Analytics from '../Analytics'
 import PageLoading from '../loadError/PageLoading'
 import Ei8htPlantsHeader from './Ei8htPlantsHeader'
+import { useRevealObserver } from '../../hooks/useReveal'
+
+/**
+ * 公式サイト側の配色（index.css の .site-theme）を当てるページかを判定する。
+ * Habitat Oides のページ（/habitatoides とその下の階層。ショップを含む）と HUE の専用ページ（/hue）は、
+ * それぞれのブランドの見た目を保つため対象外にする（/hue/shop などショップは公式サイト側の配色にする）。
+ * ルーターの照合は大文字小文字を区別しないので、パスを小文字にして比べる
+ * @param pathname - 今のページのパス
+ * @returns 公式サイト側の配色を当てるなら true
+ */
+function usesSiteTheme(pathname: string): boolean {
+  // 1. 大文字小文字の違いをなくす
+  const lowerPath = pathname.toLowerCase().replace(/\/+$/, '')
+  // 2. Habitat Oides の配下は対象外
+  if (lowerPath === '/habitatoides' || lowerPath.startsWith('/habitatoides/')) return false
+  // 3. HUE の専用ページ（/hue）は対象外
+  if (lowerPath === '/hue') return false
+  return true
+}
 
 /**
  * チャットページ以外の全ページに表示する右下固定のAIチャットボタン
@@ -99,8 +118,13 @@ export default function Layout() {
   const { pathname } = useLocation()
   // ei8ht plants ブランドページ（/ei8htplants と配下）だけブランド専用ヘッダーを使う判定。公式ホーム（/）は通常の Header
   const isEi8htPlantsBrandPage = pathname === '/ei8htplants' || pathname.startsWith('/ei8htplants/')
+  // 公式サイト側の配色（エクリュの地・読める濃さの補足文字）を当てるか（Habitat Oides・HUE の専用ページは今までの配色のまま）
+  const themed = usesSiteTheme(pathname)
+  // data-reveal を付けた見出し・カードを、画面に入ったときにふわっと表示する見張りを動かす
+  useRevealObserver()
   return (
-    <>
+    // 公式サイト側だけ .site-theme の枠（display: contents）で包み、CSS 変数を中のページへ引き継ぐ
+    <div className={themed ? 'site-theme' : undefined} style={themed ? undefined : { display: 'contents' }}>
       {/* 本番サイトでだけ GA4 にページビューを送る（画面には何も出ない） */}
       <Analytics />
       {isEi8htPlantsBrandPage ? <Ei8htPlantsHeader /> : <Header />}
@@ -114,6 +138,6 @@ export default function Layout() {
       </main>
       <Footer />
       <ChatFab />
-    </>
+    </div>
   )
 }

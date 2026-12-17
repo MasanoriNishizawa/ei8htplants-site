@@ -896,7 +896,7 @@ test.describe('ブラウザの戻る・進む（historyGuard）', () => {
     async ({ page }) => {
     const dialogs = answerDialogs(page)
     await page.goto('/')
-    await page.getByRole('navigation').first().getByRole('link', { name: 'Event', exact: true }).click()
+    await page.getByRole('navigation').first().getByRole('link', { name: 'Events', exact: true }).click()
     await expect(page).toHaveURL(/\/official\/events$/)
     // 1. 戻る → 公式トップ
     await page.goBack({ waitUntil: 'commit' })

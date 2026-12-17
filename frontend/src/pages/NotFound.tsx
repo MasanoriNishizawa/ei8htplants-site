@@ -24,18 +24,13 @@ export default function NotFound() {
         <p style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(48px, 10vw, 88px)', fontWeight: 300, letterSpacing: '0.08em', color: 'var(--c-muted)', margin: '0 0 8px', lineHeight: 1 }}>
           404
         </p>
-        <h1 style={{ fontSize: 'clamp(20px, 3vw, 26px)', fontWeight: 300, letterSpacing: '0.06em', color: 'var(--c-ink)', margin: '0 0 16px' }}>
-          {t('ページが見つかりません', 'Page Not Found')}
+        {/* 案内は 1 文だけにする */}
+        <h1 style={{ fontSize: 'clamp(20px, 3vw, 26px)', fontWeight: 400, letterSpacing: '0.04em', color: 'var(--c-ink)', margin: '0 0 32px', lineHeight: 1.6 }}>
+          {t('お探しのページは見つかりませんでした。', 'This page could not be found.')}
         </h1>
-        <p style={{ fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.9, margin: '0 0 32px' }}>
-          {t(
-            <>お探しのページは移動または削除された可能性があります。<br />URL をご確認ください。</>,
-            <>The page may have been moved or deleted.<br />Please check the URL.</>
-          )}
-        </p>
-        {/* トップへ戻るリンク（枠線の四角いボタン） */}
-        <Link to={homePath} style={{ display: 'inline-block', padding: '12px 28px', border: '1px solid var(--c-border)', borderRadius: 4, color: 'var(--c-ink)', textDecoration: 'none', fontSize: 14, letterSpacing: 1 }}>
-          {t('トップページへ', 'Back to Home')}
+        {/* トップへ戻るリンク（塗りの角ボタン。index.css の .site-btn） */}
+        <Link to={homePath} className="site-btn">
+          {t('トップページへ', 'Back to home')}
         </Link>
       </div>
     </>

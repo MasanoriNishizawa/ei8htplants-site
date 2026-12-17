@@ -170,7 +170,7 @@ export default function Chat() {
 
         {/* チャット表示エリア（中だけスクロールする） */}
         <div ref={chatAreaRef} style={{
-          border: '1px solid #dddde8',
+          border: '1px solid var(--c-border)',
           borderRadius: 4,
           minHeight: 400,
           maxHeight: 560,
@@ -233,7 +233,7 @@ export default function Chat() {
             style={{
               flex: 1,
               padding: '12px 14px',
-              border: '1px solid #dddde8',
+              border: '1px solid var(--c-border)',
               borderRadius: 4,
               fontSize: 14,
               fontFamily: 'inherit',
@@ -265,7 +265,7 @@ export default function Chat() {
         </div>
 
         {/* 注意書き */}
-        <p style={{ fontSize: 11, color: '#bbb', marginTop: 8, letterSpacing: '0.03em', lineHeight: 1.8 }}>
+        <p style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 8, letterSpacing: '0.03em', lineHeight: 1.8 }}>
           {t(
             '※ AIの回答は参考情報です。詳細はお問い合わせフォームよりご確認ください。',
             '※ AI responses are for reference only. For details, please use the contact form.'

@@ -24,7 +24,7 @@ export default function EventInfoPanel({ event, t }: { event: Event; t: Translat
   // 2. 予約ページ内の詳細・問い合わせリンクは既存の遷移先を維持する
   return (
     <div style={{ color: 'var(--c-body)' }}>
-      <p style={{ fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 10px' }}>Event</p>
+      <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 10px' }}>Event</p>
       <p style={{ fontSize: 17, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', lineHeight: 1.5 }}>{event.name}</p>
       <div style={{ fontSize: 14, color: 'var(--c-body)', lineHeight: 2.1, background: 'var(--c-surface)', border: '1px solid var(--c-border)', padding: '16px 20px', borderRadius: 4 }}>
         <div>{event.start_date}{event.end_date && event.end_date !== event.start_date ? ` 〜 ${event.end_date}` : ''}</div>
@@ -32,7 +32,7 @@ export default function EventInfoPanel({ event, t }: { event: Event; t: Translat
         <div style={{ fontWeight: 500 }}>{event.location}</div>
       </div>
       <div style={{ marginTop: 24, padding: '20px 24px', background: '#f0f5ee', borderRadius: 4, border: '1px solid #c8dcc4' }}>
-        <p style={{ fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: '#6a8a64', margin: '0 0 12px' }}>Workshop</p>
+        <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: '#6a8a64', margin: '0 0 12px' }}>Workshop</p>
         {/* 一部の日だけ実施するときは、実施日を説明の上に出す */}
         {wsDatesLabel && (
           <p style={{ fontSize: 14, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', lineHeight: 1.7 }}>
@@ -46,7 +46,7 @@ export default function EventInfoPanel({ event, t }: { event: Event; t: Translat
           )}
         </p>
         <div style={{ paddingTop: 14, borderTop: '1px solid #c8dcc4' }}>
-          <span style={{ fontSize: 11, letterSpacing: 1, color: '#6a8a64' }}>{t('参加費', 'Fee')}</span>
+          <span style={{ fontSize: 12, letterSpacing: 1, color: '#6a8a64' }}>{t('参加費', 'Fee')}</span>
           <p style={{ fontSize: 20, fontWeight: 600, color: 'var(--c-ink)', letterSpacing: '0.02em', margin: '4px 0 2px' }}>{t(formatYen(WS_FEE_YEN, 'suffix'), formatYen(WS_FEE_YEN))}</p>
           <p style={{ fontSize: 12, color: 'var(--c-muted)', margin: 0 }}>{t('鉢・資材含む / 植物別', 'Pot & materials included / Plants extra')}</p>
         </div>

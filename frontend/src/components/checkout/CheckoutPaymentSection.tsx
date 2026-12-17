@@ -60,7 +60,7 @@ export default function CheckoutPaymentSection({
       />
       {/* カード入力欄の読み込み中の案内と、エラー文 */}
       {!sdkReady && !errorMsg && (
-        <p style={{ fontFamily: sans, fontSize: 12, color: '#aaa', marginBottom: 16 }}>{t('カード入力フォームを読み込み中...', 'Loading card form...')}</p>
+        <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', marginBottom: 16 }}>{t('カード入力フォームを読み込み中...', 'Loading card form...')}</p>
       )}
       {errorMsg && (
         <p role="alert" style={{ fontFamily: sans, fontSize: 13, color: '#c0392b', marginBottom: 16, lineHeight: 1.7 }}>{errorMsg}</p>
@@ -89,7 +89,7 @@ export default function CheckoutPaymentSection({
       >
         {status === 'loading' ? t('処理中...', 'Processing...') : t(`注文を確定する  ${formatYen(total)}`, `Place Order  ${formatYen(total)}`)}
       </button>
-      <p style={{ fontFamily: sans, fontSize: 11, color: '#aaa', marginTop: 12, textAlign: 'center', lineHeight: 1.9 }}>
+      <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', marginTop: 12, textAlign: 'center', lineHeight: 1.9 }}>
         {t(
           <>ご注文確定と同時に決済が行われます。<br />カード情報は Square により安全に処理されます。</>,
           <>Payment is charged upon order confirmation.<br />Your card details are securely handled by Square.</>

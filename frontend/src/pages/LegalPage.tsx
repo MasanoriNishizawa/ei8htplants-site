@@ -92,7 +92,7 @@ export default function LegalPage() {
         {/* ページの見出し（白い帯） */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
           <div style={{ maxWidth: 800, margin: '0 auto', padding: '52px 24px 44px' }}>
-            <p style={{ fontFamily: SANS, fontSize: 11, letterSpacing: '3px', textTransform: 'uppercase', color: '#aaa', margin: '0 0 12px' }}>
+            <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 12px' }}>
               Legal
             </p>
             <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 3.5vw, 32px)', fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.04em', lineHeight: 1.4 }}>

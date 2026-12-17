@@ -43,7 +43,7 @@ export default function ReserveResultView({ state, email, confirmRows, onBackFro
         <p style={{ fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.8, marginBottom: 28 }}>
           {t('このイベントの予約受付は終了しています。次回のワークショップをお待ちください。', 'Reservations for this event are no longer available. Please look forward to the next workshop.')}
         </p>
-        <Link to="/official/events" style={{ display: 'inline-block', padding: '10px 24px', border: '1px solid #dddde8', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
+        <Link to="/official/events" style={{ display: 'inline-block', padding: '10px 24px', border: '1px solid var(--c-border)', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
           {t('イベント一覧へ', 'Back to events')}
         </Link>
       </div>
@@ -56,7 +56,7 @@ export default function ReserveResultView({ state, email, confirmRows, onBackFro
       <div style={{ textAlign: 'center', padding: '40px 20px' }}>
         <p style={{ fontSize: 18, color: '#c0392b', marginBottom: 16 }}>{t('このセッションは満席になりました', 'This session is now full')}</p>
         <p style={{ fontSize: 14, color: 'var(--c-muted)', marginBottom: 24 }}>{t('別の回をお選びいただくか、次回のワークショップをお待ちください。', 'Please choose another time slot or wait for the next workshop.')}</p>
-        <button onClick={onBackFromFull} style={{ padding: '10px 24px', border: '1px solid #dddde8', borderRadius: 4, background: 'none', cursor: 'pointer', fontSize: 14 }}>
+        <button onClick={onBackFromFull} style={{ padding: '10px 24px', border: '1px solid var(--c-border)', borderRadius: 4, background: 'none', cursor: 'pointer', fontSize: 14 }}>
           {t('戻る', 'Back')}
         </button>
       </div>
@@ -77,8 +77,8 @@ export default function ReserveResultView({ state, email, confirmRows, onBackFro
         </p>
       </div>
       {/* 予約内容は白いカードの中に2列で表示する */}
-      <div style={{ background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4, padding: '24px 28px', textAlign: 'left', marginBottom: 32 }}>
-        <p style={{ fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 16px' }}>{t('予約内容', 'Reservation Details')}</p>
+      <div style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '24px 28px', textAlign: 'left', marginBottom: 32 }}>
+        <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 16px' }}>{t('予約内容', 'Reservation Details')}</p>
         {/* 1. 予約内容をラベルと値の2列で並べ、項目間に既存の区切り線を表示する */}
         {confirmRows.map(({ label, value }) => (
           <div key={label} style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 12, padding: '8px 0', borderBottom: '1px solid #f0f0f5' }}>
@@ -87,7 +87,7 @@ export default function ReserveResultView({ state, email, confirmRows, onBackFro
           </div>
         ))}
       </div>
-      <Link to="/official/events" style={{ display: 'inline-block', padding: '12px 28px', border: '1px solid #dddde8', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
+      <Link to="/official/events" style={{ display: 'inline-block', padding: '12px 28px', border: '1px solid var(--c-border)', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
         {t('イベント一覧へ戻る', 'Back to events')}
       </Link>
     </div>

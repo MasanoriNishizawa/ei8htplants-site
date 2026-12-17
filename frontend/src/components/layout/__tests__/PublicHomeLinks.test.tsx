@@ -2,7 +2,7 @@
  * 公開サイトのヘッダー・フッターが指すトップのリンクのテスト（2026-12-06 追加）
  * ei8htplants.com の URL を入れ替えて、会社の公式ホームを / に、ei8ht plants のブランドページを /ei8htplants 配下にした。
  * - Layout: ブランド専用のヘッダーを使うのは /ei8htplants とその配下だけ（/・/official/…・/ei8htplantsx は通常のヘッダー）
- * - 通常のヘッダー（Header）のロゴと「Home」は / を指す
+ * - 通常のヘッダー（Header）のロゴは / を指し、ナビは 6 項目で「Home」は無い（2026-12 変更）
  * - ブランド用のヘッダー（Ei8htPlantsHeader）の「Home」「Our Story」「Plants」は /ei8htplants 配下、「Official Site」は /（スマホのメニューも同じ）
  * - フッター（Footer）の「Home」は /、ei8ht plants のブランドリンクは https://ei8htplants.com/ei8htplants
  * React Router・言語の部品はモックしない
@@ -66,7 +66,7 @@ describe('Layout のヘッダーの選び分け', () => {
 })
 
 describe('ヘッダー・フッターのトップへのリンク', () => {
-  it('FE-FA-03 通常のヘッダーのロゴと「Home」は / を指す（/official ではない）', () => {
+  it('FE-FA-03 通常のヘッダーのロゴは / を指し（/official ではない）、ナビは 6 項目で「Home」は無い', () => {
     render(
       <LangProvider>
         <MemoryRouter initialEntries={['/official/events']}>
@@ -77,7 +77,12 @@ describe('ヘッダー・フッターのトップへのリンク', () => {
     const hrefs = screen.getAllByRole('link', { hidden: true }).map((a) => a.getAttribute('href'))
     expect(hrefs).toContain('/')
     expect(hrefs).not.toContain('/official')
-    expect(screen.getAllByRole('link', { name: 'Home', hidden: true }).every((a) => a.getAttribute('href') === '/')).toBe(true)
+    // ホームへの入口はロゴ（画像の alt「ei8ht plants」）。ナビに「Home」は置かない
+    expect(screen.getAllByRole('link', { name: 'ei8ht plants', hidden: true })[0]).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('link', { name: 'Home', hidden: true })).toBeNull()
+    // PC 用ナビのリンクは Brands・Events・Shop・Stockists・Concept・Contact の 6 項目
+    const nav = screen.getByRole('navigation', { name: 'サイト内のページ', hidden: true })
+    expect(within(nav).getAllByRole('link', { hidden: true }).map((a) => a.textContent)).toEqual(['Brands', 'Events', 'Shop', 'Stockists', 'Concept', 'Contact'])
   })
 
   it('FE-FA-04 ブランド用ヘッダーの Home・Our Story・Plants は /ei8htplants 配下、Official Site は /（PC とスマホのメニューの両方）', async () => {

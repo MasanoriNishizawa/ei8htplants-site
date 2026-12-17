@@ -49,7 +49,7 @@ export default function Stockists() {
       <PageMeta title="Stockists" description="ei8ht plants 取扱店一覧。" />
       {/* ページの見出し */}
       <div style={{ textAlign: 'center', padding: '50px 20px' }}>
-        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 300, letterSpacing: 6, textTransform: 'uppercase', margin: 0 }}>Stockists</h1>
+        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0 }}>{t('取扱店', 'Stockists')}</h1>
       </div>
       <div style={{ maxWidth: 800, margin: '0 auto', padding: '0 20px 80px' }}>
         {loading && <p role="status" style={{ textAlign: 'center', padding: '60px 0', color: 'var(--c-muted)' }}>{t('読み込み中...', 'Loading...')}</p>}
@@ -61,7 +61,7 @@ export default function Stockists() {
         {/* エリアごとの見出しと、その中の取扱店（店名・住所・扱っているブランド） */}
         {Object.entries(byArea).map(([area, items]) => (
           <div key={area} style={{ marginBottom: 40 }}>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 22, fontWeight: 300, letterSpacing: 2, borderBottom: '1px solid #dddde8', paddingBottom: 8, marginBottom: 16 }}>{area}</h2>
+            <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 22, fontWeight: 300, letterSpacing: 2, borderBottom: '1px solid var(--c-border)', paddingBottom: 8, marginBottom: 16 }}>{area}</h2>
             {items.map((s) => (
               <div key={s.id} style={{ padding: '16px 0', borderBottom: '1px solid #f0f0f5' }}>
                 <div style={{ fontWeight: 500, marginBottom: 4 }}>
@@ -74,7 +74,7 @@ export default function Stockists() {
                       // ブランドのラベルの色
                       const c = BRAND_COLORS[b] ?? { bg: '#f0f0f5', color: 'var(--c-body)' }
                       return (
-                        <span key={b} style={{ fontSize: 11, padding: '2px 10px', borderRadius: 4, letterSpacing: '0.5px', background: c.bg, color: c.color }}>
+                        <span key={b} style={{ fontSize: 12, padding: '2px 10px', borderRadius: 4, letterSpacing: '0.5px', background: c.bg, color: c.color }}>
                           {b}
                         </span>
                       )
@@ -87,7 +87,7 @@ export default function Stockists() {
         ))}
         {/* 取扱・卸の相談の案内（読み込みが終わってから出す） */}
         {!loading && (
-          <div style={{ marginTop: 48, padding: '20px 24px', background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4, fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.9 }}>
+          <div style={{ marginTop: 48, padding: '20px 24px', background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.9 }}>
             {t(
               <>
                 取扱のご相談・卸のお問い合わせは{' '}

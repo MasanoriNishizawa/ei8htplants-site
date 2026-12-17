@@ -224,13 +224,13 @@ export default function Reserve() {
 
   // 入力欄の上の小さなラベル
   const labelStyle: React.CSSProperties = {
-    display: 'block', fontSize: 11, letterSpacing: '1.5px',
-    textTransform: 'uppercase', color: '#999', marginBottom: 6,
+    display: 'block', fontSize: 12, letterSpacing: '1.5px',
+    textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6,
   }
 
   // 「予約内容」などの区切りの見出し
   const sectionLabel: React.CSSProperties = {
-    fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: '#aaa',
+    fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)',
     margin: '32px 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0',
   }
 
@@ -260,8 +260,7 @@ export default function Reserve() {
   // ページの見出し（イベントが見つからないとき・読み込み中も同じものを出す）
   const pageHeader = (
     <div style={{ marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-      <p style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 10px' }}>Habitat Oides</p>
-      <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 200, letterSpacing: '0.12em', textTransform: 'uppercase', margin: 0, color: 'var(--c-ink)' }}>
+      <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
         {t('Workshop 予約', 'Workshop Reservation')}
       </h1>
     </div>
@@ -306,7 +305,8 @@ export default function Reserve() {
                 ? t('通信状況をご確認のうえ、ページを再読み込みしてください。', 'Please check your connection and reload the page.')
                 : t('予約するイベントをイベント一覧からお選びください。', 'Please choose an event from the event list.')}
             </p>
-            <Link to="/official/events" style={{ display: 'inline-block', padding: '10px 24px', border: '1px solid #dddde8', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
+            {/* イベント一覧への導線（塗りの角ボタン。index.css の .site-btn） */}
+            <Link to="/official/events" className="site-btn">
               {t('イベント一覧へ', 'Back to events')}
             </Link>
           </div>
@@ -322,8 +322,7 @@ export default function Reserve() {
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: 'clamp(40px, 6vw, 72px) clamp(20px, 4vw, 48px) 80px' }}>
 
         <div style={{ marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-          <p style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 10px' }}>Habitat Oides</p>
-          <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 200, letterSpacing: '0.12em', textTransform: 'uppercase', margin: 0, color: 'var(--c-ink)' }}>
+          <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
             {t('Workshop 予約', 'Workshop Reservation')}
           </h1>
         </div>
@@ -338,7 +337,7 @@ export default function Reserve() {
           <div>
             {event.has_workshop && !event.ws_requires_reservation && !event.is_past ? (
               // 予約不要のワークショップは入力欄を出さず、当日会場へ来てもらう案内だけにする
-              <div role="status" style={{ background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4, padding: '40px', textAlign: 'center' }}>
+              <div role="status" style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '40px', textAlign: 'center' }}>
                 <p style={{ fontSize: 17, fontWeight: 300, letterSpacing: '0.05em', color: 'var(--c-ink)', margin: '0 0 12px' }}>
                   {t('このワークショップは予約不要です。', 'No reservation is needed for this workshop.')}
                 </p>
@@ -355,7 +354,7 @@ export default function Reserve() {
                 t={t}
               />
             ) : (
-          <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4, padding: '40px' }}>
+          <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '40px' }}>
             <p style={sectionLabel}>{t('予約内容', 'Reservation')}</p>
 
             <ReserveScheduleFields

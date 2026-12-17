@@ -41,12 +41,12 @@ describe('Stockists ページ', () => {
     vi.mocked(api.stockists.list).mockReset()
   })
 
-  it('ストア一覧ページがレンダリングされる（"Stockists" 見出しが表示される）', async () => {
+  it('ストア一覧ページがレンダリングされる（「取扱店」見出しが表示される）', async () => {
     // ページに "Stockists" という h1 見出しが表示されることを確認する
     vi.mocked(api.stockists.list).mockResolvedValue([])
     render(<Stockists />)
     expect(screen.getByRole('heading', { level: 1 })).toBeDefined()
-    expect(screen.getByText('Stockists')).toBeDefined()
+    expect(screen.getByText('取扱店')).toBeDefined()
   })
 
   it('店舗名が表示される', async () => {

@@ -4,10 +4,10 @@ import { test, expect, type Page } from './fixtures'
 // VITE_MSW=true VITE_SKIP_ADMIN_AUTH=true（npm run mock:e2e）で実行する。本番には接続しない
 // モックデータ: mock-upcoming-1（Green Market 2027）
 //   - 写真 2 枚（public/img のローカル画像。src/mocks/data.ts の MOCK_EVENTS）
-//   - 開始日がいちばん早いので、ホーム（/）の「Next Event」の大きいカードにも出る
+//   - 開始日がいちばん早いので、ホーム（/）の「次のイベント」の大きいカードにも出る
 // 対象の画面と部品:
 //   - /events      … イベント一覧の通常のカード（EventPreview。写真は aspectRatio 3/4）
-//   - /            … ホームの Next Event の大きいカード（EventPreview horizontal。PC では横並び）
+//   - /            … ホームの「次のイベント」（Next event）の大きいカード（EventPreview horizontal。PC では横並び）
 //   - /events/:id  … 公開のイベントサイト（EventSite。写真は height: auto）
 // ※ 以前の部品 EventCard.tsx は削除した（どの画面からも使われていなかった）ため対象外
 // 前へ・次へのボタンは記号（❮ / ❯）ではなく読み上げ用の名前「前の写真」「次の写真」（aria-label）で探す
@@ -28,7 +28,7 @@ const VIEWPORTS = [
 /** 確かめる画面（URL とスクリーンショットのファイル名に使う名前） */
 const PAGES = [
   { label: 'events-list', path: '/official/events', desc: 'イベント一覧（/official/events）の通常のカード' },
-  { label: 'home-next', path: '/', desc: '公式ホーム（/）の Next Event の大きいカード' },
+  { label: 'home-next', path: '/', desc: '公式ホーム（/）の「次のイベント」の大きいカード' },
   { label: 'event-site', path: `/official/events/${EVENT_ID}`, desc: '公開のイベントサイト（/official/events/:id）' },
 ]
 
@@ -49,6 +49,9 @@ async function findPhoto(page: Page) {
   await img.scrollIntoViewIfNeeded()
   // 2. 画像の読み込みが終わる（naturalWidth > 0）まで待つ。EventSite は height: auto なので読み込み前は高さが 0 になる
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+  // 2.5 公式ホームでは、画面に入った要素が 0.55 秒かけてふわっと表示される（transform: translateY の動き。useReveal）。
+  //     動いている途中で位置を測ると、写真とボタンを測る時刻の差でずれて見えるので、動きが終わるまで待つ（data-reveal の要素の中の動きだけを見る。ほかの終わらない動き（点滅など）は待たない）
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && (a.effect as KeyframeEffect | null)?.target?.closest('[data-reveal]')).length)).toBe(0)
   // 3. 入れ物 = 前へ・次へのボタンが position: absolute で乗っている要素。
   //    写真は拡大表示のボタン（button）で包まれているので、img の親ではなく
   //    「次の写真」ボタンを含むいちばん近い祖先の div を入れ物とする

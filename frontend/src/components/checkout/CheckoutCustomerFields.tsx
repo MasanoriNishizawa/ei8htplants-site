@@ -56,8 +56,8 @@ export default function CheckoutCustomerFields({ values, uid, t, onChange }: Che
   }
   /** 入力欄の上に表示する小さなラベルの見た目 */
   const labelStyle: CSSProperties = {
-    display: 'block', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 11, letterSpacing: '1.5px',
-    color: '#aaa', marginBottom: 7,
+    display: 'block', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 12, letterSpacing: '1.5px',
+    color: 'var(--c-muted)', marginBottom: 7,
   }
   /** 「お客様情報」「お届け先」の区切り見出しの見た目 */
   const sectionTitle: CSSProperties = {

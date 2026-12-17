@@ -37,7 +37,7 @@ const IconThreads = () => (
  */
 const btnStyle: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6,
-  fontFamily: SANS, fontSize: 10, letterSpacing: '1.5px', textTransform: 'uppercase',
+  fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase',
   textDecoration: 'none', color: 'var(--c-muted)',
   border: '1px solid var(--c-border)', padding: '6px 12px',
   background: 'none', cursor: 'pointer', whiteSpace: 'nowrap',

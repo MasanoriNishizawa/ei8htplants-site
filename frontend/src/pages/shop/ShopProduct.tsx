@@ -19,8 +19,8 @@ import ImageLightbox from '../../components/ImageLightbox'
 const LOW_STOCK_MAX = 3
 
 
-/** ページの背景色（生成り） */
-const BG = '#faf9f7'
+/** ページの背景色（公式サイト共通のエクリュ。.site-theme の外で開いたときは今までの生成り） */
+const BG = 'var(--c-bg, #faf9f7)'
 /** 見出し用（明朝体）の書体 */
 const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
 /** 本文用（ゴシック体）の書体 */
@@ -108,7 +108,7 @@ export default function ShopProduct() {
   if (loading) {
     return (
       <div role="status" style={{ background: BG, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ fontFamily: SANS, color: '#aaa', fontSize: 13, letterSpacing: 2 }}>{t('読み込み中...', 'Loading...')}</p>
+        <p style={{ fontFamily: SANS, color: 'var(--c-muted)', fontSize: 13, letterSpacing: 2 }}>{t('読み込み中...', 'Loading...')}</p>
       </div>
     )
   }
@@ -120,8 +120,8 @@ export default function ShopProduct() {
   if (!product) {
     return (
       <div style={{ background: BG, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        <p style={{ fontFamily: SERIF, fontSize: 18, color: '#999', fontWeight: 300 }}>{t('商品が見つかりません。', 'Product not found.')}</p>
-        <Link to={scope.shopPath} style={{ fontFamily: SANS, color: '#1c1c1c', fontSize: 13, letterSpacing: 1 }}>{t('ショップに戻る', 'Back to Shop')}</Link>
+        <p style={{ fontFamily: SERIF, fontSize: 18, color: 'var(--c-muted)', fontWeight: 400 }}>{t('商品が見つかりません。', 'Product not found.')}</p>
+        <Link to={scope.shopPath} className="site-link">{t('ショップに戻る', 'Back to Shop')}</Link>
       </div>
     )
   }
@@ -162,100 +162,53 @@ export default function ShopProduct() {
           </div>
         )}
 
-        {/* パンくず */}
-        <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
-          <div style={{ maxWidth: 720, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 12, color: '#aaa' }}>
-        <Link to={scope.shopPath} style={{ color: '#aaa', textDecoration: 'none' }}>Shop</Link>
-            <span>/</span>
-            <span style={{ color: '#717171' }}>{product.name}</span>
+        {/* パンくず（ショップ一覧 / 商品名） */}
+        <div style={{ borderBottom: '1px solid var(--c-border)' }}>
+          <div style={{ maxWidth: 1200, margin: '0 auto', padding: '14px clamp(20px, 4vw, 48px)', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>
+            <Link to={scope.shopPath} style={{ color: 'var(--c-muted)', textDecoration: 'none' }}>Shop</Link>
+            <span aria-hidden="true">/</span>
+            <span style={{ color: 'var(--c-body)' }}>{product.name}</span>
           </div>
         </div>
 
-        {/* 商品ページの本文（タイトル・価格・写真・説明・購入ボックス） */}
-        <article style={{ maxWidth: 720, margin: '0 auto', padding: '56px 24px 0' }}>
+        {/* 商品ページの本文。PC は左に写真と説明、右に名前・価格・購入の 2 列。スマホは写真 → 購入 → 説明の順に 1 列（index.css の .shop-product-layout） */}
+        <article className="shop-product-layout">
 
-          {/* ブランドラベル・タイトル */}
-          <header style={{ marginBottom: 40 }}>
-            <p style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '3px', color: '#aaa', margin: '0 0 14px', textTransform: 'uppercase' }}>
-              ei8ht plants
-            </p>
-            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 3.5vw, 36px)', fontWeight: 400, color: '#1c1c1c', margin: 0, lineHeight: 1.6, letterSpacing: '0.04em' }}>
-              {product.name}
-            </h1>
-          </header>
-
-          {/* 価格（タイトル直下に小さく表示） */}
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 40, paddingBottom: 24, borderBottom: '1px solid #e8e3da' }}>
-            <span style={{ fontFamily: SERIF, fontSize: 22, color: '#1c1c1c' }}>{formatYen(product.price)}</span>
-            <span style={{ fontFamily: SANS, fontSize: 11, color: '#aaa' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
-            {soldOut && <span style={{ fontFamily: SANS, fontSize: 12, color: '#c0392b', marginLeft: 8 }}>{t('売り切れ', 'Sold out')}</span>}
-            {!soldOut && product.stock <= LOW_STOCK_MAX && <span style={{ fontFamily: SANS, fontSize: 12, color: '#c0392b', marginLeft: 8 }}>{t('残りわずか', 'Low stock')}</span>}
-            {/* お気に入りのハート（右端） */}
-            <span style={{ marginLeft: 'auto' }}>
-              <FavoriteButton active={isFavorite(product.id)} onToggle={() => toggleFavorite(product.id)} productName={product.name} size={36} />
-            </span>
-          </div>
-
-          {/* メイン画像（最初のimageブロック、またはimage_urls[0]） */}
-          {heroUrl && (
-            <div style={{ marginBottom: 40, background: '#f0ede8', overflow: 'hidden', aspectRatio: heroBlock?.type === 'image' && heroBlock.shape === 'square' ? '1/1' : '16/10' }}>
-              <img fetchPriority="high" src={heroUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-            </div>
-          )}
-
-          {/* 本文ブロック */}
-          <div style={{ marginBottom: 48 }}>
-            {allBlocks.map((block, i) => {
-              if (block.type === 'image') {
-                // 大きな写真に使った画像は本文では繰り返さない。URL の無い画像ブロックも出さない
-                if (i === heroImgIdx) return null
-                return block.url ? (
-                  <div key={i} style={{ marginBottom: 32, background: '#f0ede8', overflow: 'hidden', aspectRatio: block.shape === 'square' ? '1/1' : '4/3' }}>
-                    <img loading="lazy" decoding="async" src={block.url} alt={t(`${product.name} の写真`, `Photo of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                  </div>
-                ) : null
-              }
-              if (block.type === 'heading') return (
-                <h2 key={i} style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 400, color: '#1c1c1c', margin: '0 0 16px', letterSpacing: '0.04em', lineHeight: 1.6 }}>
-                  {block.value}
-                </h2>
-              )
-              if (block.type === 'text') return (
-                <p key={i} style={{ fontFamily: SANS, fontSize: 15, color: '#3a3a3a', lineHeight: 2.2, margin: '0 0 28px', whiteSpace: 'pre-wrap' }}>
-                  {block.value}
-                </p>
-              )
-              return null
-            })}
-
-            {/* ブロックなし・複数画像の場合グリッド表示（2 枚目以降。1 枚目は上の大きな写真に使っている） */}
-            {allBlocks.length === 0 && product.image_urls.length > 1 && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginBottom: 12 }}>
-                {product.image_urls.slice(1).map((url, i) => (
-                  <div key={i} style={{ background: '#f0ede8', overflow: 'hidden', aspectRatio: '1/1' }}>
-                    <img loading="lazy" decoding="async" src={url} alt={t(`${product.name} の写真 ${i + 2}`, `Photo ${i + 2} of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                  </div>
-                ))}
+          {/* 左上（スマホは先頭）: メイン画像（最初の画像ブロック、または商品の 1 枚目の画像） */}
+          <div className="shop-product-media">
+            {heroUrl ? (
+              <div style={{ background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: heroBlock?.type === 'image' && heroBlock.shape === 'square' ? '1/1' : '16/10' }}>
+                <img fetchPriority="high" src={heroUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               </div>
+            ) : (
+              // 写真の無い商品: 同じ比率の無地の枠を置き、右の列とのつり合いを保つ
+              <div aria-hidden="true" style={{ background: 'var(--c-placeholder, #f0ede8)', aspectRatio: '16/10' }} />
             )}
           </div>
 
-          {/* 購入ボックス */}
-          <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '36px 32px', marginBottom: 80 }}>
-            <p style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '3px', color: '#aaa', margin: '0 0 10px', textTransform: 'uppercase' }}>
-              ei8ht plants
+          {/* 右（スマホは写真の次）: 購入ボックス。名前・ブランド・価格はここに 1 回だけ出す。PC ではスクロールしても上に留まる */}
+          <aside className="shop-product-buy" aria-label={t('購入', 'Purchase')}>
+            <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '0.1em', color: 'var(--c-muted)', margin: '0 0 10px' }}>
+              {scope.shopName}
             </p>
-            <p style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 400, color: '#1c1c1c', margin: '0 0 20px', letterSpacing: '0.04em' }}>
+            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 20px', lineHeight: 1.5, letterSpacing: '0.03em' }}>
               {product.name}
-            </p>
+            </h1>
 
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 8 }}>
-              <span style={{ fontFamily: SERIF, fontSize: 28, color: '#1c1c1c' }}>{formatYen(product.price)}</span>
-              <span style={{ fontFamily: SANS, fontSize: 12, color: '#aaa' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
+            {/* 価格・税の注記・在庫の状態・お気に入り */}
+            <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '6px 12px', marginBottom: 8 }}>
+              <span style={{ fontFamily: SERIF, fontSize: 28, color: 'var(--c-ink)' }}>{formatYen(product.price)}</span>
+              <span style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
+              {soldOut && <span style={{ fontFamily: SANS, fontSize: 13, color: '#b0362a' }}>{t('売り切れ', 'Sold out')}</span>}
+              {!soldOut && product.stock <= LOW_STOCK_MAX && <span style={{ fontFamily: SANS, fontSize: 13, color: '#b0362a' }}>{t('残りわずか', 'Low stock')}</span>}
+              {/* お気に入りのハート（右端） */}
+              <span style={{ marginLeft: 'auto', alignSelf: 'center' }}>
+                <FavoriteButton active={isFavorite(product.id)} onToggle={() => toggleFavorite(product.id)} productName={product.name} size={36} />
+              </span>
             </div>
 
             {/* 在庫の残り（カートに入れている数も添える） */}
-            <p style={{ fontFamily: SANS, fontSize: 12, color: soldOut ? '#c0392b' : '#aaa', margin: '0 0 28px' }}>
+            <p style={{ fontFamily: SANS, fontSize: 13, color: soldOut ? '#b0362a' : 'var(--c-muted)', margin: '0 0 28px' }}>
               {soldOut
                 ? t('現在売り切れです', 'Out of stock')
                 : t(`残り ${product.stock} 点${cartQty > 0 ? `（カート: ${cartQty}）` : ''}`,
@@ -268,23 +221,23 @@ export default function ShopProduct() {
               <>
                 {/* 数量（1 〜 maxQty の範囲で増減） */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
-                  <span style={{ fontFamily: SANS, fontSize: 12, color: '#717171', letterSpacing: 1 }}>{t('数量', 'Qty')}</span>
-                  <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #ddd', background: '#fff' }}>
-                    <button type="button" aria-label={t('数量を減らす', 'Decrease quantity')} onClick={() => setQty((q) => Math.max(1, q - 1))} style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: '#1c1c1c' }}>−</button>
-                    <span aria-live="polite" style={{ width: 36, textAlign: 'center', fontFamily: SERIF, fontSize: 16, color: '#1c1c1c' }}>{qty}</span>
-                    <button type="button" aria-label={t('数量を増やす', 'Increase quantity')} onClick={() => setQty((q) => Math.min(maxQty, q + 1))} style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: '#1c1c1c' }}>+</button>
+                  <span style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-body)', letterSpacing: 1 }}>{t('数量', 'Qty')}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--c-border)', background: 'var(--c-surface)' }}>
+                    <button type="button" aria-label={t('数量を減らす', 'Decrease quantity')} onClick={() => setQty((q) => Math.max(1, q - 1))} style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--c-ink)' }}>−</button>
+                    <span aria-live="polite" style={{ width: 36, textAlign: 'center', fontFamily: SERIF, fontSize: 16, color: 'var(--c-ink)' }}>{qty}</span>
+                    <button type="button" aria-label={t('数量を増やす', 'Increase quantity')} onClick={() => setQty((q) => Math.min(maxQty, q + 1))} style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--c-ink)' }}>+</button>
                   </div>
                 </div>
 
-                {/* カートに入れる（追加直後は少しのあいだ押せない）・すぐに購入する */}
+                {/* カートに入れる（塗りの角ボタン。追加直後は少しのあいだ押せない）・すぐに購入する（枠線の角ボタン） */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <button
                     onClick={handleAdd}
                     disabled={added}
                     style={{
-                      width: '100%', padding: '15px 0', border: 'none',
-                      background: added ? '#a0a098' : '#1c1c1c', color: '#fff',
-                      fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
+                      width: '100%', padding: '15px 0', border: '1px solid var(--c-ink)',
+                      background: added ? '#6b6b63' : 'var(--c-ink)', color: '#f8f7f3',
+                      fontFamily: SANS, fontSize: 14, letterSpacing: '0.1em',
                       cursor: added ? 'default' : 'pointer', transition: 'background 0.2s',
                     }}
                   >
@@ -294,8 +247,8 @@ export default function ShopProduct() {
                     onClick={handleBuyNow}
                     style={{
                       width: '100%', padding: '14px 0',
-                      border: '1px solid #1c1c1c', background: 'transparent', color: '#1c1c1c',
-                      fontFamily: SANS, fontSize: 13, letterSpacing: '2px', cursor: 'pointer',
+                      border: '1px solid var(--c-ink)', background: 'transparent', color: 'var(--c-ink)',
+                      fontFamily: SANS, fontSize: 14, letterSpacing: '0.1em', cursor: 'pointer',
                     }}
                   >
                     {t('すぐに購入する', 'Buy Now')}
@@ -307,9 +260,9 @@ export default function ShopProduct() {
             {/* 売り切れのときは再入荷通知フォームを出す */}
             {soldOut && <RestockForm productId={product.id} />}
 
-            {/* 配送説明 */}
-            <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid #e8e3da' }}>
-              <p style={{ fontFamily: SANS, fontSize: 12, color: '#aaa', margin: 0, lineHeight: 2 }}>
+            {/* 配送説明（文は削らない） */}
+            <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--c-border)' }}>
+              <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: 0, lineHeight: 1.8 }}>
                 {/* 商品の発送サイズ（サイズが入っている商品だけ） */}
                 {typeof product.shipping_size === 'number' && (
                   <>{t(`発送サイズ: ${product.shipping_size}`, `Package size: ${product.shipping_size}`)}<br /></>
@@ -320,47 +273,85 @@ export default function ShopProduct() {
                 )}
                 {' '}
                 {/* 送料表（サイズ・都道府県別の金額）へのリンク */}
-                <Link to="/official/shipping" style={{ color: '#717171' }}>{t('送料表を見る', 'View shipping rates')}</Link>
+                <Link to="/official/shipping" style={{ color: 'var(--c-body)' }}>{t('送料表を見る', 'View shipping rates')}</Link>
               </p>
             </div>
+
+            {/* 共有ボタン（非公開のプレビューでは出さない） */}
+            {!unpublished && (
+              <div style={{ marginTop: 24 }}>
+                <ShareButtons url={`${window.location.origin}${scope.shopPath}/${id}`} text={`${product.name} | ${scope.shareLabel}`} />
+              </div>
+            )}
+          </aside>
+
+          {/* 左下（スマホは購入ボックスの次）: 説明のブロックと、そのほかの写真 */}
+          <div className="shop-product-body">
+            {allBlocks.map((block, i) => {
+              if (block.type === 'image') {
+                // 大きな写真に使った画像は本文では繰り返さない。URL の無い画像ブロックも出さない
+                if (i === heroImgIdx) return null
+                return block.url ? (
+                  <div key={i} style={{ marginBottom: 32, background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: block.shape === 'square' ? '1/1' : '4/3' }}>
+                    <img loading="lazy" decoding="async" src={block.url} alt={t(`${product.name} の写真`, `Photo of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  </div>
+                ) : null
+              }
+              if (block.type === 'heading') return (
+                <h2 key={i} style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 16px', letterSpacing: '0.04em', lineHeight: 1.6 }}>
+                  {block.value}
+                </h2>
+              )
+              if (block.type === 'text') return (
+                <p key={i} style={{ fontFamily: SANS, fontSize: 16, color: 'var(--c-body)', lineHeight: 1.8, margin: '0 0 28px', whiteSpace: 'pre-wrap' }}>
+                  {block.value}
+                </p>
+              )
+              return null
+            })}
+
+            {/* ブロックなし・複数画像の場合グリッド表示（2 枚目以降。1 枚目は上の大きな写真に使っている） */}
+            {allBlocks.length === 0 && product.image_urls.length > 1 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginBottom: 12 }}>
+                {product.image_urls.slice(1).map((url, i) => (
+                  <div key={i} style={{ background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: '1/1' }}>
+                    <img loading="lazy" decoding="async" src={url} alt={t(`${product.name} の写真 ${i + 2}`, `Photo ${i + 2} of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 写真まとめ: 商品の写真を小さく並べ、押すと拡大表示する（2 枚以上あるときだけ） */}
+            {allPhotos.length >= 2 && (
+              <section aria-label={t('写真まとめ', 'All photos')} data-testid="photo-summary" style={{ marginTop: 32 }}>
+                <h2 style={{ fontFamily: SANS, fontSize: 13, fontWeight: 500, letterSpacing: '0.06em', color: 'var(--c-muted)', margin: '0 0 14px' }}>
+                  {t('写真まとめ', 'All photos')}
+                </h2>
+                {/* サムネイルを並べるグリッド（幅 96px 以上で折り返す） */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
+                  {allPhotos.map((url, i) => (
+                    <button
+                      key={url}
+                      type="button"
+                      onClick={() => setLightboxIndex(i)}
+                      aria-label={t(`${product.name} の写真 ${i + 1} を拡大`, `Enlarge photo ${i + 1} of ${product.name}`)}
+                      style={{ padding: 0, border: 'none', background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: '1/1', cursor: 'zoom-in' }}
+                    >
+                      <img loading="lazy" decoding="async" src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         </article>
 
-        {/* シェアボタンとショップに戻るリンク */}
-        <div style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
-          {/* 共有ボタン（非公開のプレビューでは出さない） */}
-          {!unpublished && (
-            <div style={{ marginBottom: 24 }}>
-              <ShareButtons url={`${window.location.origin}${scope.shopPath}/${id}`} text={`${product.name} | ${scope.shareLabel}`} />
-            </div>
-          )}
-          <Link to={scope.shopPath} style={{ fontFamily: SANS, fontSize: 13, color: '#aaa', textDecoration: 'none', letterSpacing: 1 }}>
+        {/* ショップ一覧に戻る下線リンク */}
+        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 clamp(20px, 4vw, 48px) 80px' }}>
+          <Link to={scope.shopPath} className="site-link">
             {t('← Shop 一覧に戻る', '← Back to Shop')}
           </Link>
         </div>
-
-        {/* 写真まとめ: 商品の写真を小さく並べ、押すと拡大表示する（2 枚以上あるときだけ） */}
-        {allPhotos.length >= 2 && (
-          <section aria-label={t('写真まとめ', 'All photos')} data-testid="photo-summary" style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
-            <p style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '3px', color: '#aaa', margin: '0 0 14px', textTransform: 'uppercase' }}>
-              {t('写真まとめ', 'All photos')}
-            </p>
-            {/* サムネイルを並べるグリッド（幅 96px 以上で折り返す） */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
-              {allPhotos.map((url, i) => (
-                <button
-                  key={url}
-                  type="button"
-                  onClick={() => setLightboxIndex(i)}
-                  aria-label={t(`${product.name} の写真 ${i + 1} を拡大`, `Enlarge photo ${i + 1} of ${product.name}`)}
-                  style={{ padding: 0, border: 'none', background: '#f0ede8', overflow: 'hidden', aspectRatio: '1/1', cursor: 'zoom-in' }}
-                >
-                  <img loading="lazy" decoding="async" src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
 
         {/* 拡大表示（写真まとめのサムネイルを押したとき） */}
         {lightboxIndex !== null && (

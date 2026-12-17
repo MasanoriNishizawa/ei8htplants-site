@@ -66,14 +66,14 @@ export default function HomeBrandShowcase() {
   return (
     <section className="home-brands-section" id="our-brands">
       {/* PC はマウスを乗せた（フォーカスした）カードを広げ、外れたら先頭に戻す。スマホは全カードを開いたまま縦に並べる */}
-      <div className="home-brands-heading">
+      {/* 見出し行（画面に入るとふわっと表示する）。番号や英語の小さなラベルは付けない */}
+      <div className="home-brands-heading" data-reveal>
         <div>
-          <p className="home-section-index">01 / OUR BRANDS</p>
-          <h2>{t('私たちのブランド', 'Our Brands')}</h2>
+          <h2>{t('私たちのブランド', 'Our brands')}</h2>
         </div>
         <div className="home-brands-intro">
-          <p>{t('植物との向き合い方から生まれた、3つのブランド。それぞれの世界をご紹介します。', 'Three distinct worlds shaped by different ways of living with plants.')}</p>
-          <Link to="/official/brands">{t('すべてのブランド', 'VIEW ALL BRANDS')} <span>↗</span></Link>
+          <p>{t('植物との向き合い方から生まれた、3つのブランド。それぞれの世界をご紹介します。', 'Three brands, each shaped by a different way of living with plants.')}</p>
+          <Link to="/official/brands" className="site-link">{t('すべてのブランド', 'All brands')} <span aria-hidden="true">→</span></Link>
         </div>
       </div>
 
@@ -182,19 +182,20 @@ export default function HomeBrandShowcase() {
               />
               {!isMobile && (
                 <p style={{
-                  fontSize: 'var(--brand-type-meta)', color: 'rgba(255,255,255,0.85)',
-                  letterSpacing: '0.06em', lineHeight: 1.8,
-                  margin: '0 0 16px', fontWeight: 300, fontFamily: SANS,
+                  fontSize: 'var(--brand-type-label)', color: 'rgba(255,255,255,0.92)',
+                  letterSpacing: '0.04em', lineHeight: 1.75,
+                  margin: '0 0 16px', fontWeight: 400, fontFamily: SANS,
                 }}>
                   {t(card.descJa, card.descEn)}
                 </p>
               )}
+              {/* ブランドサイトへの案内（下線リンクの見た目。カード全体がリンクなので、ここは文字だけ） */}
               <span style={{
-                fontSize: 'var(--brand-type-meta)', letterSpacing: '0.18em', textTransform: 'uppercase',
-                color: 'rgba(255,255,255,0.6)', fontWeight: 300, fontFamily: SANS,
-                borderBottom: '1px solid rgba(255,255,255,0.4)', paddingBottom: 2,
+                fontSize: 'var(--brand-type-label)', letterSpacing: '0.06em',
+                color: '#ffffff', fontWeight: 400, fontFamily: SANS,
+                borderBottom: '1px solid rgba(255,255,255,0.7)', paddingBottom: 3,
               }}>
-                View Brand
+                {t('ブランドサイトへ', 'Visit the brand')} <span aria-hidden="true">↗</span>
               </span>
             </div>
           </a>

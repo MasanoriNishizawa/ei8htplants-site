@@ -66,9 +66,8 @@ export default function Contact() {
     <PageMeta title="Contact" description="ei8ht plants へのお問い合わせはこちらから。" />
     <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 20px 80px' }}>
       {/* ページの見出しと案内 */}
-      <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid #dddde8' }}>
-        <p style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 14px' }}>ei8ht plants</p>
-        <h1 style={{ fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 200, letterSpacing: '0.12em', textTransform: 'uppercase', margin: '0 0 12px', color: 'var(--c-ink)' }}>Contact</h1>
+      <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: '0 0 12px', color: 'var(--c-ink)' }}>{t('お問い合わせ', 'Contact')}</h1>
         <p style={{ fontSize: 16, color: 'var(--c-muted)', lineHeight: 1.8, margin: 0 }}>
           {t(
             <>ご質問・ご依頼など、お気軽にお問い合わせください。<br />通常 2〜3 営業日以内にご返信いたします。</>,
@@ -86,14 +85,14 @@ export default function Contact() {
           )}
         </div>
       ) : (
-        <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4, padding: '40px' }}>
-          <p style={{ fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: '#aaa', margin: '0 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
+        <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '40px' }}>
+          <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
             {t('お客様情報', 'Your Information')}
           </p>
 
           {/* お名前（必須） */}
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-name`} style={{ display: 'block', fontSize: 11, letterSpacing: '1.5px', textTransform: 'uppercase', color: '#999', marginBottom: 6 }}>
+            <label htmlFor={`${uid}-name`} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
               {t('お名前', 'Name')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <input id={`${uid}-name`} required type="text" autoComplete="name" maxLength={NAME_MAX} style={inputStyle}
@@ -103,19 +102,19 @@ export default function Contact() {
 
           {/* メールアドレス（必須） */}
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-email`} style={{ display: 'block', fontSize: 11, letterSpacing: '1.5px', textTransform: 'uppercase', color: '#999', marginBottom: 6 }}>
+            <label htmlFor={`${uid}-email`} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
               {t('メールアドレス', 'Email')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <input id={`${uid}-email`} required type="email" autoComplete="email" style={inputStyle} placeholder="yourname@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
 
-          <p style={{ fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: '#aaa', margin: '32px 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
+          <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '32px 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
             {t('お問い合わせ内容', 'Inquiry')}
           </p>
 
           {/* お問い合わせ内容（必須） */}
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-message`} style={{ display: 'block', fontSize: 11, letterSpacing: '1.5px', textTransform: 'uppercase', color: '#999', marginBottom: 6 }}>
+            <label htmlFor={`${uid}-message`} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
               {t('内容', 'Message')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <textarea

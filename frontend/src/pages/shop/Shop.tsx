@@ -29,10 +29,9 @@ const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
 /** 本文用（ゴシック体）の書体 */
 const SANS = "'Noto Sans JP', sans-serif"
 
-/** セクションの小さな見出し（「Category」など）の見た目 */
-const SECTION_LABEL: React.CSSProperties = {
-  fontFamily: SANS, fontSize: 9, letterSpacing: '3px', textTransform: 'uppercase',
-  color: 'var(--c-faint)', margin: '0 0 6px',
+/** セクションの見出し（h2）の見た目: 明朝体・立体（斜体にしない）。英語の小さなラベルは付けない */
+const SECTION_TITLE: React.CSSProperties = {
+  fontFamily: SERIF, fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 400, letterSpacing: '0.04em', margin: 0, color: 'var(--c-ink)',
 }
 
 /**
@@ -122,7 +121,7 @@ export default function Shop() {
           {/* 読み込み中・失敗・中身のどれか 1 つを出す */}
           {loading ? (
             <div role="status" style={{ textAlign: 'center', padding: '80px 0' }}>
-              <p style={{ fontFamily: SANS, color: 'var(--c-faint)', fontSize: 11, letterSpacing: 3 }}>{t('読み込み中...', 'Loading...')}</p>
+              <p style={{ fontFamily: SANS, color: 'var(--c-muted)', fontSize: 12, letterSpacing: 3 }}>{t('読み込み中...', 'Loading...')}</p>
             </div>
           ) : error ? (
             <LoadError onRetry={reload} />
@@ -131,15 +130,13 @@ export default function Shop() {
               {/* ── Journal ──（記事が 1 件以上あるときだけ） */}
               {articles.length > 0 && (
                 <section style={{ marginBottom: 'clamp(40px, 6vw, 64px)' }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 20 }}>
-                    <div>
-                      <p style={SECTION_LABEL}>Journal</p>
-                      <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 300, fontStyle: 'italic', letterSpacing: '0.05em', margin: 0, color: 'var(--c-ink)' }}>
-                        From the Blog
-                      </h2>
-                    </div>
-                    <Link to="/official/journal" style={{ fontFamily: SANS, fontSize: 10, color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '2px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                      All →
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+                    <h2 style={SECTION_TITLE}>
+                      {t('ジャーナル', 'From the journal')}
+                    </h2>
+                    {/* 記事の一覧への下線リンク（index.css の .site-link） */}
+                    <Link to="/official/journal" className="site-link">
+                      {t('記事一覧', 'All articles')} <span aria-hidden="true">→</span>
                     </Link>
                   </div>
 
@@ -163,7 +160,7 @@ export default function Shop() {
                       <div style={{ marginTop: 16, textAlign: 'center' }}>
                         <button
                           onClick={() => setBacklogOpen((v) => !v)}
-                          style={{ fontFamily: SANS, fontSize: 10, letterSpacing: '2px', textTransform: 'uppercase', color: 'var(--c-muted)', background: 'none', border: '1px solid var(--c-border)', padding: '8px 24px', cursor: 'pointer' }}
+                          style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '2px', textTransform: 'uppercase', color: 'var(--c-muted)', background: 'none', border: '1px solid var(--c-border)', padding: '8px 24px', cursor: 'pointer' }}
                         >
                           {backlogOpen ? 'Close' : `Backlog +${backlogArticles.length}`}
                         </button>
@@ -178,9 +175,8 @@ export default function Shop() {
               {/* ── Products ── */}
               <section>
                 <div style={{ marginBottom: 16 }}>
-                  <p style={SECTION_LABEL}>Online Store</p>
-                  <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 300, fontStyle: 'italic', letterSpacing: '0.05em', margin: 0, color: 'var(--c-ink)' }}>
-                    All Items
+                  <h2 style={SECTION_TITLE}>
+                    {t('すべての商品', 'All items')}
                   </h2>
                 </div>
 
@@ -189,7 +185,7 @@ export default function Shop() {
                   <div style={{ display: 'flex', gap: 0, overflowX: 'auto', borderBottom: '1px solid var(--c-border)', marginBottom: 28, scrollbarWidth: 'none' }}>
                     <button
                       onClick={() => setActiveCategory(null)}
-                      style={{ fontFamily: SANS, fontSize: 11, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '10px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === null ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === null ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
+                      style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '10px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === null ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === null ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
                     >
                       {t('すべて', 'All')}
                     </button>
@@ -197,7 +193,7 @@ export default function Shop() {
                       <button
                         key={cat}
                         onClick={() => setActiveCategory(cat)}
-                        style={{ fontFamily: SANS, fontSize: 11, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '10px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === cat ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === cat ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
+                        style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '10px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === cat ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === cat ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
                       >
                         {cat}
                       </button>
@@ -229,7 +225,7 @@ export default function Shop() {
 
                 {/* 商品が無いときの案内（全体で 0 件か、このカテゴリーだけ 0 件かで文を変える） */}
                 {filteredProducts.length === 0 ? (
-                  <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-faint)', padding: '40px 0' }}>
+                  <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', padding: '40px 0' }}>
                     {products.length === 0
                       ? t('現在販売中の商品はありません。', 'No products available.')
                       : (inStockOnly || favOnly)
@@ -259,7 +255,7 @@ export default function Shop() {
         <div style={{ position: 'fixed', bottom: 28, right: 28, zIndex: 100 }}>
           <Link
             to={scope.cartPath}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '11px 22px', fontFamily: SANS, fontSize: 11, letterSpacing: '1px', boxShadow: '0 4px 20px rgba(0,0,0,0.18)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '11px 22px', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', boxShadow: '0 4px 20px rgba(0,0,0,0.18)' }}
           >
             Cart &nbsp;{cartCount}
           </Link>
@@ -340,24 +336,21 @@ function ProductCard({ product, favorite, onToggleFavorite }: { product: Product
           )}
           {/* 在庫がわずか（1 〜 LOW_STOCK_MAX）のとき画像の左下に「残りわずか」を出す */}
           {product.stock > 0 && product.stock <= LOW_STOCK_MAX && (
-            <span style={{ position: 'absolute', left: 8, bottom: 8, fontFamily: SANS, fontSize: 10, letterSpacing: '1px', color: '#fffdf9', background: 'rgba(192,57,43,0.9)', padding: '3px 10px' }}>
+            <span style={{ position: 'absolute', left: 8, bottom: 8, fontFamily: SANS, fontSize: 12, letterSpacing: '1px', color: '#fffdf9', background: 'rgba(192,57,43,0.9)', padding: '3px 10px' }}>
               {t('残りわずか', 'Low stock')}
             </span>
           )}
           {/* 在庫切れは画像を暗くして「SOLD OUT」を重ねる */}
           {product.stock === 0 && (
             <div style={{ position: 'absolute', inset: 0, background: 'rgba(26,26,24,0.36)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontFamily: SANS, fontSize: 9, letterSpacing: '3px', color: '#fffdf9', border: '1px solid rgba(255,253,249,0.6)', padding: '5px 14px' }}>SOLD OUT</span>
+              <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: '#fffdf9', border: '1px solid rgba(255,253,249,0.6)', padding: '5px 14px' }}>SOLD OUT</span>
             </div>
           )}
         </div>
-        <p style={{ fontFamily: SANS, fontSize: 9, letterSpacing: '2px', color: 'var(--c-faint)', margin: '0 0 5px', textTransform: 'uppercase' }}>
-          ei8ht plants
-        </p>
-        <p style={{ fontFamily: SERIF, fontSize: 'clamp(13px, 1.3vw, 15px)', color: 'var(--c-ink)', margin: '0 0 5px', lineHeight: 1.5 }}>
+        <p style={{ fontFamily: SERIF, fontSize: 'clamp(15px, 1.4vw, 16px)', color: 'var(--c-ink)', margin: '0 0 5px', lineHeight: 1.5 }}>
           {product.name}
         </p>
-        <p style={{ fontFamily: SANS, fontSize: 12, color: product.stock === 0 ? 'var(--c-faint)' : 'var(--c-muted)', margin: 0 }}>
+        <p style={{ fontFamily: SANS, fontSize: 14, color: product.stock === 0 ? 'var(--c-muted)' : 'var(--c-body)', margin: 0 }}>
           {formatYen(product.price)}
         </p>
       </div>
