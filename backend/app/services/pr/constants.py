@@ -116,6 +116,14 @@ ARTICLE_TITLE_MAX_CHARS = 60
 # 記事の本文（見出し＋段落の文字の合計）の文字数の範囲
 ARTICLE_BODY_MIN_CHARS = 600
 ARTICLE_BODY_MAX_CHARS = 1800
+# 記事の本文の「目安」（プロンプトで AI に伝える値。検査の範囲 ARTICLE_BODY_MIN_CHARS〜ARTICLE_BODY_MAX_CHARS の内側に、
+# 下限・上限それぞれから余裕を取って置く。軽量モデルは指示より短く書きがちなので、下限 600 より十分上を目安にする）
+ARTICLE_BODY_TARGET_MIN_CHARS = 900
+ARTICLE_BODY_TARGET_MAX_CHARS = 1400
+# 記事の見出しの数の目安（プロンプトで伝える値。検査では見出しの数は数えない）
+ARTICLE_HEADINGS_TARGET = (3, 4)
+# 記事の段落 1 つの文字数の目安（プロンプトで伝える値。検査の上限は ARTICLE_PARAGRAPH_MAX_CHARS）
+ARTICLE_PARAGRAPH_TARGET_CHARS = (150, 350)
 # 記事のブロックの数の範囲
 ARTICLE_BLOCKS_MIN = 2
 ARTICLE_BLOCKS_MAX = 20
@@ -147,6 +155,17 @@ GEMINI_MAX_OUTPUT_TOKENS = 6000
 MAX_MATERIALS_CHARS = 12_000
 # 重複避けに渡す過去の提案の日数
 RECENT_TOPIC_DAYS = 14
+# Gemini の 5xx・接続の失敗のあと、再試行（1 回だけ）の前に待つ秒数の範囲（最小, 最大）。
+# この範囲から一様な乱数（ジッター）で選ぶ。混み合い（503）の直後にすぐ再試行すると同じ失敗になりやすいため
+GEMINI_RETRY_WAIT_SECONDS: tuple[float, float] = (2.0, 4.0)
+
+# ---------------------------------------------------------------------------
+# 商標の注記
+# ---------------------------------------------------------------------------
+
+# 「ハビタットスタイル」「HABITATSTYLE」が本文に出てくる案の末尾に、サーバーが足す注記（固定文）。
+# 権利者から「この注記を載せれば使ってよい」と許可を得ている文そのもの。1 文字でも変えない
+TRADEMARK_NOTICE = '※「HABITATSTYLE / ハビタットスタイル」は Shabomaniac! (およびTHE SUCCULENTIST)の登録商標です。'
 
 # 記事を作る曜日（0 = 月曜 … 6 = 日曜）。火曜と金曜の 2 回で、その日は 1 ブランドだけが記事を作る（週 2 本まで）
 ARTICLE_WEEKDAYS: tuple[int, ...] = (1, 4)

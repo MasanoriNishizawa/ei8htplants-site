@@ -152,3 +152,25 @@ describe('runStatusLabel', () => {
     expect(runStatusLabel('unknown')).toBe('unknown')
   })
 })
+
+describe('xWeightedLength（URL の範囲の境界値。バックエンドと同じ数え方）', () => {
+  it('URL の直後に日本語が続くと、URL は 23・日本語は 1 字 2 で数える', () => {
+    // URL 23 + 「。詳細は店頭で。」8 字 × 2 = 16
+    expect(xWeightedLength('https://example.com/a。詳細は店頭で。')).toBe(39)
+  })
+
+  it('URL の末尾のピリオドは URL に含めず 1 字と数える', () => {
+    // URL 23 + '.' 1
+    expect(xWeightedLength('https://example.com/a.')).toBe(24)
+  })
+
+  it('URL の末尾の , : ; ! ? \' ( ) も URL に含めず 1 字ずつ数える', () => {
+    for (const tail of [',', ':', ';', '!', '?', "'", ')']) {
+      expect(xWeightedLength(`https://example.com/a${tail}`)).toBe(24)
+    }
+  })
+
+  it('URL が 2 つあれば 23 × 2 になる', () => {
+    expect(xWeightedLength('https://a.com/x https://b.com/y')).toBe(23 + 1 + 23)
+  })
+})

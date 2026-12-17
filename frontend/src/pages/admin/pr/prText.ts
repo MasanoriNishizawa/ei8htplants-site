@@ -56,8 +56,12 @@ export const CHANNEL_LIMITS: Record<PrChannel, ChannelLimit> = {
 /** X で 1 字を 1 と数える文字のコードポイントの範囲（バックエンドの数え方と同じ） */
 const X_LIGHT_RANGES: [number, number][] = [[0, 4351], [8192, 8205], [8208, 8223], [8242, 8247]]
 
-/** X の文字数で URL として数える形（1 つにつき 23） */
-const X_URL_RE = /https?:\/\/\S+/g
+/**
+ * X の文字数で URL として数える形（1 つにつき 23。バックエンドの validate.py の _X_URL_RE と同じ）
+ * ASCII の URL に使える文字だけを URL と見なし（URL の直後の日本語まで巻き込まない）、
+ * 最後の 1 文字には . , : ; ! ? ' ( ) を使わない（末尾の句読点は URL に含めず 1 字と数える）
+ */
+const X_URL_RE = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]*[A-Za-z0-9\-_~/#[\]@$&*+=%]/g
 
 /**
  * X の数え方で文字数を数える（日本語などは 1 字 2、英数字は 1、URL は 23）

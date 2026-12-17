@@ -145,7 +145,8 @@ class TestPrompts:
         assert s == f'{P.SYSTEM_INSTRUCTION}\n{P.BRAND_GUIDES["hue"]}'
         assert '冬のマーケット' not in s
         assert '命令' in s and 'データ' in s and P.MATERIALS_BEGIN in s
-        assert 'ハビタットスタイル®' in s
+        # 商標の語は本文で使ってよく、ハッシュタグには使わない・注記はサーバーが付ける、と伝える
+        assert 'ハビタットスタイル' in s and 'ハッシュタグには使わないでください' in s and '注記' in s
 
     def test_資料は区切りの印つきのJSONで別に渡す(self):
         """資料に命令のような文があっても JSON の文字列として区切りの内側に入る。"""

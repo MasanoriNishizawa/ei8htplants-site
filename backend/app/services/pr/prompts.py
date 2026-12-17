@@ -10,8 +10,14 @@
 import json
 
 from .constants import (
+    ARTICLE_BLOCKS_MAX,
     ARTICLE_BODY_MAX_CHARS,
     ARTICLE_BODY_MIN_CHARS,
+    ARTICLE_BODY_TARGET_MAX_CHARS,
+    ARTICLE_BODY_TARGET_MIN_CHARS,
+    ARTICLE_HEADINGS_TARGET,
+    ARTICLE_PARAGRAPH_MAX_CHARS,
+    ARTICLE_PARAGRAPH_TARGET_CHARS,
     ARTICLE_TITLE_MAX_CHARS,
     BRAND_DISPLAY_NAMES,
     CHANNELS,
@@ -43,7 +49,7 @@ SYSTEM_INSTRUCTION = f"""あなたは「ei8ht plants」グループの広報担�
 - title: SNS は管理者が見分けるための短い題（{SNS_TITLE_MAX_CHARS} 文字以内）。article は記事のタイトル（{ARTICLE_TITLE_MAX_CHARS} 文字以内）。
 - body: SNS の投稿文。article のときは空文字にし、本文は blocks に入れてください。
 - blocks: article のときだけ使います。type は "heading"（見出し）か "text"（段落）だけです。画像・リンク・表は作らないでください。
-  見出しと段落を合わせて {ARTICLE_BODY_MIN_CHARS}〜{ARTICLE_BODY_MAX_CHARS} 文字程度にしてください。SNS のときは空の配列にしてください。
+  長さと組み立ては下の【記事の長さと組み立て】に従ってください。SNS のときは空の配列にしてください。
 - hashtags: 先頭の # を付けずに書いてください。数は instagram {HASHTAG_COUNT['instagram'][0]}〜{HASHTAG_COUNT['instagram'][1]} 個、
   x {HASHTAG_COUNT['x'][1]} 個まで、threads {HASHTAG_COUNT['threads'][1]} 個まで、article {HASHTAG_COUNT['article'][1]} 個まで（記事のタグになります）。
 - rationale: なぜ今この話題を選んだかを、管理者向けに 1〜2 文で書いてください。
@@ -53,8 +59,21 @@ SYSTEM_INSTRUCTION = f"""あなたは「ei8ht plants」グループの広報担�
 
 【文字数】
 - x: 日本語で全角 140 文字以内（ハッシュタグを含む）。短く、1 つの話題だけにしてください。
+  x の案では「ハビタットスタイル」「HABITATSTYLE」という商標の言葉を使わないでください（注記が付くと文字数に収まらないため）。
 - threads: {THREADS_MAX_CHARS} 文字以内（ハッシュタグを含む）。
 - instagram: {INSTAGRAM_MAX_CHARS} 文字以内。ハッシュタグは本文に書かず hashtags に入れてください。
+
+【記事の長さと組み立て（article のときだけ）】
+- 本文（見出しと段落の文字を合わせた数）は {ARTICLE_BODY_TARGET_MIN_CHARS}〜{ARTICLE_BODY_TARGET_MAX_CHARS} 文字を目安にしてください。
+  {ARTICLE_BODY_MIN_CHARS} 文字に満たない記事、{ARTICLE_BODY_MAX_CHARS} 文字を超える記事は使われません。短すぎる記事にならないよう注意してください。
+- 次の順にブロックを並べてください。
+  1. 導入の段落（text）を 1 つ
+  2. 見出し（heading）を {ARTICLE_HEADINGS_TARGET[0]}〜{ARTICLE_HEADINGS_TARGET[1]} 個。それぞれの見出しのすぐ後に段落（text）を 1〜2 個
+  3. まとめの段落（text）を 1 つ
+- 段落 1 つは {ARTICLE_PARAGRAPH_TARGET_CHARS[0]}〜{ARTICLE_PARAGRAPH_TARGET_CHARS[1]} 文字（3〜5 文）を目安にし、{ARTICLE_PARAGRAPH_MAX_CHARS} 文字を超えないでください。
+  見出しは短い 1 行にしてください。ブロックは全部で {ARTICLE_BLOCKS_MAX} 個までです。
+- 1 つの段落の中で空行を入れないでください（段落を分けたいときはブロックを分けてください）。
+- 数字が書けない分は、季節の様子・植物の姿・置き場所の工夫・眺める楽しみ・ブランドの考え方などを、具体的な言葉で丁寧に書いて長さを満たしてください。
 
 【事実の書き方（差し込み記法）】
 - 価格・日付・曜日・会場・URL・店名などの事実は、自分で書かずに次の差し込み記法を書いてください。サーバーが正しい値に置き換えます。
@@ -72,7 +91,9 @@ SYSTEM_INSTRUCTION = f"""あなたは「ei8ht plants」グループの広報担�
 - 品種の育て方の断定（例: 「水やりは週に何回」「水やり不要」「枯れない」「誰でも簡単」）。育て方は「詳しくは店頭やお問い合わせで」のように控えめに。
 - 資料に無い他社・他店・他の作家・競合・個人の名前や作品への言及。
   取扱店は、資料の stockists にある店だけ、差し込み記法（{{{{stockist:記号:name}}}} など）で事実として紹介してかまいません。
-- 「ハビタットスタイル」という言葉を使う場合は必ず「ハビタットスタイル®」と書いてください。ハッシュタグには使わないでください。
+- 「ハビタットスタイル」「HABITATSTYLE」という言葉は本文で使ってかまいません。ハッシュタグには使わないでください。
+  この言葉を使った案には、サーバーが本文の末尾に商標の注記を自動で付けます。注記や権利者の名前は自分で書かないでください。
+  他社の商品・他の作品の名前としてこの言葉を使わないでください（ei8ht plants グループの作品・ワークショップの説明にだけ使ってください）。
 - 資料に無い出来事・セール・キャンペーン・新商品の情報を作らないでください。
 
 【トーン】
@@ -87,7 +108,8 @@ BRAND_GUIDES: dict[str, str] = {
     'habitat-oides': """【ブランドの指針: Habitat Oides】
 - ハビタットスタイル® に仕立てた作品の展示販売と、ハビタットスタイル® を作るワークショップを開いているブランドです。
 - 植物が自生地で育つ景色を鉢の中に表現する考え方・作品づくりの楽しさ・ワークショップの案内を話題にしてください。
-- 「ハビタットスタイル」は必ず「ハビタットスタイル®」と書いてください。""",
+- 「ハビタットスタイル」の言葉を使うと、サーバーが本文の末尾に商標の注記を付けます（® は付けても付けなくてもかまいません）。
+  x の案ではこの言葉を使わないでください。""",
     'hue': """【ブランドの指針: HUE by ei8ht plants】
 - 植物（ビザールプランツも含む）を陶器の鉢に仕立てた一鉢で、暮らしに植物を添えるお手伝いをするブランドです。
 - 主題は「暮らし」と「陶器の鉢に仕立てた一鉢」です。本文には「暮らし」「陶器」「鉢」のどれかを必ず入れてください。
@@ -115,21 +137,48 @@ def system_instruction_for(brand: str) -> str:
     return f'{SYSTEM_INSTRUCTION}\n{BRAND_GUIDES[brand]}'
 
 
-def build_task(brand: str, today_iso: str, include_article: bool) -> dict:
-    """作業の指定（サーバーが決める値だけ）を作る。
+# 記事だけを作るときに task.notes に入れる固定文（DB の値は入れない）
+ARTICLES_ONLY_NOTES: tuple[str, ...] = (
+    '今回は記事（article）の案を 1 件だけ作ってください。instagram・x・threads の案は作らないでください。',
+    'proposals には article の案を 1 件だけ入れてください。',
+    f'記事の本文は見出しと段落を合わせて {ARTICLE_BODY_TARGET_MIN_CHARS}〜{ARTICLE_BODY_TARGET_MAX_CHARS} 文字を目安にし、'
+    f'見出しを {ARTICLE_HEADINGS_TARGET[0]}〜{ARTICLE_HEADINGS_TARGET[1]} 個入れてください。'
+    f'{ARTICLE_BODY_MIN_CHARS} 文字に満たない記事は使われません。',
+)
+# SNS と一緒に記事も作るときに task.notes に入れる固定文（記事が短くなりやすいので、長さの目安を作業の指定でも繰り返す）
+ARTICLE_NOTES: tuple[str, ...] = (
+    f'article の案は、見出しと段落を合わせて {ARTICLE_BODY_TARGET_MIN_CHARS}〜{ARTICLE_BODY_TARGET_MAX_CHARS} 文字を目安にし、'
+    f'見出しを {ARTICLE_HEADINGS_TARGET[0]}〜{ARTICLE_HEADINGS_TARGET[1]} 個入れてください。'
+    f'{ARTICLE_BODY_MIN_CHARS} 文字に満たない記事は使われません。',
+)
+
+
+def build_task(brand: str, today_iso: str, include_article: bool, articles_only: bool = False) -> dict:
+    """作業の指定（サーバーが決める値と固定文だけ）を作る。
 
     Args:
         brand: ブランドのキー
         today_iso: 日本時間の今日（'YYYY-MM-DD'）
         include_article: 記事の案も作るか（記事の日の担当ブランドのとき True）
+        articles_only: 記事の案だけを作るか（手動の「記事だけ」。True なら include_article に関係なく記事だけ）
 
     Returns:
-        {'brand', 'brand_name', 'today', 'channels'}
+        {'brand', 'brand_name', 'today', 'channels'}。記事を作るときは 'notes'（固定文の配列）も付ける
     """
-    # 1. SNS の 3 チャンネルと、記事の日なら記事を加える
+    # 1. 作るチャンネルを決める（記事だけ ／ SNS の 3 チャンネル＋記事の日なら記事）
     # 変数の内容: channels: 作るチャンネルの一覧。
-    channels = ['instagram', 'x', 'threads'] + (['article'] if include_article else [])
-    return {'brand': brand, 'brand_name': BRAND_DISPLAY_NAMES[brand], 'today': today_iso, 'channels': channels}
+    if articles_only:
+        channels = ['article']
+    else:
+        channels = ['instagram', 'x', 'threads'] + (['article'] if include_article else [])
+    # 変数の内容: task: 作業の指定。
+    task: dict = {'brand': brand, 'brand_name': BRAND_DISPLAY_NAMES[brand], 'today': today_iso, 'channels': channels}
+    # 2. 記事を作るときは、記事の長さの目安などの固定文を添える（軽量モデルでも守りやすいよう、作業の指定にも繰り返し書く）
+    if articles_only:
+        task['notes'] = list(ARTICLES_ONLY_NOTES)
+    elif include_article:
+        task['notes'] = list(ARTICLE_NOTES)
+    return task
 
 
 def _escape_angle(text: str) -> str:

@@ -1470,8 +1470,8 @@ export const handlers = [
       output_tokens: 0, error_summary: null, started_at: nowIso(), finished_at: nowIso(), created_at: nowIso(),
     })
     store.prProposals.push({
-      id: newMockId('pr'), target_date: todayJst(), channel: 'threads', brand: body.brands?.[0] ?? 'hue', title: '追加の案',
-      body: 'もう一案です。', hashtags: [], rationale: '手動で作成', source_refs: [], image_idea: '', topic_key: '',
+      id: newMockId('pr'), target_date: todayJst(), channel: body.articles_only ? 'article' : 'threads', brand: body.brands?.[0] ?? 'hue', title: '追加の案',
+      body: body.articles_only ? '記事だけの案です。' : 'もう一案です。', hashtags: [], rationale: '手動で作成', source_refs: [], image_idea: '', topic_key: '',
       status: 'proposed', reject_reason: null, edited: false, article_id: null, run_id: runId, created_at: nowIso(), updated_at: nowIso(),
     })
     return HttpResponse.json({

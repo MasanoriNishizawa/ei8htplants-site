@@ -170,9 +170,10 @@ class TestDiscard:
         assert _reason(_with_body(text)) == 'third_party'
 
     def test_商標の表記(self):
-        """「ハビタットスタイル」に ® が無ければ捨て、あれば通す。"""
-        assert _reason(_with_body('ハビタットスタイルの作品です。'), 'habitat-oides') == 'trademark'
-        assert _check(_with_body('ハビタットスタイル®の作品です。'), 'habitat-oides')
+        """「ハビタットスタイル」は ® の有無にかかわらず通し、本文の末尾に商標の注記を足す（権利者の許可に合わせた仕様）。"""
+        for text in ('ハビタットスタイルの作品です。', 'ハビタットスタイル®の作品です。'):
+            body = _check(_with_body(text), 'habitat-oides').body
+            assert body == f'{text}\n\n{V.TRADEMARK_NOTICE}'
 
     def test_商標の語をハッシュタグに使わない(self):
         """ハッシュタグに「ハビタットスタイル」を使った案は捨てる。"""
@@ -374,12 +375,12 @@ class TestReviewHoles:
 
     @pytest.mark.parametrize('text', ['ハビタット・スタイルの作品です。', 'ハビタット スタイルの作品です。', 'ハビタット･スタイルの作品です。'])
     def test_商標の中黒や空白(self, text):
-        """中黒・空白をはさんだ「ハビタット・スタイル」も ® が無ければ捨てる。"""
-        assert _reason(_with_body(text), 'habitat-oides') == 'trademark'
+        """中黒・空白をはさんだ「ハビタット・スタイル」も商標の語として見つけ、捨てずに末尾へ注記を足す。"""
+        assert _check(_with_body(text), 'habitat-oides').body.endswith(f'\n\n{V.TRADEMARK_NOTICE}')
 
     def test_商標の中黒でもRがあれば通す(self):
-        """「ハビタット・スタイル®」は通す。"""
-        assert _check(_with_body('ハビタット・スタイル®の作品です。'), 'habitat-oides')
+        """「ハビタット・スタイル®」も通し、注記を足す。"""
+        assert _check(_with_body('ハビタット・スタイル®の作品です。'), 'habitat-oides').body.endswith(V.TRADEMARK_NOTICE)
 
     def test_資料の取扱店名は直接書いても他店として捨てない(self):
         """資料にある取扱店の名前に「株式会社」が入っていても捨てず、資料に無い会社名は捨てる。"""

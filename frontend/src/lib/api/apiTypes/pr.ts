@@ -93,6 +93,8 @@ export interface PrGenerateBody {
   brands?: PrBrand[]
   /** 記事も作るか */
   include_article?: boolean
+  /** 記事の案だけ作るか（true なら Instagram・X・Threads は作らず、include_article は見られない。既定 false） */
+  articles_only?: boolean
 }
 
 /** ブランドごとの生成結果 */

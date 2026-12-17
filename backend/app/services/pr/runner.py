@@ -6,7 +6,8 @@
 3. 材料を集める（materials.py。全ブランド分を 1 回だけ読む）
 4. ブランドごとに: 資料を作る → pr_reserve_call で月の予算を 1 回分予約（予算の月は DB 関数がその時点の日本時間で決め、
    ブランドが設定で有効かも DB 関数が確かめる） → Gemini を 1 回呼ぶ（DB のロックは持たない）
-   → pr_settle_call で結果を記録 → 5xx・接続の失敗なら予算をもう 1 回予約して 1 回だけ再試行（429 は再試行しない）
+   → pr_settle_call で結果を記録 → 5xx・接続の失敗なら 2〜4 秒（ジッター付き）待ってから、予算をもう 1 回予約して
+   1 回だけ再試行（429 は再試行しない）
    → 応答を検査する。検査に通った案が 0 件ならそのブランドは失敗。1 ブランドの失敗（想定外の例外を含む）は他のブランドを止めない
 5. pr_finish_run で、提案の保存と実行の記録を 1 つのトランザクションで行う（試行番号が今のものと同じときだけ）
 
@@ -16,6 +17,8 @@ run_generation・make_article の想定外の例外は、ここ（境界）で�
 """
 import json
 import logging
+import random
+import time
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Optional
@@ -27,7 +30,13 @@ from ...utils.dates import today_jst
 from ...utils.errors import error_summary
 from . import gemini_client
 from .calendar import article_brand_for
-from .constants import ARTICLE_TITLE_MAX_CHARS, BRAND_KEYS, EDIT_BODY_MAX_CHARS, HASHTAG_COUNT, RUN_LEASE_SECONDS
+from .constants import (
+    ARTICLE_TITLE_MAX_CHARS,
+    BRAND_KEYS,
+    EDIT_BODY_MAX_CHARS,
+    GEMINI_RETRY_WAIT_SECONDS,
+    RUN_LEASE_SECONDS,
+)
 from .materials import (
     MaterialSet,
     build_brand_payload,
@@ -40,8 +49,10 @@ from .validate import (
     Discard,
     ValidatedProposal,
     allowed_numbers,
+    ADMIN_TRADEMARK_ERRORS,
     body_to_blocks,
     check_article_blocks,
+    check_edit_with_notice,
     parse_response,
     validate_all,
 )
@@ -50,6 +61,21 @@ logger = logging.getLogger(__name__)
 
 # pr_runs.error_summary に書く最大文字数
 _ERROR_SUMMARY_MAX = 500
+
+# 再試行の前に待つ関数（秒を受け取る）。テストでは差し替えて、実際の時間を待たずに「何秒待とうとしたか」を確かめる
+_sleep = time.sleep
+
+
+def _retry_wait_seconds() -> float:
+    """再試行の前に待つ秒数を、GEMINI_RETRY_WAIT_SECONDS の範囲からジッター付きで選ぶ。
+
+    Returns:
+        待つ秒数（既定は 2.0〜4.0 の一様な乱数）
+    """
+    # 1. 範囲の中から一様に選ぶ（同時に失敗した呼び出しが同じ瞬間に再試行しないよう、毎回ずらす）
+    # 変数の内容: lo・hi: 待つ秒数の最小と最大。
+    lo, hi = GEMINI_RETRY_WAIT_SECONDS
+    return random.uniform(lo, hi)
 
 
 # ---------------------------------------------------------------------------
@@ -69,7 +95,25 @@ class PrInvalidState(Exception):
 
 
 class PrInvalidArticle(Exception):
-    """記事の本文・タイトルが記事の形になっていない（422）。"""
+    """記事の本文・タイトルが記事の形になっていない・商標の決まりに合わない（422）。
+
+    Attributes:
+        detail: 画面にそのまま出す日本語の理由（商標のハッシュタグ・注記で上限超えなど。無ければ None で、
+            呼び出し側が従来の英語の説明にする）
+    """
+
+    def __init__(self, detail: Optional[str] = None) -> None:
+        """例外を作る。
+
+        Args:
+            detail: 画面に出す日本語の理由（無ければ None）
+
+        Returns:
+            なし。
+        """
+        # 1. 理由だけを持つ（原文の本文などは持たない）
+        super().__init__(detail or 'invalid_article')
+        self.detail = detail
 
 
 class PrConflict(Exception):
@@ -346,7 +390,10 @@ def _settle(usage_id: str, status: str, input_tokens: int = 0, output_tokens: in
 
 
 def _call_with_budget(ctx: _RunContext, brand: str, system: str, user: str) -> gemini_client.GeminiResult:
-    """予算を予約してから Gemini を呼ぶ。5xx・接続の失敗のときだけ、もう 1 回予約して 1 回だけ再試行する（429 は再試行しない）。
+    """予算を予約してから Gemini を呼ぶ。5xx・接続の失敗のときだけ、2〜4 秒（ジッター付き）待ってから、
+    もう 1 回予約して 1 回だけ再試行する（429 は再試行しない）。
+
+    費用の数え方は変えない: 呼び出し 1 回ごとに予算を 1 回予約する（再試行したら合計 2 回と数える）。待つ間は予約しない。
 
     Args:
         ctx: 試行の情報
@@ -389,6 +436,9 @@ def _call_with_budget(ctx: _RunContext, brand: str, system: str, user: str) -> g
             ctx.errors.append(e.summary)
             logger.error('広報の生成で Gemini の呼び出しに失敗しました（%s）: %s', brand, e.summary)
             if e.retryable and attempt == 0:
+                # 3-1. 混み合い（503 など）の直後にすぐ呼ぶと同じ失敗になりやすいので、少し待ってから再試行する。
+                #      待つのは 1 回目の失敗のあとだけ（2 回目の失敗のあとは再試行しないので待たない）
+                _sleep(_retry_wait_seconds())
                 continue
             raise _BrandFailed('failed') from None
         # 4. 成功を記録する
@@ -399,7 +449,8 @@ def _call_with_budget(ctx: _RunContext, brand: str, system: str, user: str) -> g
     raise _BrandFailed('failed')  # pragma: no cover - ループは必ず return か raise で終わる
 
 
-def _generate_for_brand(ctx: _RunContext, ms: MaterialSet, brand: str, include_article: bool) -> None:
+def _generate_for_brand(ctx: _RunContext, ms: MaterialSet, brand: str, include_article: bool,
+                        articles_only: bool = False) -> None:
     """1 ブランド分の案を作って検査し、通ったものを ctx.proposals に足す。
 
     Args:
@@ -407,6 +458,7 @@ def _generate_for_brand(ctx: _RunContext, ms: MaterialSet, brand: str, include_a
         ms: 材料
         brand: ブランドのキー
         include_article: 記事の案も作るか
+        articles_only: 記事の案だけを作るか（True なら SNS は作らず、記事以外の案は unexpected_channel で捨てる）
 
     Raises:
         _BrandFailed: 予算が無い・呼び出しに失敗・応答が読めない・検査に通った案が 0 件
@@ -421,7 +473,7 @@ def _generate_for_brand(ctx: _RunContext, ms: MaterialSet, brand: str, include_a
     payload = build_brand_payload(ms, brand, materials)
     refs = visible_refs(payload, materials)
     numbers = allowed_numbers(payload)
-    task = build_task(brand, ctx.target.isoformat(), include_article)
+    task = build_task(brand, ctx.target.isoformat(), include_article, articles_only=articles_only)
     # 2. 呼び出す
     # 変数の内容: result: 応答。
     result = _call_with_budget(ctx, brand, system_instruction_for(brand), build_user_content(task, payload))
@@ -482,7 +534,8 @@ def _finish_failed_only(ctx: _RunContext) -> None:
 
 
 def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None,
-                   brands: Optional[list[str]] = None, include_article: Optional[bool] = None) -> dict:
+                   brands: Optional[list[str]] = None, include_article: Optional[bool] = None,
+                   articles_only: bool = False) -> dict:
     """生成を 1 回実行する（cron・手動の共通）。想定外の例外は要約だけをログに書き、PrInternalError に置き換える。
 
     同期処理なので、ルートからはスレッドプールで呼ぶ。
@@ -493,6 +546,7 @@ def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None
         request_id: 手動のリクエスト固有 ID（cron は None）
         brands: 手動で選んだブランド（None なら有効な全ブランド。有効でないものは除く）
         include_article: 手動で記事の案も作るか（cron は None で、記事の日の担当ブランドだけが作る）
+        articles_only: 手動で記事の案だけを作るか（cron では使わない。True なら include_article は見ない）
 
     Returns:
         _run_generation の結果
@@ -505,7 +559,8 @@ def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None
     # 変数の内容: summary: 想定外の失敗の要約（無ければ None）。
     summary: Optional[str] = None
     try:
-        return _run_generation(kind, target, request_id=request_id, brands=brands, include_article=include_article)
+        return _run_generation(kind, target, request_id=request_id, brands=brands, include_article=include_article,
+                               articles_only=articles_only)
     except (PrSettingsUnavailable, PrInternalError):
         raise
     except Exception as e:
@@ -517,7 +572,8 @@ def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None
 
 
 def _run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None,
-                    brands: Optional[list[str]] = None, include_article: Optional[bool] = None) -> dict:
+                    brands: Optional[list[str]] = None, include_article: Optional[bool] = None,
+                    articles_only: bool = False) -> dict:
     """生成を 1 回実行する本体（run_generation から呼ぶ）。
 
     Args:
@@ -526,6 +582,7 @@ def _run_generation(kind: str, target: date, *, request_id: Optional[UUID] = Non
         request_id: 手動のリクエスト固有 ID（cron は None）
         brands: 手動で選んだブランド（None なら有効な全ブランド。有効でないものは除く）
         include_article: 手動で記事の案も作るか（cron は None で、記事の日の担当ブランドだけが作る）
+        articles_only: 手動で記事の案だけを作るか（kind が 'manual' のときだけ効く。cron では常に False 扱い）
 
     Returns:
         {'status', 'run_id', 'target_date', 'proposals_saved', 'discarded_count', 'discard_reasons', 'brand_results'}
@@ -557,15 +614,17 @@ def _run_generation(kind: str, target: date, *, request_id: Optional[UUID] = Non
     # 変数の内容: ctx: 試行の情報、article_brand: 記事を作るブランド（cron）。
     ctx = _RunContext(run_id=str(claim['run_id']), attempt_no=int(claim['attempt_no']), target=target)
     article_brand = article_brand_for(target, settings['enabled_brands']) if kind == 'cron' else None
+    # 変数の内容: only_articles: 記事だけを作るか（手動だけ。cron は記事の日の決まりのまま）。
+    only_articles = bool(articles_only) and kind == 'manual'
     # 3. 材料 → ブランドごとの生成（1 ブランドの失敗は他を止めない）
     try:
         # 変数の内容: ms: 材料。
         ms = collect_materials(target)
         for brand in targets:
-            # 変数の内容: with_article: このブランドで記事の案も作るか。
-            with_article = bool(include_article) if kind == 'manual' else brand == article_brand
+            # 変数の内容: with_article: このブランドで記事の案も作るか（記事だけのときは必ず作る）。
+            with_article = only_articles or (bool(include_article) if kind == 'manual' else brand == article_brand)
             try:
-                _generate_for_brand(ctx, ms, brand, with_article)
+                _generate_for_brand(ctx, ms, brand, with_article, articles_only=only_articles)
                 ctx.brand_results[brand] = 'ok'
             except _BrandFailed as f:
                 ctx.brand_results[brand] = f.result
@@ -638,14 +697,18 @@ def build_article_content(title: str, body: str) -> str:
     """
     # 1. タイトル
     if not title.strip() or len(title) > ARTICLE_TITLE_MAX_CHARS:
-        raise PrInvalidArticle('title')
+        raise PrInvalidArticle()
+    # 1-1. 保存用テキスト全体の長さ（編集の上限と同じ EDIT_BODY_MAX_CHARS。見出し記号「## 」と段落の区切りも数える）。
+    #      ブロックの値の合計だけで比べると、編集では超える本文が下書き化では通ってしまうため（Codex レビュー 4 回目の指摘 6）
+    if len(body) > EDIT_BODY_MAX_CHARS:
+        raise PrInvalidArticle()
     # 2. 本文をブロックに戻して確かめる
     # 変数の内容: blocks: ブロック。
     blocks = body_to_blocks(body)
     try:
         check_article_blocks(blocks, min_chars=1, max_chars=EDIT_BODY_MAX_CHARS)
     except Discard:
-        raise PrInvalidArticle('blocks') from None
+        raise PrInvalidArticle() from None
     # 3. 1 度だけ JSON 文字列にする
     return json.dumps([{'type': b['type'], 'value': b['value']} for b in blocks], ensure_ascii=False)
 
@@ -714,10 +777,27 @@ def _make_article(proposal_id: UUID) -> dict:
         return {'article_id': p['article_id'], 'created': False}
     if p.get('status') == 'rejected':
         raise PrInvalidState()
-    # 2. 本文をブロックの JSON にし、タグを整える
-    # 変数の内容: content: 記事の本文、tags: 記事のタグ。
-    content = build_article_content(p.get('title') or '', p.get('body') or '')
-    tags = [t for t in (p.get('hashtags') or []) if isinstance(t, str) and t][:HASHTAG_COUNT['article'][1]]
+    # 2. 編集の保存（PATCH）と同じ共通の検査（validate.check_edit_with_notice）を通す。
+    #    この機能より前に保存・編集された提案でも、編集と同じ決まりで記事にするため:
+    #    - ハッシュタグとしての商標の使用（保存済みのタグ・題と本文に直接書いた #）は 422（日本語の理由）
+    #    - 注記（揺れ・重複を含む）を除いた本体で、最低ブロック数・段落の存在・長さを確かめる（注記を本文の代わりにさせない）
+    #    - 題とブロックの値に商標の語があれば（見出しをまたぐ語も含む）、正式な注記の段落を末尾に 1 回だけ付ける
+    #    - 付けたあとの保存用テキスト全体で、編集と同じ上限（EDIT_BODY_MAX_CHARS・ブロック数）を確かめ、超えたら 422
+    #    - 保存済みのタグは、先頭の数個に切らずに全体を共通の検査に渡す（切ってから検査すると、切った先にある商標のタグを
+    #      見逃すため。Codex レビュー 5 回目の指摘 5）。記事のタグの数の上限（HASHTAG_COUNT['article']）を超えていれば、
+    #      編集と同じく形の誤りとして 422 にする（生成・編集とも上限を超えて保存しないので、通常は起きない）
+    #    - 記事に渡すタグは、検査で整えて返されたタグ（先頭の # を除き、重複を除いたもの）を使う
+    # 変数の内容: title: 記事のタイトル、saved_tags: 保存済みのタグ（文字列で、空白だけではないもの。
+    #   文字列でない値・空のタグは今までどおり除く）、tags: 検査で整えた記事のタグ、body: 注記を整えた本文、
+    #   error: 検査のエラーの説明、content: 記事の本文（JSON）。
+    title = p.get('title') or ''
+    saved_tags = [t for t in (p.get('hashtags') or []) if isinstance(t, str) and t.strip()]
+    tags, body, error = check_edit_with_notice('article', title, p.get('body') or '', saved_tags, hashtags_changed=False)
+    if error:
+        # 2-1. 商標の決まりの理由は日本語のまま画面に返す。それ以外（形・長さ・タグの数）は従来どおりの説明にする
+        raise PrInvalidArticle(error if error in ADMIN_TRADEMARK_ERRORS else None)
+    tags = tags or []
+    content = build_article_content(title, body)
     # 変数の内容: expected: 読んだときの updated_at（版。無ければ確かめようがないので作らない）。
     expected = p.get('updated_at')
     if not isinstance(expected, str) or not expected:

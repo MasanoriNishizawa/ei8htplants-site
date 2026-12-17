@@ -21,6 +21,8 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
   const [brands, setBrands] = useState<PrBrand[]>([])
   /** 記事も作るか */
   const [includeArticle, setIncludeArticle] = useState(false)
+  /** 記事だけ作るか（true の間は SNS の案を作らず、「記事も作る」は外れて押せない） */
+  const [articlesOnly, setArticlesOnly] = useState(false)
   /** 生成を実行中か（二重に押せないようにする） */
   const [running, setRunning] = useState(false)
   /** 直近の生成の結果 */
@@ -60,7 +62,8 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
       : {
         request_id: crypto.randomUUID(),
         ...(brands.length > 0 ? { brands } : {}),
-        ...(includeArticle ? { include_article: true } : {}),
+        // 記事だけのときは articles_only を送り、include_article は送らない（false 扱い）
+        ...(articlesOnly ? { articles_only: true } : includeArticle ? { include_article: true } : {}),
       }
     pendingBodyRef.current = body
     setRunning(true)
@@ -114,14 +117,31 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
           ))}
         </div>
       </fieldset>
-      <label style={{ display: 'block', fontSize: 14, color: 'var(--c-body)', marginBottom: 12 }}>
-        <input
-          type="checkbox"
-          checked={includeArticle}
-          onChange={(e) => { setIncludeArticle(e.target.checked); pendingBodyRef.current = null; setCanResend(false) }}
-          disabled={running}
-        /> 記事も作る
-      </label>
+      {/* 記事の指定（「記事も作る」と「記事だけ作る」は同時に選べない） */}
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
+        <label style={{ fontSize: 14, color: 'var(--c-body)' }}>
+          <input
+            type="checkbox"
+            checked={includeArticle && !articlesOnly}
+            onChange={(e) => { setIncludeArticle(e.target.checked); pendingBodyRef.current = null; setCanResend(false) }}
+            disabled={running || articlesOnly}
+          /> 記事も作る
+        </label>
+        <label style={{ fontSize: 14, color: 'var(--c-body)' }}>
+          <input
+            type="checkbox"
+            checked={articlesOnly}
+            onChange={(e) => {
+              // 記事だけを選んだら「記事も作る」は外す
+              setArticlesOnly(e.target.checked)
+              if (e.target.checked) setIncludeArticle(false)
+              pendingBodyRef.current = null
+              setCanResend(false)
+            }}
+            disabled={running}
+          /> 記事だけ作る
+        </label>
+      </div>
       <button
         onClick={() => generate(false)}
         disabled={running || notConfigured || noRemaining}

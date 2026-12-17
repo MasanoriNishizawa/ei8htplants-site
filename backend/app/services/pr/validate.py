@@ -7,14 +7,28 @@
 1. 形（pydantic。余分なフィールド・型の違いを拒否）とチャンネル（作るよう指定したものだけ・1 件ずつ）
 2. 差し込み記法 {{種類:記号:項目}} が、資料に入れた材料の記号・種類・項目と一致するか
 3. AI が書いた部分（差し込み記法を除いた文）に、URL・メール・電話番号・@・材料に無い数字・漢数字の数量・
-   断定や誇大や効能の表現・育て方の断定・他社や作家への言及・商標の表記の誤り・絵文字・Markdown が無いか
-   （題・本文・記事のブロック・ハッシュタグのすべてに同じ検査をする）
+   断定や誇大や効能の表現・育て方の断定・他社や作家（商標の権利者の英字・日本語の表記を含む）への言及・
+   ハッシュタグでの商標の語（ハッシュタグの欄と、本文・題に直接書いた #・＃ のあとの語の両方）・
+   商標の権利の説明の自作（「登録商標」「商標権」など「商標」を含む文）・絵文字・Markdown が無いか
+   （題・本文・記事のブロック・ハッシュタグのすべてに同じ検査をする）。
+   AI が自分で書いた商標の注記（TRADEMARK_NOTICE と同じ文）は、検査の前に取り除く（注記はサーバーが 1 回だけ足す）。
+   注記だけだったブロックは除くが、元から空のブロックは除かずに拒否する
 4. ブランド別: HUE は葉の見た目を主役にする語を禁止し、「暮らし」「陶器」「鉢」のどれかを必須にする
 5. 差し込み記法を実際の値に置き換えてから、チャンネルごとの文字数（X は重み付き 280）とハッシュタグの数を確かめる
+5-1. 本文（記事は題とブロック。ブロックをまたぐ語も含む）に「ハビタットスタイル」「HABITATSTYLE」があれば、本文の末尾に
+   商標の注記を足す（SNS は空行のあとに注記の文、記事は注記の段落ブロックを 1 つ）。足したあとの文字数で上限を確かめる。
+   差し込み記法を置き換えたあとの文でも、# のあとの語に商標の語があれば捨てる（差し込んだ名前に商標が入る場合）
 6. 記事はブロック（見出し heading・段落 text だけ）の型・件数・長さを確かめ、本文を「## 見出し」と段落のテキストにする
-   （そのテキストをブロックに戻して、数・形が変わらないことも確かめる）
+   （そのテキストをブロックに戻して、数・形が変わらないことも確かめる。注記のブロックも含めて確かめる）
 7. 1 つの文に別の材料の参照が混ざり、名前以外の事実（価格・日付など）を差し込んでいる案は捨てる
 8. 保存するすべての文字列に、制御文字など保存できない文字が無いことを確かめる
+
+商標の判定と注記の付け方は、生成（validate_proposal）・管理者の編集（routes/pr.py の PATCH）・記事の下書き化
+（runner._make_article）の 3 経路で同じ共通関数を使う（経路ごとの食い違いをなくすため）:
+- needs_trademark_notice: 注記が要るか（記事は題とブロックの値、SNS は本文）
+- _remove_notice・strip_notice_blocks: 注記（正式な文と表記の揺れ・重複）を取り除く
+- is_trademark_tag・_has_trademark_hashtag: ハッシュタグ（欄・本文や題の #）としての商標の使用
+- 編集・下書き化は check_edit_with_notice（trademark_hashtag_error → normalize_trademark_notice → check_edit）を通す
 """
 import json
 import re
@@ -42,6 +56,7 @@ from .constants import (
     SNS_TITLE_MAX_CHARS,
     THREADS_MAX_CHARS,
     TOPIC_KEY_MAX_CHARS,
+    TRADEMARK_NOTICE,
     X_MAX_WEIGHTED,
     X_URL_WEIGHT,
 )
@@ -62,7 +77,7 @@ DISCARD_REASONS: tuple[str, ...] = (
     'banned_phrase',       # 断定・誇大・効能の表現
     'cultivation_claim',   # 育て方・水やりの断定
     'third_party',         # 他社・他店・作家への言及
-    'trademark',           # 「ハビタットスタイル®」の表記の誤り
+    'trademark',           # ハッシュタグ（欄・本文に直接書いた #）に商標の語を使った、または商標の権利の説明を自作した（本文での使用は注記を足して通す）
     'hue_forbidden',       # HUE で葉の見た目を主役にする語
     'hue_theme',           # HUE で「暮らし」「陶器」「鉢」のどれも無い
     'style',               # 絵文字・Markdown
@@ -139,7 +154,17 @@ THIRD_PARTY_WORDS: tuple[str, ...] = (
     '株式会社', '有限会社', '合同会社', '(株)', '(有)', '他社', '他店', '作家', '窯元', 'コラボ', '氏', '先生',
     'shabomaniac', 'succulentist', 'amazon', '楽天', 'メルカリ', 'yahoo', 'ヤフオク', 'ikea', 'ニトリ', '無印良品',
     'カインズ', 'ホームセンター', '100均', 'ダイソー',
+    # 商標の権利者の名前の日本語表記（英字の shabomaniac・succulentist と同じ扱い）。
+    # 権利者に触れてよいのはサーバーが足す正式な注記（TRADEMARK_NOTICE）だけなので、AI が自分で書いたら捨てる。
+    # 「シャボマニア」は「シャボマニアック」「シャボマニアツク」の前半も含む。半角カナは NFKC で全角になる
+    'シャボマニア', 'サキュレンティスト', 'サキュレンテイスト', 'サキュレントイスト',
 )
+
+# 商標の権利についての説明の目印（NFKC で正規化した小文字の文で探す）。
+# AI が「ハビタットスタイルは当店の登録商標です」「〜の商標権は〜」のように権利の説明を自作すると、権利者を誤って書くおそれがある。
+# 許可された権利の説明はサーバーが足す正式な注記（TRADEMARK_NOTICE）だけなので、正式な注記を取り除いたあとの AI の文に
+# これらの語があれば捨てる（「登録商標」「商標権」はどちらも「商標」を含む）
+TRADEMARK_CLAIM_WORDS: tuple[str, ...] = ('商標', 'trademark')
 
 # HUE で使わない、葉の見た目を主役にする語（NFKC で正規化した小文字の文で探す）
 HUE_FORBIDDEN_WORDS: tuple[str, ...] = (
@@ -149,11 +174,28 @@ HUE_FORBIDDEN_WORDS: tuple[str, ...] = (
 # HUE の案に必ずどれかを含める語（主題が「暮らし」「陶器の鉢に仕立てた一鉢」であることの確認）
 HUE_THEME_WORDS: tuple[str, ...] = ('暮らし', '陶器', '鉢')
 
-# 「ハビタットスタイル」の商標表記。® が続かない「ハビタットスタイル」「ハビタット・スタイル」「ハビタット スタイル」・
-# 「habitat style」を見つける（間の空白・中黒を許して照合する）
-_TRADEMARK_RE = re.compile(r'(ハビタット[\s・･]?スタイル|habitat[\s・･]?style)(?!\s?®)')
-# ハッシュタグで商標の語そのものを見つける（空白・中黒を除いた文で探す）
+# 商標の語そのもの（ハビタットスタイル・HABITATSTYLE）を見つける。_norm（NFKC・小文字）で全角半角・大文字小文字をそろえ、
+# 空白・中黒を除いた文（_SPACING_RE で除く）で探すので、「ハビタット・スタイル」「ﾊﾋﾞﾀｯﾄ ｽﾀｲﾙ」「Habitat Style」
+# 「ＨＡＢＩＴＡＴＳＴＹＬＥ」「ハビタットスタイル®」も同じ語として見つかる。
+# 使い道: (1) ハッシュタグでの使用を捨てる（_check_ai_text）、(2) 本文に出てきたら注記を足す（has_trademark_word）。
+# 以前は ® の無い表記を捨てていたが、権利者の許可（注記を載せれば使ってよい）に合わせ、本文は注記を足して通すように改めた
 _TRADEMARK_WORD_RE = re.compile(r'(ハビタットスタイル|habitatstyle)')
+
+# 本文・題・記事のブロックに直接書いたハッシュタグ（# のあとの語）を見つける。_norm のあとの文に当てる
+# （全角の ＃ は NFKC で半角の # になるが、念のため両方を入れる）。
+# 語の終わりは、空白・次の #・句読点・かっこ・引用符・区切りの記号の手前とする。
+# 区切りの記号（Codex レビュー 4 回目の指摘 9 で追加）: コロン（: ：）・スラッシュ（/ ／）・縦線（| ｜）・
+# セミコロン（; ；）・波線（~ ～ 〜）・等号（= ＝）・逆スラッシュ（\ ＼）・ピリオド（. ．）・各種のかっこ（〈〉《》〔〕［］｛｝{}）。
+# 「#新作：ハビタットスタイルの展示」の「：」のあとは本文なので、タグの語は「新作」だけとして見る
+# （以前は「：」のあとの本文までタグの語に含めて、本文での正当な商標の使用まで trademark で捨てていた）。
+# 中黒・不可視の区切り文字では終わらせない（「#ハビタット・スタイル」「#ハビタット + ゼロ幅空白 + スタイル」を
+# 1 つの語として見て、商標の語を見逃さないため）。ハイフン・長音もタグの語の一部として残す（終わらせない側に倒す）。
+# _norm（NFKC）のあとの文に当てるので、全角の記号の多くは半角になっているが、念のため全角も並べる。
+# 使い道: 語の中に商標の語があれば、ハッシュタグとしての商標の使用として捨てる（_has_trademark_hashtag）
+_BODY_HASHTAG_RE = re.compile(
+    r'[#＃]([^\s#＃。、，,！？!?「」『』（）()【】\[\]<>＜＞"\'“”‘’…'
+    r':：/／|｜;；~～〜=＝\\＼.．〈〉《》〔〕［］｛｝{}]+)'
+)
 
 # URL・ドメインらしい文字列（NFKC で全角英数を半角にし、小文字にした文で探す）。
 # 日本語は正規表現の \b で単語の文字として扱われ「詳しくはexample.comへ」の境目にならないため、\b を使わず、
@@ -201,8 +243,15 @@ _PRICE_SYMBOL_RE = re.compile(r'[¥$€£]\s?\d')
 # 算用数字の数量（例 3点・5株・12点）。今日の月日（12・17 など）は許す数字なので、数字の検査だけでは
 # 「残り12点」が通る。数量の単位が続く数字は、許す数字かどうかに関係なく捨てる（日付の 月・日・年・時 は単位に入れない）
 _DIGIT_QUANTITY_RE = re.compile(r'\d+\s?(円|点|個|株|名|人|割|歳|か月|ヶ月|カ月|本|鉢|つ|枚|回|週|種|セット|杯|%|パーセント)')
-# 空白・中黒（検査用に取り除いて「必 ず」「ハビタット・スタイル」のような分断を見つける）
-_SPACING_RE = re.compile(r'[\s・･]+')
+# 空白・中黒・不可視の区切り文字（検査用に取り除いて「必 ず」「ハビタット・スタイル」のような分断を見つける）。
+# 本文・題・ハッシュタグの検査（_check_ai_text の compact）、商標の語の判定（_trademark_key）、注記の照合（_notice_key）で共通に使う。
+# NFKC（_norm）のあとの文に当てるので、NFKC で残る文字を並べる（U+FF65 半角中黒は NFKC で U+30FB になるが念のため両方入れる）。
+# - \s: 空白・改行・タブ（全角空白 U+3000 も含む）
+# - 中黒とその異体字: ・(U+30FB) ･(U+FF65) ·(U+00B7 middle dot) ·(U+0387 ギリシャ文字の中点) •(U+2022 bullet)
+#   ‧(U+2027 hyphenation point) ∙(U+2219 bullet operator) ⋅(U+22C5 dot operator)
+# - 不可視の区切り文字: U+200B ゼロ幅空白、U+200C/U+200D ゼロ幅の非接合子・接合子、U+2060 単語結合子、
+#   U+FEFF ゼロ幅のノーブレークスペース（BOM）、U+00AD ソフトハイフン（Python の \s には入らず、NFKC でも消えないため明示する）
+_SPACING_RE = re.compile('[\\s・･··•‧∙⋅​‌‍⁠﻿­]+')
 # 差し込み記法（{{種類:記号:項目}}）
 _PLACEHOLDER_RE = re.compile(r'\{\{\s*(event|product|article|stockist)\s*:\s*([A-Za-z0-9]{1,8})\s*:\s*([a-z_]{1,20})\s*\}\}')
 # Markdown の強調・見出し
@@ -321,14 +370,43 @@ def _norm(text: str) -> str:
     return unicodedata.normalize('NFKC', text).lower()
 
 
+def _compact(text: str) -> str:
+    """検査用に、正規化した文から空白・中黒・不可視の区切り文字を除き、もう一度正規化する。
+
+    区切り文字を除いたあとにもう一度 NFKC をかけるのは、「ﾋ + ゼロ幅空白 + ﾞ」のように、
+    文字と半角の濁点の間に区切り文字があると、1 回目の NFKC では濁点が結合されず「ヒ」と結合用の濁点のまま残り、
+    区切り文字を除いても「ビ」にならないため（Codex レビュー 4 回目の指摘 8）。
+    2 回目の NFKC で結合した結果に区切り文字が現れることは通常ないが、念のため除き直す。
+
+    Args:
+        text: 文（正規化の前でもあとでもよい）
+
+    Returns:
+        比べるための形（例: 「ﾊﾋ + ゼロ幅空白 + ﾞﾀｯﾄｽﾀｲﾙ」→「ハビタットスタイル」）
+    """
+    # 1. NFKC・小文字にして区切り文字を除く
+    # 変数の内容: first: 1 回目の正規化と区切り文字の除去をした文。
+    first = _SPACING_RE.sub('', _norm(text))
+    # 2. もう一度 NFKC・小文字にして（分かれていた濁点・半濁点を結合する）、区切り文字を除き直す
+    return _SPACING_RE.sub('', _norm(first))
+
+
 # ---------------------------------------------------------------------------
 # 文字数の数え方
 # ---------------------------------------------------------------------------
 
 # X で 1 字を 1 と数える文字の範囲（twitter-text の v3 の設定。これ以外の日本語などは 2）
 _X_LIGHT_RANGES: tuple[tuple[int, int], ...] = ((0, 4351), (8192, 8205), (8208, 8223), (8242, 8247))
-# X の文字数で URL として数える形
-_X_URL_RE = re.compile(r'https?://\S+')
+# X の文字数で URL に使える文字（ASCII の URL に使える文字だけ。RFC 3986 の非予約文字・予約文字と % ）
+_X_URL_CHARS = r"A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%"
+# X の文字数で URL の最後の 1 文字に使える文字（上の文字から、文の区切りに使われる . , : ; ! ? ' ( ) を除いたもの）
+_X_URL_LAST_CHARS = r"A-Za-z0-9\-_~/#\[\]@$&*+=%"
+# X の文字数で URL として数える形。
+# 以前は https?://\S+ で、URL の直後に空白なしで続く日本語（「{{event:E1:url}}。詳細は店頭で。」の「。詳細は店頭で。」）まで
+# URL として 23 に数えてしまい、重みが足りなくなっていた。URL は ASCII の URL に使える文字だけに限り、
+# 末尾の句読点・かっこ（「https://example.com/a.」の「.」）は URL に含めずに 1 字として数える（多めに数える側に倒す）。
+# フロント（frontend/src/pages/admin/pr/prText.ts）の数え方と同じ形にそろえる
+_X_URL_RE = re.compile(rf'https?://[{_X_URL_CHARS}]*[{_X_URL_LAST_CHARS}]')
 
 
 def x_weighted_length(text: str) -> int:
@@ -504,9 +582,10 @@ def _check_ai_text(text: str, numbers: set[str], brand: str, *, is_hashtag: bool
         なし。
     """
     # 1. 正規化した文と、空白・中黒を除いた文
-    # 変数の内容: n: 正規化した文、compact: n から空白・中黒を除いた文、variants: 両方。
+    # 変数の内容: n: 正規化した文、compact: n から空白・中黒・不可視の区切り文字を除き、もう一度正規化した文
+    #   （_compact。区切り文字で分かれていた半角の濁点も結合する）、variants: 両方。
     n = _norm(text)
-    compact = _SPACING_RE.sub('', n)
+    compact = _compact(text)
     variants = (n, compact)
     # 2. 制御文字・絵文字・Markdown
     if _CONTROL_RE.search(text) or any(_is_emoji(ch) for ch in text) or _MARKDOWN_RE.search(text):
@@ -519,10 +598,15 @@ def _check_ai_text(text: str, numbers: set[str], brand: str, *, is_hashtag: bool
         raise Discard('url')
     if _has_contact(n):
         raise Discard('contact')
-    # 5. 商標（ハッシュタグでは語そのものを使わない）
-    if is_hashtag and _TRADEMARK_WORD_RE.search(compact):
+    # 5. 商標（ハッシュタグでは語そのものを使わない）。
+    #    本文・題では使ってよい（® の有無も問わない）。本文に出てきたら validate_proposal が末尾に注記を足す。
+    #    ハッシュタグは注記から切り離されて検索・一覧に広がる「名札」としての使い方になり、許可（注記を載せる）の範囲で
+    #    扱えないので、これまでどおり捨てる
+    if is_hashtag and is_trademark_tag(text):
         raise Discard('trademark')
-    if _TRADEMARK_RE.search(n) or _TRADEMARK_RE.search(compact):
+    # 5-1. 本文・題に直接書いたハッシュタグ（「#ハビタットスタイル」「＃ＨＡＢＩＴＡＴＳＴＹＬＥ」「#新作HabitatStyle」）も、
+    #      ハッシュタグの欄と同じく捨てる。差し込み記法を置き換えたあとの文は validate_proposal でもう一度確かめる
+    if _has_trademark_hashtag(text):
         raise Discard('trademark')
     # 6. 断定・誇大・効能・煽り、育て方の断定
     if any(p in v for v in variants for p in BANNED_PHRASES) or any(p.search(v) for v in variants for p in BANNED_PATTERNS):
@@ -534,8 +618,13 @@ def _check_ai_text(text: str, numbers: set[str], brand: str, *, is_hashtag: bool
     rest = n
     for name in sorted((_norm(a) for a in allowed_names if a), key=len, reverse=True):
         rest = rest.replace(name, ' ')
-    if any(w in v for v in (rest, _SPACING_RE.sub('', rest)) for w in THIRD_PARTY_WORDS):
+    if any(w in v for v in (rest, _compact(rest)) for w in THIRD_PARTY_WORDS):
         raise Discard('third_party')
+    # 7-1. 商標の権利の説明の自作（「当店の登録商標です」「商標権は〜」）。正式な注記は validate_proposal が検査の前に
+    #      取り除いているので、ここに残る「商標」は AI が自分で書いたもの。権利者を誤って書くおそれがあるので捨てる
+    #      （権利者の名前を書いた場合は 7. の third_party が先に当たる）
+    if any(w in v for v in variants for w in TRADEMARK_CLAIM_WORDS):
+        raise Discard('trademark')
     # 8. 数字（材料に無いもの）と漢数字の数量。自社のブランド名「ei8ht」の 8 は数字として数えない
     for d in _DIGITS_RE.findall(_OWN_BRAND_RE.sub(' ', n)):
         if d not in numbers and (d.lstrip('0') or '0') not in numbers:
@@ -667,6 +756,317 @@ def normalize_topic_key(value: str) -> str:
     return key or 'misc'
 
 
+# ---------------------------------------------------------------------------
+# 商標の注記
+# ---------------------------------------------------------------------------
+
+# 空行（段落の区切り）。AI が書いた注記の段落を見つけるために、本文を段落に分ける
+_PARAGRAPH_SPLIT_RE = re.compile(r'\n\s*\n')
+
+
+def _trademark_key(text: str) -> str:
+    """商標の語・注記を比べるための形にする（NFKC・小文字にし、空白・中黒の異体字・不可視の区切り文字を除く）。
+
+    本文・題・ハッシュタグ・注記の照合で同じ形を使うための共通の処理
+    （_check_ai_text の compact も同じ _norm と _SPACING_RE で作る）。
+
+    Args:
+        text: 文
+
+    Returns:
+        比べるための形（例: 「Habitat·Style」「ハビタット + ゼロ幅空白 + スタイル」→「habitatstyle」「ハビタットスタイル」）
+    """
+    # 1. 全角半角・大文字小文字をそろえ、空白・中黒・不可視の区切り文字を除き、もう一度正規化する（_compact）
+    return _compact(text)
+
+
+def _notice_key(text: str) -> str:
+    """注記と同じ文かを比べるための形にする（_trademark_key と同じ正規化）。
+
+    全角のかっこ・感嘆符や空白・不可視の区切り文字の有無の違いだけなら、同じ注記とみなすため。
+
+    Args:
+        text: 文
+
+    Returns:
+        比べるための形
+    """
+    # 1. 商標の語の判定と同じ正規化をする
+    return _trademark_key(text)
+
+
+# 注記の比べるための形（_remove_notice で段落ごとに比べる）
+_NOTICE_KEY = _notice_key(TRADEMARK_NOTICE)
+
+# 見た目に何も出ない文字（空白・改行と、ゼロ幅の文字・方向の制御文字・ソフトハイフン・異体字セレクタ・ハングルの埋め字など）。
+# 本文・ブロックが「空」かを判定するときに除く（注記を取り除いたあとにゼロ幅空白だけが残った本文を、空として拒否するため。
+# Codex レビュー 5 回目の指摘 3）。中黒などの見える区切り記号は含めない（_SPACING_RE とは別に持つ）
+_INVISIBLE_RE = re.compile(
+    '[\\s\u00ad\u034f\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069'
+    '\u3164\ufe00-\ufe0f\ufeff\uffa0]+'
+)
+# 半角カナの濁点・半濁点を NFKC にかけたときの、結合用の濁点・半濁点（直前の文字と結合させて比べる）
+_COMBINING_KANA_MARKS = ('\u3099', '\u309a')
+
+
+def _is_blank(text: str) -> bool:
+    """文が空（空白・改行・ゼロ幅の文字など、見た目に何も出ない文字だけ）かを判定する。
+
+    SNS の本文（生成・編集）と記事のブロック（生成・編集・下書き化）の空の判定で共通に使う。
+    str.strip() だけでは、ゼロ幅空白（U+200B）などが残って空と判定されないため。
+
+    Args:
+        text: 文
+
+    Returns:
+        見た目に何も出ない文字だけ（または空文字）なら True
+    """
+    # 1. 見た目に何も出ない文字を除いて、何か残るかを見る
+    return not _INVISIBLE_RE.sub('', text)
+
+
+def _notice_spans(text: str) -> list[tuple[int, int]]:
+    """文の中の、正規化（_notice_key）すると注記と同じになる部分の位置を探す（文の途中にあっても見つける）。
+
+    1 文字ずつ _notice_key と同じ正規化（NFKC・小文字・空白・中黒・不可視の区切り文字の除去）をして並べ、
+    その中で注記の形（_NOTICE_KEY）と一致する部分を、元の文の位置に戻して返す。
+    半角カナの濁点（「ﾋ」+「ﾞ」）は、間の区切り文字を飛ばして直前の文字と結合させる（_compact の 2 回目の NFKC と同じ結果）。
+    一致の範囲は、注記の最初の文字から最後の文字まで（前後の空白は含めない）。正規化で 1 文字が複数の文字になる場合は、
+    その文字の途中で始まる・終わる一致は使わない（元の文字の境目でだけ切る）。
+
+    例: 「作品です。」+「! を全角の ！ にした注記」→ 注記の部分の位置 1 つ。注記の揺れを 2 回続けたもの → 2 つ。
+
+    Args:
+        text: 文
+
+    Returns:
+        [(開始位置, 終了位置)]（元の文の位置。重ならず、前から順）
+    """
+    # 1. 1 文字ずつ正規化し、正規化した文字と、それがどの元の文字の範囲から来たかを並べる
+    # 変数の内容: chars: 正規化した文字の一覧（1 要素 1 文字）、starts: chars のそれぞれが来た元の文字の開始位置、
+    #   ends: 同じく終了位置（濁点を結合したときは濁点の次の位置まで広げる）。
+    chars: list[str] = []
+    starts: list[int] = []
+    ends: list[int] = []
+    for i, ch in enumerate(text):
+        # 変数の内容: n: 1 文字を正規化した文字列（区切り文字なら空）。
+        n = _SPACING_RE.sub('', _norm(ch))
+        if not n:
+            continue
+        # 1-1. 結合用の濁点・半濁点は、直前の文字と結合させ、直前の文字の範囲の終わりをこの文字まで広げる
+        if n in _COMBINING_KANA_MARKS and chars:
+            # 変数の内容: merged: 直前の文字と結合した文字（結合できなければ 2 文字のまま）。
+            merged = unicodedata.normalize('NFC', chars[-1] + n)
+            if len(merged) == 1:
+                chars[-1] = merged
+                ends[-1] = i + 1
+                continue
+        # 1-2. それ以外は、正規化した文字を 1 文字ずつ並べる（1 文字が複数の文字になったときは、同じ元の範囲を持つ）
+        for c in n:
+            chars.append(c)
+            starts.append(i)
+            ends.append(i + 1)
+    # 2. 正規化した文の中で注記の形を前から探し、元の文字の境目で始まり・終わるものだけを元の位置に戻す
+    # 変数の内容: joined: 正規化した文、spans: 見つけた位置、pos: 次に探し始める位置。
+    joined = ''.join(chars)
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    while True:
+        # 変数の内容: a・b: 正規化した文の中での一致の開始・終了の位置。
+        a = joined.find(_NOTICE_KEY, pos)
+        if a < 0:
+            break
+        b = a + len(_NOTICE_KEY)
+        if (a == 0 or starts[a - 1] != starts[a]) and (b == len(joined) or starts[b] != starts[b - 1]):
+            spans.append((starts[a], ends[b - 1]))
+            pos = b
+        else:
+            pos = a + 1
+    return spans
+
+
+def has_trademark_word(text: str) -> bool:
+    """文に商標の語（ハビタットスタイル・HABITATSTYLE。空白・中黒の異体字・不可視の区切り文字・全角半角・
+    大文字小文字の揺れを含む）があるかを判定する。
+
+    Args:
+        text: 文（差し込み記法を置き換えたあとの、実際に載る文）
+
+    Returns:
+        あれば True
+    """
+    # 1. 共通の正規化をした文で探す（_TRADEMARK_WORD_RE を流用）
+    return bool(_TRADEMARK_WORD_RE.search(_trademark_key(text)))
+
+
+def _has_trademark_hashtag(text: str) -> bool:
+    """文に直接書いたハッシュタグ（半角・全角の # に続く語）の中に、商標の語があるかを判定する。
+
+    例: 「作品です。#ハビタットスタイル」「＃ＨＡＢＩＴＡＴＳＴＹＬＥ」「#新作HabitatStyle」「#ハビタット・スタイル」は True。
+    「#新作 ハビタットスタイルの作品」「#新作：ハビタットスタイルの展示」（# の語は「新作」だけ）は False
+    （本文での商標の使用として注記を足して通す）。
+
+    Args:
+        text: 文（AI が書いた部分、差し込み記法を置き換えたあとの文、管理者が編集した文）
+
+    Returns:
+        あれば True
+    """
+    # 1. 正規化した文から # に続く語を取り出し、語ごとに共通の正規化をして商標の語を探す
+    # 変数の内容: m: 見つかったハッシュタグ（group(1) が # を除いた語）。
+    for m in _BODY_HASHTAG_RE.finditer(_norm(text)):
+        if _TRADEMARK_WORD_RE.search(_trademark_key(m.group(1))):
+            return True
+    return False
+
+
+def is_trademark_tag(tag: str) -> bool:
+    """ハッシュタグの欄の 1 つのタグに、商標の語があるかを判定する（先頭の # は除いて見る）。
+
+    生成（_check_ai_text の is_hashtag）・管理者の編集・記事の下書き化で同じ判定を使う。
+
+    Args:
+        tag: タグ（# は付いていてもいなくてもよい）
+
+    Returns:
+        商標の語（空白・中黒・不可視の区切り文字・全角半角・大文字小文字・分かれた濁点の揺れを含む）があれば True
+    """
+    # 1. 前後の空白と先頭の # を除き、共通の正規化をして探す
+    return bool(_TRADEMARK_WORD_RE.search(_trademark_key(tag.strip().lstrip('#＃'))))
+
+
+def _remove_notice(text: str) -> str:
+    """商標の注記（正式な文と、その表記の揺れ）を文から取り除く（注記はサーバーが末尾に 1 回だけ足すので、二重にしないため）。
+
+    生成（AI が自分で書いた注記）・管理者の編集・記事の下書き化（管理者が書き換えた・2 回貼った注記）で同じ処理を使う。
+    取り除くのは次の 3 つ。似ているが違う文（言い回しを変えたもの）は取り除かない
+    （生成では、権利者の名前は他社の名前として third_party、「登録商標」などの権利の説明は trademark で捨てられる。
+    許可された文以外で権利者・権利に触れさせない）。
+    1. 注記とまったく同じ文と、正規化（_notice_key）すると注記と同じになる部分
+       （! と ！、かっこの全角半角、空白・不可視の区切り文字の有無の違いだけのもの）。
+       段落・行の途中にあっても取り除く（「作品です。」+ 揺れた注記、揺れた注記を 2 回続けたもの。何回あってもすべて）。
+       取り除く範囲は、注記の最初の文字から最後の文字までと同等の部分だけ（_notice_spans。前後の文は残す。
+       Codex レビュー 5 回目の指摘 4）
+    2. 空行で区切った段落のうち、正規化すると注記と同じになるもの（1. で取り除けなかった場合の念のための処理）
+    3. 段落の中の 1 行のうち、正規化すると注記と同じになるもの（同上）
+
+    Args:
+        text: 文（SNS の本文・記事の 1 ブロック）
+
+    Returns:
+        注記を除いた文（何も除かなければ元の文のまま。除いたときは、残った段落を空行でつなぎ直したもの）
+    """
+    # 1. まったく同じ文を取り除き、続けて、正規化すると注記と同じになる部分（表記の揺れ）を文の途中からも取り除く
+    # 変数の内容: removed: 注記を除いた文、changed: 何か除いたか、spans: 揺れた注記の位置（後ろから消すので逆順にする）。
+    removed = text.replace(TRADEMARK_NOTICE, '')
+    for start, end in reversed(_notice_spans(removed)):
+        removed = removed[:start] + removed[end:]
+    changed = removed != text
+    # 2. 段落に分け、段落ごと・行ごとに、正規化すると注記と同じになるものを除く
+    # 変数の内容: kept: 残す段落。
+    kept: list[str] = []
+    for p in _PARAGRAPH_SPLIT_RE.split(removed):
+        # 2-1. 段落全体が注記の揺れなら、段落ごと除く
+        if _notice_key(p) == _NOTICE_KEY:
+            changed = True
+            continue
+        # 2-2. 段落の中の行のうち、注記の揺れの行を除く（揺れの無い行はそのまま）
+        # 変数の内容: lines: 段落の行、kept_lines: 残す行。
+        lines = p.split('\n')
+        kept_lines = [line for line in lines if _notice_key(line) != _NOTICE_KEY]
+        if len(kept_lines) != len(lines):
+            changed = True
+            p = '\n'.join(kept_lines)
+        kept.append(p)
+    if not changed:
+        return text
+    # 3. 何か除いたときは、残った段落を空行でつなぎ直す（空の段落は除く）
+    return '\n\n'.join(p.strip() for p in kept if p.strip())
+
+
+def append_notice_to_post(body: str) -> str:
+    """SNS の本文の末尾（空行のあと）に商標の注記を足す。すでに本文にあれば足さない。
+
+    Args:
+        body: 差し込み記法を置き換えたあとの本文
+
+    Returns:
+        注記を足した本文
+    """
+    # 1. 二重に足さない
+    if TRADEMARK_NOTICE in body:
+        return body
+    # 2. 空行のあとに足す（ハッシュタグは compose_post がさらにそのあとに並べる）
+    return f'{body.rstrip()}\n\n{TRADEMARK_NOTICE}'
+
+
+def append_notice_to_blocks(blocks: list[dict]) -> list[dict]:
+    """記事のブロックの末尾に、商標の注記の段落ブロックを足す。すでに同じ文の段落があれば足さない。
+
+    Args:
+        blocks: [{'type': 'heading' | 'text', 'value': str}]（差し込み記法を置き換えたあと）
+
+    Returns:
+        注記の段落を足した新しい配列（元の配列は変えない）
+    """
+    # 1. 二重に足さない（どこかの段落に注記の文がすでにあれば、そのまま）
+    if any(b['type'] == 'text' and TRADEMARK_NOTICE in b['value'] for b in blocks):
+        return list(blocks)
+    # 2. 段落ブロックとして末尾に足す
+    return [*blocks, {'type': 'text', 'value': TRADEMARK_NOTICE}]
+
+
+def strip_notice_blocks(blocks: list[dict]) -> list[dict]:
+    """記事のブロックから、商標の注記（正式な文と表記の揺れ）を取り除く。生成・編集・下書き化で共通に使う。
+
+    ブロックごとに _remove_notice をかけ、注記を取り除いた結果として空になったブロック（＝注記だけだったブロック）は除く。
+    元から空（空文字・空白・ゼロ幅の文字など見た目に何も出ない文字だけ）のブロックは除かずに残し、
+    あとの check_article_blocks で拒否させる。空の判定は _is_blank（ゼロ幅の文字も空とみなす）で行う
+    （「注記 + ゼロ幅空白」のブロックは注記だけのブロックとして除く。Codex レビュー 5 回目の指摘 3）。
+
+    Args:
+        blocks: [{'type': 'heading' | 'text', 'value': str}]
+
+    Returns:
+        注記を除いた新しい配列（元の配列は変えない）
+    """
+    # 1. 1 つずつ注記を除き、注記だけだったブロックは落とす
+    # 変数の内容: result: 結果のブロック。
+    result: list[dict] = []
+    for b in blocks:
+        # 変数の内容: v: 注記を取り除いたブロックの文。
+        v = _remove_notice(b['value'])
+        if not _is_blank(b['value']) and _is_blank(v):
+            continue
+        result.append({'type': b['type'], 'value': v})
+    return result
+
+
+def needs_trademark_notice(channel: str, title: str, texts: list[str]) -> bool:
+    """商標の注記を足す必要があるか（題・本文に商標の語があるか）を判定する。生成・編集・下書き化で共通に使う。
+
+    判定の対象:
+    - 記事: 題と、すべてのブロックの値（見出し記号「## 」や空行を含まない value）を改行でつないだ文。
+      改行は判定の正規化で除かれるので、段落の末尾「ハビタット」と次の見出し「スタイル…」、題の末尾と最初の見出しのように、
+      ブロックをまたぐ語も見つける（読む人には続けて見えるので商標の使用とみなし、注記を付ける側に倒す）。
+      保存用の文字列（「## 」を含む）を直接見ると、「## 」が語を分断して見逃すため、必ずブロックの値で見る
+    - SNS: 本文だけ（texts は [本文]）。題は管理画面の見分け用で投稿しないので見ない
+
+    Args:
+        channel: 'instagram' / 'x' / 'threads' / 'article'
+        title: 題
+        texts: 本文（記事はブロックの値の一覧、SNS は [本文]）。注記は取り除いてから渡す
+
+    Returns:
+        商標の語があれば True
+    """
+    # 1. 判定する文を作る（記事は題も含める）
+    # 変数の内容: whole: 判定する文。
+    whole = '\n'.join([title, *texts]) if channel == 'article' else '\n'.join(texts)
+    # 2. 共通の判定
+    return has_trademark_word(whole)
+
+
 def blocks_to_body(blocks: list[dict]) -> str:
     """記事のブロックを、保存・編集用のテキストにする（見出しは「## 」で始まる行、段落は空行で区切る）。
 
@@ -729,7 +1129,8 @@ def check_article_blocks(blocks: list[dict], *, min_chars: int, max_chars: int) 
         # 変数の内容: v: ブロックの文、limit: 1 つの最大文字数。
         v = b['value']
         limit = ARTICLE_HEADING_MAX_CHARS if b['type'] == 'heading' else ARTICLE_PARAGRAPH_MAX_CHARS
-        if not v.strip() or len(v) > limit or (b['type'] == 'heading' and '\n' in v):
+        # 2-1. 空（ゼロ幅の文字など見た目に何も出ない文字だけのものも含む。_is_blank）・長すぎる・見出しに改行があるものは拒否する
+        if _is_blank(v) or len(v) > limit or (b['type'] == 'heading' and '\n' in v):
             raise Discard('article_blocks')
     # 3. 文字の合計
     # 変数の内容: total: 文字の合計。
@@ -763,6 +1164,27 @@ def check_post_length(channel: str, body: str, hashtags: list[str]) -> None:
         raise Discard('too_long')
     if channel == 'instagram' and len(full) > INSTAGRAM_MAX_CHARS:
         raise Discard('too_long')
+
+
+def _check_substituted_hashtags(text: str) -> None:
+    """差し込み記法を置き換えたあとの文（実際に載る文）に、商標の語を含むハッシュタグが無いことを確かめる。
+
+    AI が書いた部分の検査（_check_ai_text の 5-1.）では差し込み記法を空文字にしているので、
+    「#{{event:E1:name}}」のようにイベント名などを # のあとに差し込み、その名前に商標の語が含まれる場合を見逃す。
+    置き換えたあとの文でもう一度確かめて、その場合も捨てる。
+
+    Args:
+        text: 差し込み記法を置き換えたあとの文（題・SNS の本文・記事の 1 ブロック）
+
+    Raises:
+        Discard('trademark'): # に続く語の中に商標の語があるとき
+
+    Returns:
+        なし。
+    """
+    # 1. 本文のハッシュタグの判定を、置き換えたあとの文に当てる
+    if _has_trademark_hashtag(text):
+        raise Discard('trademark')
 
 
 # ---------------------------------------------------------------------------
@@ -844,10 +1266,22 @@ def validate_proposal(item: Any, brand: str, refs: dict[str, Material], numbers:
         # 1. 条件を渡して検査する
         _check_ai_text(t, numbers, brand, is_hashtag=is_hashtag, allowed_names=names)
 
+    # 1-1. AI が自分で書いた商標の注記を取り除く（注記はあとでサーバーが 1 回だけ足す。二重にしないため）。
+    #      注記を取り除いた結果として空になったブロック（＝注記だけだったブロック）だけを除く。
+    #      元から空（空文字・空白だけ）のブロックは残し、これまでどおり下の 2.（SNS は invalid_format）や
+    #      check_article_blocks（記事は article_blocks）で拒否する。
+    #      空の判定は _is_blank（ゼロ幅の文字など見た目に何も出ない文字だけのものも空とみなす。Codex レビュー 5 回目の指摘 3）
+    # 変数の内容: raw_body: 注記を除いた本文、raw_blocks: 注記だけだったブロックを除いたブロック。
+    #      記事のブロックは、編集・下書き化と同じ共通関数（strip_notice_blocks）で除く
+    raw_body = _remove_notice(raw.body)
+    raw_blocks: list[RawBlock] = [
+        RawBlock(type=b['type'], value=b['value'])
+        for b in strip_notice_blocks([{'type': b.type, 'value': b.value} for b in raw.blocks])
+    ]
     # 2. チャンネルと本文・ブロックの組み合わせ（SNS はブロックなし、記事は本文なし）
-    if is_article and (raw.body.strip() or not raw.blocks):
+    if is_article and (raw_body.strip() or not raw_blocks):
         raise Discard('invalid_format')
-    if not is_article and (raw.blocks or not raw.body.strip()):
+    if not is_article and (raw_blocks or _is_blank(raw_body)):
         raise Discard('invalid_format')
     if not raw.title.strip():
         raise Discard('invalid_format')
@@ -857,30 +1291,48 @@ def validate_proposal(item: Any, brand: str, refs: dict[str, Material], numbers:
     _check_ref_mixing(raw.title)
     title, title_ai = _substitute(raw.title.strip(), refs, used)
     check(title_ai)
+    _check_substituted_hashtags(title)
     # 変数の内容: body_ai_texts: 本文（SNS の本文・記事のブロック）のうち AI が書いた部分の一覧（HUE の主題の確認に使う。題は含めない）。
     body_ai_texts: list[str] = []
     if is_article:
         # 変数の内容: blocks: 置き換えたブロック。
         blocks: list[dict] = []
-        for b in raw.blocks:
+        for b in raw_blocks:
             # 変数の内容: value: 置き換えた文、value_ai: 検査用の文。
             _check_ref_mixing(b.value)
             value, value_ai = _substitute(b.value.strip(), refs, used)
             check(value_ai)
+            _check_substituted_hashtags(value)
             body_ai_texts.append(value_ai)
             blocks.append({'type': b.type, 'value': value})
+        # 3-1. AI が書いた中身だけで、件数・長さ・文字数の下限と上限を確かめる
+        #      （注記の分で下限 ARTICLE_BODY_MIN_CHARS に届かせないよう、下限は注記を足す前に確かめる）
         check_article_blocks(blocks, min_chars=ARTICLE_BODY_MIN_CHARS, max_chars=ARTICLE_BODY_MAX_CHARS)
+        # 3-2. 記事の題か本文に商標の語があれば、注記の段落ブロックを末尾に足し、足したあとの件数・文字数の上限を確かめ直す
+        #      （上限を超えたら、既存の理由 too_long・article_blocks で捨てる）。
+        #      題とブロックを連結した文でも判定する（段落の末尾「ハビタット」と次の段落の冒頭「スタイル」のように、
+        #      語がブロックをまたいでも、読む人には続けて見えるので商標の使用とみなし、注記を付ける側に倒す）。
+        #      判定は編集・下書き化と同じ共通関数（needs_trademark_notice）で行う
+        if needs_trademark_notice('article', title, [b['value'] for b in blocks]):
+            blocks = append_notice_to_blocks(blocks)
+            check_article_blocks(blocks, min_chars=ARTICLE_BODY_MIN_CHARS, max_chars=ARTICLE_BODY_MAX_CHARS)
         # 変数の内容: body: 保存する本文。
         body = blocks_to_body(blocks)
-        # 3-1. 保存する本文をブロックに戻して、数・形（種類と文）が変わらないことを確かめる
+        # 3-3. 保存する本文をブロックに戻して、数・形（種類と文）が変わらないことを確かめる（注記のブロックも含む）
         #      （段落の中の空行は、下書き化のときにブロックの区切りになり、数が変わって記事にできなくなるため）
         if body_to_blocks(body) != blocks:
             raise Discard('article_blocks')
     else:
-        _check_ref_mixing(raw.body)
-        body, body_ai = _substitute(raw.body.strip(), refs, used)
+        _check_ref_mixing(raw_body)
+        body, body_ai = _substitute(raw_body.strip(), refs, used)
         check(body_ai)
+        _check_substituted_hashtags(body)
         body_ai_texts.append(body_ai)
+        # 3-4. SNS の本文（置き換えたあとの、実際に投稿する文）に商標の語があれば、末尾（空行のあと）に注記を足す。
+        #      題は管理者の見分け用で投稿しないので見ない。文字数は下の 6. で、注記を足したあとの全文で確かめる。
+        #      判定は編集・下書き化と同じ共通関数（needs_trademark_notice）で行う
+        if needs_trademark_notice(raw.channel, title, [body]):
+            body = append_notice_to_post(body)
     # 4. ハッシュタグ（差し込み記法は使えない。本文と同じ検査）
     # 変数の内容: hashtags: 整えたハッシュタグ、lo・hi: 数の範囲。
     hashtags = normalize_hashtags(raw.hashtags)
@@ -911,7 +1363,7 @@ def validate_proposal(item: Any, brand: str, refs: dict[str, Material], numbers:
     for t in (rationale, image_idea):
         # 変数の内容: nt: 正規化した説明、ct: nt から空白・中黒を除いた文。
         nt = _norm(t)
-        ct = _SPACING_RE.sub('', nt)
+        ct = _compact(t)
         if _URL_RE.search(nt) or _URL_RE.search(ct):
             raise Discard('url')
         if _has_contact(nt):
@@ -1009,3 +1461,182 @@ def check_edit(channel: str, title: Optional[str], body: Optional[str], hashtags
             except Discard:
                 return None, 'body is too long for the channel'
     return tags, None
+
+
+# ---------------------------------------------------------------------------
+# 管理者の編集・記事の下書き化での商標の注記
+# ---------------------------------------------------------------------------
+
+# 編集で送ってきたハッシュタグに商標の語があるときの 422 の理由（管理画面にそのまま出す日本語）
+EDIT_TRADEMARK_HASHTAG_ERROR = 'ハッシュタグに「ハビタットスタイル」「HABITATSTYLE」は使えません（商標の語はハッシュタグにしない決まりです）。'
+# すでに保存されているハッシュタグ（今回の編集では送っていない・下書き化で使う）に商標の語があるときの 422 の理由。
+# 以前に保存されたデータで保存・下書き化が止まったときに、何を直せば進めるかが分かるように書く
+EDIT_TRADEMARK_EXISTING_HASHTAG_ERROR = ('この提案のハッシュタグの欄に、「ハビタットスタイル」「HABITATSTYLE」を含むタグが保存されています'
+                                         '（商標の語はハッシュタグにしない決まりです）。編集でハッシュタグの欄からそのタグを外して保存してから、'
+                                         'もう一度操作してください。')
+# 本文・題に直接書いたハッシュタグ（# のあとの語）に商標の語があるときの 422 の理由
+EDIT_TRADEMARK_TEXT_HASHTAG_ERROR = ('本文または題に、「#」のあとに「ハビタットスタイル」「HABITATSTYLE」を続けたハッシュタグがあります'
+                                     '（商標の語はハッシュタグにしない決まりです）。「#」を外すなどして、ハッシュタグにしない書き方に直してください。')
+# 注記を足すと文字数・ブロック数の上限を超えるときの 422 の理由（管理画面にそのまま出す日本語）
+EDIT_NOTICE_TOO_LONG_ERROR = ('本文に「ハビタットスタイル」「HABITATSTYLE」があるため商標の注記を自動で足しますが、'
+                              '足すと文字数またはブロック数の上限を超えます。本文を短くしてください。')
+# 本文から商標の注記を除くと何も残らないときの 422 の理由（注記だけを本文の代わりにさせない）
+EDIT_NOTICE_ONLY_ERROR = '本文が商標の注記だけになっています。注記のほかに本文を書いてください。'
+# 上の日本語の理由の一覧（記事の下書き化で、この理由ならそのまま画面に返す。それ以外は従来の英語の説明にする）
+ADMIN_TRADEMARK_ERRORS: tuple[str, ...] = (
+    EDIT_TRADEMARK_HASHTAG_ERROR, EDIT_TRADEMARK_EXISTING_HASHTAG_ERROR, EDIT_TRADEMARK_TEXT_HASHTAG_ERROR,
+    EDIT_NOTICE_TOO_LONG_ERROR, EDIT_NOTICE_ONLY_ERROR,
+)
+
+
+def trademark_hashtag_error(channel: str, title: str, body: str, hashtags: list[str],
+                            *, hashtags_changed: bool) -> Optional[str]:
+    """管理者の編集・記事の下書き化で、ハッシュタグとしての商標の使用が無いかを確かめる（生成時の trademark と同じ判定）。
+
+    確かめるもの（生成時の _check_ai_text・_check_substituted_hashtags と同じ判定の関数を使う）:
+    1. ハッシュタグの欄のすべてのタグ（今回送ってきたタグだけでなく、すでに保存されているタグも。is_trademark_tag）
+    2. 題と本文に直接書いたハッシュタグ（# のあとの語。_has_trademark_hashtag）。
+       記事の本文はブロックに戻して、ブロックの値ごとに見る（生成時と同じ単位）
+
+    Args:
+        channel: 提案のチャンネル
+        title: 題（編集後の値）
+        body: 本文（編集後の値。記事は「## 見出し」と段落のテキスト）
+        hashtags: ハッシュタグの欄（編集後の値。変えないなら今の値）
+        hashtags_changed: ハッシュタグを今回の編集で送ってきたか（理由の文の使い分けだけに使う。検査は常にする）
+
+    Returns:
+        日本語の理由（問題なければ None）
+    """
+    # 1. ハッシュタグの欄（送ってきたタグか、保存済みのタグかで、直し方の説明を分ける）
+    if any(isinstance(t, str) and is_trademark_tag(t) for t in hashtags):
+        return EDIT_TRADEMARK_HASHTAG_ERROR if hashtags_changed else EDIT_TRADEMARK_EXISTING_HASHTAG_ERROR
+    # 2. 題・本文に直接書いたハッシュタグ（記事の本文はブロックの値ごと、SNS は本文全体）
+    # 変数の内容: texts: 調べる文の一覧。
+    texts = [title, *(b['value'] for b in body_to_blocks(body))] if channel == 'article' else [title, body]
+    if any(_has_trademark_hashtag(t) for t in texts):
+        return EDIT_TRADEMARK_TEXT_HASHTAG_ERROR
+    return None
+
+
+def normalize_trademark_notice(channel: str, title: str, body: str) -> tuple[str, str]:
+    """管理者が編集した本文（または保存済みの本文）の商標の注記を整える。生成時と同じ共通関数で判定・整理する。
+
+    1. 注記（正式な文と、! と ！・空白・全角半角などの表記の揺れ、2 回貼ったもの）を取り除いた「本体」を作る
+       （SNS は _remove_notice、記事はブロックに戻して strip_notice_blocks）。
+       記事は、注記を取り除いたブロックを保存用テキストに戻し、body_to_blocks でもう一度ブロックに解析し直したものを本体にする
+       （「作品はハビタット」「## スタイル + 改行 1 つ + 注記」のように、注記を除くと段落だったものが見出しになる場合、
+       解析し直さないと「## 」が商標の語を分断して注記なしで保存され、次の検査では見出しとして読まれて注記が付く、という
+       判定の食い違いが起きるため。生成時の「保存する本文をブロックに戻して同じになるか」の確認と同じ考え方。
+       Codex レビュー 5 回目の指摘 2）
+    2. 本体の題・本文に商標の語があれば（needs_trademark_notice。記事はブロックの値で見るので見出しをまたぐ語も見つかる）、
+       正式な注記を末尾に 1 回だけ足す（SNS は空行のあとに注記の文、記事は注記の段落ブロック）。
+       商標の語が無ければ注記は足さない（残っていた注記も取り除いたまま）
+
+    Args:
+        channel: 提案のチャンネル（'instagram' / 'x' / 'threads' / 'article'）
+        title: 題（編集後の値）
+        body: 本文（編集後の値）
+
+    Returns:
+        (本体（注記を除いた本文。最低ブロック数などの検査に使う）, 保存する本文（注記を整えたもの）)。
+        どちらも、元の本文から中身が変わらないときは元の本文の文字列そのまま（空行の数などを書き換えない）
+    """
+    # 1. SNS: 文から注記を除き、商標の語があれば末尾に 1 回だけ足す
+    if channel != 'article':
+        # 変数の内容: core: 注記を除いた本文、saved: 保存する本文。
+        core = _remove_notice(body)
+        # 1-1. 空（ゼロ幅の文字だけのものを含む。_is_blank）の本体には注記を足さない（呼び出し側が注記だけの本文として拒否する）
+        saved = (f'{core.rstrip()}\n\n{TRADEMARK_NOTICE}'
+                 if not _is_blank(core) and needs_trademark_notice(channel, title, [core]) else core)
+        return core, saved
+    # 2. 記事: ブロックに戻し、注記を除き、保存用テキストにしてから解析し直し（往復）、題とブロックの値で判定して注記の段落を 1 つ足す
+    #    往復させるのは、注記を除いたことで段落の形が変わる（「## スタイル」だけが残った段落が、保存して読み直すと見出しになる、
+    #    段落の中に空行ができて 2 つの段落に分かれる など）場合に、保存されたあとに読まれる形で商標の語を判定するため。
+    #    往復は 1 回でよい（解析し直したブロックは、空行を含まず前後の空白も除かれているので、もう一度往復しても変わらない）
+    # 変数の内容: blocks: 元の本文のブロック、core_blocks: 注記を除いて往復させたブロック、saved_blocks: 保存するブロック。
+    blocks = body_to_blocks(body)
+    core_blocks = body_to_blocks(blocks_to_body(strip_notice_blocks(blocks)))
+    saved_blocks = core_blocks
+    if core_blocks and needs_trademark_notice('article', title, [b['value'] for b in core_blocks]):
+        saved_blocks = append_notice_to_blocks(core_blocks)
+    # 3. ブロックが元と同じなら元の文字列のまま返す（ブロックが同じなら、テキストに戻しても同じ記事になる）
+    # 変数の内容: core_text・saved_text: テキストにした本体と保存する本文。
+    core_text = body if core_blocks == blocks else blocks_to_body(core_blocks)
+    saved_text = body if saved_blocks == blocks else blocks_to_body(saved_blocks)
+    return core_text, saved_text
+
+
+def ensure_trademark_notice(channel: str, title: str, body: str) -> str:
+    """商標の語がある提案の本文に、正式な注記を末尾に 1 回だけ付けた本文を返す（normalize_trademark_notice の保存する本文）。
+
+    判定の対象は生成時（validate_proposal）と同じ（needs_trademark_notice）:
+    - 記事: 題と本文のブロックの値（ブロックをまたぐ語も含む）。題は記事として公開されるため
+    - SNS: 本文だけ。題は管理画面の見分け用で投稿しないため
+    表記の揺れた注記・2 回貼った注記は取り除いてから、正式な注記を 1 回だけ付ける。
+
+    Args:
+        channel: 提案のチャンネル（'instagram' / 'x' / 'threads' / 'article'）
+        title: 題（編集後の値）
+        body: 本文（編集後の値）
+
+    Returns:
+        注記を整えた本文（商標の語が無く、注記も無い場合は元の本文のまま）
+    """
+    # 1. 共通の整理の、保存する本文を返す
+    return normalize_trademark_notice(channel, title, body)[1]
+
+
+def check_edit_with_notice(channel: str, title: str, body: str, hashtags: list[str],
+                           *, hashtags_changed: bool) -> tuple[Optional[list[str]], str, Optional[str]]:
+    """管理者の編集・記事の下書き化の共通の検査。商標の語があれば注記を整えた本文を返す。
+
+    PATCH /api/pr/proposals/{id}（routes/pr.py）と記事の下書き化（runner._make_article）の両方で使い、
+    経路ごとの判定の食い違いをなくす。順番:
+    1. ハッシュタグとしての商標の使用（欄のすべてのタグ・題と本文に直接書いた #）を拒否する（trademark_hashtag_error）
+    2. 注記（揺れ・重複を含む）を除いた本体を作り、本体が空なら拒否する（注記だけを本文の代わりにさせない）。
+       空の判定は _is_blank（「注記 + ゼロ幅空白」のように、見た目に何も出ない文字だけが残るものも空。Codex レビュー 5 回目の指摘 3）
+    2-1. 本体（注記を取り除いた題・本文）に対しても、もう一度 1. の判定をする。
+       「#ハビタット」+ 注記 +「スタイル」のように、注記を取り除くと禁止のハッシュタグ「#ハビタットスタイル」が
+       できあがる場合を見逃さないため（生成時は注記を取り除いたあとの文を検査しているので、生成と同じ結果にする。
+       Codex レビュー 5 回目の指摘 1）
+    3. 今までどおりの文字数・形の検査（check_edit）を、本体で行う
+       （記事の最低ブロック数・段落の存在も、注記を除いた本体で確かめる。エラーの説明も今までどおり）
+    4. 商標の語があれば正式な注記を末尾に 1 回だけ付け、付けたあとの本文（記事は保存用テキスト全体の長さを含む）で
+       もう一度 check_edit を通す。通らなければ、注記のせいで上限を超えたという日本語の理由で拒否する
+
+    Args:
+        channel: 提案のチャンネル
+        title: 編集後の題（変えないなら今の題）
+        body: 編集後の本文（変えないなら今の本文）
+        hashtags: 編集後のハッシュタグ（変えないなら今のハッシュタグ）
+        hashtags_changed: ハッシュタグを今回の編集で送ってきたか（商標のタグの理由の文の使い分けに使う）
+
+    Returns:
+        (整えたハッシュタグ, 保存する本文（注記を整えたもの）, エラーの説明（問題なければ None）)
+    """
+    # 1. ハッシュタグとしての商標の使用（送ったタグ・保存済みのタグ・題と本文の #）
+    # 変数の内容: error: エラーの説明。
+    error = trademark_hashtag_error(channel, title, body, hashtags, hashtags_changed=hashtags_changed)
+    if error:
+        return None, body, error
+    # 2. 注記を除いた本体と、注記を整えた保存する本文
+    # 変数の内容: core: 本体、saved: 保存する本文。
+    core, saved = normalize_trademark_notice(channel, title, body)
+    if _is_blank(core):
+        return None, body, EDIT_NOTICE_ONLY_ERROR
+    # 2-1. 注記を取り除いた本体でも、ハッシュタグとしての商標の使用が無いかを確かめ直す（注記を除くとつながる #ハビタット…スタイル）
+    error = trademark_hashtag_error(channel, title, core, hashtags, hashtags_changed=hashtags_changed)
+    if error:
+        return None, body, error
+    # 3. 今までどおりの検査を本体で（エラーの説明も今までどおり）
+    # 変数の内容: tags: 整えたハッシュタグ。
+    tags, error = check_edit(channel, title, core, hashtags)
+    if error:
+        return None, body, error
+    # 4. 注記を付けたときは、付けたあとの本文で上限を確かめ直す
+    if saved != core:
+        _, error = check_edit(channel, title, saved, hashtags)
+        if error:
+            return None, body, EDIT_NOTICE_TOO_LONG_ERROR
+    return tags, saved, None

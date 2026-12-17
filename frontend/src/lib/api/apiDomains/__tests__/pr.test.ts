@@ -77,6 +77,13 @@ describe('各操作のメソッドとパス', () => {
     })
   })
 
+  it('generate は articles_only をそのまま JSON で送る', async () => {
+    await pr.generate({ request_id: 'r2', articles_only: true })
+    expect(authRequest).toHaveBeenCalledWith('/pr/generate', {
+      method: 'POST', body: JSON.stringify({ request_id: 'r2', articles_only: true }),
+    })
+  })
+
   it('listRuns は GET /pr/runs、status は GET /pr/status（オプションなし）', async () => {
     await pr.listRuns()
     await pr.status()

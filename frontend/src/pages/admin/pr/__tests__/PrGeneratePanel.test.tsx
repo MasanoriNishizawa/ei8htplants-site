@@ -98,6 +98,31 @@ describe('送る内容と結果', () => {
     expect(received[0]).toMatchObject({ brands: ['hue', 'habitat-oides'], include_article: true })
   })
 
+  it('「記事だけ作る」を選ぶと articles_only: true を送り、include_article は送らない', async () => {
+    const received = mockGenerate(200, okBody)
+    renderPanel()
+    fireEvent.click(screen.getByRole('checkbox', { name: '記事も作る' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '記事だけ作る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'もう一案つくる' }))
+    await screen.findByText(/作成しました/)
+    expect(received[0]).toMatchObject({ articles_only: true })
+    expect(received[0]).not.toHaveProperty('include_article')
+  })
+
+  it('「記事だけ作る」を選ぶと「記事も作る」は外れて押せない。戻すと押せる', () => {
+    renderPanel()
+    const also = screen.getByRole('checkbox', { name: '記事も作る' })
+    const only = screen.getByRole('checkbox', { name: '記事だけ作る' })
+    fireEvent.click(also)
+    expect(also).toBeChecked()
+    fireEvent.click(only)
+    expect(only).toBeChecked()
+    expect(also).not.toBeChecked()
+    expect(also).toBeDisabled()
+    fireEvent.click(only)
+    expect(also).not.toBeDisabled()
+  })
+
   it('選んだブランドをもう一度押すと外れる', async () => {
     const received = mockGenerate(200, okBody)
     renderPanel()
