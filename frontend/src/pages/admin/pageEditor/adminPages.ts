@@ -25,6 +25,7 @@ export const adminPageLoaders = {
   Orders: () => import('../orders/Orders'),
   ShippingRates: () => import('../shipping/ShippingRates'),
   Articles: () => import('../articles/Articles'),
+  Pr: () => import('../pr/Pr'),
   Finances: () => import('../finances/Finances'),
   PriceCalc: () => import('../priceCalc/PriceCalc'),
   AdminPotArtists: () => import('../content/AdminPotArtists'),

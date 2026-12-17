@@ -2,6 +2,7 @@
 
 - POST /api/cron/reservation-reminders: 翌日（日本時間）に予約がある人へ前日リマインドメールを送る
 - POST /api/cron/weekly-summary: 管理者へ直近 7 日の注文・予約のサマリーメールを送る
+- POST /api/cron/pr-daily: 広報部エージェントの毎朝の発信案の生成（3 ブランド。?dry_run=true で材料の件数だけ）
 
 認証は管理者のログインではなく、環境変数 CRON_SECRET の合言葉
 （'Authorization: Bearer <CRON_SECRET>'）で行う。CRON_SECRET が未設定なら 503 を返して何もしない。
@@ -20,6 +21,7 @@ from ..config import (
     CRON_SECRET,
     HABITAT_RESEND_API_KEY,
     HABITAT_SENDER,
+    PR_GEMINI_API_KEY,
     RESEND_API_KEY,
     SENDER,
     SITE_ORIGIN,
@@ -27,6 +29,7 @@ from ..config import (
 from ..db import admin_supabase
 from ..mail import esc, send_mail
 from ..services.calendar_ics import build_ics, ics_attachment
+from ..services.pr import runner as pr_runner
 from ..services.reservation_mail_content import _html_wrap, _row, _rows_table
 from ..utils.dates import JST, event_end_date
 from ..utils.errors import error_summary
@@ -432,3 +435,71 @@ async def send_weekly_summary(dry_run: bool = False) -> dict:
     except Exception as e:
         logger.error('週次サマリーの処理に失敗しました: %s', error_summary(e))
         raise HTTPException(status_code=502, detail='Weekly summary failed')
+
+
+# ---------------------------------------------------------------------------
+# 広報部エージェントの毎朝の生成
+# ---------------------------------------------------------------------------
+
+def _run_pr_daily(dry_run: bool) -> dict:
+    """広報の毎朝の生成を実行する（同期処理。スレッドプールで呼ぶ）。
+
+    Args:
+        dry_run: True なら Gemini を呼ばず、実行枠・予算・提案の保存を一切しない（材料の件数と入力の文字数だけ返す）
+
+    Returns:
+        dry_run なら pr_runner.dry_run の結果、そうでなければ pr_runner.run_generation の結果
+    """
+    # 1. 対象日は日本時間の今日
+    # 変数の内容: target: 対象日。
+    target = pr_runner.today_date()
+    if dry_run:
+        return pr_runner.dry_run(target)
+    # 2. cron の実行枠（対象日に 1 件だけ）を確保して生成する
+    return pr_runner.run_generation('cron', target)
+
+
+@router.post('/pr-daily', dependencies=[Depends(require_cron_secret)])
+async def pr_daily(dry_run: bool = False) -> dict:
+    """広報部エージェントの毎朝の生成（3 ブランド × Instagram・X・Threads、記事の日は 1 ブランドだけ記事も）。
+
+    毎朝 7 時（JST）に Render の Cron Job から呼ぶ（cron 式 '0 22 * * *'（UTC））。
+    同じ日にもう一度呼ばれても、成功済み（succeeded・partial）なら何もしないで 200（status: already_done）を返す。
+    実行中に落ちた試行は、期限（15 分）を過ぎたら次の呼び出しで再開する。
+
+    Args:
+        dry_run: true なら Gemini を呼ばず、実行枠・予算・提案の保存をしない（材料の件数と入力の文字数だけ返す）
+
+    Returns:
+        生成の結果（status・run_id・proposals_saved・discarded_count・discard_reasons・brand_results）、または試走の結果
+
+    Raises:
+        HTTPException(401): 合言葉が無い・違う
+        HTTPException(503): CRON_SECRET または PR_GEMINI_API_KEY が未設定（試走のときは鍵は不要）・
+            広報の設定（pr_settings）を読めない・設定の行が無い（既定値では生成しない）
+        HTTPException(502): 全ブランドの生成に失敗した（検査に通った案が全ブランド 0 件のときも含む）・想定外の失敗
+    """
+    # 1. 生成できる設定か確かめる（試走のときは不要）
+    if not dry_run and not PR_GEMINI_API_KEY:
+        raise HTTPException(status_code=503, detail='PR generation is not configured')
+    # 2. 同期の DB 処理・Gemini の呼び出しはスレッドプールで動かす。失敗は要約と種類だけを持ち出す
+    # 変数の内容: result: 実行の結果、summary: 失敗の要約（成功なら None）、settings_missing: 設定を読めずに止めたか。
+    result: dict = {}
+    summary = None
+    settings_missing = False
+    try:
+        result = await run_in_threadpool(_run_pr_daily, dry_run)
+    except pr_runner.PrSettingsUnavailable:
+        settings_missing = True
+    except Exception as e:
+        summary = error_summary(e)
+    # 2-1. except の外で HTTP の応答に変える（原因の例外を連鎖させない。ログは要約だけ）
+    if settings_missing:
+        raise HTTPException(status_code=503, detail='PR settings are not available')
+    if summary is not None:
+        logger.error('広報の毎朝の生成に失敗しました: %s', summary)
+        raise HTTPException(status_code=502, detail='PR daily generation failed')
+    # 3. 全部失敗なら 502
+    if not dry_run and result.get('status') == 'failed':
+        raise HTTPException(status_code=502, detail='PR daily generation failed')
+    return result

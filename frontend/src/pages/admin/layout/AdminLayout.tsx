@@ -43,6 +43,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/orders', label: '注文管理' },
   { to: '/admin/shipping-rates', label: '送料設定' },
   { to: '/admin/articles', label: '記事管理' },
+  { to: '/admin/pr', label: '広報' },
   // 収支グループ
   { group: '収支' },
   { to: '/admin/finances', label: '全体の収支', sub: true },

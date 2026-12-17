@@ -58,6 +58,26 @@ SQUARE_ENVIRONMENT = os.getenv('SQUARE_ENVIRONMENT', 'sandbox')
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
 
 # ---------------------------------------------------------------------------
+# 広報部エージェント（発信案の生成。app/services/pr・app/routes/pr.py）
+# ---------------------------------------------------------------------------
+
+# 広報の生成専用の Gemini API のキー。チャットの GEMINI_API_KEY とは分け、費用と権限を別に管理する。
+# 未設定なら生成の API（手動の追加生成・cron）は 503 を返して何もしない（GEMINI_API_KEY には切り替えない）
+PR_GEMINI_API_KEY = os.getenv('PR_GEMINI_API_KEY', '')
+
+# 広報の生成に使う Gemini のモデル名の既定値。
+# 別名（'-latest' など）は中身が予告なく変わり、文体・費用・出力の形が変わりうるため、版の固定された安定版の名前にする
+PR_GEMINI_MODEL_DEFAULT = 'gemini-2.5-flash'
+# 実際に使うモデル名。環境変数 PR_GEMINI_MODEL で差し替えられる（空なら既定値）
+PR_GEMINI_MODEL = os.getenv('PR_GEMINI_MODEL', '').strip() or PR_GEMINI_MODEL_DEFAULT
+
+# 1 か月（日本時間の暦月）に Gemini を呼んでよい回数の既定の上限。
+# DB の pr_settings.monthly_call_limit が正（DB 関数がこちらを見る）。これは設定の行が読めないときの表示用の既定値
+PR_MONTHLY_CALL_LIMIT_DEFAULT = 200
+# 管理画面からの手動の追加生成を 1 日に何回まで許すかの既定値（正は pr_settings.manual_daily_limit）
+PR_MANUAL_DAILY_LIMIT_DEFAULT = 5
+
+# ---------------------------------------------------------------------------
 # サイト共通の値（環境変数ではなく固定値）
 # ---------------------------------------------------------------------------
 

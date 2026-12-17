@@ -50,3 +50,19 @@ export type { PotArtist } from './apiTypes/potArtists'
 export type { PriceCalcMode, PriceCalcEntry, PriceCalcEntryBody } from './apiTypes/priceCalcEntries'
 
 export type { ShippingRate, ShippingFeesResponse, ShippingSizeInfo, ShippingTableResponse, ShippingRatesBody, ShippingRatesResponse, ShippingRatesSaveBody } from './apiTypes/shipping'
+
+export type {
+  PrChannel,
+  PrBrand,
+  PrStatus,
+  PrSourceRef,
+  PrProposal,
+  PrProposalFilter,
+  PrProposalEditBody,
+  PrMakeArticleResult,
+  PrGenerateBody,
+  PrBrandResult,
+  PrGenerateResult,
+  PrRun,
+  PrStatusInfo,
+} from './apiTypes/pr'

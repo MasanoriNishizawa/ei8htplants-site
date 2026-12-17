@@ -81,6 +81,11 @@ import type {
   MediaAppearanceBody,
   PageContent,
   PotArtist,
+  PrGenerateBody,
+  PrProposal,
+  PrProposalEditBody,
+  PrRun,
+  PrStatusInfo,
   PriceCalcEntry,
   PriceCalcEntryBody,
   Product,
@@ -191,6 +196,23 @@ function cloneMockSessions(): Record<string, WsSession[]> {
 }
 
 /**
+ * 広報の発信案のモックの初期データを作る（今日の日付の提案中 3 件）
+ * @returns 提案の配列（呼ぶたびに新しい配列とオブジェクト）
+ */
+function initialMockPrProposals(): PrProposal[] {
+  /** 3 件で共通の項目 */
+  const base = {
+    target_date: todayJst(), source_refs: [], topic_key: '', status: 'proposed' as const, reject_reason: null,
+    edited: false, article_id: null, run_id: 'mock-run-1', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+  }
+  return [
+    { ...base, id: 'mock-pr-1', channel: 'instagram', brand: 'hue', title: '週末の鉢のご案内', body: '陶器の鉢に入った小さな植物が届きました。', hashtags: ['HUE', '観葉植物'], rationale: '週末の来店が増える時期のため', image_idea: '窓辺に置いた鉢の写真' },
+    { ...base, id: 'mock-pr-2', channel: 'x', brand: 'ei8htplants', title: '今週のひとこと', body: '育てやすい植物をそろえています。', hashtags: [], rationale: '定番の紹介', image_idea: '' },
+    { ...base, id: 'mock-pr-3', channel: 'article', brand: 'habitat-oides', title: '植物の置き場所の話', body: '## 光の入り方\n\n窓からの距離で光の量は大きく変わります。', hashtags: [], rationale: '読み物として需要があるため', image_idea: '窓辺の全景' },
+  ]
+}
+
+/**
  * 管理画面の書き込み（追加・更新・削除）を受けてメモリに持つデータ。
  * ブラウザでは再読み込みで、Vitest では resetSavedMockData で初期状態（data.ts の固定データ）に戻る
  */
@@ -221,6 +243,10 @@ const store = {
   potArtists: [] as PotArtist[],
   /** 価格計算の記録 */
   priceCalc: [] as PriceCalcEntry[],
+  /** 広報の発信案（最初は固定の 3 件。採用・却下・編集で書き換わる） */
+  prProposals: initialMockPrProposals(),
+  /** 広報の実行の履歴（生成を呼ぶと先頭に足す） */
+  prRuns: [] as PrRun[],
   /** AI チャットの Q&A */
   chatQa: [] as ChatQA[],
   /** イベントの応募（固定データの写し。出店・落選・戻すで状態が変わる） */
@@ -475,6 +501,8 @@ export function resetSavedMockData(): void {
   store.stockists = [...MOCK_STOCKISTS]
   store.gallery = [...MOCK_GALLERY]
   store.articles = []
+  store.prProposals = initialMockPrProposals()
+  store.prRuns = []
   store.collaborations = []
   store.media = []
   store.potArtists = []
@@ -1372,6 +1400,99 @@ export const handlers = [
     const content = MOCK_DOC_CONTENTS[path]
     if (!content) return new HttpResponse(null, { status: 404 })
     return new HttpResponse(content, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+  }),
+
+  // 広報: 提案の一覧（status・brand・channel・date で絞る）
+  http.get('/api/pr/proposals', ({ request }) => {
+    // 絞り込みのクエリ
+    const q = new URL(request.url).searchParams
+    return HttpResponse.json(store.prProposals.filter((p) =>
+      (!q.get('status') || p.status === q.get('status'))
+      && (!q.get('brand') || p.brand === q.get('brand'))
+      && (!q.get('channel') || p.channel === q.get('channel'))
+      && (!q.get('date') || p.target_date === q.get('date'))))
+  }),
+
+  // 広報: 提案の編集（無ければ 404。記事化済みは 409）
+  http.patch('/api/pr/proposals/:id', async ({ params, request }) => {
+    // 対象の提案
+    const target = store.prProposals.find((p) => p.id === params.id)
+    if (!target) return notFound()
+    if (target.status === 'drafted') return HttpResponse.json({ detail: '記事の下書きにした案は編集できません' }, { status: 409 })
+    // 送られた変更内容
+    const body = (await request.json()) as PrProposalEditBody
+    Object.assign(target, body, { edited: true, updated_at: nowIso() })
+    return HttpResponse.json(target)
+  }),
+
+  // 広報: 採用
+  http.post('/api/pr/proposals/:id/adopt', ({ params }) => {
+    // 対象の提案
+    const target = store.prProposals.find((p) => p.id === params.id)
+    if (!target) return notFound()
+    target.status = 'adopted'
+    return HttpResponse.json(target)
+  }),
+
+  // 広報: 却下
+  http.post('/api/pr/proposals/:id/reject', async ({ params, request }) => {
+    // 対象の提案
+    const target = store.prProposals.find((p) => p.id === params.id)
+    if (!target) return notFound()
+    // 送られた理由
+    const body = (await request.json()) as { reason?: string }
+    target.status = 'rejected'
+    target.reject_reason = body.reason ?? null
+    return HttpResponse.json(target)
+  }),
+
+  // 広報: 記事の下書き化（記事以外は 400。2 回目は created=false）
+  http.post('/api/pr/proposals/:id/make-article', ({ params }) => {
+    // 対象の提案
+    const target = store.prProposals.find((p) => p.id === params.id)
+    if (!target) return notFound()
+    if (target.channel !== 'article') return HttpResponse.json({ detail: '記事の案ではありません' }, { status: 400 })
+    if (target.article_id) return HttpResponse.json({ article_id: target.article_id, created: false })
+    target.article_id = newMockId('article')
+    target.status = 'drafted'
+    return HttpResponse.json({ article_id: target.article_id, created: true })
+  }),
+
+  // 広報: 提案の生成（保存した件数だけ返す簡易版。実行の履歴にも足す）
+  http.post('/api/pr/generate', async ({ request }) => {
+    // 送られた入力
+    const body = (await request.json()) as PrGenerateBody
+    // 実行の ID
+    const runId = newMockId('run')
+    store.prRuns.unshift({
+      id: runId, target_date: todayJst(), kind: 'manual', seq: store.prRuns.length + 1, status: 'succeeded', attempt_no: 1,
+      proposals_saved: 1, discarded_count: 0, discard_reasons: {}, brand_results: {}, gemini_calls: 1, input_tokens: 0,
+      output_tokens: 0, error_summary: null, started_at: nowIso(), finished_at: nowIso(), created_at: nowIso(),
+    })
+    store.prProposals.push({
+      id: newMockId('pr'), target_date: todayJst(), channel: 'threads', brand: body.brands?.[0] ?? 'hue', title: '追加の案',
+      body: 'もう一案です。', hashtags: [], rationale: '手動で作成', source_refs: [], image_idea: '', topic_key: '',
+      status: 'proposed', reject_reason: null, edited: false, article_id: null, run_id: runId, created_at: nowIso(), updated_at: nowIso(),
+    })
+    return HttpResponse.json({
+      status: 'succeeded', run_id: runId, target_date: todayJst(), proposals_saved: 1, discarded_count: 0, discard_reasons: {}, brand_results: {},
+    })
+  }),
+
+  // 広報: 実行の履歴
+  http.get('/api/pr/runs', () => HttpResponse.json(store.prRuns)),
+
+  // 広報: 状態
+  http.get('/api/pr/status', () => {
+    // 今日の提案の数
+    const today = store.prProposals.filter((p) => p.target_date === todayJst()).length
+    // 返す状態
+    const info: PrStatusInfo = {
+      configured: true, model: 'mock', month: todayJst().slice(0, 7), monthly_calls: 3, monthly_limit: 100, today: todayJst(),
+      manual_used_today: 0, manual_limit: 3, manual_remaining_today: 3, has_proposals_today: today > 0, proposals_today: today,
+      enabled_brands: ['ei8htplants', 'habitat-oides', 'hue'], latest_run: store.prRuns[0] ?? null,
+    }
+    return HttpResponse.json(info)
   }),
 
   // 上のどれにも当たらない /api/ の通信。開発用のモック（npm run mock）で本物のバックエンド（vite の中継先 8000）へ

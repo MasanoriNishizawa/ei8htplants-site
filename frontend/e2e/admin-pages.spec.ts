@@ -385,4 +385,30 @@ test.describe('管理画面: 認証つき API がモックまで届く', () => {
     await page.getByRole('button', { name: '+ 応募を登録' }).click()
     await expect(page.getByRole('dialog', { name: '応募を登録' })).toBeVisible()
   })
+
+  // 広報: サイドメニューから開け、モックの提案 3 件・注意書き・状態の帯が出て、採用で状態が変わる
+  test('/admin/pr — サイドメニューの「広報」から開け、モックの提案・注意書き・状態の帯が出て、採用すると状態が変わる', /**
+     * 管理画面のサイドメニューから広報を開き、モックの提案 3 件・注意書き・状態の帯を確認し、採用で「採用済み」に変わることを確かめる。
+     * @param page 操作・検証対象の Playwright ページ。
+     * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
+     */
+    async ({ page }) => {
+    // 1. 管理画面を開き、サイドメニューの「広報」を押す。
+    await page.goto('/admin')
+    await page.getByRole('link', { name: '広報', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/pr$/)
+    await expect(page.getByRole('heading', { name: '広報' })).toBeVisible()
+    // 2. 注意書きと、MSW が返す提案 3 件（src/mocks/handlers.ts の initialMockPrProposals）が出る。
+    await expect(page.getByText('AI が作った案です。価格・日付・事実を確認してから使ってください。')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '週末の鉢のご案内' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '今週のひとこと' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '植物の置き場所の話' })).toBeVisible()
+    // 3. 状態の帯と「もう一案つくる」が出る。
+    await expect(page.getByText('今日の提案: 3 件')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'もう一案つくる' })).toBeEnabled()
+    // 4. 1 件を採用すると、そのカードが「採用済み」になる。
+    const card = page.getByRole('article').filter({ hasText: '週末の鉢のご案内' })
+    await card.getByRole('button', { name: '採用（投稿した）' }).click()
+    await expect(card.getByText('採用済み')).toBeVisible()
+  })
 })

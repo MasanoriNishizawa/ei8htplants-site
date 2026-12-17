@@ -71,6 +71,7 @@ const AdminProducts = lazy(adminPageLoaders.Products)
 const AdminOrders = lazy(adminPageLoaders.Orders)
 const AdminShippingRates = lazy(adminPageLoaders.ShippingRates)
 const AdminArticles = lazy(adminPageLoaders.Articles)
+const AdminPr = lazy(adminPageLoaders.Pr)
 const AdminFinances = lazy(adminPageLoaders.Finances)
 const PriceCalc = lazy(adminPageLoaders.PriceCalc)
 const AdminPotArtists = lazy(adminPageLoaders.AdminPotArtists)
@@ -273,6 +274,7 @@ export default function App() {
             <Route path="orders" element={<AdminOrders />} />
             <Route path="shipping-rates" element={<AdminShippingRates />} />
             <Route path="articles" element={<AdminArticles />} />
+            <Route path="pr" element={<AdminPr />} />
             <Route path="finances" element={<AdminFinances />} />
             <Route path="price-calc" element={<PriceCalc />} />
             <Route path="pot-artists" element={<AdminPotArtists />} />

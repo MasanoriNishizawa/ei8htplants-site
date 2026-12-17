@@ -21,6 +21,7 @@ import { createOrdersApi } from './apiDomains/orders'
 import { createReserveApi } from './apiDomains/reserve'
 import { createUploadsApi } from './apiDomains/uploads'
 import { createAdminApi } from './apiDomains/admin'
+import { createPrApi } from './apiDomains/pr'
 
 /** API の URL の頭（同じオリジンの /api。開発中は Vite のプロキシでバックエンドへ送る） */
 const BASE = '/api'
@@ -252,6 +253,8 @@ export const api = {
   orders: createOrdersApi(request, authRequest),
   /** Journal の記事 */
   articles: createArticlesApi(request, authRequest),
+  /** 広報部エージェントの発信案（管理画面「広報」。管理者のみ） */
+  pr: createPrApi(authRequest),
   /** コラボレーション事例 */
   collaborations: createCollaborationsApi(request, authRequest),
   /** 鉢の作家（管理画面の価格計算） */
