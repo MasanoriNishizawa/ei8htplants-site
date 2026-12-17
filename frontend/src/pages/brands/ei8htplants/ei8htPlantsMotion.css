@@ -1,0 +1,310 @@
+/*
+ * ei8ht plants のブランドページ（/ei8htplants・/ei8htplants/about・/ei8htplants/plants）専用の、
+ * 「植物図鑑・標本ラベル」のような見せ方と、静かで精密な動きの CSS。
+ * 3 つのページ（Ei8htPlants.tsx・Ei8htPlantsAbout.tsx・Ei8htPlantsPlants.tsx）が import する。
+ *
+ * 決まりごと
+ * - クラス名はすべて e8p- で始める。index.css の .ep-* は書き換えず、ページの外枠 .e8p-page の中だけで上書きする
+ * - 動きの「始まりの状態（隠す・線を縮める）」は、次の 2 つがそろったときだけ当てる
+ *   1. OS の「動きを減らす」設定が無い（@media (prefers-reduced-motion: no-preference) の中にだけ書く）
+ *   2. html 要素に data-reveal-ready がある（hooks/useReveal.ts の見張りが動いている）
+ *   これで「動きを減らす」設定のとき・見張りが動いていない画面（管理画面のプレビューなど）・
+ *   IntersectionObserver が無い環境（useReveal がすぐ data-revealed を付ける）では、最初から全部見える
+ * - 表示の合図は useReveal と同じ data-reveal / data-revealed を使う（新しい見張りは作らない）
+ * - 動かすのは opacity・clip-path・translate・scale だけ（高さ・幅が変わらないので、レイアウトはずれない）
+ * - 1 つの動きは 0.6〜0.9 秒。点滅や、自動で動き続けるものは使わない
+ */
+
+/* ========== 見た目（動きを減らす設定でも当てる、最終の状態） ========== */
+
+/* ページの外枠（3 ページの一番外の div）: 動きの指定の起点にするだけで、見た目は変えない */
+.e8p-page {
+  /* 細い罫線の色（標本ラベルの罫線。本文より薄く、地のエクリュより濃い墨の灰） */
+  --e8p-rule: #8f9384;
+  /* 写真の内側に引く細い枠の色（写真の上でも、写真が無いときの下地の上でも見える半透明の白） */
+  --e8p-frame: rgba(255, 255, 255, .62);
+  /* 動きの曲線: 立ち上がりが速く、終わりが静かに止まる */
+  --e8p-ease: cubic-bezier(.2, .65, .25, 1);
+  /* clip-path でほどく動きの曲線: 始まりと終わりがゆっくりの、精密な印象の曲線 */
+  --e8p-ease-unveil: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* 細い罫線（ロゴの下・締めの見出しの上に置く、文字の無い飾りの線）: 幅 56px・高さ 1px の墨の灰の線 */
+.e8p-rule {
+  display: block;
+  width: 56px;
+  height: 1px;
+  background: var(--e8p-rule);
+  /* 動くときは左端から右へ伸びる */
+  transform-origin: left center;
+}
+/* 締めの案内（中央寄せ）の罫線: 中央に置き、中央から左右へ伸びる */
+.e8p-rule--center {
+  margin: 0 auto;
+  transform-origin: center;
+}
+/* ロゴの下の罫線: ロゴと見出しのあいだに余白を取る */
+.e8p-page .ep-home-copy .e8p-rule {
+  margin: 0 0 26px;
+}
+
+/* 写真の枠（.ep-home-visual・.ep-about-image・植物のページの図）に、標本の台紙のような細い内枠を重ねる。
+   ::before が上下の線、::after が左右の線。線は枠の内側 14px に引き、写真の操作（編集の枠）を邪魔しない */
+.e8p-framed::before,
+.e8p-framed::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 14px;
+  pointer-events: none;
+}
+/* 上下の線: 上と下だけに 1px の線。動くときは左から右へ伸びる */
+.e8p-framed::before {
+  border-top: 1px solid var(--e8p-frame);
+  border-bottom: 1px solid var(--e8p-frame);
+  transform-origin: left center;
+}
+/* 左右の線: 左と右だけに 1px の線。動くときは上から下へ伸びる */
+.e8p-framed::after {
+  border-left: 1px solid var(--e8p-frame);
+  border-right: 1px solid var(--e8p-frame);
+  transform-origin: center top;
+}
+/* 植物のページの図（色の下地の台紙）: 内枠を白ではなく、図の文字色に近い薄い墨の灰にする */
+.e8p-page .e8p-plate {
+  --e8p-frame: rgba(120, 128, 108, .38);
+}
+
+/* 植物のページの説明（標本ラベル）: 見出しの上に、ラベルの上端のような細い罫線を引く */
+.e8p-label {
+  position: relative;
+  padding-top: 22px;
+}
+/* ラベルの上端の罫線: 説明の幅いっぱい（最大 540px）に 1px の墨の灰の線。動くときは左から右へ伸びる */
+.e8p-label::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: 540px;
+  height: 1px;
+  background: var(--e8p-rule);
+  transform-origin: left center;
+}
+
+/* 植物の種類の目次（/ei8htplants/plants）: 上下に細い罫線を引いた、図鑑の索引のような 1 行にする */
+.e8p-page .e8p-index {
+  gap: 0 30px;
+  border-top: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+}
+/* 目次の各リンク: 押しやすいよう高さ 44px 以上を取り、文字は上下中央に置く */
+.e8p-page .e8p-index a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 0;
+  transition: color .2s;
+}
+/* 目次のリンク: マウスを乗せた・キーボードで選んだときは墨色にして反応を示す */
+.e8p-page .e8p-index a:hover,
+.e8p-page .e8p-index a:focus-visible {
+  color: var(--c-ink);
+}
+
+/* トップの植物の種類の一覧: 各項目の上端に、区切りの墨の灰の罫線を重ねる（一覧全体の薄い線の上に、項目ごとの線を引く） */
+.e8p-page .e8p-ruled > li {
+  position: relative;
+}
+/* 項目ごとの罫線: 項目の幅いっぱいに 1px。一覧の上端の線（index.css の border-top）にぴったり重ねる */
+.e8p-page .e8p-ruled > li::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--e8p-rule);
+  transform-origin: left center;
+}
+
+/* 紹介ページの考え方（2 列）: 右の列の左に、2 列を分ける縦の細い罫線を引く */
+.e8p-divided {
+  position: relative;
+}
+/* 縦の罫線: 2 列のすき間（index.css で 12vw）のちょうど中央に、右の列の高さいっぱいの 1px の線。動くときは上から下へ伸びる */
+.e8p-divided::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6vw;
+  width: 1px;
+  background: var(--c-border);
+  transform-origin: center top;
+}
+
+/* スマートフォン（幅 768px 以下。index.css の .ep-* の切り替えと同じ幅） */
+@media (max-width: 768px) {
+  /* 写真の内枠: 狭い画面では写真の端から 10px に寄せる */
+  .e8p-framed::before,
+  .e8p-framed::after {
+    inset: 10px;
+  }
+  /* ロゴの下の罫線: 余白を少し詰める */
+  .e8p-page .ep-home-copy .e8p-rule {
+    margin-bottom: 20px;
+  }
+  /* 紹介ページの考え方は 1 列になるので、縦の罫線をやめ、右の列の上（すき間 28px の中央）に横の罫線を引く */
+  .e8p-divided::before {
+    top: -14px;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 1px;
+    transform-origin: left center;
+  }
+  /* 植物の種類の目次: 2 列目以降に折り返すので、横のすき間を詰める */
+  .e8p-page .e8p-index {
+    gap: 0 20px;
+  }
+}
+
+/* ========== 動き（OS の「動きを減らす」設定が無いときだけ） ========== */
+@media (prefers-reduced-motion: no-preference) {
+
+  /* ---- 1. 外枠（data-reveal）そのものは動かさず、中の要素を順に動かす ----
+     index.css の data-reveal の指定（透明＋ 8px 下げる）を、e8p-stage・e8p-unveil の付いた要素では打ち消す
+     （外枠ごと動くと、中の線や文字の動きと二重になるため） */
+  html[data-reveal-ready] .e8p-page .e8p-stage[data-reveal]:not([data-revealed]),
+  html[data-reveal-ready] .e8p-page .e8p-unveil[data-reveal]:not([data-revealed]) {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---- 2. 写真がゆっくりほどける（clip-path） ---- */
+  /* 写真の枠（.e8p-unveil）: 0.9 秒で、上から下へ切り抜きを広げる */
+  html[data-reveal-ready] .e8p-page .e8p-unveil {
+    transition: clip-path .9s var(--e8p-ease-unveil);
+  }
+  /* 画面に入る前: 下端から 100% 切り抜いて、何も見せない */
+  html[data-reveal-ready] .e8p-page .e8p-unveil[data-reveal]:not([data-revealed]) {
+    clip-path: inset(0 0 100% 0);
+  }
+  /* 画面に入った後: 切り抜きを 0 にした値を明示する。clip-path は「指定なし（none）」と inset() のあいだを補間できないため、
+     表示後の値を書かないと transition が効かず、ほどける動きにならずに一瞬で現れる（見出しの .e8p-title と同じ型にそろえる） */
+  html[data-reveal-ready] .e8p-page .e8p-unveil[data-revealed] {
+    clip-path: inset(0 0 0 0);
+  }
+  /* ほどけるあいだ、中の写真はわずかに大きい状態から元の大きさへ戻す（0.9 秒） */
+  html[data-reveal-ready] .e8p-page .e8p-unveil > img {
+    transition: scale .9s var(--e8p-ease);
+  }
+  /* 画面に入る前の写真: 4% 大きくしておく */
+  html[data-reveal-ready] .e8p-page .e8p-unveil[data-reveal]:not([data-revealed]) > img {
+    scale: 1.04;
+  }
+
+  /* ---- 3. 細い線が引かれて、枠や罫線が現れる ---- */
+  /* 線を引く要素: 0.7 秒で伸ばす（写真がほどけ始めてから 0.35 秒後に引き始める） */
+  html[data-reveal-ready] .e8p-page .e8p-framed::before,
+  html[data-reveal-ready] .e8p-page .e8p-framed::after {
+    transition: scale .7s var(--e8p-ease) .35s;
+  }
+  /* 写真の内枠: 画面に入る前は、上下の線は幅 0、左右の線は高さ 0 にしておく */
+  html[data-reveal-ready] .e8p-page [data-reveal].e8p-framed:not([data-revealed])::before {
+    scale: 0 1;
+  }
+  html[data-reveal-ready] .e8p-page [data-reveal].e8p-framed:not([data-revealed])::after {
+    scale: 1 0;
+  }
+  /* 罫線（ロゴの下・締めの見出しの上・ラベルの上端・一覧の区切り・2 列の区切り）: 0.7 秒で伸ばす */
+  html[data-reveal-ready] .e8p-page .e8p-rule,
+  html[data-reveal-ready] .e8p-page .e8p-label::before,
+  html[data-reveal-ready] .e8p-page .e8p-ruled > li::before,
+  html[data-reveal-ready] .e8p-page .e8p-divided::before {
+    transition: scale .7s var(--e8p-ease);
+  }
+  /* 横の罫線: 画面に入る前は幅 0 にしておく */
+  html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-rule,
+  html[data-reveal-ready] .e8p-page [data-reveal].e8p-label:not([data-revealed])::before,
+  html[data-reveal-ready] .e8p-page [data-reveal].e8p-ruled:not([data-revealed]) > li::before {
+    scale: 0 1;
+  }
+  /* 2 列の区切りの縦の罫線: 画面に入る前は高さ 0 にしておく */
+  html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-divided::before {
+    scale: 1 0;
+  }
+  /* 一覧の区切りの罫線: 左の項目から順に 0.08 秒ずつ遅らせて引く（4 項目で最大 0.24 秒） */
+  html[data-reveal-ready] .e8p-page .e8p-ruled > li:nth-child(2)::before { transition-delay: .08s; }
+  html[data-reveal-ready] .e8p-page .e8p-ruled > li:nth-child(3)::before { transition-delay: .16s; }
+  html[data-reveal-ready] .e8p-page .e8p-ruled > li:nth-child(4)::before { transition-delay: .24s; }
+
+  /* ---- 4. 見出しの文字が控えめに現れる ---- */
+  /* 見出し（.e8p-title）: 0.8 秒で、上から下へ切り抜きを広げながら、0.25em 下から元の位置へ戻す */
+  html[data-reveal-ready] .e8p-page .e8p-title {
+    transition: clip-path .8s var(--e8p-ease-unveil), translate .8s var(--e8p-ease), opacity .8s var(--e8p-ease);
+  }
+  /* 画面に入る前の見出し: 下端から 100% 切り抜き（文字のはみ出し分 0.2em は残す）、0.25em 下げ、透明にしておく */
+  html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-title {
+    clip-path: inset(-.2em -.2em 100% -.2em);
+    translate: 0 .25em;
+    opacity: 0;
+  }
+  /* 表示後の見出し: 切り抜きを文字のはみ出し分まで広げた状態で止める */
+  html[data-reveal-ready] .e8p-page [data-revealed] .e8p-title {
+    clip-path: inset(-.2em -.2em -.2em -.2em);
+  }
+
+  /* 本文・リンク・ロゴ（.e8p-rise）: 0.7 秒で、透明から不透明へ、10px 下から元の位置へ戻す */
+  html[data-reveal-ready] .e8p-page .e8p-rise {
+    transition: opacity .7s var(--e8p-ease), translate .7s var(--e8p-ease);
+  }
+  /* 画面に入る前の本文・リンク・ロゴ: 透明にし、10px 下げておく */
+  html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-rise {
+    opacity: 0;
+    translate: 0 10px;
+  }
+
+  /* 見出し・本文・罫線の時間差: 同じ外枠の中で、e8p-d1〜e8p-d4 の順に 0.09 秒ずつ遅らせる（最大 0.36 秒） */
+  html[data-reveal-ready] .e8p-page .e8p-d1 { transition-delay: .09s; }
+  html[data-reveal-ready] .e8p-page .e8p-d2 { transition-delay: .18s; }
+  html[data-reveal-ready] .e8p-page .e8p-d3 { transition-delay: .27s; }
+  html[data-reveal-ready] .e8p-page .e8p-d4 { transition-delay: .36s; }
+
+  /* ---- 5. 植物のページの図（標本の台紙）: 円と文字が静かに現れる ---- */
+  /* 図の中の 2 つの円: 0.8 秒で、少し小さく透明な状態から元へ戻す（index.css の transform の位置ずらしとは別の scale を使う） */
+  html[data-reveal-ready] .e8p-page .e8p-plate > i,
+  html[data-reveal-ready] .e8p-page .e8p-plate > b {
+    transition: opacity .8s var(--e8p-ease) .15s, scale .8s var(--e8p-ease) .15s;
+  }
+  /* 図の中の 1 文字: 0.8 秒で、透明から index.css の薄さ（.62）へ戻す（円より少し遅らせる） */
+  html[data-reveal-ready] .e8p-page .e8p-plate > span {
+    transition: opacity .8s var(--e8p-ease) .3s;
+  }
+  /* 画面に入る前の円: 透明にし、92% の大きさにしておく */
+  html[data-reveal-ready] .e8p-page .e8p-plate[data-reveal]:not([data-revealed]) > i,
+  html[data-reveal-ready] .e8p-page .e8p-plate[data-reveal]:not([data-revealed]) > b {
+    opacity: 0;
+    scale: .92;
+  }
+  /* 画面に入る前の 1 文字: 透明にしておく */
+  html[data-reveal-ready] .e8p-page .e8p-plate[data-reveal]:not([data-revealed]) > span {
+    opacity: 0;
+  }
+
+  /* ---- 6. スクロールに合わせた微かな視差（写真） ----
+     useE8pParallax が、動きを減らす設定でないときだけ data-e8p-parallax を付け、
+     スクロールの位置に合わせて --e8p-shift（-14px〜14px）を書き換える。
+     写真を 8% 大きくして、ずらしても枠の端に下地が見えないようにする（枠の大きさは変えない） */
+  .e8p-page [data-e8p-parallax] > img {
+    translate: 0 var(--e8p-shift, 0px);
+    scale: 1.08;
+  }
+  /* 視差の付いた写真がほどけるとき: 12% 大きい状態から 8% へ戻す */
+  html[data-reveal-ready] .e8p-page [data-e8p-parallax][data-reveal]:not([data-revealed]) > img {
+    scale: 1.12;
+  }
+}

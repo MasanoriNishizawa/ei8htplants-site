@@ -230,7 +230,7 @@ describe('HabitatOidesWorkshop（Habitat Oides の Workshop）の画像', () => 
 
 describe('HueEditorialPage（HUE の About・Choose・Living）の画像', () => {
   /** 見出しの写真の代替テキスト */
-  const HERO_ALT = 'HUE by ei8ht plants の植物'
+  const HERO_ALT = 'HUE by ei8ht plants の一鉢'
   /** 6枠すべてに保存した URL がある状態 */
   const SAVED = Object.fromEntries(Array.from({ length: 6 }, (_, index) => {
     const number = String(index + 1).padStart(2, '0')
@@ -252,18 +252,20 @@ describe('HueEditorialPage（HUE の About・Choose・Living）の画像', () =>
     expect(screen.queryByRole('img', { name: HERO_ALT })).not.toBeInTheDocument()
   })
 
-  it('ふつうの公開ページでは編集の枠を出さず、スクロールで現れる演出の準備（hue-motion-ready）をする', async () => {
+  it('ふつうの公開ページでは編集の枠を出さず、穏やかな動きの土台（hue-calm）を持つ', async () => {
     stubGet(SAVED)
     const { container } = await renderPage(<HueEditorialPage page="choose" />)
     expect(document.querySelector('[data-page-edit-target]')).toBeNull()
-    expect(container.querySelector('.hue-editorial-page')).toHaveClass('hue-motion-ready')
+    // 動きの対象（data-hue-calm）があり、編集モードではないので動きは止めない（IntersectionObserver が無い環境では hue-calm-still になるため、クラスの有無は見ない）
+    expect(container.querySelector('.hue-editorial-page')).toHaveClass('hue-calm')
+    expect(container.querySelector('[data-hue-calm]')).not.toBeNull()
   })
 
   it('編集モードでは演出を止め、見出しの写真に枠のボタンが出て、草稿の URL を出す', async () => {
     stubGet(SAVED)
     const { container } = await renderPage(<HueEditorialPage page="living" />, editValue({ draftUrls: { 'hue-color-04': '/draft-04.jpg' } }))
-    // 1. 演出の準備のクラスを付けない（最初から表示した状態）
-    expect(container.querySelector('.hue-editorial-page')).not.toHaveClass('hue-motion-ready')
+    // 1. 最初の描画から動きを止める（hue-calm-still）
+    expect(container.querySelector('.hue-editorial-page')).toHaveClass('hue-calm-still')
     // 2. 見出しの写真は草稿の URL
     expect(screen.getByRole('img', { name: HERO_ALT })).toHaveAttribute('src', '/draft-04.jpg')
     // 3. 見出しの写真の枠はボタン（Living は 04）
@@ -291,7 +293,7 @@ describe('HueEditorialPage（HUE の About・Choose・Living）の画像', () =>
     // 2. 記事側の枠（span）を押しても同じ枠を選ぶ
     const secondary = targets.find((el) => el.tagName === 'SPAN')
     expect(secondary).toBeDefined()
-    expect(secondary?.closest('.hue-subpage-entry-image')).not.toBeNull()
+    expect(secondary?.closest('.hue-page-note-image')).not.toBeNull()
     fireEvent.click(secondary!)
     expect(onSelectSlot).toHaveBeenCalledWith('hue-color-03')
   })

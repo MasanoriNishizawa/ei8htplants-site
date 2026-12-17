@@ -285,7 +285,7 @@ const SUBPAGE_FLOWS: ReadonlyArray<readonly [string, string, string, string, str
   ['E2E-AF-12', 'official', 'brands', 'official-brand-habitat', 'ブランド紹介の写真（Habitat Oides）', '.our-brand-card--2 img.our-brand-card-photo'],
   ['E2E-AF-13', 'ei8htplants', 'about', 'ei8ht-about-hero', 'About のメインの写真', '.ep-about-image img'],
   ['E2E-AF-14', 'habitat-oides', 'workshop', 'habitat-workshop-main', 'Workshop のメインの写真', 'img[alt="ハビタットスタイルのワークショップ"]'],
-  ['E2E-AF-15', 'hue', 'choose', 'hue-color-03', '色の写真 03', '.hue-subpage-hero-image img'],
+  ['E2E-AF-15', 'hue', 'choose', 'hue-color-03', '色の写真 03', '.hue-page-frame img'],
 ]
 
 for (const [id, brand, pageId, key, heading, imageSelector] of SUBPAGE_FLOWS) {
@@ -350,15 +350,15 @@ test('E2E-AF-16: 公式トップでブランド紹介の写真を差し替える
 })
 
 /**
- * HUE のサブページの記事側の写真（.hue-subpage-entry-image）の中に span で出す2つ目の枠が、写真全体を覆うこと。
- * 写真番号用の指定（.hue-subpage-entry-image > span の top・left）が枠に当たってずれないことを確かめる（Choose の 03・Living の 04）。
+ * HUE の読みものページの話の写真の枠（.hue-page-note-frame。鉢のような丸みの枠の span）の中に span で出す2つ目の枠が、
+ * 写真の枠全体を覆うこと。枠の中の写真や面の指定が編集の枠に当たってずれないことを確かめる（Choose の 03・Living の 04）。
  */
 for (const [id, pageId, key] of [
   ['E2E-AF-17', 'choose', 'hue-color-03'],
   ['E2E-AF-18', 'living', 'hue-color-04'],
 ] as const) {
   test(`${id}: HUE ${pageId} の記事側の ${key} の枠は写真全体に重なる`, /**
-     * プレビューの中で、記事側の写真の figure と、その中の枠（span）の位置・大きさが一致することを確かめる。
+     * プレビューの中で、話の写真の枠（.hue-page-note-frame の span）と、その中の編集の枠（span）の位置・大きさが一致することを確かめる。
      * @param page 操作・検証対象の Playwright ページ
      * @returns {Promise<void>} すべての確認が終わったら解決する
      */
@@ -366,21 +366,21 @@ for (const [id, pageId, key] of [
     await page.goto(`/admin/page-editor/hue/${pageId}`)
     await expect(page.getByTestId('page-editor-changed-count')).toHaveText('変更はありません', { timeout: 30000 })
     const preview = page.frameLocator('[data-testid="page-editor-frame"]')
-    // 記事側の写真の中の枠（見出しの写真と同じなので2つ目の枠 = span）
-    const target = preview.locator(`.hue-subpage-entry-image > .page-edit-target[data-slot-key="${key}"]`)
+    // 話の写真の枠（.hue-page-note-frame）の中の編集の枠（見出しの写真と同じなので2つ目の枠 = span）
+    const target = preview.locator(`.hue-page-note-frame > .page-edit-target[data-slot-key="${key}"]`)
     // 親の一覧より iframe の遅延読み込みが遅れるため、対象枠の描画完了を待つ。
     await expect(target).toHaveCount(1, { timeout: 30000 })
     expect(await target.evaluate((el) => el.tagName)).toBe('SPAN')
-    // 1. 枠と写真（親の figure）の位置・大きさを、プレビューの中の座標で測る
+    // 1. 編集の枠と、親の写真の枠（.hue-page-note-frame の span）の位置・大きさを、プレビューの中の座標で測る
     const boxes = await target.evaluate((el) => {
       const own = el.getBoundingClientRect()
-      const figure = (el.parentElement as HTMLElement).getBoundingClientRect()
-      return { own: [own.left, own.top, own.width, own.height], figure: [figure.left, figure.top, figure.width, figure.height] }
+      const frame = (el.parentElement as HTMLElement).getBoundingClientRect()
+      return { own: [own.left, own.top, own.width, own.height], frame: [frame.left, frame.top, frame.width, frame.height] }
     })
-    // 2. 写真に大きさがあり、枠が写真とずれずに重なる（1px までの誤差は許す）
-    expect(boxes.figure[2]).toBeGreaterThan(50)
-    expect(boxes.figure[3]).toBeGreaterThan(50)
-    boxes.own.forEach((value, index) => expect(Math.abs(value - boxes.figure[index])).toBeLessThanOrEqual(1))
+    // 2. 写真の枠に大きさがあり、編集の枠が写真の枠とずれずに重なる（1px までの誤差は許す）
+    expect(boxes.frame[2]).toBeGreaterThan(50)
+    expect(boxes.frame[3]).toBeGreaterThan(50)
+    boxes.own.forEach((value, index) => expect(Math.abs(value - boxes.frame[index])).toBeLessThanOrEqual(1))
   })
 }
 
