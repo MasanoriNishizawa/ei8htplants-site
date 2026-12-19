@@ -86,6 +86,15 @@ def main() -> None:
     cm = COMMIT_RE.search(entry)
     tested = git(root, "rev-parse", cm.group(1)) if cm else ""
     allowed = {git(root, "rev-parse", "HEAD"), git(root, "rev-parse", "@{u}")} - {""}
+    # テストを流したあとに、その結果（テスト実行ログ）だけをコミットした場合も通す。
+    # テストした版から HEAD までに変わったファイルがテスト実行ログだけなら、コードはテストした版のまま。
+    if tested and tested not in allowed:
+        changed = set(git(root, "diff", "--name-only", tested, "HEAD").splitlines())
+        is_ancestor = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", tested, "HEAD"], cwd=root
+        ).returncode == 0
+        if is_ancestor and changed and changed <= {LOG_PATH}:
+            allowed.add(tested)
     if not tested or tested not in allowed:
         block(
             f"最新のテスト結果（{when}）は、今回プッシュする変更の前の版（{cm.group(1) if cm else '不明'}）で流したものです。"
