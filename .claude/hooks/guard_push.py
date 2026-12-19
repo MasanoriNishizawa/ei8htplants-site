@@ -89,7 +89,8 @@ def main() -> None:
     # テストを流したあとに、その結果（テスト実行ログ）だけをコミットした場合も通す。
     # テストした版から HEAD までに変わったファイルがテスト実行ログだけなら、コードはテストした版のまま。
     if tested and tested not in allowed:
-        changed = set(git(root, "diff", "--name-only", tested, "HEAD").splitlines())
+        # core.quotepath=false: 日本語のファイル名を \343... の形に置き換えず、そのまま出させる
+        changed = set(git(root, "-c", "core.quotepath=false", "diff", "--name-only", tested, "HEAD").splitlines())
         is_ancestor = subprocess.run(
             ["git", "merge-base", "--is-ancestor", tested, "HEAD"], cwd=root
         ).returncode == 0
