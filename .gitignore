@@ -27,6 +27,8 @@ frontend/coverage/
 # Node.js
 node_modules/
 frontend/node_modules/
+# Vitest が流すたびに書き出す結果ファイル（テストの記録は doc/04_TEST/08_テスト実行ログ.md に残すので含めない）
+frontend/.vitest/
 
 # Editor / OS
 .DS_Store
@@ -38,6 +40,17 @@ frontend/node_modules/
 !.claude/agents/
 .claude/agents/*
 !.claude/agents/*.md
+# 共通の決まりを仕組みで守らせる hook・skills と、その登録（settings.json）も含める。
+# 端末ごとの許可（settings.local.json）は含めない。
+!.claude/settings.json
+!.claude/hooks/
+.claude/hooks/*
+!.claude/hooks/*.py
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/*/
+.claude/skills/*/*
+!.claude/skills/*/SKILL.md
 .codex/
 
 # Source / design files

@@ -93,6 +93,22 @@ ei8ht plants / Habitat Oides / HUE by ei8ht plants の公式サイト・管理�
 
 **Codex が動かないとき**: ①`codex login status` でログイン状態 → ②`codex exec "echo ok"` で CLI 単体が動くか → ③`codex --version` → ④`npm i -g @openai/codex` で更新、の順に確かめる。それでも使えない（利用上限など）ときは、ユーザーに伝えたうえで `qa` 担当（`.claude/agents/qa.md`）に代わりを頼む。
 
+### 自動化（hooks・skills・MCP）
+
+決まりの一部は `.claude/settings.json` の hook で自動的に確かめる。止められたら理由を読み、回避しようとしない。
+
+| 仕組み | いつ動くか | 何をするか |
+|---|---|---|
+| `.claude/hooks/guard_unsafe.py` | コマンド・ファイル操作の前 | `git stash`・`reset`・`clean`・`checkout --`・`restore` と、`.env`・`secret_key.json` への読み書きを止める |
+| `.claude/hooks/guard_push.py` | `git push` の前 | 最新のテスト結果（コミット済みのログ）が ❌・中断、または土台より古い版で流したもの、`check_docs.py` の失敗なら止める |
+| `.claude/hooks/remind_build.py` | 返事を終えるとき | `frontend/src` が最後のビルドより新しければ、`npm run build` を知らせる（止めない） |
+| `/release` | 社長が打ったとき | リリース前会議を決まった順で進め、プッシュしてよいかを一覧で返す |
+| `/migration 目的` | 社長が打ったとき | DB の変更を、次の番号の SQL・設計会議・手順書・設計書の更新まで決まった順で進める |
+| MCP `render` | 必要なとき | デプロイの状態とビルドのログを見る。**読み取りだけに使う**（環境変数の変更・サービスの作成はしない。稟議の対象） |
+| MCP `context7` | 必要なとき | React・Vite・FastAPI・google-genai などの最新の説明書を引く |
+
+- `git push` は確認なしの許可から外している。プッシュのたびに社長の承認が出る
+
 ## 全員が守るルール
 
 ### コメント
