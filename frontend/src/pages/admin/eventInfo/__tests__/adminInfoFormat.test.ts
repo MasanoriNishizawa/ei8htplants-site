@@ -9,7 +9,7 @@
  * 6. 実行環境のタイムゾーンを変えても日付・曜日がずれない
  */
 import { describe, it, expect, afterEach } from 'vitest'
-import { formatJaDate, formatJaDateTime, formatYen, isPastDue, localToday } from '../adminInfoFormat'
+import { formatJaDate, formatJaDateTime, formatJaDateTimeRange, formatYen, isPastDue, localToday } from '../adminInfoFormat'
 
 /** テスト開始時のタイムゾーン設定。タイムゾーンを切り替えたテストの後に元へ戻す */
 const ORIGINAL_TZ = process.env.TZ
@@ -173,4 +173,42 @@ describe('タイムゾーンによるずれがない', () => {
       expect(formatJaDateTime('2026-10-24T23:59')).toBe('2026年10月24日（土） 23:59')
     },
   )
+})
+
+describe('formatJaDateTimeRange: 開始〜終了の表記', () => {
+  it('終了時刻があると「開始〜終了」になる', () => {
+    expect(formatJaDateTimeRange('2026-10-24T06:00', '07:00')).toBe('2026年10月24日（土） 06:00〜07:00')
+  })
+
+  it('終了が未入力（null・undefined・空文字）なら開始だけになる', () => {
+    expect(formatJaDateTimeRange('2026-10-24T06:00', null)).toBe('2026年10月24日（土） 06:00')
+    expect(formatJaDateTimeRange('2026-10-24T06:00', undefined)).toBe('2026年10月24日（土） 06:00')
+    expect(formatJaDateTimeRange('2026-10-24T06:00', '')).toBe('2026年10月24日（土） 06:00')
+  })
+
+  it('終了が不正（形式違い・範囲外）なら開始だけになる', () => {
+    expect(formatJaDateTimeRange('2026-10-24T06:00', 'abc')).toBe('2026年10月24日（土） 06:00')
+    expect(formatJaDateTimeRange('2026-10-24T06:00', '25:00')).toBe('2026年10月24日（土） 06:00')
+    expect(formatJaDateTimeRange('2026-10-24T06:00', '07:60')).toBe('2026年10月24日（土） 06:00')
+  })
+
+  it('終了に余計な文字がついていたら開始だけになる', () => {
+    expect(formatJaDateTimeRange('2026-10-24T06:00', '10:30abc')).toBe('2026年10月24日（土） 06:00')
+    expect(formatJaDateTimeRange('2026-10-24T06:00', '10:30:99')).toBe('2026年10月24日（土） 06:00')
+  })
+
+  it('終了が開始の時刻以下なら開始だけになる', () => {
+    expect(formatJaDateTimeRange('2026-10-24T09:00', '08:00')).toBe('2026年10月24日（土） 09:00')
+    expect(formatJaDateTimeRange('2026-10-24T09:00', '09:00')).toBe('2026年10月24日（土） 09:00')
+  })
+
+  it('終了に秒がついていても時・分だけを使う', () => {
+    expect(formatJaDateTimeRange('2026-10-24T06:00', '07:30:15')).toBe('2026年10月24日（土） 06:00〜07:30')
+  })
+
+  it('開始が未入力・不正なら、終了があっても null になる', () => {
+    expect(formatJaDateTimeRange(null, '07:00')).toBeNull()
+    expect(formatJaDateTimeRange(undefined, '07:00')).toBeNull()
+    expect(formatJaDateTimeRange('invalid', '07:00')).toBeNull()
+  })
 })

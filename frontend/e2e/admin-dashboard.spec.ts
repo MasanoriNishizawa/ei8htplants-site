@@ -110,7 +110,8 @@ test.describe('ダッシュボードの出店料の支払い・今後の搬入�
     // 2. 60日以内の予定の詳細と、範囲外・終了済みイベントの除外を確かめる
     await expect(rows.first()).toContainText('Green Market 2027')
     await expect(rows.first()).toContainText('代々木公園 イベント広場')
-    await expect(rows.first()).toContainText('2027年4月5日（月） 08:00')
+    await expect(rows.first()).toContainText('2027年4月5日（月） 08:00〜09:00')
+    await expect(rows.first()).toContainText('2027年4月6日（火） 18:00〜18:30')
     await expect(rows.first()).toContainText('ホテル代々木')
     // 61日後に始まるイベント・終了済みのイベントは出ない
     await expect(section).not.toContainText('HUE POP-UP at Spiral')

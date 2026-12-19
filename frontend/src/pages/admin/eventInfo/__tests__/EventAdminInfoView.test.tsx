@@ -225,6 +225,14 @@ describe('EventAdminInfoView — 各項目の表示', () => {
     expect(rowValue('搬出日時')).toHaveTextContent('2026年10月25日（日） 18:30')
   })
 
+  it('終了時刻があると搬入・搬出日時が「開始〜終了」で表示される', async () => {
+    vi.mocked(api.events.getAdminInfo).mockResolvedValue({ ...FULL_INFO, carry_in_end_time: '10:00', carry_out_end_time: '19:00' })
+    renderView()
+    await screen.findByText('搬入・搬出')
+    expect(rowValue('搬入日時')).toHaveTextContent('2026年10月24日（土） 09:00〜10:00')
+    expect(rowValue('搬出日時')).toHaveTextContent('2026年10月25日（日） 18:30〜19:00')
+  })
+
   it('宿泊（ホテル名・料金）と出店料（金額・支払い方法・期限）が表示される', async () => {
     renderView()
     await screen.findByText('搬入・搬出')

@@ -41,7 +41,9 @@ function item(over: Partial<AdminInfoDashboardItem>): AdminInfoDashboardItem {
     end_date: null,
     location: null,
     carry_in_time: null,
+    carry_in_end_time: null,
     carry_out_time: null,
+    carry_out_end_time: null,
     hotel_name: null,
     booth_fee: null,
     booth_fee_pay_method: null,
@@ -173,6 +175,16 @@ describe('Dashboard の出店料の支払い・今後の搬入予定', () => {
     expect(rows[1]).toHaveTextContent('会場未入力')
     expect(rows[1]).toHaveTextContent('搬入未入力')
     expect(rows[1]).toHaveTextContent('ホテル未入力')
+  })
+
+  it('搬入・搬出の終了時刻があると「〜終了」まで表示される', async () => {
+    mockDashboard.mockResolvedValue([
+      item({ event_id: 'range', name: '終了あり', start_date: '2026-10-24', carry_in_time: '2026-10-24T06:00', carry_in_end_time: '07:00', carry_out_time: '2026-10-25T16:00', carry_out_end_time: '16:30' }),
+    ])
+    renderDashboard()
+    const rows = await within(carryInSection()).findAllByTestId('dashboard-carry-in-row')
+    expect(rows[0]).toHaveTextContent('搬入2026年10月24日（土） 06:00〜07:00')
+    expect(rows[0]).toHaveTextContent('搬出2026年10月25日（日） 16:00〜16:30')
   })
 
   it('行のリンク先は管理情報の確認画面で、押すと state.from に /admin が渡る', async () => {

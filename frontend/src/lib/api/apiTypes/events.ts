@@ -246,8 +246,12 @@ export type EventFinancesBody = Omit<EventFinances, 'id' | 'event_id' | 'updated
 export interface EventAdminInfo {
   /** 搬入日時（datetime-local 形式 例: "2026-10-24T09:00"） */
   carry_in_time?: string | null
+  /** 搬入の終了時刻（開始日と同じ日の "HH:MM"。未入力は null。例: "07:00"） */
+  carry_in_end_time?: string | null
   /** 搬出日時（datetime-local 形式） */
   carry_out_time?: string | null
+  /** 搬出の終了時刻（開始日と同じ日の "HH:MM"。未入力は null。例: "16:30"） */
+  carry_out_end_time?: string | null
   /** 宿泊ホテル名 */
   hotel_name?: string | null
   /** 宿泊料金（円） */
@@ -284,8 +288,12 @@ export interface AdminInfoDashboardItem {
   location: string | null
   /** 搬入日時 "YYYY-MM-DDTHH:MM" */
   carry_in_time: string | null
+  /** 搬入の終了時刻 "HH:MM"（開始日と同じ日。未入力・古いデータは null または未定義） */
+  carry_in_end_time?: string | null
   /** 搬出日時 "YYYY-MM-DDTHH:MM" */
   carry_out_time: string | null
+  /** 搬出の終了時刻 "HH:MM"（開始日と同じ日。未入力・古いデータは null または未定義） */
+  carry_out_end_time?: string | null
   /** 宿泊ホテル名 */
   hotel_name: string | null
   /** 出店料（円） */

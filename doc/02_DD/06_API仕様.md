@@ -540,7 +540,9 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
       "end_date": "2026-10-25",
       "location": "代々木公園",
       "carry_in_time": "2026-10-24T08:00",
+      "carry_in_end_time": "09:00",
       "carry_out_time": "2026-10-25T17:00",
+      "carry_out_end_time": null,
       "hotel_name": null,
       "booth_fee": 14000,
       "booth_fee_pay_method": "事前振込",
@@ -551,6 +553,7 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 }
 ```
 
+- `carry_in_end_time`・`carry_out_end_time`（2026-12-20 追加）は搬入・搬出の終了時刻（"HH:MM"。開始と同じ日）。終了を決めていなければ `null`
 - 管理情報（`event_admin_info`）が無いイベントは、管理情報の項目がすべて `null`、`booth_fee_paid` は `false`
 - 「出店料の支払い」「今後の搬入予定」への振り分けと並べ替えは画面側で行う（[DD-03](03_フロントエンドロジック.md) 22節）
 - `/api/events/{event_id}/...` より前に登録している（`admin-info` をイベントの ID と取り違えないため）
@@ -577,7 +580,9 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 ```json
 {
   "carry_in_time": "2026-10-24T09:00",
+  "carry_in_end_time": "10:00",
   "carry_out_time": "2026-10-24T17:00",
+  "carry_out_end_time": "18:00",
   "hotel_name": "〇〇ホテル",
   "hotel_fee": 12000,
   "booth_fee": 30000,
@@ -621,7 +626,9 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 ```json
 {
   "carry_in_time": "2026-10-24T09:00",
+  "carry_in_end_time": "10:00",
   "carry_out_time": "2026-10-24T17:00",
+  "carry_out_end_time": "18:00",
   "hotel_name": "〇〇ホテル",
   "hotel_fee": 12000,
   "booth_fee": 30000,
@@ -636,8 +643,10 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 
 | フィールド | 型 | 説明 |
 |---|---|---|
-| `carry_in_time` | string \| null | 搬入日時（例: "2026-10-24T09:00"） |
-| `carry_out_time` | string \| null | 搬出日時 |
+| `carry_in_time` | string \| null | 搬入の開始日時（例: "2026-10-24T09:00"） |
+| `carry_in_end_time` | string \| null | 搬入の終了時刻（例: "10:00"。開始と同じ日。任意。2026-12-20 追加） |
+| `carry_out_time` | string \| null | 搬出の開始日時 |
+| `carry_out_end_time` | string \| null | 搬出の終了時刻（例: "18:00"。開始と同じ日。任意。2026-12-20 追加） |
 | `hotel_name` | string \| null | 宿泊ホテル名 |
 | `hotel_fee` | integer \| null | 宿泊料金（円） |
 | `booth_fee` | integer \| null | 出店料（円） |
@@ -657,7 +666,15 @@ URL や入力の ID が UUID の形でない文字（例 `abc`）のとき、そ
 |---|---|
 | `401` | Bearer トークン未送信または無効 |
 | `404` | 指定した `event_id` のイベントが events テーブルに存在しない |
-| `422` | Pydantic バリデーションエラー |
+| `422` | Pydantic バリデーションエラー。搬入・搬出の終了時刻については、下の「終了時刻の確認」に当てはまるときも `422` |
+
+**終了時刻の確認**（2026-12-20 追加。`carry_in_end_time`・`carry_out_end_time` は搬入・搬出それぞれ同じ決まり）:
+
+- 空文字は未入力として扱い、`null` にそろえて保存する
+- 半角の "HH:MM"（00:00〜23:59）でなければ `422`。秒がついた "HH:MM:SS" は "HH:MM" にそろえて保存する
+- 終了があるのに、開始の日時（`carry_in_time`・`carry_out_time`）が無い・形式が違う・実在しない日時（例: 2026-02-30）なら `422`
+- 終了が開始の時刻と同じか、それより前なら `422`（終了は開始と同じ日の時刻として比べる）
+- 終了が無いときは、これらの確認をしない（従来どおり開始だけ保存できる）
 | `500` | Supabase 保存エラー |
 
 ---
@@ -2425,4 +2442,4 @@ api.uploadVideo(file)                    → POST   /api/upload/video  (auth)  �
 
 2026-10-21 から、`getAccessToken()` は Supabase のプログラム（`lib/supabase.ts`）を呼ばれたときに初めて読み込む（`await import('./supabase')`）。公開ページだけを見る人が読み込まないようにして、最初の表示を速くするため。
 
-*最終更新: 2026-12-18（広報: 商標・注記の最終修正。注記を除いたあとのハッシュタグ検査・記事の読み直し・見えない文字だけの本文の拒否・文中の揺れた注記の整理・下書き化のタグ全体の検査を追記）／2026-12-17（広報: Codex 再々指摘対応（編集の 409・422 の順番・make-article の 422 の理由））／2026-12-17（広報: Codex 指摘対応。本文に直接書いたハッシュタグ・商標の権利の説明の自作の禁止、編集・下書き化での注記の補完、X の URL の数え方を追記）／2026-12-17（広報: 商標の注記の自動付与・記事だけ作る・記事の指示文・再試行前の待ちを追記）／2026-12-17（広報 /api/pr/* と POST /api/cron/pr-daily を追加）／2026-12-17（管理者の確認 API の 401・503 の説明を細かい分け方に合わせた）／2026-12-17（管理者の判定（名簿 admin_users・許可リスト・401/403/503）に作り直し、GET /api/admin/me と api.admin.me を追加）／2026-12-15（フロント API 一覧に api.orders.recover を追加。共通ステータス表に price_changed・recover_unavailable・no_pending_order を追加。4-0 を 6-0 として位置を明確化）／2026-12-15（POST /api/orders の 429（在庫確保時の追い越し）・recover の競合の読み直しと snapshot の扱い）／2026-12-15（POST /api/orders/recover: Square 注文 ID の無い試行の先確定・旧形式の注文の照会・charged で取り消し済みの 404。POST /api/orders: 注文作成前の状態確認）／2026-12-15（POST /api/orders/recover を追加。POST /api/orders に expected_subtotal・409 price_changed を追加）／2026-12-15（PUT /api/shipping/rates の同時保存の扱いを更新）／2026-12-15（PUT /api/products の stock 省略時の扱い・expected_shipping_fee の上限 10 億円の根拠）／2026-12-15（発送サイズ別送料 API と注文の送料計算を更新）／2026-12-14（PUT /shipping/rates に 401・403 を追記）／2026-12-14（送料 API（GET・PUT /api/shipping/rates）を追加。注文に expected_shipping_fee・409・503・合計 0 円の 400 を追記）／2026-12-14（POST /api/orders: 3 回目の修正に合わせた。attempt_advance・保存は在庫が確保中のときだけ・明細の無い既存注文）／2026-12-14（POST /api/orders: 2 回目の修正に合わせた。返金の確認・返却失敗の扱い・注文 ID の無い試行の決着）／2026-12-14（POST /api/orders: 作り直しに合わせた。購入内容の控え・在庫の DB 関数・GetPayment での確認・指紋からメールを外した）／2026-12-14（POST /api/orders: checkout_attempts による途中経過の記録と、409・429・500・502 の追加）／2026-12-14（POST /api/orders: 既存の注文の明細の確認と、checkout_id が無いときの保存）／2026-12-14（POST /api/orders に checkout_id（二重請求の防止）を追加）／2026-12-14（POST /api/orders の確定失敗の判定を 4xx 基準にし、先行する不明な試行のあとの扱いを追記）／2026-12-14（POST /api/orders の再送の条件・4xx/5xx・結果不明のメールを更新）／2026-12-14（POST /api/orders に Square の再送と注文の取り消しを追記）／2026-12-14（POST /api/orders に Square の注文作成の手順と 502 の条件を追記）／2026-12-13（GET /api/products/{product_id} に、ログイン付きの呼び出しとプレビューの注記を追記。api.products.get の第 2 引数を追記）／2026-12-11（予約者宛ての確認メールから備考を外した）／2026-12-11（セキュリティ修正の追従: 許可リストの 0 件、URL のホスト名、Webhook の鍵・時刻、依存パッケージの版）／2026-12-11（403 の追加、管理者が入れる URL の形（422）、ログインの許可リスト、Webhook の署名確認（401））／2026-12-11（イベントの公開／非公開 `is_published`・管理情報の `booth_size`・応募一覧の API `/api/event-applications` を追加）／2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
+*最終更新: 2026-12-20（管理情報の取得・保存・ダッシュボード用 API に搬入・搬出の終了時刻 carry_in_end_time・carry_out_end_time を追加し、保存時の終了時刻の確認を追記）／2026-12-18（広報: 商標・注記の最終修正。注記を除いたあとのハッシュタグ検査・記事の読み直し・見えない文字だけの本文の拒否・文中の揺れた注記の整理・下書き化のタグ全体の検査を追記）／2026-12-17（広報: Codex 再々指摘対応（編集の 409・422 の順番・make-article の 422 の理由））／2026-12-17（広報: Codex 指摘対応。本文に直接書いたハッシュタグ・商標の権利の説明の自作の禁止、編集・下書き化での注記の補完、X の URL の数え方を追記）／2026-12-17（広報: 商標の注記の自動付与・記事だけ作る・記事の指示文・再試行前の待ちを追記）／2026-12-17（広報 /api/pr/* と POST /api/cron/pr-daily を追加）／2026-12-17（管理者の確認 API の 401・503 の説明を細かい分け方に合わせた）／2026-12-17（管理者の判定（名簿 admin_users・許可リスト・401/403/503）に作り直し、GET /api/admin/me と api.admin.me を追加）／2026-12-15（フロント API 一覧に api.orders.recover を追加。共通ステータス表に price_changed・recover_unavailable・no_pending_order を追加。4-0 を 6-0 として位置を明確化）／2026-12-15（POST /api/orders の 429（在庫確保時の追い越し）・recover の競合の読み直しと snapshot の扱い）／2026-12-15（POST /api/orders/recover: Square 注文 ID の無い試行の先確定・旧形式の注文の照会・charged で取り消し済みの 404。POST /api/orders: 注文作成前の状態確認）／2026-12-15（POST /api/orders/recover を追加。POST /api/orders に expected_subtotal・409 price_changed を追加）／2026-12-15（PUT /api/shipping/rates の同時保存の扱いを更新）／2026-12-15（PUT /api/products の stock 省略時の扱い・expected_shipping_fee の上限 10 億円の根拠）／2026-12-15（発送サイズ別送料 API と注文の送料計算を更新）／2026-12-14（PUT /shipping/rates に 401・403 を追記）／2026-12-14（送料 API（GET・PUT /api/shipping/rates）を追加。注文に expected_shipping_fee・409・503・合計 0 円の 400 を追記）／2026-12-14（POST /api/orders: 3 回目の修正に合わせた。attempt_advance・保存は在庫が確保中のときだけ・明細の無い既存注文）／2026-12-14（POST /api/orders: 2 回目の修正に合わせた。返金の確認・返却失敗の扱い・注文 ID の無い試行の決着）／2026-12-14（POST /api/orders: 作り直しに合わせた。購入内容の控え・在庫の DB 関数・GetPayment での確認・指紋からメールを外した）／2026-12-14（POST /api/orders: checkout_attempts による途中経過の記録と、409・429・500・502 の追加）／2026-12-14（POST /api/orders: 既存の注文の明細の確認と、checkout_id が無いときの保存）／2026-12-14（POST /api/orders に checkout_id（二重請求の防止）を追加）／2026-12-14（POST /api/orders の確定失敗の判定を 4xx 基準にし、先行する不明な試行のあとの扱いを追記）／2026-12-14（POST /api/orders の再送の条件・4xx/5xx・結果不明のメールを更新）／2026-12-14（POST /api/orders に Square の再送と注文の取り消しを追記）／2026-12-14（POST /api/orders に Square の注文作成の手順と 502 の条件を追記）／2026-12-13（GET /api/products/{product_id} に、ログイン付きの呼び出しとプレビューの注記を追記。api.products.get の第 2 引数を追記）／2026-12-11（予約者宛ての確認メールから備考を外した）／2026-12-11（セキュリティ修正の追従: 許可リストの 0 件、URL のホスト名、Webhook の鍵・時刻、依存パッケージの版）／2026-12-11（403 の追加、管理者が入れる URL の形（422）、ログインの許可リスト、Webhook の署名確認（401））／2026-12-11（イベントの公開／非公開 `is_published`・管理情報の `booth_size`・応募一覧の API `/api/event-applications` を追加）／2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*

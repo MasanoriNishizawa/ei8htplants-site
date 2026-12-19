@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Event, EventAdminInfo } from '../../../lib/api/api'
 import { SectionBox } from './AdminInfoParts'
-import { formatJaDate, formatJaDateTime, formatYen, hasText } from './adminInfoFormat'
+import { formatJaDate, formatJaDateTimeRange, formatYen, hasText } from './adminInfoFormat'
 
 /** 収支からの補完結果を含む、画面に表示する料金の形 */
 interface ResolvedFee {
@@ -128,8 +128,8 @@ export default function EventAdminInfoViewContent({
 
           {/* 搬入・搬出 */}
           <SectionBox label="搬入・搬出">
-            <Row label="搬入日時"><TextValue value={formatJaDateTime(info.carry_in_time)} /></Row>
-            <Row label="搬出日時"><TextValue value={formatJaDateTime(info.carry_out_time)} /></Row>
+            <Row label="搬入日時"><TextValue value={formatJaDateTimeRange(info.carry_in_time, info.carry_in_end_time)} /></Row>
+            <Row label="搬出日時"><TextValue value={formatJaDateTimeRange(info.carry_out_time, info.carry_out_end_time)} /></Row>
           </SectionBox>
 
           {/* 宿泊 */}

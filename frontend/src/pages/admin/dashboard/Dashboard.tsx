@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api, type AdminInfoDashboardItem } from '../../../lib/api/api'
-import { formatJaDate, formatJaDateTime, formatYen, localToday } from '../eventInfo/adminInfoFormat'
+import { formatJaDate, formatJaDateTimeRange, formatYen, localToday } from '../eventInfo/adminInfoFormat'
 import {
   dueStatus,
   formatDueRemaining,
@@ -151,8 +151,8 @@ function CarryInRow({ item }: { item: AdminInfoDashboardItem }) {
       <div style={{ fontWeight: 500, marginBottom: 6 }}>{item.name}</div>
       <Field label="開催日" value={formatEventPeriod(item.start_date, item.end_date)} />
       <Field label="会場" value={item.location || null} />
-      <Field label="搬入" value={formatJaDateTime(item.carry_in_time)} />
-      <Field label="搬出" value={formatJaDateTime(item.carry_out_time)} />
+      <Field label="搬入" value={formatJaDateTimeRange(item.carry_in_time, item.carry_in_end_time)} />
+      <Field label="搬出" value={formatJaDateTimeRange(item.carry_out_time, item.carry_out_end_time)} />
       <Field label="ホテル" value={item.hotel_name || null} />
     </Link>
   )

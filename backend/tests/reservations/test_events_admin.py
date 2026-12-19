@@ -1436,7 +1436,7 @@ class TestEventAdminInfo:
         """
         # 1. event_admin_info に管理情報の行があるようにモックする
         # 変数の内容: admin_info: イベント管理情報のテストデータ。
-        admin_info = {'carry_in_time': '9:00', 'hotel_name': 'テストホテル', 'booth_fee': 30000}
+        admin_info = {'carry_in_time': '9:00', 'carry_in_end_time': '10:00', 'hotel_name': 'テストホテル', 'booth_fee': 30000}
         # 変数の内容: mock_admin_sb: 管理者用 Supabase クライアントを置き換えるモック。
         # 変数の内容: tables: テーブル名ごとの Supabase モック辞書。
         mock_admin_sb, tables = _make_admin_info_sb(info_rows=[{'info': admin_info}])
@@ -1451,6 +1451,7 @@ class TestEventAdminInfo:
         # 変数の内容: data: Supabase モックから返すイベント管理情報レコード。。
         data = resp.json()
         assert data['carry_in_time'] == '9:00'
+        assert data['carry_in_end_time'] == '10:00'
         assert data['hotel_name'] == 'テストホテル'
         assert data['booth_fee'] == 30000
         # 3. 専用テーブルを event_id で絞り込んで読んでいる（events テーブルは読まない）
@@ -1724,6 +1725,121 @@ class TestEventAdminInfo:
         assert parsed.tzinfo is not None
         assert upsert.call_args.kwargs.get('on_conflict') == 'event_id'
         upsert.return_value.execute.assert_called_once()
+
+    def test_管理情報保存_搬入搬出の終了時刻がinfoに保存される(self):
+        """PUT /api/events/:id/admin-info で carry_in_end_time・carry_out_end_time が info に保存される。
+
+        Returns:
+            なし。
+        """
+        # 1. イベントが存在するようにモックして、終了時刻つきで保存する
+        mock_admin_sb, tables = _make_admin_info_sb()
+        with patch('app.routes.events.admin_supabase', mock_admin_sb):
+            resp = TestClient(app).put('/api/events/evt-1/admin-info', json={
+                'carry_in_time': '2026-10-24T06:00', 'carry_in_end_time': '07:00',
+                'carry_out_time': '2026-10-25T16:00', 'carry_out_end_time': '16:30',
+            })
+
+        # 2. upsert の info に 4 項目がそのまま入る
+        assert resp.status_code == 200
+        info = tables['event_admin_info'].upsert.call_args.args[0]['info']
+        assert info['carry_in_end_time'] == '07:00'
+        assert info['carry_out_end_time'] == '16:30'
+        assert info['carry_in_time'] == '2026-10-24T06:00'
+        assert info['carry_out_time'] == '2026-10-25T16:00'
+
+    def test_管理情報保存_終了時刻がnullでも保存できる(self):
+        """PUT /api/events/:id/admin-info で終了時刻が null（未入力）でも 200 で保存できる。
+
+        Returns:
+            なし。
+        """
+        mock_admin_sb, tables = _make_admin_info_sb()
+        with patch('app.routes.events.admin_supabase', mock_admin_sb):
+            resp = TestClient(app).put('/api/events/evt-1/admin-info', json={
+                'carry_in_time': '2026-10-24T06:00', 'carry_in_end_time': None, 'carry_out_end_time': None,
+            })
+
+        assert resp.status_code == 200
+        info = tables['event_admin_info'].upsert.call_args.args[0]['info']
+        assert info.get('carry_in_end_time') is None
+        assert info.get('carry_out_end_time') is None
+
+    @pytest.mark.parametrize('body', [
+        # 開始の日時が無いのに終了だけある
+        {'carry_in_end_time': '07:00'},
+        # 開始が日時の形式でない（古い "9:00" の形）のに終了がある
+        {'carry_in_time': '9:00', 'carry_in_end_time': '10:00'},
+        # 終了が開始より前
+        {'carry_in_time': '2026-10-24T09:00', 'carry_in_end_time': '08:00'},
+        # 終了が開始と同じ
+        {'carry_out_time': '2026-10-25T16:00', 'carry_out_end_time': '16:00'},
+        # 存在しない時刻
+        {'carry_in_time': '2026-10-24T09:00', 'carry_in_end_time': '25:00'},
+        # 余計な文字がついている
+        {'carry_out_time': '2026-10-25T16:00', 'carry_out_end_time': '16:30abc'},
+        # 全角数字が混ざっている（開始より前の 08:00 にあたる）
+        {'carry_in_time': '2026-10-24T09:00', 'carry_in_end_time': '0８:00'},
+        # 開始が存在しない日付・時刻・余計な文字つき
+        {'carry_in_time': '2026-02-30T09:00', 'carry_in_end_time': '10:00'},
+        {'carry_in_time': '2026-10-24T09:60', 'carry_in_end_time': '10:00'},
+        {'carry_in_time': '2026-10-24T09:00abc', 'carry_in_end_time': '10:00'},
+    ])
+    def test_管理情報保存_不正な終了時刻は422で保存しない(self, body):
+        """PUT /api/events/:id/admin-info で終了時刻が不正なら 422 を返し、upsert しない。
+
+        Args:
+            body: 送る管理情報（不正な終了時刻を含む）
+
+        Returns:
+            なし。
+        """
+        # 1. 不正な終了時刻で保存する
+        mock_admin_sb, tables = _make_admin_info_sb()
+        with patch('app.routes.events.admin_supabase', mock_admin_sb):
+            resp = TestClient(app).put('/api/events/evt-1/admin-info', json=body)
+
+        # 2. 422 になり、管理情報は書き込まれない
+        assert resp.status_code == 422
+        tables['event_admin_info'].upsert.assert_not_called()
+
+    def test_管理情報保存_秒つきの終了時刻はHHMMにそろえて保存する(self):
+        """PUT /api/events/:id/admin-info で終了時刻に秒がついていても 422 にせず "HH:MM" にそろえて保存する。
+
+        Returns:
+            なし。
+        """
+        # 1. 秒つきの終了時刻（開始も秒つき）で保存する
+        # 変数の内容: mock_admin_sb: 管理者用 Supabase の偽物、tables: テーブル名ごとの偽物、resp: API の応答。
+        mock_admin_sb, tables = _make_admin_info_sb()
+        with patch('app.routes.events.admin_supabase', mock_admin_sb):
+            resp = TestClient(app).put('/api/events/evt-1/admin-info', json={
+                'carry_in_time': '2026-10-24T06:00:00', 'carry_in_end_time': '07:30:15',
+            })
+
+        # 2. 200 になり、終了時刻は "HH:MM" で保存される
+        assert resp.status_code == 200
+        # 変数の内容: info: upsert に渡された管理情報の JSON。
+        info = tables['event_admin_info'].upsert.call_args.args[0]['info']
+        assert info['carry_in_end_time'] == '07:30'
+
+    def test_管理情報保存_終了時刻の空文字はnullにそろえて保存する(self):
+        """PUT /api/events/:id/admin-info で終了時刻が空文字なら null として保存する。
+
+        Returns:
+            なし。
+        """
+        # 1. 終了時刻を空文字で保存する
+        mock_admin_sb, tables = _make_admin_info_sb()
+        with patch('app.routes.events.admin_supabase', mock_admin_sb):
+            resp = TestClient(app).put('/api/events/evt-1/admin-info', json={
+                'carry_in_time': '2026-10-24T06:00', 'carry_in_end_time': '',
+            })
+
+        # 2. 200 になり、終了時刻は null で保存される
+        assert resp.status_code == 200
+        info = tables['event_admin_info'].upsert.call_args.args[0]['info']
+        assert info['carry_in_end_time'] is None
 
     def test_管理情報保存_eventsテーブルは存在確認のselectだけでupdateしない(self):
         """PUT /api/events/:id/admin-info で events テーブルには select('id').eq('id', id) だけを行い、update・upsert・insert はしない。

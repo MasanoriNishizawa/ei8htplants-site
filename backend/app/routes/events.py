@@ -13,7 +13,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..auth import optional_auth, require_auth
 from ..db import admin_supabase, supabase
@@ -378,7 +378,7 @@ def list_all_finances(_=Depends(require_auth)) -> list[dict]:
 
 # ダッシュボードに出す管理情報の項目（event_admin_info.info の中のキー）。値が無いイベントは null になる
 _DASHBOARD_INFO_KEYS = (
-    'carry_in_time', 'carry_out_time', 'hotel_name',
+    'carry_in_time', 'carry_in_end_time', 'carry_out_time', 'carry_out_end_time', 'hotel_name',
     'booth_fee', 'booth_fee_pay_method', 'booth_fee_due',
 )
 
@@ -395,7 +395,8 @@ def get_admin_info_dashboard(_=Depends(require_auth)) -> dict:
     管理情報が無いイベントは各値 null・booth_fee_paid false にする。並びは開始日の昇順。
 
     Returns:
-        {"items": [{event_id, name, start_date, end_date, location, carry_in_time, carry_out_time,
+        {"items": [{event_id, name, start_date, end_date, location, carry_in_time, carry_in_end_time,
+                    carry_out_time, carry_out_end_time,
                     hotel_name, booth_fee, booth_fee_pay_method, booth_fee_due, booth_fee_paid}, ...]}
 
     Raises:
@@ -1125,12 +1126,21 @@ def get_admin_info(event_id: str, _=Depends(require_auth)) -> dict:
         raise HTTPException(status_code=500, detail='管理情報の取得に失敗しました')
 
 
+# 終了時刻 "HH:MM"（00:00〜23:59。秒つきの "HH:MM:SS" も受け付ける）の形式。AdminInfoBody の終了時刻の確認に使う
+#   数字は半角の [0-9] だけにする（\d だと全角数字にも一致するため）。1 つ目のグループが "HH:MM"
+_END_TIME_RE = re.compile(r'((?:[01][0-9]|2[0-3]):[0-5][0-9])(?::[0-5][0-9])?')
+# 開始日時 "YYYY-MM-DDTHH:MM"（秒つきも可）の形式。1 つ目のグループが "HH:MM"
+_START_DATETIME_RE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T([0-9]{2}:[0-9]{2})(?::[0-9]{2})?')
+
+
 class AdminInfoBody(BaseModel):
     """イベント管理情報の入力スキーマ。全フィールド任意。"""
 
-    # 変数の内容: booth_fee: イベント出店料、booth_size: ブースサイズ、booth_fee_due: 出店料の支払期限、booth_fee_paid: 出店料の支払済み状態、booth_fee_pay_method: 出店料の支払方法、carry_in_time: イベントの搬入時刻、carry_out_time: イベントの搬出時刻、guidelines_image_urls: 出店要項に添付する画像 URL 一覧、guidelines_text: イベントの出店要項本文、hotel_fee: イベント宿泊費、hotel_name: イベント宿泊先名、notes: イベント管理用の備考。
-    carry_in_time: Optional[str] = None       # 搬入日時（例: "2026-10-24T09:00"）
-    carry_out_time: Optional[str] = None      # 搬出日時
+    # 変数の内容: booth_fee: イベント出店料、booth_size: ブースサイズ、booth_fee_due: 出店料の支払期限、booth_fee_paid: 出店料の支払済み状態、booth_fee_pay_method: 出店料の支払方法、carry_in_time: 搬入の開始日時、carry_in_end_time: 搬入の終了時刻、carry_out_time: 搬出の開始日時、carry_out_end_time: 搬出の終了時刻、guidelines_image_urls: 出店要項に添付する画像 URL 一覧、guidelines_text: イベントの出店要項本文、hotel_fee: イベント宿泊費、hotel_name: イベント宿泊先名、notes: イベント管理用の備考。
+    carry_in_time: Optional[str] = None       # 搬入の開始日時（例: "2026-10-24T06:00"）
+    carry_in_end_time: Optional[str] = None   # 搬入の終了時刻（開始日と同じ日の "HH:MM" 例: "07:00"。未入力は None）
+    carry_out_time: Optional[str] = None      # 搬出の開始日時（例: "2026-10-25T16:00"）
+    carry_out_end_time: Optional[str] = None  # 搬出の終了時刻（開始日と同じ日の "HH:MM" 例: "16:30"。未入力は None）
     hotel_name: Optional[str] = None          # 宿泊ホテル名
     hotel_fee: Optional[int] = None           # 宿泊料金（円）
     booth_fee: Optional[int] = None           # 出店料（円）
@@ -1141,6 +1151,51 @@ class AdminInfoBody(BaseModel):
     notes: Optional[str] = None              # 備考・メモ
     guidelines_text: Optional[str] = None     # 出店要項の本文（主催者から届いた要項の文章を貼り付ける）
     guidelines_image_urls: list[str] = Field(default_factory=list)  # 出店要項の画像 URL 一覧（アップロード順・複数枚）
+
+    @model_validator(mode='after')
+    def _check_end_times(self) -> 'AdminInfoBody':
+        """搬入・搬出の終了時刻を確かめる（画面のチェックを通らない経路からの不正な値を保存しないため）。
+
+        終了時刻が未入力（None・空文字）なら何もしない（終了の無い既存データと同じ扱い）。
+
+        Returns:
+            確かめ終えた自分自身（空文字の終了時刻は None にそろえる）
+
+        Raises:
+            ValueError: 終了時刻の形式が "HH:MM" でない／開始の日時が無い／終了が開始の時刻以下のとき（422 になる）
+        """
+        # 変数の内容: label: 画面の項目名、start_key / end_key: 開始日時と終了時刻の属性名。
+        for label, start_key, end_key in (
+            ('搬入', 'carry_in_time', 'carry_in_end_time'),
+            ('搬出', 'carry_out_time', 'carry_out_end_time'),
+        ):
+            # 1. 終了時刻が未入力なら確かめない（空文字は None にそろえる）
+            end = getattr(self, end_key)
+            if not end:
+                setattr(self, end_key, None)
+                continue
+            # 2. 形式（00:00〜23:59）を文字列全体で確かめ、秒がついていれば "HH:MM" にそろえる
+            # 変数の内容: em: 終了時刻の形式の照合結果。
+            em = _END_TIME_RE.fullmatch(end)
+            if not em:
+                raise ValueError(f'{label}の終了時刻は HH:MM の形式で入力してください')
+            end = em.group(1)
+            setattr(self, end_key, end)
+            # 3. 開始の日時（YYYY-MM-DDTHH:MM）が、文字列全体で正しく、実在する日時かを確かめる
+            #    （2026-02-30 や 09:60 のような値は、確認画面・ダッシュボードで表示できないため）
+            # 変数の内容: start: 開始日時の文字列、sm: 開始日時の形式の照合結果。
+            start = getattr(self, start_key) or ''
+            sm = _START_DATETIME_RE.fullmatch(start)
+            try:
+                if not sm:
+                    raise ValueError
+                datetime.fromisoformat(start)
+            except ValueError:
+                raise ValueError(f'{label}の終了時刻を入れるときは、開始の日時も正しく入力してください')
+            # 4. 終了が開始の時刻より後かを確かめる（同じ日の "HH:MM" どうしは文字列の比較で前後が分かる）
+            if end <= sm.group(1):
+                raise ValueError(f'{label}の終了時刻は、開始より後の時刻にしてください')
+        return self
 
 
 @router.put('/{event_id}/admin-info')

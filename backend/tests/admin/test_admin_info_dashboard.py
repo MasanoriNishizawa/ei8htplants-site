@@ -19,7 +19,7 @@ TODAY = '2026-10-21'
 # ダッシュボードの1件が持つキー
 ITEM_KEYS = {
     'event_id', 'name', 'start_date', 'end_date', 'location',
-    'carry_in_time', 'carry_out_time', 'hotel_name',
+    'carry_in_time', 'carry_in_end_time', 'carry_out_time', 'carry_out_end_time', 'hotel_name',
     'booth_fee', 'booth_fee_pay_method', 'booth_fee_due', 'booth_fee_paid',
 }
 
@@ -167,6 +167,7 @@ class TestAdminInfoDashboard:
         # 1. 返す値は管理情報の値がそのまま入ることを確認する。
         info = {
             'carry_in_time': '2026-11-01T09:00', 'carry_out_time': '2026-11-02T18:00',
+            'carry_in_end_time': '10:00', 'carry_out_end_time': '18:30',
             'hotel_name': 'ホテルA', 'booth_fee': 12000, 'booth_fee_pay_method': '振込',
             'booth_fee_due': '2026-10-30', 'booth_fee_paid': False,
             # ダッシュボードで返さない項目
@@ -178,6 +179,7 @@ class TestAdminInfoDashboard:
         assert item == {
             'event_id': 'e1', 'name': 'イベント1', 'start_date': '2026-11-01', 'end_date': '2026-11-02',
             'location': '東京', 'carry_in_time': '2026-11-01T09:00', 'carry_out_time': '2026-11-02T18:00',
+            'carry_in_end_time': '10:00', 'carry_out_end_time': '18:30',
             'hotel_name': 'ホテルA', 'booth_fee': 12000, 'booth_fee_pay_method': '振込',
             'booth_fee_due': '2026-10-30', 'booth_fee_paid': False,
         }
@@ -193,7 +195,7 @@ class TestAdminInfoDashboard:
         resp = self._get([_ev('e1', '2026-11-01')], [])
         item = resp.json()['items'][0]
         # 変数の内容: k: 現在処理する辞書キー。
-        for k in ('carry_in_time', 'carry_out_time', 'hotel_name', 'booth_fee', 'booth_fee_pay_method', 'booth_fee_due'):
+        for k in ('carry_in_time', 'carry_in_end_time', 'carry_out_time', 'carry_out_end_time', 'hotel_name', 'booth_fee', 'booth_fee_pay_method', 'booth_fee_due'):
             assert item[k] is None
         assert item['booth_fee_paid'] is False
 

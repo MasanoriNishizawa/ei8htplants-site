@@ -76,6 +76,36 @@ export function formatJaDateTime(value: string | null | undefined): string | nul
 }
 
 /**
+ * 開始の日時と終了時刻を「開始日時〜終了時刻」の表記にする
+ * 例: formatJaDateTimeRange('2026-10-24T06:00', '07:00') → '2026年10月24日（土） 06:00〜07:00'
+ * 終了が無い（未入力・不正な値）ときは formatJaDateTime と同じく開始だけを返す
+ * @param start - "YYYY-MM-DDTHH:MM" 形式の開始日時（null・undefined 可）
+ * @param endTime - 開始日と同じ日の終了時刻 "HH:MM"（秒がついていても時・分だけを使う。null・undefined 可）
+ * @returns 開始日時（と終了時刻）の表記。開始が未入力・不正な値なら null
+ */
+export function formatJaDateTimeRange(
+  start: string | null | undefined,
+  endTime: string | null | undefined,
+): string | null {
+  // 1. 開始の日時を整形する（失敗したら終了だけは表示しない）
+  const startText = formatJaDateTime(start)
+  if (!startText) return null
+  // 2. 終了時刻を "HH:MM"（秒つきの "HH:MM:SS" も可）として文字列全体で検証する
+  //    "10:30abc" のような余計な文字のついた値は不正として扱う
+  const match = endTime ? /^(\d{2}):(\d{2})(:[0-5]\d)?$/.exec(endTime) : null
+  if (!match) return startText
+  // 時・分の数値は時刻として有効な範囲かの判定に使う
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour > 23 || minute > 59) return startText
+  // 終了が開始の時刻以下（例: 09:00〜08:00）なら、食い違った表示を避けて開始だけを返す
+  // start は formatJaDateTime を通った "YYYY-MM-DDTHH:MM..." なので 11〜16 文字目が開始の時刻
+  if (`${match[1]}:${match[2]}` <= start!.slice(11, 16)) return startText
+  // 3. 「開始〜終了」にして返す
+  return `${startText}〜${match[1]}:${match[2]}`
+}
+
+/**
  * 金額を3桁区切りの「円」表記にする
  * 例: formatYen(14000) → '14,000円'
  * @param value - 金額（円。null・undefined 可）

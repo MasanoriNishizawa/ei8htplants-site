@@ -1113,3 +1113,152 @@ describe('EventAdminInfo ページ — 未保存の変更の判定', () => {
     expect(confirmSpy).not.toHaveBeenCalled()
   })
 })
+
+
+// ---- 搬入・搬出の終了時刻 ----
+
+describe('EventAdminInfo ページ — 搬入・搬出の終了時刻', () => {
+  beforeEach(() => {
+    vi.mocked(api.events.get).mockReset()
+    vi.mocked(api.events.getAdminInfo).mockReset()
+    vi.mocked(api.events.getFinances).mockReset()
+    vi.mocked(api.events.saveAdminInfo).mockReset()
+    vi.mocked(api.events.saveFinances).mockReset()
+
+    vi.mocked(api.events.get).mockResolvedValue(MOCK_EVENT)
+    vi.mocked(api.events.getAdminInfo).mockResolvedValue({} as EventAdminInfo)
+    vi.mocked(api.events.getFinances).mockResolvedValue(MOCK_FINANCES)
+    vi.mocked(api.events.saveAdminInfo).mockResolvedValue({ ok: true })
+    vi.mocked(api.events.saveFinances).mockResolvedValue(MOCK_FINANCES)
+  })
+
+  /**
+   * 搬入の開始（日付・時・分）を入力する
+   * @param hour - 開始の時
+   * @param min - 開始の分
+   */
+  async function fillCarryInStart(hour: string, min: string) {
+    fireEvent.change(await screen.findByLabelText('搬入日時'), { target: { value: '2099-07-14' } })
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の時' }), hour)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の分' }), min)
+  }
+
+  /** 「保存する」ボタンを押す */
+  async function clickSave() {
+    await userEvent.click(screen.getByRole('button', { name: '保存する' }))
+  }
+
+  it('終了を選んで保存すると body に "HH:MM" で入り、選ばなかった搬出側は null になる', async () => {
+    renderAdminInfoPage()
+    await fillCarryInStart('06', '00')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の時' }), '07')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の分' }), '30')
+    await clickSave()
+    await waitFor(() => expect(api.events.saveAdminInfo).toHaveBeenCalled())
+    const body = vi.mocked(api.events.saveAdminInfo).mock.calls[0][1]
+    expect(body.carry_in_time).toBe('2099-07-14T06:00')
+    expect(body.carry_in_end_time).toBe('07:30')
+    expect(body.carry_out_time).toBeNull()
+    expect(body.carry_out_end_time).toBeNull()
+  })
+
+  it('搬出の終了も選んで保存すると carry_out_end_time に "HH:MM" が入る', async () => {
+    renderAdminInfoPage()
+    fireEvent.change(await screen.findByLabelText('搬出日時'), { target: { value: '2099-07-15' } })
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬出の時' }), '16')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬出の分' }), '00')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬出の終了の時' }), '17')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬出の終了の分' }), '00')
+    await clickSave()
+    await waitFor(() => expect(api.events.saveAdminInfo).toHaveBeenCalled())
+    const body = vi.mocked(api.events.saveAdminInfo).mock.calls[0][1]
+    expect(body.carry_out_time).toBe('2099-07-15T16:00')
+    expect(body.carry_out_end_time).toBe('17:00')
+  })
+
+  it('既存データ（終了なし）を読み込んで保存すると、終了の 2 項目は null になる', async () => {
+    vi.mocked(api.events.getAdminInfo).mockResolvedValue({ carry_in_time: '2099-07-14T09:00', carry_out_time: '2099-07-15T16:00' } as EventAdminInfo)
+    renderAdminInfoPage()
+    await screen.findByDisplayValue('09')
+    await clickSave()
+    await waitFor(() => expect(api.events.saveAdminInfo).toHaveBeenCalled())
+    const body = vi.mocked(api.events.saveAdminInfo).mock.calls[0][1]
+    expect(body.carry_in_time).toBe('2099-07-14T09:00')
+    expect(body.carry_in_end_time).toBeNull()
+    expect(body.carry_out_end_time).toBeNull()
+  })
+
+  it('保存済みの終了時刻を読み込むと終了の時・分 select に反映される', async () => {
+    vi.mocked(api.events.getAdminInfo).mockResolvedValue({ carry_in_time: '2099-07-14T06:00', carry_in_end_time: '07:30' } as EventAdminInfo)
+    renderAdminInfoPage()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: '搬入の終了の時' })).toHaveValue('07'))
+    expect(screen.getByRole('combobox', { name: '搬入の終了の分' })).toHaveValue('30')
+  })
+
+  it('終了の時だけ選んで保存すると、エラーが出て保存されない', async () => {
+    renderAdminInfoPage()
+    await fillCarryInStart('06', '00')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の時' }), '07')
+    await clickSave()
+    expect(await screen.findByText('搬入の終了時刻は、時と分の両方を選んでください。')).toBeInTheDocument()
+    expect(api.events.saveAdminInfo).not.toHaveBeenCalled()
+  })
+
+  it('開始が未入力のまま終了を選んで保存すると、エラーが出て保存されない', async () => {
+    renderAdminInfoPage()
+    await screen.findByLabelText('搬入日時')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の時' }), '07')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の分' }), '00')
+    await clickSave()
+    expect(await screen.findByText('搬入の終了時刻を入れるときは、開始の日付・時・分も入力してください。')).toBeInTheDocument()
+    expect(api.events.saveAdminInfo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['開始と同じ時刻', '08', '00'],
+    ['開始より前の時刻', '07', '30'],
+  ])('終了が%sだと、エラーが出て保存されない', async (_name, eh, em) => {
+    renderAdminInfoPage()
+    await fillCarryInStart('08', '00')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の時' }), eh)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の分' }), em)
+    await clickSave()
+    expect(await screen.findByText('搬入の終了時刻は、開始より後の時刻にしてください。')).toBeInTheDocument()
+    expect(api.events.saveAdminInfo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['余計な文字つき', '2099-07-14T09:00abc'],
+    ['時が 1 桁', '2099-07-14T9:00'],
+  ])('保存済みの開始の日時の形が崩れている（%s）と、終了を選んで保存してもエラーが出て保存されない', async (_name, start) => {
+    // 1. 形の崩れた開始の日時を読み込む
+    vi.mocked(api.events.getAdminInfo).mockResolvedValue({ carry_in_time: start } as EventAdminInfo)
+    renderAdminInfoPage()
+    await screen.findByLabelText('搬入日時')
+    // 2. 終了を開始より後に選んで保存する
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の時' }), '10')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の分' }), '00')
+    await clickSave()
+    // 3. 開始を選び直すよう案内が出て、保存はされない（サーバーの 422 に頼らない）
+    expect(await screen.findByText('搬入の開始の日時が正しくありません。開始の日付・時・分を選び直してください。')).toBeInTheDocument()
+    expect(api.events.saveAdminInfo).not.toHaveBeenCalled()
+  })
+
+  it('搬出でも同じ形のエラー文言が出る', async () => {
+    renderAdminInfoPage()
+    await screen.findByLabelText('搬出日時')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬出の終了の分' }), '00')
+    await clickSave()
+    expect(await screen.findByText('搬出の終了時刻は、時と分の両方を選んでください。')).toBeInTheDocument()
+    expect(api.events.saveAdminInfo).not.toHaveBeenCalled()
+  })
+
+  it('終了時刻だけを変えると「未保存の変更があります」が出る', async () => {
+    vi.mocked(api.events.getAdminInfo).mockResolvedValue({ carry_in_time: '2099-07-14T06:00' } as EventAdminInfo)
+    renderAdminInfoPage()
+    await screen.findByDisplayValue('06')
+    expect(screen.queryByText('未保存の変更があります')).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '搬入の終了の時' }), '07')
+    expect(screen.getByText('未保存の変更があります')).toBeInTheDocument()
+  })
+})

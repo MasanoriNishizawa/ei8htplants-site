@@ -17,6 +17,8 @@ const EMPTY_DATE_TIME = {
   date: '',
   hour: '',
   minute: '',
+  endHour: '',
+  endMinute: '',
 }
 
 /**
@@ -31,6 +33,10 @@ function renderDateTimeField(label: string) {
   const onHourChange = vi.fn()
   /** 分変更時に呼び出される callback のモック */
   const onMinuteChange = vi.fn()
+  /** 終了の時変更時の callback */
+  const onEndHourChange = vi.fn()
+  /** 終了の分変更時の callback */
+  const onEndMinuteChange = vi.fn()
   /** label ごとに一意になる日付 input の id */
   const dateInputId = label === '搬入日時' ? 'carry-in-date' : 'carry-out-date'
   /** 搬入・搬出に対応する時 select のアクセシブル名 */
@@ -46,6 +52,10 @@ function renderDateTimeField(label: string) {
       {...EMPTY_DATE_TIME}
       hourLabel={hourLabel}
       minuteLabel={minuteLabel}
+      endHourLabel={label === '搬入日時' ? '搬入の終了の時' : '搬出の終了の時'}
+      endMinuteLabel={label === '搬入日時' ? '搬入の終了の分' : '搬出の終了の分'}
+      onEndHourChange={onEndHourChange}
+      onEndMinuteChange={onEndMinuteChange}
       inputStyle={{}}
       labelStyle={{}}
       onDateChange={onDateChange}
@@ -54,7 +64,7 @@ function renderDateTimeField(label: string) {
     />,
   )
 
-  return { ...view, onDateChange, onHourChange, onMinuteChange, dateInputId }
+  return { ...view, onDateChange, onHourChange, onMinuteChange, onEndHourChange, onEndMinuteChange, dateInputId }
 }
 
 describe('EventAdminInfoDateTimeField — 日時入力の表示と操作', () => {
@@ -159,8 +169,14 @@ describe('EventAdminInfoDateTimeField — 日時入力の表示と操作', () =>
         date="2099-11-14"
         hour="08"
         minute="35"
+        endHour="09"
+        endMinute="10"
         hourLabel="搬入の時"
         minuteLabel="搬入の分"
+        endHourLabel="搬入の終了の時"
+        endMinuteLabel="搬入の終了の分"
+        onEndHourChange={vi.fn()}
+        onEndMinuteChange={vi.fn()}
         inputStyle={{}}
         labelStyle={{}}
         onDateChange={vi.fn()}
@@ -173,5 +189,21 @@ describe('EventAdminInfoDateTimeField — 日時入力の表示と操作', () =>
     expect(screen.getByLabelText('搬入日時')).toHaveValue('2099-11-14')
     expect(screen.getByRole('combobox', { name: '搬入の時' })).toHaveValue('08')
     expect(screen.getByRole('combobox', { name: '搬入の分' })).toHaveValue('35')
+  })
+
+  it.each([
+    { label: '搬入日時', h: '搬入の終了の時', m: '搬入の終了の分' },
+    { label: '搬出日時', h: '搬出の終了の時', m: '搬出の終了の分' },
+  ])('$label の終了の時・分を選ぶと終了用 callback に値が渡る', ({ label, h, m }) => {
+    // 1. 描画して終了の時・分を変更する
+    const { onEndHourChange, onEndMinuteChange, onHourChange, onMinuteChange } = renderDateTimeField(label)
+    fireEvent.change(screen.getByRole('combobox', { name: h }), { target: { value: '07' } })
+    fireEvent.change(screen.getByRole('combobox', { name: m }), { target: { value: '30' } })
+
+    // 2. 終了用 callback だけが呼ばれ、開始用は呼ばれない
+    expect(onEndHourChange).toHaveBeenCalledWith('07')
+    expect(onEndMinuteChange).toHaveBeenCalledWith('30')
+    expect(onHourChange).not.toHaveBeenCalled()
+    expect(onMinuteChange).not.toHaveBeenCalled()
   })
 })

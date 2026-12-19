@@ -169,3 +169,53 @@ test('搬入・搬出を保存すると確認画面に日時・金額が表示�
   await expect(page.locator('label').filter({ hasText: /^宿泊料金$/ }).locator('..').locator('input')).toHaveValue('8000')
   await expect(page.locator('label').filter({ hasText: /^出店料$/ }).locator('..').locator('input')).toHaveValue('12000')
 })
+
+test('搬入・搬出の終了を選んで保存すると、保存 API に終了時刻が送られ、確認画面に「開始〜終了」で表示される', async ({ page }) => {
+  // 1. 管理情報の編集画面を開く
+  await page.goto(`/admin/events/${EVENT_ID}/admin-info/edit`)
+  await expect(page.getByText('搬入日時')).toBeVisible({ timeout: 20000 })
+
+  // 2. 搬入・搬出の開始と終了を入力する（終了は aria-label で選ぶ）
+  const dates = page.locator('input[type="date"]')
+  await dates.nth(0).fill('2099-11-14')
+  await page.getByRole('combobox', { name: '搬入の時', exact: true }).selectOption('06')
+  await page.getByRole('combobox', { name: '搬入の分', exact: true }).selectOption('00')
+  await page.getByRole('combobox', { name: '搬入の終了の時' }).selectOption('07')
+  await page.getByRole('combobox', { name: '搬入の終了の分' }).selectOption('30')
+  await dates.nth(1).fill('2099-11-15')
+  await page.getByRole('combobox', { name: '搬出の時', exact: true }).selectOption('16')
+  await page.getByRole('combobox', { name: '搬出の分', exact: true }).selectOption('00')
+  await page.getByRole('combobox', { name: '搬出の終了の時' }).selectOption('17')
+  await page.getByRole('combobox', { name: '搬出の終了の分' }).selectOption('00')
+
+  // 3. 保存して、送られた本文を確かめる
+  const putRequest = page.waitForRequest(
+    (req) => req.method() === 'PUT' && req.url().endsWith(`/api/events/${EVENT_ID}/admin-info`),
+  )
+  await page.getByRole('button', { name: '保存する' }).click()
+  const body = JSON.parse((await putRequest).postData() ?? '{}')
+  expect(body.carry_in_end_time).toBe('07:30')
+  expect(body.carry_out_end_time).toBe('17:00')
+
+  // 4. 確認画面に「開始〜終了」で出る
+  await expect(page).toHaveURL(new RegExp(`/admin/events/${EVENT_ID}/admin-info$`))
+  await expect(page.getByText('06:00〜07:30')).toBeVisible()
+  await expect(page.getByText('16:00〜17:00')).toBeVisible()
+})
+
+test('終了を開始より前にして保存すると、エラーが出て保存 API が呼ばれない', async ({ page }) => {
+  await page.goto(`/admin/events/${EVENT_ID}/admin-info/edit`)
+  await expect(page.getByText('搬入日時')).toBeVisible({ timeout: 20000 })
+  let putCalled = false
+  page.on('request', (req) => {
+    if (req.method() === 'PUT' && req.url().endsWith(`/api/events/${EVENT_ID}/admin-info`)) putCalled = true
+  })
+  await page.locator('input[type="date"]').nth(0).fill('2099-11-14')
+  await page.getByRole('combobox', { name: '搬入の時', exact: true }).selectOption('08')
+  await page.getByRole('combobox', { name: '搬入の分', exact: true }).selectOption('00')
+  await page.getByRole('combobox', { name: '搬入の終了の時' }).selectOption('07')
+  await page.getByRole('combobox', { name: '搬入の終了の分' }).selectOption('00')
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.getByText('搬入の終了時刻は、開始より後の時刻にしてください。')).toBeVisible()
+  expect(putCalled).toBe(false)
+})

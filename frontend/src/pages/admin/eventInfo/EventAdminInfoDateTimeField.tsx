@@ -16,10 +16,18 @@ interface EventAdminInfoDateTimeFieldProps {
   hour: string
   /** 選択中の分（MM）。未選択なら空文字 */
   minute: string
+  /** 終了の時（HH）。未選択なら空文字 */
+  endHour: string
+  /** 終了の分（MM）。未選択なら空文字 */
+  endMinute: string
   /** 時刻 select のアクセシブル名 */
   hourLabel: string
   /** 分 select のアクセシブル名 */
   minuteLabel: string
+  /** 終了の時 select のアクセシブル名 */
+  endHourLabel: string
+  /** 終了の分 select のアクセシブル名 */
+  endMinuteLabel: string
   /** 親で定義した共通入力欄の見た目 */
   inputStyle: React.CSSProperties
   /** 親で定義した共通ラベルの見た目 */
@@ -30,6 +38,10 @@ interface EventAdminInfoDateTimeFieldProps {
   onHourChange: (value: string) => void
   /** 分が変更されたことを親へ通知する */
   onMinuteChange: (value: string) => void
+  /** 終了の時が変更されたことを親へ通知する */
+  onEndHourChange: (value: string) => void
+  /** 終了の分が変更されたことを親へ通知する */
+  onEndMinuteChange: (value: string) => void
 }
 
 /**
@@ -44,13 +56,19 @@ export default function EventAdminInfoDateTimeField({
   date,
   hour,
   minute,
+  endHour,
+  endMinute,
   hourLabel,
   minuteLabel,
+  endHourLabel,
+  endMinuteLabel,
   inputStyle,
   labelStyle,
   onDateChange,
   onHourChange,
   onMinuteChange,
+  onEndHourChange,
+  onEndMinuteChange,
 }: EventAdminInfoDateTimeFieldProps) {
   /** 時・分 select の見た目。スマホでも押しやすいよう高さを 44px 確保する */
   const timeSelectStyle: React.CSSProperties = {
@@ -102,6 +120,30 @@ export default function EventAdminInfoDateTimeField({
             style={timeSelectStyle}
             value={minute}
             onChange={(event) => onMinuteChange(event.target.value)}
+          >
+            <option value="">--</option>
+            {MINUTE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+        </div>
+        {/* 開始と終了をつなぐ区切り記号 */}
+        <span style={{ fontSize: 15, color: 'var(--c-muted)' }}>〜</span>
+        {/* 終了の時・分（任意）。折り返しても離れないよう1つのまとまりにする */}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: '0 0 auto' }}>
+          <select
+            aria-label={endHourLabel}
+            style={timeSelectStyle}
+            value={endHour}
+            onChange={(event) => onEndHourChange(event.target.value)}
+          >
+            <option value="">--</option>
+            {HOUR_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+          <span style={{ fontSize: 15, color: 'var(--c-muted)' }}>:</span>
+          <select
+            aria-label={endMinuteLabel}
+            style={timeSelectStyle}
+            value={endMinute}
+            onChange={(event) => onEndMinuteChange(event.target.value)}
           >
             <option value="">--</option>
             {MINUTE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
