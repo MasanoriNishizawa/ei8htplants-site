@@ -60,9 +60,9 @@ describe('PrivacyPolicy ページ', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(10)
   })
 
-  it('第 5 項にショップの購入の流れの計測、第 6 項にセッションストレージの印を書いている（日本語）', () => {
+  it('第 5 項にショップの購入の流れとお気に入りの付け外しの計測、第 6 項にセッションストレージの印を書いている（日本語）', () => {
     renderPage()
-    expect(screen.getByText(/商品の閲覧・カートへの追加・購入手続きの開始・購入の完了を、個人を特定しない形で計測/)).toBeInTheDocument()
+    expect(screen.getByText(/商品の閲覧・カートへの追加・購入手続きの開始・購入の完了・お気に入りの追加と解除を、個人を特定しない形で計測/)).toBeInTheDocument()
     expect(screen.getByText(/お名前・メールアドレス・住所・注文番号は Google に送りません/)).toBeInTheDocument()
     expect(screen.getByText(/ブラウザ（セッションストレージ）に保存します/)).toBeInTheDocument()
   })
@@ -75,7 +75,7 @@ describe('PrivacyPolicy ページ', () => {
   it('英語でも、ショップの計測・セッションストレージの印・改定日を書いている', () => {
     renderPage()
     fireEvent.click(screen.getByText('言語切替'))
-    expect(screen.getByText(/product views, additions to the cart, the start of checkout and completed purchases/)).toBeInTheDocument()
+    expect(screen.getByText(/product views, additions to the cart, the start of checkout, completed purchases, and adding or removing favorites/)).toBeInTheDocument()
     expect(screen.getByText(/never sent to Google/)).toBeInTheDocument()
     expect(screen.getByText(/\(session storage\) during checkout/)).toBeInTheDocument()
     expect(screen.getByText('Established October 16, 2026 / Revised December 20, 2026')).toBeInTheDocument()

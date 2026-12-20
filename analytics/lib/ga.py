@@ -456,3 +456,107 @@ def fetch_purchase_revenue(
                     None, REVENUE_CURRENCY)
     # 2. 行が無い（購入ゼロ）ときは 0 にする
     return float(df["purchaseRevenue"].iloc[0]) if len(df) else 0.0
+
+
+# ======================================================================== 商品ごとの数字（閲覧・カート・購入・お気に入り）
+
+# 商品ごとに取る項目別の指標（GA4 の「アイテム」単位の指標。数量の合計で数える）
+#   itemsViewed: 商品ページを見た回数（view_item の数量。商品ページは1回の表示で数量1）
+#   itemsAddedToCart: カートに入れた数量（add_to_cart）
+#   itemsCheckedOut: 購入手続きに進んだ数量（begin_checkout）
+#   itemsPurchased: 購入された数量（purchase）
+#   itemRevenue: その商品の購入金額の合計（円）
+ITEM_METRICS: tuple[str, ...] = ("itemsViewed", "itemsAddedToCart", "itemsCheckedOut", "itemsPurchased", "itemRevenue")
+
+# 商品ごとのレポートのディメンション（商品 ID と、送ったときの商品名）
+ITEM_DIMENSIONS: tuple[str, ...] = ("itemId", "itemName")
+
+# 商品ごとのレポートで取る最大行数（商品 × 商品名の組み合わせ。名前を変えた商品は複数行になる）
+ITEM_REPORT_LIMIT = 10000
+
+# お気に入りの付け外しで公開ショップが送るイベント名（付けた・外した）
+FAVORITE_ADD_EVENT = "add_to_wishlist"
+FAVORITE_REMOVE_EVENT = "remove_from_wishlist"
+
+# お気に入りのイベントに付けた商品 ID のパラメータを、GA で読むときの名前。
+# GA の管理画面で「イベントスコープのカスタム ディメンション（パラメータ名 product_id）」を登録して初めて読める
+FAVORITE_PRODUCT_DIMENSION = "customEvent:product_id"
+
+
+def fetch_item_metrics(
+    property_id: str, credentials_ref: str, start: str, end: str = "today"
+) -> pd.DataFrame:
+    """商品ごとの閲覧・カート・購入手続き・購入の数量と購入金額を取る（読み取りのみ）。
+
+    Args:
+        property_id: プロパティ ID
+        credentials_ref: 鍵をどこから読むかの目印
+        start: 開始日
+        end: 終了日
+
+    Returns:
+        列 itemId・itemName・ITEM_METRICS の表（商品 ID ごとに1行。名前を変えた商品は合算し、
+        商品名は最も閲覧の多かった名前を使う）。データが無ければ空の表（列は保つ）
+
+    Raises:
+        run_report の例外をそのまま送る
+    """
+    # 1. 商品 ID・商品名ごとの数量を取る（金額は円で換算する）
+    # df: 商品 ID × 商品名ごとの指標の表。
+    df = run_report(
+        property_id, credentials_ref, ITEM_DIMENSIONS, ITEM_METRICS, start, end,
+        "itemsViewed", ITEM_REPORT_LIMIT, None, REVENUE_CURRENCY,
+    )
+    if df.empty:
+        return pd.DataFrame(columns=[*ITEM_DIMENSIONS, *ITEM_METRICS])
+    # 2. GA が商品 ID を持たない行（"(not set)"）は除く
+    df = df[df["itemId"].astype(str).str.strip().ne("") & df["itemId"].ne("(not set)")]
+    # 3. 商品 ID ごとに合算する。商品名は、閲覧の多い順に並べた先頭（最も見られた名前）を使う
+    # names: 商品 ID → 代表の商品名。
+    names = df.sort_values("itemsViewed", ascending=False).drop_duplicates("itemId").set_index("itemId")["itemName"]
+    # sums: 商品 ID ごとの指標の合計。
+    sums = df.groupby("itemId")[list(ITEM_METRICS)].sum()
+    sums.insert(0, "itemName", names.reindex(sums.index))
+    return sums.reset_index()
+
+
+def fetch_favorite_counts(
+    property_id: str, credentials_ref: str, start: str, end: str = "today"
+) -> pd.DataFrame:
+    """商品ごとの、お気に入りに付けた回数と外した回数を取る（読み取りのみ）。
+
+    GA の管理画面でカスタム ディメンション product_id を登録していないと、GA がエラーを返す
+    （呼び出し側で受け止めて、登録の手順を出す）。
+
+    Args:
+        property_id: プロパティ ID
+        credentials_ref: 鍵をどこから読むかの目印
+        start: 開始日
+        end: 終了日
+
+    Returns:
+        列 product_id・added・removed の表（商品 ID ごとに1行）。データが無ければ空の表（列は保つ）
+
+    Raises:
+        run_report の例外をそのまま送る（カスタム ディメンション未登録のときも）
+    """
+    # 1. 商品 ID のパラメータ × イベント名ごとの回数を、お気に入りの2つのイベントに絞って取る
+    # df: 商品 ID × イベント名ごとの回数の表。
+    df = run_report(
+        property_id, credentials_ref, (FAVORITE_PRODUCT_DIMENSION, "eventName"), ("eventCount",), start, end,
+        "eventCount", ITEM_REPORT_LIMIT, (FAVORITE_ADD_EVENT, FAVORITE_REMOVE_EVENT),
+    )
+    # columns: 返す表の列。
+    columns = ["product_id", "added", "removed"]
+    if df.empty:
+        return pd.DataFrame(columns=columns)
+    # 2. 商品 ID の無い行（登録前に送られたイベントなど "(not set)"）は除く
+    df = df.rename(columns={FAVORITE_PRODUCT_DIMENSION: "product_id"})
+    df = df[df["product_id"].astype(str).str.strip().ne("") & df["product_id"].ne("(not set)")]
+    # 3. 商品 ID を行、付けた・外したを列にする
+    # table: 商品 ID ごとの付けた回数・外した回数。
+    table = df.pivot_table(index="product_id", columns="eventName", values="eventCount", aggfunc="sum", fill_value=0)
+    table = table.reindex(columns=[FAVORITE_ADD_EVENT, FAVORITE_REMOVE_EVENT], fill_value=0)
+    table = table.rename(columns={FAVORITE_ADD_EVENT: "added", FAVORITE_REMOVE_EVENT: "removed"}).reset_index()
+    table.columns.name = None
+    return table[columns]

@@ -227,6 +227,48 @@ describe('trackEcommerce の値の検査', () => {
   })
 })
 
+describe('trackEcommerce のお気に入り（add_to_wishlist・remove_from_wishlist）', () => {
+  it.each(['add_to_wishlist', 'remove_from_wishlist'] as const)('%s では product_id を付けて送る', (name) => {
+    trackEcommerce(name, { items: [ITEM], value: 3800, productId: ITEM_ID })
+    expect(gtag).toHaveBeenCalledWith('event', name, {
+      currency: 'JPY', value: 3800, product_id: ITEM_ID,
+      items: [{ item_id: ITEM_ID, item_name: '鉢 S', price: 3800, quantity: 2, item_brand: 'ei8htplants' }],
+    })
+  })
+
+  it('productId を渡さなければ product_id は付けない', () => {
+    trackEcommerce('add_to_wishlist', { items: [ITEM], value: 3800 })
+    expect(gtag.mock.calls[0][2]).not.toHaveProperty('product_id')
+  })
+
+  it.each([
+    ['UUID でない文字列', 'p1'],
+    ['空文字', ''],
+    ['空白だけ', '   '],
+    ['UUID の後ろに余計な文字', `${ITEM_ID}x`],
+    ['長すぎる文字列', 'a'.repeat(101)],
+  ])('productId が %s のときは、イベントごと送らない', (_label, bad) => {
+    trackEcommerce('add_to_wishlist', { items: [ITEM], value: 3800, productId: bad })
+    expect(gtag).not.toHaveBeenCalled()
+  })
+
+  it('大文字の UUID は送れる', () => {
+    trackEcommerce('add_to_wishlist', { items: [ITEM], productId: ITEM_ID.toUpperCase() })
+    expect(gtag).toHaveBeenCalledTimes(1)
+  })
+
+  it('お気に入りでも、管理画面のパスでは送らない', () => {
+    window.history.pushState({}, '', '/admin/shop')
+    trackEcommerce('add_to_wishlist', { items: [ITEM], productId: ITEM_ID })
+    expect(gtag).not.toHaveBeenCalled()
+  })
+
+  it('お気に入りでは shipping を送らない', () => {
+    trackEcommerce('remove_from_wishlist', { items: [ITEM], productId: ITEM_ID, shipping: 800 })
+    expect(gtag.mock.calls[0][2]).not.toHaveProperty('shipping')
+  })
+})
+
 describe('trackEcommerce の失敗の扱い', () => {
   it('gtag が例外を投げても外に出さず、console にも出さない', () => {
     gtag.mockImplementation(() => { throw new Error('gtag 失敗') })

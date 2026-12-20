@@ -57,15 +57,16 @@ PAGES = {
     "inbox": "問い合わせ・記事",
     "traffic": "アクセス解析",
     "funnel": "購入の流れ",
+    "products": "商品ごと",
     "advanced": "予測・シミュレーション",
 }
 
 # テスト名に付ける画面の ID（pytest -k で絞り込みやすいよう英字にする。PAGES と同じ順）
-PAGE_IDS = ["overview", "events", "workshop", "shop", "inbox", "traffic", "funnel", "advanced"]
+PAGE_IDS = ["overview", "events", "workshop", "shop", "inbox", "traffic", "funnel", "products", "advanced"]
 
 # 会計年度の選択欄を出さない画面（get_context(use_year_filter=False)）。
 # アクセス解析は GA の期間で絞り、予測・シミュレーションはすべての実績を使うため
-NO_YEAR_PAGES = ["traffic", "funnel", "advanced"]
+NO_YEAR_PAGES = ["traffic", "funnel", "products", "advanced"]
 
 # サイドバーに会計年度の選択欄がある画面
 YEAR_PAGES = [u for u in PAGES if u not in NO_YEAR_PAGES]
@@ -1012,3 +1013,121 @@ def test_データの読み込みに失敗すると各画面はエラーを出�
         at = _render(url_path)
         assert not at.exception, title
         assert any("データを読み込めませんでした" in e.value for e in at.error), title
+
+
+# ======================================================================== 商品ごとの画面
+
+
+class ProductGaClient:
+    """商品ごとの画面用の偽の GA クライアント。商品の表とお気に入りの表を返し、お気に入りだけ失敗させることもできる。
+
+    Attributes:
+        fail_favorites: True なら、お気に入りのレポート（customEvent:product_id）だけ失敗させる
+        calls: 呼ばれたレポートのディメンション名の一覧
+    """
+
+    def __init__(self, fail_favorites: bool = False) -> None:
+        """偽クライアントを作る。
+
+        Args:
+            fail_favorites: お気に入りのレポートだけ失敗させるか
+
+        Returns:
+            なし。"""
+        self.fail_favorites = fail_favorites
+        self.calls: list[tuple[str, ...]] = []
+
+    def run_report(self, request):
+        """商品ごと・お気に入りのレポートに合わせた偽の応答を返す。
+
+        Args:
+            request: RunReportRequest
+
+        Returns:
+            rows を持つ応答
+        """
+        dims = tuple(d.name for d in request.dimensions)
+        self.calls.append(dims)
+        if dims == ("customEvent:product_id", "eventName"):
+            if self.fail_favorites:
+                raise RuntimeError("テスト用：カスタム ディメンション未登録")
+            raw = [(["p1", "add_to_wishlist"], ["5"]), (["p1", "remove_from_wishlist"], ["2"])]
+        else:
+            # 商品 p1: 閲覧 10・カート 4・手続き 3・購入 1・金額 5000。p2: 閲覧 0 のカート 0（割合は計算できない）
+            raw = [(["p1", "アガベ A"], ["10", "4", "3", "1", "5000"]), (["p2", "鉢 B"], ["3", "0", "0", "0", "0"])]
+        return SimpleNamespace(rows=[
+            SimpleNamespace(dimension_values=[SimpleNamespace(value=v) for v in dv],
+                            metric_values=[SimpleNamespace(value=v) for v in mv])
+            for dv, mv in raw
+        ])
+
+
+def _use_product_ga(monkeypatch, fail_favorites: bool) -> ProductGaClient:
+    """GA を「設定済み」にして商品ごとの偽クライアントを使わせる。
+
+    Args:
+        monkeypatch: pytest の monkeypatch
+        fail_favorites: お気に入りのレポートだけ失敗させるか
+
+    Returns:
+        使わせた偽クライアント
+    """
+    client = ProductGaClient(fail_favorites)
+    monkeypatch.setenv("GA_PROPERTY_ID", "123456789")
+    monkeypatch.setenv("GA_CREDENTIALS_JSON", FAKE_GA_KEY)
+    monkeypatch.setattr(lib.ga, "_client", lambda credentials_ref: client)
+    return client
+
+
+def test_商品ごとの画面は閲覧とカートとお気に入りを表と数字で出す(use_data, monkeypatch):
+    """商品名が今の名前（Supabase）にそろい、数字のタイルと表にお気に入りが出ることを確認する。"""
+    use_data(normal_rows())
+    _use_product_ga(monkeypatch, fail_favorites=False)
+    at = _render("products")
+    _assert_clean(at, "商品ごと")
+    assert [t.value for t in at.title] == ["商品ごと"]
+    assert _metric(at, "商品ページの閲覧") == "13回"
+    assert _metric(at, "カートに入れた数") == "4点"
+    assert _metric(at, "カートに入れたが買われなかった数") == "3点"
+    df = at.dataframe[0].value.set_index("商品")
+    assert list(df.index) == ["アガベ A", "鉢 B"]
+    assert df.loc["アガベ A", "お気に入り（付けた−外した）"] == "3"
+    # カート 0 の商品の「買われなかった割合」はダッシュ
+    assert df.loc["鉢 B", "買われなかった割合"] == "—"
+    # お気に入りが取れたときは登録の手順は出ない
+    assert not any("カスタム ディメンション" in i.value for i in at.info)
+
+
+def test_お気に入りのレポートだけ失敗しても画面は壊れず登録の手順が出てほかの列は出る(use_data, monkeypatch):
+    """お気に入りだけ失敗しても例外にならず、登録の手順とほかの列が出ることを確認する。"""
+    use_data(normal_rows())
+    _use_product_ga(monkeypatch, fail_favorites=True)
+    at = _render("products")
+    _assert_clean(at, "商品ごと（お気に入りだけ失敗）")
+    assert not at.error
+    assert any("お気に入りの数を読み込めませんでした" in i.value and "product_id" in i.value for i in at.info)
+    df = at.dataframe[0].value.set_index("商品")
+    assert df.loc["アガベ A", "お気に入り（付けた−外した）"] == "—"
+    assert df.loc["アガベ A", "商品ページの閲覧（回）"] == "10"
+    assert _metric(at, "カートに入れた数") == "4点"
+
+
+def test_商品ごとの画面は商品の表のレポートが失敗すると読み込めませんと出す(use_data, ga):
+    """1 本目（商品の表）が失敗したら画面全体でエラー表示になり、数字は出ないことを確認する。"""
+    use_data(normal_rows())
+    ga.fail_from = 1
+    at = _render("products")
+    assert not at.exception
+    assert any("Google アナリティクスのデータを読み込めませんでした" in e.value for e in at.error)
+    assert len(at.metric) == 0
+
+
+def test_GAが未設定なら商品ごとの画面は設定の手順を出しGAを呼ばない(use_data, monkeypatch):
+    """GA が未設定のとき設定の手順を出し、GA に接続しないことを確認する。"""
+    use_data(normal_rows())
+    calls = []
+    monkeypatch.setattr(lib.ga, "_client", lambda ref: calls.append(ref))
+    at = _render("products")
+    _assert_clean(at, "商品ごと（GA 未設定）")
+    assert any("GA_PROPERTY_ID" in w.value for w in at.warning)
+    assert calls == [] and len(at.metric) == 0

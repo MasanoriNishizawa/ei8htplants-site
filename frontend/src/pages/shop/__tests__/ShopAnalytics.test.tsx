@@ -336,3 +336,100 @@ describe('ShopProduct の add_to_cart', () => {
     expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')).toHaveLength(1)
   })
 })
+
+describe('お気に入り（ハート）の計測', () => {
+  it('Shop: 一覧を表示しただけでは送らず、ハートを押すと add_to_wishlist、もう一度押すと remove_from_wishlist を送る', async () => {
+    vi.mocked(api.products.list).mockResolvedValue([prod({ id: PA, name: '鉢A', price: 3000 })])
+    renderShop()
+    await screen.findByText('鉢A')
+    await waitFor(() => expect(calls('view_item_list')).toHaveLength(1))
+    // 1. 表示だけでは送られない
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+    expect(calls('remove_from_wishlist')).toHaveLength(0)
+    // 2. 付ける
+    await userEvent.click(screen.getByRole('button', { name: '鉢A をお気に入りに追加' }))
+    expect(calls('add_to_wishlist')).toHaveLength(1)
+    expect(calls('add_to_wishlist')[0][2]).toEqual({
+      currency: 'JPY', value: 3000, product_id: PA,
+      items: [{ item_id: PA, item_name: '鉢A', price: 3000, quantity: 1, item_brand: 'ei8htplants' }],
+    })
+    expect(calls('remove_from_wishlist')).toHaveLength(0)
+    // 3. 外す
+    await userEvent.click(await screen.findByRole('button', { name: '鉢A をお気に入りから外す' }))
+    expect(calls('remove_from_wishlist')).toHaveLength(1)
+    expect(calls('remove_from_wishlist')[0][2].product_id).toBe(PA)
+    expect(calls('add_to_wishlist')).toHaveLength(1)
+  })
+
+  it('Shop: すでにお気に入りに入っている商品は、表示だけでは送らず、押すと remove_from_wishlist を送る', async () => {
+    localStorage.setItem('ei8ht_favorites', JSON.stringify([PA]))
+    vi.mocked(api.products.list).mockResolvedValue([prod({ id: PA, name: '鉢A' })])
+    renderShop()
+    await screen.findByText('鉢A')
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+    expect(calls('remove_from_wishlist')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: '鉢A をお気に入りから外す' }))
+    expect(calls('remove_from_wishlist')).toHaveLength(1)
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+  })
+
+  it('Shop: 別のタブでお気に入りが変わっても（storage イベント）、計測は送らない', async () => {
+    vi.mocked(api.products.list).mockResolvedValue([prod({ id: PA, name: '鉢A' })])
+    renderShop()
+    await screen.findByText('鉢A')
+    await act(async () => {
+      localStorage.setItem('ei8ht_favorites', JSON.stringify([PA]))
+      window.dispatchEvent(new StorageEvent('storage', { key: 'ei8ht_favorites' }))
+    })
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+    expect(calls('remove_from_wishlist')).toHaveLength(0)
+  })
+
+  it('Shop: gtag が例外を投げても、お気に入りの付け外しは保存される', async () => {
+    vi.mocked(api.products.list).mockResolvedValue([prod({ id: PA, name: '鉢A' })])
+    renderShop()
+    await screen.findByText('鉢A')
+    gtag.mockImplementation(() => { throw new Error('gtag 失敗') })
+    await userEvent.click(screen.getByRole('button', { name: '鉢A をお気に入りに追加' }))
+    expect(await screen.findByRole('button', { name: '鉢A をお気に入りから外す' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('ei8ht_favorites') ?? '[]')).toEqual([PA])
+  })
+
+  it('ShopProduct: 商品ページを表示しただけでは送らず、ハートを押すと add、もう一度押すと remove を送る', async () => {
+    vi.mocked(api.products.get).mockResolvedValue(prod())
+    renderProduct()
+    await screen.findByRole('heading', { name: '鉢A' })
+    await waitFor(() => expect(calls('view_item')).toHaveLength(1))
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+    expect(calls('remove_from_wishlist')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: '鉢A をお気に入りに追加' }))
+    expect(calls('add_to_wishlist')).toHaveLength(1)
+    expect(calls('add_to_wishlist')[0][2]).toEqual({
+      currency: 'JPY', value: 3000, product_id: P1,
+      items: [{ item_id: P1, item_name: '鉢A', price: 3000, quantity: 1, item_brand: 'ei8htplants' }],
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '鉢A をお気に入りから外す' }))
+    expect(calls('remove_from_wishlist')).toHaveLength(1)
+    expect(calls('add_to_wishlist')).toHaveLength(1)
+  })
+
+  it('ShopProduct: すでにお気に入りの商品は、表示だけでは送らず、押すと remove を送る', async () => {
+    localStorage.setItem('ei8ht_favorites', JSON.stringify([P1]))
+    vi.mocked(api.products.get).mockResolvedValue(prod())
+    renderProduct()
+    await screen.findByRole('heading', { name: '鉢A' })
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: '鉢A をお気に入りから外す' }))
+    expect(calls('remove_from_wishlist')).toHaveLength(1)
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+  })
+
+  it('ShopProduct: 非公開のプレビューでハートを押すと、お気に入りは保存されるが GA4 には送らない', async () => {
+    vi.mocked(api.products.get).mockResolvedValue(prod({ is_published: false }))
+    renderProduct(P1, '?preview=1')
+    await screen.findByRole('heading', { name: '鉢A' })
+    await userEvent.click(screen.getByRole('button', { name: '鉢A をお気に入りに追加' }))
+    expect(JSON.parse(localStorage.getItem('ei8ht_favorites') ?? '[]')).toEqual([P1])
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+  })
+})

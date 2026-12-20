@@ -85,3 +85,22 @@ export function trackAddToCart(product: Product, requested: number, inCart: numb
   // 2. 増えたときだけ送る
   if (added > 0) trackEcommerce('add_to_cart', { items: [toEcommerceItem(product, added, scopeBrand)], value: product.price * added })
 }
+
+/**
+ * お気に入り（ハート）の付け外しを GA4 に送る。ユーザーがハートを押したときの処理の中から呼ぶ（ページ表示・別タブの storage イベントからは呼ばない）。
+ * 付けたときは推奨イベント add_to_wishlist、外したときは独自イベント remove_from_wishlist を、同じ形で送る。
+ * 商品 ID はイベントのパラメータ product_id にも付ける（GA のカスタム ディメンションで商品ごとに数えるため）。名前・メールなど個人の情報は送らない。
+ * 失敗は trackEcommerce の中で握りつぶされるので、画面は止まらない
+ * 1. 付けた（added が true）か外したかでイベント名を決める
+ * 2. 商品の行（数量 1）・価格・product_id を付けて送る
+ * @param product - 付け外しした商品
+ * @param added - 付けたなら true、外したなら false（toggle の前に付いていたかの逆）
+ * @param scopeBrand - いま開いているブランド別ショップのブランド（公式ショップでは null）
+ * @returns なし
+ */
+export function trackFavoriteToggle(product: Product, added: boolean, scopeBrand: ProductBrand | null): void {
+  // 1. イベント名
+  const name = added ? 'add_to_wishlist' : 'remove_from_wishlist'
+  // 2. 送る
+  trackEcommerce(name, { items: [toEcommerceItem(product, 1, scopeBrand)], value: product.price, productId: product.id })
+}

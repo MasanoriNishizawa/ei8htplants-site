@@ -12,7 +12,7 @@ import { useFavorites } from '../../hooks/useFavorites'
 import FavoriteButton from '../../components/shop/FavoriteButton'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { trackEcommerce } from '../../lib/analytics'
-import { toEcommerceItem } from '../../lib/shop/ecommerceItems'
+import { toEcommerceItem, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
 
 /** 並び替えの種類（recommended は API が返す並び＝おすすめ順） */
 type SortKey = 'recommended' | 'newest' | 'priceAsc' | 'priceDesc'
@@ -264,7 +264,13 @@ export default function Shop() {
                 ) : (
                   <div className="shop-product-grid">
                     {filteredProducts.map((p) => (
-                      <ProductCard key={p.id} product={p} favorite={isFavorite(p.id)} onToggleFavorite={() => toggleFavorite(p.id)} />
+                      <ProductCard key={p.id} product={p} favorite={isFavorite(p.id)} onToggleFavorite={() => {
+                        // 1. 押す前に付いていたかを控える（付いていなければ今回は「付けた」）
+                        const wasFavorite = isFavorite(p.id)
+                        // 2. 付け外しを保存し、押したときだけ GA4 に送る
+                        toggleFavorite(p.id)
+                        trackFavoriteToggle(p, !wasFavorite, scope.brand)
+                      }} />
                     ))}
                   </div>
                 )}

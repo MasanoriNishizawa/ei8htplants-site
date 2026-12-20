@@ -15,7 +15,7 @@ import FavoriteButton from '../../components/shop/FavoriteButton'
 import RestockForm from '../../components/shop/RestockForm'
 import ImageLightbox from '../../components/ImageLightbox'
 import { trackEcommerce } from '../../lib/analytics'
-import { toEcommerceItem, trackAddToCart } from '../../lib/shop/ecommerceItems'
+import { toEcommerceItem, trackAddToCart, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
 
 /** 「残りわずか」とみなす在庫数の上限（一覧と同じ） */
 const LOW_STOCK_MAX = 3
@@ -227,7 +227,13 @@ export default function ShopProduct() {
               {!soldOut && product.stock <= LOW_STOCK_MAX && <span style={{ fontFamily: SANS, fontSize: 13, color: '#b0362a' }}>{t('残りわずか', 'Low stock')}</span>}
               {/* お気に入りのハート（右端） */}
               <span style={{ marginLeft: 'auto', alignSelf: 'center' }}>
-                <FavoriteButton active={isFavorite(product.id)} onToggle={() => toggleFavorite(product.id)} productName={product.name} size={36} />
+                <FavoriteButton active={isFavorite(product.id)} onToggle={() => {
+                  // 1. 押す前に付いていたかを控える 2. 保存する
+                  // 3. 押したときだけ GA4 に送る。管理画面のプレビュー（?preview=1）では、閲覧・カートと同じく送らない
+                  const wasFavorite = isFavorite(product.id)
+                  toggleFavorite(product.id)
+                  if (!preview) trackFavoriteToggle(product, !wasFavorite, scope.brand)
+                }} productName={product.name} size={36} />
               </span>
             </div>
 

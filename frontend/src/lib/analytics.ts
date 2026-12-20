@@ -177,8 +177,12 @@ export function trackPageView(pathname: string, search: string, title: string): 
  * - add_to_cart: カートに実際に追加できたとき
  * - begin_checkout: 購入画面を開いて商品の最新情報を取り終えたとき
  * - purchase: 注文が完了したとき（購入画面の側で 1 回だけ）
+ * - add_to_wishlist: お気に入り（ハート）を付けたとき（GA4 の推奨イベント）
+ * - remove_from_wishlist: お気に入りを外したとき（独自イベント）
  */
-export type EcommerceEventName = 'view_item_list' | 'view_item' | 'add_to_cart' | 'begin_checkout' | 'purchase'
+export type EcommerceEventName =
+  | 'view_item_list' | 'view_item' | 'add_to_cart' | 'begin_checkout' | 'purchase'
+  | 'add_to_wishlist' | 'remove_from_wishlist'
 
 /** 計測に渡す商品 1 行（画面の値から作る。氏名・住所・メモなどの個人の情報は入れない） */
 export interface EcommerceItemInput {
@@ -202,6 +206,11 @@ export interface EcommerceInput {
   value?: number
   /** 送料（円）。purchase のときだけ送る */
   shipping?: number
+  /**
+   * 商品 ID（UUID）。お気に入りのイベントのとき、商品ごとに数えるためのイベントのパラメータ product_id として送る。
+   * 渡されたのに UUID の形でない（検査に通らない）ときは、イベントごと送らない
+   */
+  productId?: string
 }
 
 /** 1 回に送る商品の行の上限（多すぎる一覧は先頭からこの件数まで） */
@@ -265,7 +274,8 @@ function canSendEcommerce(): boolean {
  * 1. 送ってよい環境か確かめる（タグが無い・管理画面・送信を止めている・管理者のログイン中なら何もしない）
  * 2. 商品の行を、送ってよい値だけに整える（ID が UUID でない行・単価・数量が壊れている行は外す。ブランドは許可した値だけ。200 行まで）
  * 3. value・shipping を確かめる（壊れた値なら、そのイベントは送らない）
- * 4. currency・value・shipping（purchase のみ）・items だけを送る
+ * 4. productId があれば UUID の形を確かめ、通らなければ送らない（通れば product_id として付ける）
+ * 5. currency・value・shipping（purchase のみ）・items・product_id だけを送る
  * @param name - GA4 の推奨イベントの名前
  * @param input - 商品の行・合計・送料
  * @returns なし
@@ -306,13 +316,19 @@ export function trackEcommerce(name: EcommerceEventName, input: EcommerceInput):
       if (value === null) return
       params.value = value
     }
+    if (input.productId !== undefined) {
+      // お気に入りの集計用の商品 ID。items の item_id と同じ基準（空でない・100 文字まで・UUID の形）で確かめ、通らなければ送らない
+      const productId = toSafeText(input.productId)
+      if (productId === null || !UUID_PATTERN.test(productId)) return
+      params.product_id = productId
+    }
     if (name === 'purchase') {
       // 購入完了では送料も送る（壊れた値ならイベントごと送らない）
       const shipping = toSafeYen(input.shipping ?? 0)
       if (shipping === null) return
       params.shipping = shipping
     }
-    // 4. 送る
+    // 5. 送る
     window.gtag?.('event', name, params)
   } catch {
     // 計測の失敗は無視する（画面や決済の処理を止めない・ログにも出さない）

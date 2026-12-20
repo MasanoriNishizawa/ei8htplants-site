@@ -46,4 +46,23 @@ describe('FavoriteButton', () => {
     // リンクの href は変わらず、遷移していればボタンが消えるが残っている
     expect(screen.getByRole('button')).toBeInTheDocument()
   })
+
+  it('ハートの線は角と端が丸く、左右対称の形（左の制御点 x=3 と右の制御点 x=21 が軸 x=12 から等距離）になっている', () => {
+    const { container } = render(<LangProvider><FavoriteButton active={false} onToggle={() => {}} productName="鉢A" /></LangProvider>)
+    const svg = container.querySelector('svg')!
+    expect(svg).toHaveAttribute('stroke-linejoin', 'round')
+    expect(svg).toHaveAttribute('stroke-linecap', 'round')
+    const d = svg.querySelector('path')!.getAttribute('d')!
+    // 下の先が軸（x=12）の上にあり、左の x=3 と右の x=21 が軸から等距離
+    expect(d.startsWith('M12 ')).toBe(true)
+    expect(d).toContain('S3 15 3 9.2')
+    expect(d).toContain('C21 15 12 20.5')
+  })
+
+  it('付けているとき（active）は塗りつぶしになり、線の丸めはそのまま', () => {
+    const { container } = render(<LangProvider><FavoriteButton active onToggle={() => {}} productName="鉢A" /></LangProvider>)
+    const svg = container.querySelector('svg')!
+    expect(svg).toHaveAttribute('fill', 'currentColor')
+    expect(svg).toHaveAttribute('stroke-linejoin', 'round')
+  })
 })

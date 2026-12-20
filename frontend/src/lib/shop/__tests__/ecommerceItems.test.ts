@@ -7,7 +7,7 @@
  * - trackAddToCart: 増えたときだけ add_to_cart を送る
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest'
-import { addedQuantityOf, cartToEcommerceItems, ecommerceBrandOf, toEcommerceItem, trackAddToCart } from '../ecommerceItems'
+import { addedQuantityOf, cartToEcommerceItems, ecommerceBrandOf, toEcommerceItem, trackAddToCart, trackFavoriteToggle } from '../ecommerceItems'
 import type { Product } from '../../api/api'
 import type { CartItem } from '../../cart/cart'
 
@@ -118,5 +118,38 @@ describe('trackAddToCart', () => {
   it('在庫の上限までカートにあるときは送らない', () => {
     trackAddToCart(prod({ stock: 3 }), 1, 3, null)
     expect(gtag).not.toHaveBeenCalled()
+  })
+})
+
+describe('trackFavoriteToggle', () => {
+  it('付けたときは add_to_wishlist を、商品の行（数量 1）・value=単価・product_id 付きで 1 回送る', () => {
+    trackFavoriteToggle(prod(), true, null)
+    expect(gtag).toHaveBeenCalledTimes(1)
+    expect(gtag).toHaveBeenCalledWith('event', 'add_to_wishlist', {
+      currency: 'JPY', value: 3000, product_id: PID,
+      items: [{ item_id: PID, item_name: '鉢A', price: 3000, quantity: 1, item_brand: 'ei8htplants' }],
+    })
+  })
+
+  it('外したときは remove_from_wishlist を同じ形で送る', () => {
+    trackFavoriteToggle(prod(), false, null)
+    expect(gtag).toHaveBeenCalledTimes(1)
+    expect(gtag.mock.calls[0][1]).toBe('remove_from_wishlist')
+    expect(gtag.mock.calls[0][2].product_id).toBe(PID)
+  })
+
+  it('開いているブランド別ショップのブランドが商品に含まれれば、そのブランドを item_brand にする', () => {
+    trackFavoriteToggle(prod(), true, 'hue')
+    expect(gtag.mock.calls[0][2].items[0].item_brand).toBe('hue')
+  })
+
+  it('商品 ID が UUID の形でなければ、イベントごと送らない', () => {
+    trackFavoriteToggle(prod({ id: 'p1' }), true, null)
+    expect(gtag).not.toHaveBeenCalled()
+  })
+
+  it('個人の情報（説明など商品の別の項目）は送らない', () => {
+    trackFavoriteToggle(prod({ description: '説明文' }), true, null)
+    expect(JSON.stringify(gtag.mock.calls[0])).not.toContain('説明文')
   })
 })
