@@ -9,7 +9,7 @@ const SANS = "'Noto Sans JP', sans-serif"
 const BG = '#faf9f7'
 
 /** 制定日（改定したら更新する） */
-const PRIVACY_POLICY_DATE = { ja: '2026年10月16日 制定', en: 'Established October 16, 2026' }
+const PRIVACY_POLICY_DATE = { ja: '2026年10月16日 制定・2026年12月20日 改定', en: 'Established October 16, 2026 / Revised December 20, 2026' }
 
 /** Google アナリティクスのオプトアウト（計測を止める）アドオンの URL */
 export const GA_OPTOUT_URL = 'https://tools.google.com/dlpage/gaoptout'
@@ -115,6 +115,7 @@ const sections: Section[] = [
     titleEn: '5. Analytics (Google Analytics)',
     body: [
       '本サイトでは、利用状況を把握するために Google LLC の「Google アナリティクス」を利用しています。Google アナリティクスは Cookie などを使ってアクセス情報を収集しますが、お名前やメールアドレスなど個人を特定する情報は含みません。管理画面のページは計測していません。',
+      'また、オンラインショップでの商品の閲覧・カートへの追加・購入手続きの開始・購入の完了を、個人を特定しない形で計測しています（商品・数量・金額のみ）。お名前・メールアドレス・住所・注文番号は Google に送りません。',
       '収集された情報は Google のプライバシーポリシーに基づいて管理されます。Google によるデータの使われ方は次のページでご確認いただけます。',
       { text: 'Google のサービスを使用するサイトやアプリから収集した情報の Google による使用', href: GOOGLE_PARTNER_URL },
       '計測を望まない場合は、ブラウザの設定で Cookie を無効にするか、Google が提供する次のアドオンをご利用ください。',
@@ -122,6 +123,7 @@ const sections: Section[] = [
     ],
     bodyEn: [
       'The Site uses Google Analytics, a service of Google LLC, to understand how the Site is used. Google Analytics collects access information using cookies and similar technologies, but this does not include information that identifies you, such as your name or email address. Admin pages are not tracked.',
+      'We also measure, in a way that does not identify you, product views, additions to the cart, the start of checkout and completed purchases in our online shop (products, quantities and amounts only). Your name, email address, postal address and order number are never sent to Google.',
       'The collected data is managed under Google\'s privacy policy. You can learn how Google uses this data on the following page:',
       { text: 'How Google uses information from sites or apps that use its services', href: GOOGLE_PARTNER_URL },
       'If you do not wish to be tracked, you can disable cookies in your browser settings or use the following add-on provided by Google:',
@@ -133,9 +135,12 @@ const sections: Section[] = [
     titleEn: '6. Data Stored in Your Browser',
     body: [
       '本サイトでは、表示言語の設定とショッピングカートの中身を、お使いのブラウザ（ローカルストレージ）に保存します。これらは当店のサーバーには送信されず、ブラウザの設定から削除できます。',
+      // 2026-12-20 追加: 購入完了の計測を二重に送らないための印（乱数だけ。注文番号や個人情報は入れない）
+      'また、購入完了の計測を二重に送らないため、購入手続きのあいだだけ、個人や注文を特定しない印をブラウザ（セッションストレージ）に保存します。この印はブラウザのタブを閉じると消えます。',
     ],
     bodyEn: [
       'The Site stores your language preference and shopping cart contents in your browser (local storage). This data is not sent to our servers and can be deleted from your browser settings.',
+      'To avoid counting a completed purchase twice, we also store a marker that does not identify you or your order in your browser (session storage) during checkout. It is removed when you close the browser tab.',
     ],
   },
   {

@@ -17,6 +17,8 @@ import CheckoutPaymentSection from '../../components/checkout/CheckoutPaymentSec
 import { formatYen } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { calcShipping } from '../../lib/shop/shippingSizes'
+import { createPurchaseMark, trackEcommerce, trackPurchaseOnce } from '../../lib/analytics'
+import { cartToEcommerceItems } from '../../lib/shop/ecommerceItems'
 
 /** Square のアプリケーション ID（.env の VITE_SQUARE_APP_ID。公開してよい値）。空なら決済フォームを読み込まない */
 const SQUARE_APP_ID = import.meta.env.VITE_SQUARE_APP_ID ?? ''
@@ -200,6 +202,9 @@ export default function Checkout() {
   const [refreshing, setRefreshing] = useState(false)
   // 商品の再取得に付けるリクエスト番号（開始のたびに増やす。古い番号の応答は捨てる）
   const refreshSeqRef = useRef(0)
+  // 最新の商品の再取得が成功したか（すべての商品を取り直せたら true）。計測だけに使い、注文の処理には使わない。
+  // 用途は 2 つ: begin_checkout を送るかの判定と、purchase で商品名（item_name）を付けるかの判定（失敗なら名前を外す）
+  const lastRefreshOkRef = useRef(false)
   // 最新のカートの行（効果の中から、開始時点ではなく今のカートを読むため）
   const itemsRef = useRef(items)
   itemsRef.current = items
@@ -371,6 +376,8 @@ export default function Checkout() {
     refreshSeqRef.current += 1
     /** この取り直しの番号 */
     const seq = refreshSeqRef.current
+    // 計測用: 最新の取り直しが成功したかの印を、成功が分かるまで false にしておく
+    lastRefreshOkRef.current = false
     setRefreshing(true)
     try {
       // 2. 最新の情報を取る
@@ -386,7 +393,11 @@ export default function Checkout() {
       syncProducts(latest)
       setNotices(found)
       // 5. 取れなかった商品の有無
-      return results.every((r) => r !== null)
+      /** すべての商品を取り直せたか */
+      const ok = results.every((r) => r !== null)
+      // 計測用: 最新の取り直しの成否を残す（購入手続きの開始は、成功したときだけ送る）
+      lastRefreshOkRef.current = ok
+      return ok
     } finally {
       // 最新の取り直しだけが、取り直し中の印を下ろす
       if (seq === refreshSeqRef.current) setRefreshing(false)
@@ -630,6 +641,30 @@ export default function Checkout() {
   const shippingStatus: ShippingStatus = deliveryMethod !== 'standard' ? 'idle' : fetchStatus === 'idle' && (cartRefreshFailed || (shippingFees && !shippingCalc)) ? 'error' : fetchStatus
   // 送料込みの合計（送料が未確定なら送料 0 として計算し、表示は「—」にする）
   const total = subtotal + (shippingFee ?? 0)
+
+  // 購入手続きの開始（begin_checkout）を送ったか（送料の再計算・入力・取り直しのたびに送り直さないため）
+  const beginCheckoutSentRef = useRef(false)
+  // 商品の最新情報の取り直しが一度でも始まったか（取り直しを終えてから送るための目印）
+  const refreshStartedRef = useRef(false)
+  // 購入画面を開いて、商品の取り直しに成功したら、購入手続きの開始を GA4 に 1 回だけ送る。
+  // 取り直しに失敗して取り直し中の印が下りただけのときは送らず、送った印も付けない（次に成功したときに送る）。
+  // 合計は取り直した最新の価格の小計。カートが空なら送らない。計測の失敗は trackEcommerce の中で握りつぶす（画面を止めない）
+  useEffect(() => {
+    // 1. 取り直し中なら、始まったことだけを記録して待つ
+    if (refreshing) { refreshStartedRef.current = true; return }
+    // 2. まだ取り直しが始まっていない・送信済み・カートが空なら何もしない
+    if (!refreshStartedRef.current || beginCheckoutSentRef.current || items.length === 0) return
+    // 3. 最新の取り直しが失敗していたら送らない（印も付けない）
+    if (!lastRefreshOkRef.current) return
+    // 4. 送った印を先に付けてから送る
+    beginCheckoutSentRef.current = true
+    trackEcommerce('begin_checkout', { items: cartToEcommerceItems(items, scope.brand), value: subtotal })
+    // 取り直しを終えたときだけ確かめる（カートや送料が変わるたびには送らない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshing])
+  // 購入完了（purchase）の二重送信を防ぐ、この購入画面ごとの印（乱数。注文番号・購入 ID とは無関係）
+  const purchaseMarkRef = useRef<string | null>(null)
+  if (purchaseMarkRef.current === null) purchaseMarkRef.current = createPurchaseMark()
 
   /** 前回の注文の確認に使える購入 ID（この画面で送信済みの ID、無ければ端末に保存済みの ID。無ければ null） */
   const recoverableCheckoutId = sentCheckoutRef.current?.id ?? peekCheckoutEntry()?.id ?? null
@@ -960,7 +995,27 @@ export default function Checkout() {
       }, checkoutLockOptions())
       // 6. ロックの外で、結果に合わせて画面を動かす
       // 6-1. 完了（完了ページへ移動済み）
-      if (outcome.kind === 'done') return
+      if (outcome.kind === 'done') {
+        // 購入完了を GA4 に送る。ロックを手放した後・注文の記録（recordCompletedCheckout）・購入 ID の消去（resetCheckoutIdIf）・
+        // カートを空にする（clear）・完了ページへの移動をすべて終えた後に、同期で 1 回だけ送る（await しない）。
+        // 内訳は注文 API に送ったのと同じ、送信を始めた時点の値（items・subtotal・shippingFee。clear() の前の値）を使う。
+        // value は商品の小計だけ（送料を含めない）、shipping は送料（通常発送以外は 0）。
+        // 商品の最新情報の取り直しが成功していない（lastRefreshOkRef が false）ときは、localStorage のカートに残っていた
+        // 商品名を信用せず、item_name を付けずに送る（item_id・price・quantity・item_brand はそのまま。purchase 自体は止めない）。
+        // 注文番号・購入 ID・氏名・メール・お届け先・メモは渡さない。計測の失敗は注文の結果に混ぜない
+        try {
+          if (purchaseMarkRef.current) {
+            trackPurchaseOnce(purchaseMarkRef.current, {
+              items: cartToEcommerceItems(items, scope.brand, lastRefreshOkRef.current),
+              value: subtotal,
+              shipping: shippingFee ?? 0,
+            })
+          }
+        } catch {
+          // 計測の失敗は無視する（ログにも出さない）
+        }
+        return
+      }
       // 6-2. 同じ内容の、承認していない完了の記録があった（確認の枠を出す）
       if (outcome.kind === 'confirmRepeat') {
         setCompletedConfirm({ signature, orderNo: orderNumberOf(outcome.record.orderId), recordId: outcome.record.id })

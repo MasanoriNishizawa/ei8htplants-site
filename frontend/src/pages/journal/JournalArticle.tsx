@@ -9,6 +9,7 @@ import ShareButtons from '../../components/ShareButtons'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
 import { formatYen } from '../../lib/format'
+import { trackAddToCart } from '../../lib/shop/ecommerceItems'
 
 /** 見出し用（明朝体）の書体 */
 const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
@@ -37,6 +38,23 @@ export default function JournalArticle() {
   const { id } = useParams<{ id: string }>()
   // カートへの追加と、カートの中身（右下のカートボタン用）
   const { add, items } = useCart()
+
+  /**
+   * 記事で紹介した商品を 1 点カートに入れ、実際に増えたときだけ GA4 にカートへの追加を送る
+   * 1. 追加する前に、その商品がカートに入っている数を読む（実際に増えた数の計算に使う）
+   * 2. カートに 1 点入れる（在庫数が上限）
+   * 3. 増えた数が 1 以上なら add_to_cart を送る（state の更新関数の外で呼ぶ。失敗しても操作は止めない）
+   * @param p - カートに入れる商品
+   * @returns なし
+   */
+  const handleAddLinked = (p: Product) => {
+    // 1. 追加する前のカートの数
+    const inCart = items.find((i) => i.product.id === p.id)?.quantity ?? 0
+    // 2. カートに入れる
+    add(p)
+    // 3. 計測（ジャーナルはブランド別ショップではないので、ブランドは商品の 1 つ目）
+    trackAddToCart(p, 1, inCart, null)
+  }
 
   // 記事を取得し、関連商品 ID があれば全商品リストから絞り込んで併せて返す。
   // 別の記事へ移ったら読み込み中に戻り、前の記事の応答が後から届いても捨てる（useApi）。
@@ -219,7 +237,7 @@ export default function JournalArticle() {
                   {/* 在庫があればカートに入れるボタン、無ければ「売り切れ」 */}
                   {p.stock > 0 ? (
                     <button
-                      onClick={() => add(p)}
+                      onClick={() => handleAddLinked(p)}
                       style={{ padding: '9px 18px', background: 'var(--c-ink)', color: '#fffdf9', border: 'none', fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', cursor: 'pointer', textTransform: 'uppercase' }}
                     >
                       {t('カートに入れる', 'Add to Cart')}

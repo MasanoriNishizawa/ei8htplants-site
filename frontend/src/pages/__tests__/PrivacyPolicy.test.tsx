@@ -60,6 +60,27 @@ describe('PrivacyPolicy ページ', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(10)
   })
 
+  it('第 5 項にショップの購入の流れの計測、第 6 項にセッションストレージの印を書いている（日本語）', () => {
+    renderPage()
+    expect(screen.getByText(/商品の閲覧・カートへの追加・購入手続きの開始・購入の完了を、個人を特定しない形で計測/)).toBeInTheDocument()
+    expect(screen.getByText(/お名前・メールアドレス・住所・注文番号は Google に送りません/)).toBeInTheDocument()
+    expect(screen.getByText(/ブラウザ（セッションストレージ）に保存します/)).toBeInTheDocument()
+  })
+
+  it('日付は「2026年10月16日 制定・2026年12月20日 改定」と表示する', () => {
+    renderPage()
+    expect(screen.getByText('2026年10月16日 制定・2026年12月20日 改定')).toBeInTheDocument()
+  })
+
+  it('英語でも、ショップの計測・セッションストレージの印・改定日を書いている', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('言語切替'))
+    expect(screen.getByText(/product views, additions to the cart, the start of checkout and completed purchases/)).toBeInTheDocument()
+    expect(screen.getByText(/never sent to Google/)).toBeInTheDocument()
+    expect(screen.getByText(/\(session storage\) during checkout/)).toBeInTheDocument()
+    expect(screen.getByText('Established October 16, 2026 / Revised December 20, 2026')).toBeInTheDocument()
+  })
+
   it('英語に切り替えると英語の本文になる', () => {
     renderPage()
     fireEvent.click(screen.getByText('言語切替'))

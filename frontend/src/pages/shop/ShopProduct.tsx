@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
@@ -14,6 +14,8 @@ import { useFavorites } from '../../hooks/useFavorites'
 import FavoriteButton from '../../components/shop/FavoriteButton'
 import RestockForm from '../../components/shop/RestockForm'
 import ImageLightbox from '../../components/ImageLightbox'
+import { trackEcommerce } from '../../lib/analytics'
+import { toEcommerceItem, trackAddToCart } from '../../lib/shop/ecommerceItems'
 
 /** 「残りわずか」とみなす在庫数の上限（一覧と同じ） */
 const LOW_STOCK_MAX = 3
@@ -69,6 +71,19 @@ export default function ShopProduct() {
   // 別の商品へ移ったら数量を 1 に戻す
   useEffect(() => { setQty(1) }, [id])
 
+  // 商品の閲覧（view_item）を最後に送った商品の ID（同じ商品で取り直し・再描画しても送り直さないため）
+  const viewItemSentRef = useRef<string | null>(null)
+  // 商品を取り終えたら、商品の閲覧を GA4 に送る。商品の ID が変わったときだけ 1 回送る。
+  // 非公開の商品（管理者のプレビュー）は送らない。計測の失敗は trackEcommerce の中で握りつぶす（画面を止めない）
+  useEffect(() => {
+    // 1. 取得前・見つからない・非公開・送信済みの商品なら何もしない
+    if (!product || product.is_published === false) return
+    if (viewItemSentRef.current === product.id) return
+    // 2. 送った印を先に付けてから送る
+    viewItemSentRef.current = product.id
+    trackEcommerce('view_item', { items: [toEcommerceItem(product, 1, scope.brand)], value: product.price })
+  }, [product, scope.brand])
+
   // 「カートに追加しました」を 1.6 秒後に戻す（画面を離れたらタイマーを止める）
   useEffect(() => {
     if (!added) return
@@ -89,8 +104,12 @@ export default function ShopProduct() {
   const handleAdd = () => {
     // 非公開の商品（管理者のプレビュー）はカートに入れない
     if (!product || product.is_published === false) return
+    // 1. カートに入れる（在庫数が上限）
     add(product, qty)
     setAdded(true)
+    // 2. 実際に増えた数が 1 以上のときだけ、カートへの追加を GA4 に送る（cartQty は追加する前のカートの数。
+    //    state の更新関数の外で呼ぶ。失敗しても画面の操作は止めない）
+    trackAddToCart(product, qty, cartQty, scope.brand)
   }
 
   /**
@@ -100,7 +119,12 @@ export default function ShopProduct() {
   const handleBuyNow = () => {
     // 非公開の商品（管理者のプレビュー）は購入手続きへ進めない
     if (!product || product.is_published === false) return
+    // 1. カートに入れる（在庫数が上限）
     add(product, qty)
+    // 2. 実際に増えた数が 1 以上のときだけ、カートへの追加を GA4 に送る（cartQty は追加する前のカートの数。
+    //    失敗しても購入手続きへの移動は止めない）
+    trackAddToCart(product, qty, cartQty, scope.brand)
+    // 3. 購入手続きへ移る
     navigate(scope.checkoutPath)
   }
 

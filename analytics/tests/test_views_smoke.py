@@ -56,15 +56,16 @@ PAGES = {
     "shop": "ショップ",
     "inbox": "問い合わせ・記事",
     "traffic": "アクセス解析",
+    "funnel": "購入の流れ",
     "advanced": "予測・シミュレーション",
 }
 
 # テスト名に付ける画面の ID（pytest -k で絞り込みやすいよう英字にする。PAGES と同じ順）
-PAGE_IDS = ["overview", "events", "workshop", "shop", "inbox", "traffic", "advanced"]
+PAGE_IDS = ["overview", "events", "workshop", "shop", "inbox", "traffic", "funnel", "advanced"]
 
 # 会計年度の選択欄を出さない画面（get_context(use_year_filter=False)）。
 # アクセス解析は GA の期間で絞り、予測・シミュレーションはすべての実績を使うため
-NO_YEAR_PAGES = ["traffic", "advanced"]
+NO_YEAR_PAGES = ["traffic", "funnel", "advanced"]
 
 # サイドバーに会計年度の選択欄がある画面
 YEAR_PAGES = [u for u in PAGES if u not in NO_YEAR_PAGES]
@@ -84,7 +85,7 @@ DASH = "—"
 BAD_NUMBER = re.compile(r"(?<![A-Za-z])(nan|NaN|inf|Inf|-inf)(?![A-Za-z])")
 
 # アクセス解析の期間の選択肢 → GA に渡す開始日（views/traffic.py の PERIODS と同じ）
-PERIOD_STARTS = {"直近7日": "7daysAgo", "直近28日": "28daysAgo", "直近90日": "90daysAgo"}
+PERIOD_STARTS = {"直近7日": "6daysAgo", "直近28日": "27daysAgo", "直近90日": "89daysAgo"}
 
 # GA の架空の鍵（ga_config が「鍵の形か」を確かめるのに必要な項目だけ入れる。本物の鍵ではない）
 FAKE_GA_KEY = json.dumps(

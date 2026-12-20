@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Product, type Article, PRODUCT_CATEGORIES } from '../../lib/api/api'
 import LoadError from '../../components/loadError/LoadError'
@@ -11,6 +11,8 @@ import { formatYen } from '../../lib/format'
 import { useFavorites } from '../../hooks/useFavorites'
 import FavoriteButton from '../../components/shop/FavoriteButton'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { trackEcommerce } from '../../lib/analytics'
+import { toEcommerceItem } from '../../lib/shop/ecommerceItems'
 
 /** 並び替えの種類（recommended は API が返す並び＝おすすめ順） */
 type SortKey = 'recommended' | 'newest' | 'priceAsc' | 'priceDesc'
@@ -78,10 +80,17 @@ export default function Shop() {
   // カートに入っている数量の合計（右下のカートボタン用）
   const cartCount = items.reduce((s, i) => s + i.quantity, 0)
 
-  // 商品と記事をまとめて取る。失敗は error に入り、「販売中の商品はありません」とは分けて案内する
+  // 商品と記事をまとめて取る。失敗は error に入り、「販売中の商品はありません」とは分けて案内する。
+  // 3 番目には「どのブランドの一覧を取った結果か」を入れる（useApi は取り直しの間も前の結果を持っているので、
+  // ブランド別ショップを移った直後に、前のブランドの一覧で計測しないための目印）
   const { data, loading, error, reload } = useApi(
-    // ブランド別ショップではそのブランドの商品だけを取り、ジャーナル記事は取らない（公式ショップ専用）
-    () => Promise.all([api.products.list(false, scope.brand ?? undefined), scope.showJournal ? api.articles.list() : Promise.resolve<Article[]>([])]),
+    () => {
+      /** 取り始めたときのブランド（公式ショップは null） */
+      const fetchedBrand = scope.brand
+      // ブランド別ショップではそのブランドの商品だけを取り、ジャーナル記事は取らない（公式ショップ専用）
+      return Promise.all([api.products.list(false, fetchedBrand ?? undefined), scope.showJournal ? api.articles.list() : Promise.resolve<Article[]>([])])
+        .then(([list, arts]) => [list, arts, fetchedBrand] as const)
+    },
     [scope.brand, scope.showJournal],
   )
   // 商品と記事（取得前・失敗時は空）
@@ -110,6 +119,26 @@ export default function Shop() {
   })()
   // 商品に実際に使われているカテゴリー（タブに出すのは、このうち PRODUCT_CATEGORIES にあるものを決まった順で）
   const usedCategories = Array.from(new Set(products.map((p) => p.category).filter(Boolean))) as string[]
+
+  // 一覧の閲覧（view_item_list）を送った一覧の目印（ブランド別ショップのブランド。公式ショップは 'all'）。
+  // 並び替え・絞り込み（?sort= など）や再描画では送り直さず、同じ一覧につき 1 回だけ送るため
+  const itemListSentRef = useRef<string | null>(null)
+  // 商品を取り終え、画面に商品が 1 件以上出たら、画面に出した商品（filteredProducts。並びも画面のまま）で一覧の閲覧を GA4 に送る。
+  // 取得前・失敗・表示が 0 件のときは送らず印も付けない（あとで商品が表示された段階で 1 回送る）。
+  // 計測の失敗は trackEcommerce の中で握りつぶす（画面を止めない）
+  useEffect(() => {
+    // この一覧の目印
+    const listKey = scope.brand ?? 'all'
+    // 1. 取得前・失敗・送信済み・表示が 0 件なら何もしない
+    if (!data || error || itemListSentRef.current === listKey || filteredProducts.length === 0) return
+    // 1-2. 手元の一覧が、今のブランドの一覧を取った結果でなければ（ブランド別ショップを移った直後で、前の一覧が残っている）
+    //      送らず印も付けない（今のブランドの一覧が届いた描画で送る）
+    if (data[2] !== scope.brand) return
+    // 2. 送った印を先に付けてから送る（一覧は数量 1・value は送らない）
+    itemListSentRef.current = listKey
+    trackEcommerce('view_item_list', { items: filteredProducts.map((p) => toEcommerceItem(p, 1, scope.brand)) })
+    // filteredProducts は描画のたびに作り直す配列なので、描画のたびに確かめる（送るのは印で 1 回に限る）
+  })
 
   return (
     <>

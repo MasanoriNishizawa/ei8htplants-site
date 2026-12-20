@@ -15,7 +15,7 @@ st.set_option("client.showErrorDetails", "none")
 from lib.auth import render_sidebar, require_login  # noqa: E402
 from lib.data import CACHE_TTL  # noqa: E402
 from lib.secrets_env import load_secrets_into_env  # noqa: E402
-from views import advanced, events, inbox, overview, shop, traffic, workshop  # noqa: E402
+from views import advanced, events, funnel, inbox, overview, shop, traffic, workshop  # noqa: E402
 
 # 1. ページ全体の設定（タブのタイトル・タブのアイコン（Material の植物のアイコン）・横幅いっぱいに使う）
 st.set_page_config(page_title="ei8ht plants 分析", page_icon=":material/eco:", layout="wide")
@@ -42,6 +42,7 @@ pages = st.navigation(
         ],
         "分析": [
             st.Page(traffic.render, title="アクセス解析", icon=":material/travel_explore:", url_path="traffic"),
+            st.Page(funnel.render, title="購入の流れ", icon=":material/filter_alt:", url_path="funnel"),
             st.Page(advanced.render, title="予測・シミュレーション", icon=":material/insights:", url_path="advanced"),
         ],
     }

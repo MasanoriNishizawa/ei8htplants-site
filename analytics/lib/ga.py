@@ -231,6 +231,8 @@ def run_report(
     end: str = "today",
     order_by_metric: str | None = None,
     limit: int = DEFAULT_REPORT_LIMIT,
+    event_names: tuple[str, ...] | None = None,
+    currency_code: str | None = None,
 ) -> pd.DataFrame:
     """GA4 のレポートを1つ取得する（キャッシュあり）。
 
@@ -244,11 +246,15 @@ def run_report(
         end: 終了日
         order_by_metric: 多い順に並べる指標名（None なら並べ替えない）
         limit: 最大行数
+        event_names: 指定すると、このイベント名（eventName）の行だけを GA 側で絞って取る（タプルにするのはキャッシュのキーにするため）
+        currency_code: 金額の指標を換算する通貨（"JPY" など）。None なら GA の既定
 
     Returns:
         response_to_frame の結果
     """
-    from google.analytics.data_v1beta.types import DateRange, Dimension, Metric, OrderBy, RunReportRequest
+    from google.analytics.data_v1beta.types import (
+        DateRange, Dimension, Filter, FilterExpression, Metric, OrderBy, RunReportRequest,
+    )
 
     # 1. 取得する項目・期間・並び順・行数を指定したリクエストを作る
     # request: 取得期間・項目・順序・件数を指定したGA4レポート要求。
@@ -262,6 +268,17 @@ def run_report(
         else [],
         limit=limit,
     )
+    # 1-2. イベント名の絞り込み（GA 側で絞るので、行数の上限で必要な行が抜けない）
+    if event_names:
+        request.dimension_filter = FilterExpression(
+            filter=Filter(
+                field_name="eventName",
+                in_list_filter=Filter.InListFilter(values=list(event_names)),
+            )
+        )
+    # 1-3. 金額の通貨
+    if currency_code:
+        request.currency_code = currency_code
     # 2. 読み取り専用の権限で送り、応答を表にする
     # response: GA4 Data APIから返されたレポート応答。
     response = _client(credentials_ref).run_report(request)
@@ -323,3 +340,119 @@ def label_paths(paths: pd.Series, events: pd.DataFrame, products: pd.DataFrame) 
         return p
 
     return paths.map(one)
+
+
+# ======================================================================== 購入の流れ（e コマースイベント）
+
+# 購入の流れの段階（公開ショップが GA4 に送るイベント名, 画面に出す日本語名）。前の段階から順に並べる
+FUNNEL_STAGES: tuple[tuple[str, str], ...] = (
+    ("view_item_list", "商品一覧を見た"),
+    ("view_item", "商品ページを見た"),
+    ("add_to_cart", "カートに入れた"),
+    ("begin_checkout", "購入手続きを始めた"),
+    ("purchase", "購入した"),
+)
+
+# イベント別・参照元別のレポートで取る最大行数（イベントの種類は少ないので、既定の行数で足りる）
+FUNNEL_REPORT_LIMIT = 1000
+
+# 購入の売上を取るときの通貨（ショップは円）
+REVENUE_CURRENCY = "JPY"
+
+# 参照元別のレポートで絞り込むイベント名（商品ページを見た・購入した）。GA 側で絞る
+SOURCE_EVENTS: tuple[str, ...] = ("view_item", "purchase")
+
+# 参照元別のレポートで取る最大行数（参照元 × 2 イベント。参照元が多くても抜けないよう十分大きくする）
+SOURCE_REPORT_LIMIT = 10000
+
+
+def fetch_event_counts(
+    property_id: str, credentials_ref: str, start: str, end: str = "today"
+) -> pd.DataFrame:
+    """期間内の購入の流れのイベントごとに「人数」と「回数」を取る（読み取りのみ）。
+
+    Args:
+        property_id: プロパティ ID
+        credentials_ref: 鍵をどこから読むかの目印（GaConfig.credentials_ref）
+        start: 開始日（"28daysAgo" や "2026-12-20"）
+        end: 終了日
+
+    Returns:
+        FUNNEL_STAGES の全イベントを1行ずつ持つ表（列: eventName, totalUsers, eventCount）。
+        GA に1件も無いイベントは 0 の行で補う。
+
+    Raises:
+        GA に接続できないときなど run_report の例外をそのまま送る（呼び出し側で受け止める）
+    """
+    # 1. イベント名ごとの人数（totalUsers）と回数（eventCount）を取る
+    # df: GA から取った、全イベントの人数・回数の表。
+    df = run_report(
+        property_id, credentials_ref, ("eventName",), ("totalUsers", "eventCount"), start, end,
+        None, FUNNEL_REPORT_LIMIT,
+    )
+    # 2. 購入の流れのイベントだけに絞り、1件も無かったイベントは 0 で補って段階の順に並べる
+    # names: 段階の順に並べたイベント名。
+    names = [name for name, _ in FUNNEL_STAGES]
+    # counts: イベント名を行名にした人数・回数の表（同じ名前が複数あっても合算する）。
+    counts = df[df["eventName"].isin(names)].groupby("eventName")[["totalUsers", "eventCount"]].sum()
+    counts = counts.reindex(names, fill_value=0).fillna(0)
+    return counts.rename_axis("eventName").reset_index()
+
+
+def fetch_source_funnel(
+    property_id: str, credentials_ref: str, start: str, end: str = "today"
+) -> pd.DataFrame:
+    """参照元（sessionSource）ごとの、商品ページを見た人数と購入した人数を取る（読み取りのみ）。
+
+    Args:
+        property_id: プロパティ ID
+        credentials_ref: 鍵をどこから読むかの目印
+        start: 開始日
+        end: 終了日
+
+    Returns:
+        列 sessionSource・view_item・purchase（各人数 totalUsers）の表。購入した人数の多い順
+        （同数なら商品ページを見た人数の多い順）。該当が無ければ空の表（列は保つ）。
+
+    Raises:
+        run_report の例外をそのまま送る
+    """
+    # 1. 参照元とイベント名の組み合わせごとの人数を取る
+    # df: 参照元×イベント名ごとの人数の表。
+    df = run_report(
+        property_id, credentials_ref, ("sessionSource", "eventName"), ("totalUsers",), start, end,
+        "totalUsers", SOURCE_REPORT_LIMIT, SOURCE_EVENTS,
+    )
+    # 2. 参照元を行・イベントを列にする（イベントの絞り込みは GA 側で済んでいる）
+    # table: 参照元ごとに view_item・purchase の人数を横に並べた表。
+    table = df.pivot_table(index="sessionSource", columns="eventName", values="totalUsers", aggfunc="sum",
+                           fill_value=0)
+    table = table.reindex(columns=["view_item", "purchase"], fill_value=0)
+    table = table.sort_values(["purchase", "view_item"], ascending=False).reset_index()
+    table.columns.name = None
+    return table
+
+
+def fetch_purchase_revenue(
+    property_id: str, credentials_ref: str, start: str, end: str = "today"
+) -> float:
+    """期間内の購入の売上の合計（purchaseRevenue。purchase イベントの value の合計）を取る。
+
+    Args:
+        property_id: プロパティ ID
+        credentials_ref: 鍵をどこから読むかの目印
+        start: 開始日
+        end: 終了日
+
+    Returns:
+        売上の合計（円）。データが無ければ 0.0
+
+    Raises:
+        run_report の例外をそのまま送る
+    """
+    # 1. ディメンション無しで期間全体の合計を1行で取る
+    # df: 期間全体の購入の売上の表。
+    df = run_report(property_id, credentials_ref, (), ("purchaseRevenue",), start, end, None, 1,
+                    None, REVENUE_CURRENCY)
+    # 2. 行が無い（購入ゼロ）ときは 0 にする
+    return float(df["purchaseRevenue"].iloc[0]) if len(df) else 0.0

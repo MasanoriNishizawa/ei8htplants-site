@@ -165,3 +165,199 @@ export function trackPageView(pathname: string, search: string, title: string): 
     page_title: title,
   })
 }
+
+// ────────────────────────────────────────────────────────────
+// ショップの購入の流れの計測（GA4 の推奨イベント）
+// ────────────────────────────────────────────────────────────
+
+/**
+ * ショップで送る GA4 の推奨イベントの名前。
+ * - view_item_list: ショップの一覧を開いて商品を取り終えたとき
+ * - view_item: 商品ページで商品を取り終えたとき
+ * - add_to_cart: カートに実際に追加できたとき
+ * - begin_checkout: 購入画面を開いて商品の最新情報を取り終えたとき
+ * - purchase: 注文が完了したとき（購入画面の側で 1 回だけ）
+ */
+export type EcommerceEventName = 'view_item_list' | 'view_item' | 'add_to_cart' | 'begin_checkout' | 'purchase'
+
+/** 計測に渡す商品 1 行（画面の値から作る。氏名・住所・メモなどの個人の情報は入れない） */
+export interface EcommerceItemInput {
+  /** 商品の ID（UUID） */
+  id: string
+  /** 商品名。省くと item_name を付けずに送る（取り直しに失敗し、名前を信用できないときなど） */
+  name?: string
+  /** 単価（税込・円） */
+  price: number
+  /** 数量 */
+  quantity: number
+  /** 商品のブランド（'ei8htplants' など。分からなければ省く） */
+  brand?: string
+}
+
+/** 計測に渡す内容（送るのは currency・value・shipping・items だけ） */
+export interface EcommerceInput {
+  /** 商品の行 */
+  items: EcommerceItemInput[]
+  /** 金額の合計（円。purchase では商品の小計で、送料は含めない）。省くと value を送らない */
+  value?: number
+  /** 送料（円）。purchase のときだけ送る */
+  shipping?: number
+}
+
+/** 1 回に送る商品の行の上限（多すぎる一覧は先頭からこの件数まで） */
+const MAX_ECOMMERCE_ITEMS = 200
+/** 送ってよい金額の上限（円）。これより大きい値は壊れた値とみなして送らない */
+const MAX_YEN = 100_000_000
+/** 送ってよい 1 行の数量の上限。これより大きい値は壊れた値とみなして送らない */
+const MAX_QUANTITY = 9_999
+/** 商品の ID・商品名・ブランドの文字数の上限（GA4 の項目の上限に合わせる） */
+const MAX_TEXT_LENGTH = 100
+/** 商品の ID として送ってよい形（UUID。8-4-4-4-12 桁の 16 進数）。これ以外の ID の行は送らない */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** item_brand として送ってよいブランドの値（商品のブランドの値と同じ）。これ以外の値は付けない */
+const ALLOWED_ITEM_BRANDS: readonly string[] = ['ei8htplants', 'habitat-oides', 'hue']
+
+/**
+ * 金額として送ってよい値かを確かめ、整数の円に丸める
+ * @param v - 確かめる値
+ * @returns 0 以上・上限以下の有限の数なら整数に丸めた円。それ以外は null
+ */
+function toSafeYen(v: unknown): number | null {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_YEN) return null
+  return Math.round(v)
+}
+
+/**
+ * 文字列として送ってよい値かを確かめ、上限の文字数までに切る
+ * @param v - 確かめる値
+ * @returns 空でない文字列なら切りそろえた文字列。それ以外は null
+ */
+function toSafeText(v: unknown): string | null {
+  if (typeof v !== 'string' || v === '') return null
+  return v.slice(0, MAX_TEXT_LENGTH)
+}
+
+/**
+ * このブラウザで、いま計測を送ってよいかを判定する（ページビューの送信と同じ条件）
+ * 1. タグ（window.gtag）を用意していない（本番サイト以外・管理者として最初から止めた）なら送らない
+ * 2. 管理画面のパスでは送らない
+ * 3. 管理者のログイン中として送信を止めている（ga-disable の印が立っている）なら送らない
+ * 4. 念のため、本番ビルドかつ本番ドメインか・管理画面のログイン情報が無いかもここで確かめる
+ * @returns 送ってよければ true
+ */
+function canSendEcommerce(): boolean {
+  // 1. タグの有無
+  if (!window.gtag) return false
+  // 2. 管理画面
+  if (isExcludedPath(window.location.pathname)) return false
+  // 3. 送信を止める印（setAnalyticsDisabled が立てる）
+  if ((window as unknown as Record<string, unknown>)[`ga-disable-${GA_MEASUREMENT_ID}`] === true) return false
+  // 4. 本番の環境か・管理者のログイン中でないか（localStorage を読めない環境は hasAdminSession が false を返す）
+  if (!isAnalyticsEnabled(window.location.hostname, import.meta.env.PROD)) return false
+  if (hasAdminSession(window.localStorage)) return false
+  return true
+}
+
+/**
+ * ショップの購入の流れのイベントを GA4 に送る（ショップの計測の唯一の入口。gtag はここからしか呼ばない）。
+ * 同期で呼び、戻り値を待たない。中身はすべて try/catch で囲み、例外を呼び出し元に出さない（ログにも出さない）。
+ * 決済・注文の処理の成否に、計測の成否が影響しないようにするため。
+ * 1. 送ってよい環境か確かめる（タグが無い・管理画面・送信を止めている・管理者のログイン中なら何もしない）
+ * 2. 商品の行を、送ってよい値だけに整える（ID が UUID でない行・単価・数量が壊れている行は外す。ブランドは許可した値だけ。200 行まで）
+ * 3. value・shipping を確かめる（壊れた値なら、そのイベントは送らない）
+ * 4. currency・value・shipping（purchase のみ）・items だけを送る
+ * @param name - GA4 の推奨イベントの名前
+ * @param input - 商品の行・合計・送料
+ * @returns なし
+ */
+export function trackEcommerce(name: EcommerceEventName, input: EcommerceInput): void {
+  try {
+    // 1. 送ってよい環境か
+    if (!canSendEcommerce()) return
+    // 2. 商品の行を整える
+    /** 送る商品の行（GA4 の items の形） */
+    const items: Record<string, string | number>[] = []
+    for (const line of input.items.slice(0, MAX_ECOMMERCE_ITEMS)) {
+      // この行の商品 ID・商品名・単価・数量
+      const id = toSafeText(line.id)
+      // 商品名は省略できる（省略なら付けない。渡されたのに壊れている行は外す）
+      const itemName = line.name === undefined ? undefined : toSafeText(line.name)
+      const price = toSafeYen(line.price)
+      const quantity = line.quantity
+      if (id === null || itemName === null || price === null) continue
+      // 商品の ID が UUID の形でない行は外す（ID の欄に別の値が紛れ込んでも送らないため）
+      if (!UUID_PATTERN.test(id)) continue
+      if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) continue
+      /** GA4 に渡す 1 行 */
+      const item: Record<string, string | number> = { item_id: id, price, quantity }
+      if (itemName !== undefined) item.item_name = itemName
+      // ブランドは許可した値（ALLOWED_ITEM_BRANDS）のときだけ付ける
+      const brand = toSafeText(line.brand)
+      if (brand !== null && ALLOWED_ITEM_BRANDS.includes(brand)) item.item_brand = brand
+      items.push(item)
+    }
+    if (items.length === 0) return
+    // 3. 金額を確かめる
+    /** GA4 に渡すイベントの内容 */
+    const params: Record<string, unknown> = { currency: 'JPY', items }
+    if (input.value !== undefined) {
+      // 確かめた合計
+      const value = toSafeYen(input.value)
+      if (value === null) return
+      params.value = value
+    }
+    if (name === 'purchase') {
+      // 購入完了では送料も送る（壊れた値ならイベントごと送らない）
+      const shipping = toSafeYen(input.shipping ?? 0)
+      if (shipping === null) return
+      params.shipping = shipping
+    }
+    // 4. 送る
+    window.gtag?.('event', name, params)
+  } catch {
+    // 計測の失敗は無視する（画面や決済の処理を止めない・ログにも出さない）
+  }
+}
+
+/** 購入完了の計測を送ったことを残す sessionStorage のキー（値は購入画面ごとの乱数。注文番号・購入 ID・氏名・メールは入れない） */
+const PURCHASE_MARK_KEY = 'ei8ht_ga_purchase_sent'
+
+/**
+ * 購入画面 1 回分の印（乱数）を作る。注文番号・購入 ID とは無関係の値
+ * @returns 印にする文字列
+ */
+export function createPurchaseMark(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  } catch {
+    // 乱数を作れない環境では下の方法で作る
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}
+
+/**
+ * 購入完了（purchase）を、同じ購入画面につき 1 回だけ送る。
+ * 送る前に sessionStorage へ印を同期で書き、すでに同じ印があれば送らない。
+ * sessionStorage を使えない（読み書きで例外が出る）ときは送らない。例外は外に出さない
+ * 0. 送ってよい環境でなければ、印も書かずに何もしない
+ * 1. 保存してある印を読み、同じ印なら送らない
+ * 2. 印を書く（書けなければ送らない）
+ * 3. trackEcommerce で purchase を送る
+ * @param mark - 購入画面ごとの印（createPurchaseMark で作ったもの）
+ * @param input - 商品の行・合計（商品の小計。送料は含めない）・送料
+ * @returns なし
+ */
+export function trackPurchaseOnce(mark: string, input: EcommerceInput): void {
+  try {
+    // 0. 送ってよい環境か（本番サイト以外・管理画面・管理者のログイン中は印も書かない）
+    if (!canSendEcommerce()) return
+    // 1. 送った印があるか
+    if (window.sessionStorage.getItem(PURCHASE_MARK_KEY) === mark) return
+    // 2. 送る前に印を書く
+    window.sessionStorage.setItem(PURCHASE_MARK_KEY, mark)
+    // 3. 送る
+    trackEcommerce('purchase', input)
+  } catch {
+    // sessionStorage を使えないときは送らない（ログにも出さない）
+  }
+}

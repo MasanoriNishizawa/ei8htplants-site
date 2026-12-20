@@ -11,8 +11,8 @@ from lib.charts import SERIES, TOP_N, bar_chart, bar_height, style
 from lib.context import get_context
 from lib.ga import DEFAULT_REPORT_LIMIT, ga_config, label_paths, run_report
 
-# 期間の選択肢：表示名 → (GA の開始日の書き方, 日数)
-PERIODS = {"直近7日": ("7daysAgo", 7), "直近28日": ("28daysAgo", 28), "直近90日": ("90daysAgo", 90)}
+# 期間の選択肢：表示名 → (GA の開始日の書き方, 日数)。終了は today なので、今日を含む N 日になる開始日（N-1 日前）にする
+PERIODS = {"直近7日": ("6daysAgo", 7), "直近28日": ("27daysAgo", 28), "直近90日": ("89daysAgo", 90)}
 # 期間の初期値
 DEFAULT_PERIOD = "直近28日"
 
@@ -299,7 +299,7 @@ def _reservation_rate(ctx, pages: pd.DataFrame | None, days: int) -> None:
     # 変数の内容: res: キャンセル状態を除外したワークショップ予約。
     res = raw[raw["status"] != CANCELLED]
     # 変数の内容: since: 選択期間の開始日時。
-    since = ctx.today - pd.Timedelta(days=days)
+    since = ctx.today - pd.Timedelta(days=days - 1)
     # 変数の内容: booked: 選択期間内に作成された有効予約件数。
     booked = int((res["created_at"].dt.tz_localize(None) >= since).sum()) if not res.empty else 0
     # 変数の内容: c1〜c3: 予約ページPV・予約件数・予約率を並べる画面列。
