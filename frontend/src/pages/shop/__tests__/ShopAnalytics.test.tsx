@@ -424,6 +424,18 @@ describe('お気に入り（ハート）の計測', () => {
     expect(calls('add_to_wishlist')).toHaveLength(0)
   })
 
+  it('ShopProduct: 別タブで先にお気に入りに入れた直後（画面は未反映）に押すと、外したとして remove を送る', async () => {
+    vi.mocked(api.products.get).mockResolvedValue(prod())
+    renderProduct()
+    await screen.findByRole('heading', { name: '鉢A' })
+    // 別タブが保存した状態を、storage イベントを起こさずに作る（この画面はまだ「入っていない」表示のまま）
+    localStorage.setItem('ei8ht_favorites', JSON.stringify([P1]))
+    await userEvent.click(screen.getByRole('button', { name: '鉢A をお気に入りに追加' }))
+    expect(JSON.parse(localStorage.getItem('ei8ht_favorites') ?? '[]')).toEqual([])
+    expect(calls('remove_from_wishlist')).toHaveLength(1)
+    expect(calls('add_to_wishlist')).toHaveLength(0)
+  })
+
   it('ShopProduct: 非公開のプレビューでハートを押すと、お気に入りは保存されるが GA4 には送らない', async () => {
     vi.mocked(api.products.get).mockResolvedValue(prod({ is_published: false }))
     renderProduct(P1, '?preview=1')

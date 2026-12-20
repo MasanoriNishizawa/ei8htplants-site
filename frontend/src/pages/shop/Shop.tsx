@@ -265,11 +265,10 @@ export default function Shop() {
                   <div className="shop-product-grid">
                     {filteredProducts.map((p) => (
                       <ProductCard key={p.id} product={p} favorite={isFavorite(p.id)} onToggleFavorite={() => {
-                        // 1. 押す前に付いていたかを控える（付いていなければ今回は「付けた」）
-                        const wasFavorite = isFavorite(p.id)
-                        // 2. 付け外しを保存し、押したときだけ GA4 に送る
-                        toggleFavorite(p.id)
-                        trackFavoriteToggle(p, !wasFavorite, scope.brand)
+                        // 1. 付け外しを保存し、付けたか外したかを受け取る（最新の保存内容で決まるので、別タブで先に変えた直後でも正しい）
+                        const added = toggleFavorite(p.id)
+                        // 2. 押したときだけ GA4 に送る
+                        trackFavoriteToggle(p, added, scope.brand)
                       }} />
                     ))}
                   </div>

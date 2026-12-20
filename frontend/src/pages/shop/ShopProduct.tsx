@@ -228,11 +228,10 @@ export default function ShopProduct() {
               {/* お気に入りのハート（右端） */}
               <span style={{ marginLeft: 'auto', alignSelf: 'center' }}>
                 <FavoriteButton active={isFavorite(product.id)} onToggle={() => {
-                  // 1. 押す前に付いていたかを控える 2. 保存する
-                  // 3. 押したときだけ GA4 に送る。管理画面のプレビュー（?preview=1）では、閲覧・カートと同じく送らない
-                  const wasFavorite = isFavorite(product.id)
-                  toggleFavorite(product.id)
-                  if (!preview) trackFavoriteToggle(product, !wasFavorite, scope.brand)
+                  // 1. 保存し、付けたか外したかを受け取る（最新の保存内容で決まるので、別タブで先に変えた直後でも正しい）
+                  // 2. 押したときだけ GA4 に送る。管理画面のプレビュー（?preview=1）では、閲覧・カートと同じく送らない
+                  const added = toggleFavorite(product.id)
+                  if (!preview) trackFavoriteToggle(product, added, scope.brand)
                 }} productName={product.name} size={36} />
               </span>
             </div>

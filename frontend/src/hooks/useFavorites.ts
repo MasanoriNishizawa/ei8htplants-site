@@ -71,16 +71,18 @@ export function useFavorites() {
    * 2. 読み直した配列に対して追加または削除をする
    * 3. localStorage に保存する（更新関数の外で行い、副作用を state 更新に混ぜない）
    * 4. 画面の state にも同じ配列を反映する
+   * 5. 付けたか外したかを返す（計測は画面の古い状態ではなく、この戻り値で決める。別タブで先に変えた直後でも食い違わない）
    * @param id - 商品 ID
-   * @returns 戻り値なし
+   * @returns 付けたなら true、外したなら false
    */
-  const toggle = useCallback((id: string) => {
+  const toggle = useCallback((id: string): boolean => {
     /** 書き込み直前の最新の保存内容 */
     const latest = readFavorites()
     /** 付け外し後の ID 一覧 */
     const next = latest.includes(id) ? latest.filter((v) => v !== id) : [...latest, id]
     writeFavorites(next)
     setIds(next)
+    return !latest.includes(id)
   }, [])
 
   return { ids, isFavorite, toggle }
