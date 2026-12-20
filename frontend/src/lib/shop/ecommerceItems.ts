@@ -94,7 +94,7 @@ export function trackAddToCart(product: Product, requested: number, inCart: numb
  * 1. 付けた（added が true）か外したかでイベント名を決める
  * 2. 商品の行（数量 1）・価格・product_id を付けて送る
  * @param product - 付け外しした商品
- * @param added - 付けたなら true、外したなら false（toggle の前に付いていたかの逆）
+ * @param added - 付けたなら true、外したなら false（useFavorites の toggle の戻り値をそのまま渡す）
  * @param scopeBrand - いま開いているブランド別ショップのブランド（公式ショップでは null）
  * @returns なし
  */
