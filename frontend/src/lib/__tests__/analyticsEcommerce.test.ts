@@ -6,10 +6,18 @@
  * 外部には送信しない
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest'
+import { ADMIN_SESSION_STORAGE_KEY } from '../member/memberConfig'
 import { GA_MEASUREMENT_ID, createPurchaseMark, trackEcommerce, trackPurchaseOnce, type EcommerceItemInput } from '../analytics'
 
 /** 送信内容を記録する偽の gtag */
 const gtag = vi.fn()
+
+/**
+ * 管理者がログイン中のとき localStorage に入っているキー。
+ * 管理用のキーが決まる環境（.env に VITE_SUPABASE_URL がある）ではそのキー、決まらない環境では既定の形のキーを使う
+ * （管理者の判定は管理用のキーに完全一致するものだけを見るため、環境によって変わる）
+ */
+const ADMIN_KEY = ADMIN_SESSION_STORAGE_KEY ?? 'sb-abc-auth-token'
 
 /** 正常な商品の ID（UUID の形） */
 const ITEM_ID = '11111111-1111-4111-8111-111111111111'
@@ -80,7 +88,7 @@ describe('trackEcommerce の送る・送らない条件', () => {
   })
 
   it('管理者としてログイン中（Supabase のログイン情報がある）なら送らない', () => {
-    localStorage.setItem('sb-abc-auth-token', '{"access_token":"x"}')
+    localStorage.setItem(ADMIN_KEY, '{"access_token":"x"}')
     trackEcommerce('view_item', { items: [ITEM] })
     expect(gtag).not.toHaveBeenCalled()
   })
@@ -330,7 +338,7 @@ describe('trackPurchaseOnce', () => {
     window.history.pushState({}, '', '/admin/x')
     trackPurchaseOnce('mark-1', input)
     window.history.pushState({}, '', '/official/shop')
-    localStorage.setItem('sb-abc-auth-token', 'x')
+    localStorage.setItem(ADMIN_KEY, 'x')
     trackPurchaseOnce('mark-1', input)
     expect(gtag).not.toHaveBeenCalled()
     expect(sessionStorage.getItem('ei8ht_ga_purchase_sent')).toBeNull()

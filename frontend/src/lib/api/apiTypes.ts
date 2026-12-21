@@ -66,3 +66,25 @@ export type {
   PrRun,
   PrStatusInfo,
 } from './apiTypes/pr'
+
+export type {
+  MemberProfileFields,
+  MemberProfileField,
+  MemberProfile,
+  MemberProfilePatch,
+  MemberOrderItem,
+  MemberOrderSummary,
+  MemberOrderList,
+  MemberOrderDetail,
+  MemberCardToken,
+  MemberWithdrawResult,
+  MemberErrorDetail,
+  AdminMemberListItem,
+  AdminMemberSearchBody,
+  AdminMemberList,
+  AdminMemberInfo,
+  AdminMemberOrder,
+  AdminMemberDetail,
+  AdminMemberDeletions,
+  AdminMemberDeletionRetryResult,
+} from './apiTypes/members'

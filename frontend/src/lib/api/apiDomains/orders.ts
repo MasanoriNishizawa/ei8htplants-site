@@ -19,12 +19,19 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
     /**
      * 公開サイトから注文を確定する。
      * 1. 注文内容を既存どおり JSON 文字列にする
-     * 2. 認証不要で POST /orders を呼び出し、注文 ID を返す
+     * 2. 会員のアクセストークンが渡されたときだけ Authorization に付ける（ゲストの注文では付けない。
+     *    管理用のトークンは付けない）。サーバーはトークンが無効・期限切れ・未確認でもゲストとして注文を通す
+     * 3. POST /orders を呼び出し、注文 ID を返す
      * @param body - 決済トークンと配送先を含む注文内容
+     * @param memberAccessToken - ログイン中の会員として注文するときの、確認に使った会員のアクセストークン（省略時はゲスト）
      * @returns 作成された注文の ID
      */
-    create: (body: OrderPayload) =>
-      request<OrderCreateResult>('/orders', { method: 'POST', body: JSON.stringify(body) }),
+    create: (body: OrderPayload, memberAccessToken?: string) =>
+      request<OrderCreateResult>('/orders', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        ...(memberAccessToken ? { headers: { Authorization: `Bearer ${memberAccessToken}` } } : {}),
+      }),
     /**
      * 前回の注文の状況を確認する（送料の読み込みに失敗していても使える）。
      * サーバーは新しい決済を始めず、保存済みの購入 ID の注文が完了していれば注文 ID を返す。
@@ -39,13 +46,13 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
         method: 'POST',
         body: JSON.stringify({ checkout_id: checkoutId } satisfies OrderRecoverPayload),
       }),
-    /** 発送後に実際の着払い送料を通知する。
+    /** 発送後に実際の着払い送料を通知する（注文 ID は encodeURIComponent してパスに入れる）。
      * @param id - 注文 ID
      * @param fee - 実際の送料（円）
      * @returns 通知結果
      */
     notifyCodShipping: (id: string, fee: number) =>
-      authRequest<Order>(`/orders/${id}/cod-shipping-notification`, { method: 'POST', body: JSON.stringify({ fee }) }),
+      authRequest<Order>(`/orders/${encodeURIComponent(id)}/cod-shipping-notification`, { method: 'POST', body: JSON.stringify({ fee }) }),
     /**
      * 管理画面から注文一覧を取得する。
      * 1. 認証付きで GET /orders を呼び出す
@@ -54,15 +61,15 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
     list: () => authRequest<Order[]>('/orders'),
     /**
      * 管理画面から注文を明細つきで取得する。
-     * 1. 受け取った注文 ID を既存どおり URL に補間する
+     * 1. 受け取った注文 ID を encodeURIComponent して URL に入れる（区切り文字で別の API のパスにならないように）
      * 2. 認証付きで注文詳細を取得する
      * @param id - 取得する注文の ID
      * @returns 注文と明細
      */
-    get: (id: string) => authRequest<OrderDetail>(`/orders/${id}`),
+    get: (id: string) => authRequest<OrderDetail>(`/orders/${encodeURIComponent(id)}`),
     /**
      * 管理画面から注文の状態と配送情報を更新する。
-     * 1. 受け取った注文 ID を既存どおり URL に補間する
+     * 1. 受け取った注文 ID を encodeURIComponent して URL に入れる（区切り文字で別の API のパスにならないように）
      * 2. status・carrier・tracking_number を既存どおり JSON 化して認証付き PATCH を送る
      *    trackingNumber が undefined の場合は JSON.stringify により従来どおり本文から省かれる
      * @param id - 更新する注文の ID
@@ -72,6 +79,6 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
      * @returns 更新された注文
      */
     updateStatus: (id: string, status: string, carrier?: string, trackingNumber?: string) =>
-      authRequest<Order>(`/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status, carrier, tracking_number: trackingNumber }) }),
+      authRequest<Order>(`/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status, carrier, tracking_number: trackingNumber }) }),
   }
 }

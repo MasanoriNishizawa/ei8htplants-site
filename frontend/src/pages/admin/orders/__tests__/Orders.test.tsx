@@ -5,8 +5,8 @@
  * - ステータス変更と発送情報の保存、失敗時の表示保持、処理中の二重送信防止
  * api.orders はモックにして本番には接続しない
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { api, ApiError, type Order, type OrderDetail } from '../../../../lib/api/api'
 import AdminOrders from '../Orders'
 
@@ -253,5 +253,49 @@ describe('着払い送料の通知状態', () => {
     const dialog = await openOrderDetail()
     expect(within(dialog).getByText('通知済み: ¥1,250')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: '着払い送料を通知' })).toBeDisabled()
+  })
+})
+
+describe('URL の ?order= で注文詳細を開く（会員詳細の「注文詳細」から来たとき）', () => {
+  /** 形の正しい注文 ID（UUID） */
+  const UUID = 'a1b2c3d4-0000-4000-8000-000000000001'
+
+  afterEach(() => {
+    // ほかのテストに影響しないよう URL を戻す
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('FE-MB-ORD-01 UUID の形なら、開いたときにその注文の詳細を取得して詳細のモーダルを開く', async () => {
+    window.history.replaceState({}, '', `/admin/orders?order=${UUID}`)
+    render(<AdminOrders />)
+    expect(await screen.findByRole('dialog', { name: '注文詳細' })).toBeInTheDocument()
+    expect(api.orders.get).toHaveBeenCalledWith(UUID)
+  })
+
+  it('FE-MB-ORD-02 大文字の UUID も受け付ける', async () => {
+    window.history.replaceState({}, '', `/admin/orders?order=${UUID.toUpperCase()}`)
+    render(<AdminOrders />)
+    await screen.findByRole('dialog', { name: '注文詳細' })
+    expect(api.orders.get).toHaveBeenCalledWith(UUID.toUpperCase())
+  })
+
+  it.each([
+    ['パスの区切りを含む値', '../members/me'],
+    ['エンコードした区切りを含む値', '%2E%2E%2Fmembers%2Fme'],
+    ['UUID でない値', 'order-1'],
+    ['UUID の後ろに余分な文字', `${UUID}/x`],
+    ['空', ''],
+  ])('FE-MB-ORD-03 %s（%s）は受け付けず、詳細を取得しない（管理のトークンで別の API を呼ばない）', async (_label, value) => {
+    window.history.replaceState({}, '', `/admin/orders?order=${value}`)
+    await renderOrders()
+    await act(async () => {})
+    expect(api.orders.get).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: '注文詳細' })).toBeNull()
+  })
+
+  it('FE-MB-ORD-04 ?order= が無ければ詳細を開かない', async () => {
+    window.history.replaceState({}, '', '/admin/orders')
+    await renderOrders()
+    expect(api.orders.get).not.toHaveBeenCalled()
   })
 })

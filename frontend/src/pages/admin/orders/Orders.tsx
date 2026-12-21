@@ -6,6 +6,9 @@ import { OrderDetailModal } from './OrderDetailModal'
 import { ShipInfoModal } from './ShipInfoModal'
 import { CARRIERS, ORDER_ERROR_BOX_STYLE } from './orderPresentation'
 
+/** URL の ?order= で受け付ける注文 ID の形（UUID。大文字・小文字どちらも可） */
+const ORDER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 /**
  * 注文管理。一覧・ステータス変更・発送情報入力・詳細確認を行うページ
  * @returns 注文の表と、発送情報・詳細のモーダル
@@ -37,6 +40,18 @@ export default function AdminOrders() {
       .then(setOrders)
       .catch((e: unknown) => setPageError(failMessage('注文の読み込みに失敗しました', e)))
       .finally(() => setLoading(false))
+  }, [])
+
+  // URL に ?order=<注文 ID> があれば（会員詳細の「注文詳細」から来たとき）、開いたときにその注文の詳細を開く。
+  // ルーターのフックを使わず window.location から読む（この画面はルーターの外でも描画されるため）。無ければ何もしない
+  // UUID の形でない値（パスの区切りや別の文字を含むもの）は受け付けず、何もしない
+  useEffect(() => {
+    // 1. URL から ?order= の値を読む（無ければ null）
+    /** 開く注文の ID（無ければ null） */
+    const orderId = new URLSearchParams(window.location.search).get('order')
+    // 2. UUID の形のときだけ詳細を開く
+    if (orderId !== null && ORDER_ID_PATTERN.test(orderId)) void openDetail(orderId)
+    // 開いたときの 1 回だけ
   }, [])
 
   /**

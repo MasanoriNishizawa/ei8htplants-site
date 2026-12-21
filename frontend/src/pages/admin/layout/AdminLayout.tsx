@@ -41,6 +41,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/contacts', label: 'お問い合わせ' },
   { to: '/admin/products', label: '商品管理' },
   { to: '/admin/orders', label: '注文管理' },
+  // 会員（お客様）の一覧と詳細
+  { to: '/admin/members', label: '会員' },
   { to: '/admin/shipping-rates', label: '送料設定' },
   { to: '/admin/articles', label: '記事管理' },
   { to: '/admin/pr', label: '広報' },

@@ -1912,10 +1912,12 @@ textarea,
 }
 
 /* ---- StoreHeader（ショップ・ジャーナルのヘッダー）: 狭い画面 ----
-   480px 以下では「Official Site」ボタンを隠す（ロゴもトップページへのリンクなので戻れる）。
-   ロゴ・Shop / Journal・言語切り替え・カートを 1 行に収めるため */
+   480px 以下では「Official Site」ボタン（ロゴもトップページへのリンクなので戻れる）と、
+   会員の入口「Account」（会員機能の公開フラグがあるときだけ出る。フッターの「More」の列から入れる）を隠す。
+   ロゴ・Shop / Journal・言語切り替え・カートを 1 行に収め、文字が重ならないようにするため */
 @media (max-width: 480px) {
-  .store-header-official {
+  .store-header-official,
+  .store-header-account {
     display: none !important;
   }
 }

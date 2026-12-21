@@ -10,6 +10,7 @@ import LoadErrorBoundary from './components/loadError/LoadErrorBoundary'
 import Home from './pages/home/Home'
 import { adminPageLoaders } from './pages/admin/pageEditor/adminPages'
 import { siteForHost } from './lib/brand/siteHost'
+import { MEMBERS_ENABLED } from './lib/member/memberConfig'
 
 /**
  * ページ遷移時にスクロール位置をトップに戻すユーティリティコンポーネント（画面には何も出さない）
@@ -53,6 +54,21 @@ const Checkout = lazy(() => import('./pages/shop/Checkout'))
 const OrderComplete = lazy(() => import('./pages/shop/OrderComplete'))
 const RestockConfirm = lazy(() => import('./pages/shop/RestockConfirm'))
 
+// 会員（お客様）の画面（/member 以下）。公開フラグ VITE_MEMBERS_ENABLED が 'true' のときだけルートを作る
+const MemberArea = lazy(() => import('./pages/member/MemberArea'))
+const MemberHome = lazy(() => import('./pages/member/MemberHome'))
+const MemberLogin = lazy(() => import('./pages/member/MemberLogin'))
+const MemberRegister = lazy(() => import('./pages/member/MemberRegister'))
+const MemberForgotPassword = lazy(() => import('./pages/member/MemberForgotPassword'))
+const MemberAuthConfirm = lazy(() => import('./pages/member/MemberAuthConfirm'))
+const MemberAuthResetPassword = lazy(() => import('./pages/member/MemberAuthResetPassword'))
+const MemberProfileEdit = lazy(() => import('./pages/member/MemberProfileEdit'))
+const MemberOrders = lazy(() => import('./pages/member/MemberOrders'))
+const MemberOrderDetail = lazy(() => import('./pages/member/MemberOrderDetail'))
+const MemberCard = lazy(() => import('./pages/member/MemberCard'))
+const MemberWithdraw = lazy(() => import('./pages/member/MemberWithdraw'))
+const MemberWithdrawn = lazy(() => import('./pages/member/MemberWithdrawn'))
+
 // 管理画面（/admin 以下）のレイアウトとページ。ページを読み込む関数は先読みと共用するため adminPages.ts にまとめている
 const AdminLayout = lazy(() => import('./pages/admin/layout/AdminLayout'))
 const AdminDashboard = lazy(adminPageLoaders.Dashboard)
@@ -69,6 +85,8 @@ const AdminEventReservations = lazy(adminPageLoaders.EventReservations)
 const AdminEventSite = lazy(adminPageLoaders.AdminEventSite)
 const AdminProducts = lazy(adminPageLoaders.Products)
 const AdminOrders = lazy(adminPageLoaders.Orders)
+const AdminMembers = lazy(adminPageLoaders.Members)
+const AdminMemberDetail = lazy(adminPageLoaders.MemberDetail)
 const AdminShippingRates = lazy(adminPageLoaders.ShippingRates)
 const AdminArticles = lazy(adminPageLoaders.Articles)
 const AdminPr = lazy(adminPageLoaders.Pr)
@@ -250,6 +268,26 @@ export default function App() {
             {['shop', 'journal', 'checkout', 'order'].map((path) => (
               <Route key={path} path={`/${path}/*`} element={<LegacyOfficialRedirect />} />
             ))}
+            {/* 会員（お客様）の画面。公開フラグが無いときはルートを作らず、/member/... は公開サイトの 404 になる */}
+            {MEMBERS_ENABLED && <>
+              {/* ログインが要らない画面（ログイン・登録・再設定・認証コールバック・退会の完了） */}
+              <Route path="/member/login" element={<MemberLogin />} />
+              <Route path="/member/register" element={<MemberRegister />} />
+              <Route path="/member/forgot-password" element={<MemberForgotPassword />} />
+              {/* 認証コールバック（URL にトークンが付いて戻る。GA を読み込まない） */}
+              <Route path="/member/auth/confirm" element={<MemberAuthConfirm />} />
+              <Route path="/member/auth/reset-password" element={<MemberAuthResetPassword />} />
+              <Route path="/member/withdrawn" element={<MemberWithdrawn />} />
+              {/* ログインが必要な画面（MemberArea がログインと会員情報を確かめてから出す） */}
+              <Route element={<MemberArea />}>
+                <Route path="/member" element={<MemberHome />} />
+                <Route path="/member/profile" element={<MemberProfileEdit />} />
+                <Route path="/member/orders" element={<MemberOrders />} />
+                <Route path="/member/orders/:orderId" element={<MemberOrderDetail />} />
+                <Route path="/member/card" element={<MemberCard />} />
+                <Route path="/member/withdraw" element={<MemberWithdraw />} />
+              </Route>
+            </>}
           </Route>
           {/* 管理画面（ログインが必要。AdminLayout がログイン画面とサイドメニューを出す） */}
           <Route path="/admin" element={<AdminLayout />}>
@@ -272,6 +310,9 @@ export default function App() {
             <Route path="contacts" element={<AdminContacts />} />
             <Route path="products" element={<AdminProducts />} />
             <Route path="orders" element={<AdminOrders />} />
+            {/* 会員の一覧と詳細（公開フラグに関係なく出す） */}
+            <Route path="members" element={<AdminMembers />} />
+            <Route path="members/:userId" element={<AdminMemberDetail />} />
             <Route path="shipping-rates" element={<AdminShippingRates />} />
             <Route path="articles" element={<AdminArticles />} />
             <Route path="pr" element={<AdminPr />} />

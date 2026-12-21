@@ -3,6 +3,7 @@ import { NavLink, Link, useLocation } from 'react-router-dom'
 import { useLang } from '../../lib/lang/lang'
 import { useBodyScrollLock, skipNextScrollRestore } from '../../hooks/useBodyScrollLock'
 import { TEXT_LOGO } from '../../lib/brand/brands'
+import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
 
 /**
  * ナビに並べるページ（6 項目に絞る。ホームへはロゴから戻る）。
@@ -17,6 +18,14 @@ const NAV_ITEMS: { to: string; label: string; end?: boolean }[] = [
   { to: '/official/concept', label: 'Concept' },
   { to: '/official/contact', label: 'Contact' },
 ]
+
+/**
+ * 実際にナビに並べる項目。会員機能の公開フラグ（VITE_MEMBERS_ENABLED）があるときだけ、最後に会員の入口（Account → /member）を足す。
+ * フラグが無いときは NAV_ITEMS のまま（これまでの表示と同じ）
+ */
+const SHOWN_NAV_ITEMS: { to: string; label: string; end?: boolean }[] = MEMBERS_ENABLED
+  ? [...NAV_ITEMS, { to: MEMBER_PATHS.home, label: 'Account' }]
+  : NAV_ITEMS
 
 /**
  * サイト共通ヘッダー。固定表示でスクロール検知・モバイルメニュー・言語切り替え（PC のナビとモバイルメニューの両方）を提供する
@@ -184,7 +193,7 @@ export default function Header() {
   // PC 表示のナビゲーション（ページのリンク・言語の切り替え）
   const desktopNav = (
     <>
-      {NAV_ITEMS.map(({ to, label, end }) => (
+      {SHOWN_NAV_ITEMS.map(({ to, label, end }) => (
         <NavLink
           key={to}
           to={to}
@@ -332,7 +341,7 @@ export default function Header() {
           </span>
         </button>
         {/* ページのリンク（押したらメニューを閉じる） */}
-        {NAV_ITEMS.map(({ to, label, end }) => (
+        {SHOWN_NAV_ITEMS.map(({ to, label, end }) => (
           <NavLink
             key={to}
             to={to}

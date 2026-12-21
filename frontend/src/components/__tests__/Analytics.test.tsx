@@ -242,4 +242,49 @@ describe('Analytics', () => {
     fireEvent.click(screen.getByText('トップへ'))
     expect(vi.mocked(analytics.trackPageView).mock.calls[2][2]).toContain('トップ')
   })
+  /**
+   * 会員の画面と公開ページを行き来できる小さなアプリを描画する
+   * @param start - 最初に開くパス
+   * @returns レンダリング結果
+   */
+  function renderMemberApp(start: string) {
+    return render(
+      <MemoryRouter initialEntries={[start]}>
+        <Analytics />
+        <Routes>
+          <Route path="/" element={<Link to="/member/orders/a1b2c3d4-0000-4000-8000-000000000001">購入履歴へ</Link>} />
+          <Route path="/member/*" element={<Link to="/">トップへ</Link>} />
+        </Routes>
+      </MemoryRouter>
+    )
+  }
+
+  it.each([
+    '/member',
+    '/member/orders/a1b2c3d4-0000-4000-8000-000000000001',
+    '/member/auth/confirm',
+    '/member/auth/reset-password',
+  ])('FE-MB-GA-01 本番サイトでも %s を最初に開くと、タグを読み込まず（初回設定もせず）ページビューも送らず、送信を止める', (path) => {
+    vi.mocked(analytics.isAnalyticsEnabled).mockReturnValue(true)
+    renderMemberApp(path)
+    expect(analytics.loadGtag).not.toHaveBeenCalled()
+    expect(analytics.trackPageView).not.toHaveBeenCalled()
+    expect(analytics.setAnalyticsDisabled).toHaveBeenLastCalledWith(true)
+  })
+
+  it('FE-MB-GA-02 公開ページから会員の画面へ移ると送信を止めてページビューを送らず、公開ページへ戻ると再開する', () => {
+    vi.mocked(analytics.isAnalyticsEnabled).mockReturnValue(true)
+    renderMemberApp('/')
+    expect(analytics.trackPageView).toHaveBeenCalledTimes(1)
+    // 1. 購入履歴の詳細（パスに注文 ID が入る）へ移る → 送らない・送信を止める
+    fireEvent.click(screen.getByText('購入履歴へ'))
+    expect(analytics.trackPageView).toHaveBeenCalledTimes(1)
+    expect(analytics.setAnalyticsDisabled).toHaveBeenLastCalledWith(true)
+    for (const call of vi.mocked(analytics.trackPageView).mock.calls) expect(call[0]).not.toContain('/member')
+    // 2. 公開ページへ戻る → 再開して送る
+    fireEvent.click(screen.getByText('トップへ'))
+    expect(analytics.setAnalyticsDisabled).toHaveBeenLastCalledWith(false)
+    expect(analytics.trackPageView).toHaveBeenCalledTimes(2)
+    expect(analytics.trackPageView).toHaveBeenLastCalledWith('/', '', expect.any(String))
+  })
 })

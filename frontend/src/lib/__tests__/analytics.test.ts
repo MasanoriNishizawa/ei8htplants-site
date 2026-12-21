@@ -15,6 +15,23 @@ describe('isAnalyticsEnabled', () => {
 })
 
 describe('isExcludedPath', () => {
+  it('会員の画面（/member と /member/ 以下）は計測しない（購入履歴の注文 ID・認証のトークンをパスに出さない）', () => {
+    expect(isExcludedPath('/member')).toBe(true)
+    expect(isExcludedPath('/member/orders/a1b2c3d4-0000-4000-8000-000000000001')).toBe(true)
+    expect(isExcludedPath('/member/auth/confirm')).toBe(true)
+  })
+
+  it('大文字・小文字の違いや、エンコードした会員の画面のパスも計測しない', () => {
+    expect(isExcludedPath('/Member/orders/x')).toBe(true)
+    expect(isExcludedPath('/MEMBER')).toBe(true)
+    expect(isExcludedPath('/%6Dember/orders/x')).toBe(true)
+  })
+
+  it('/member で始まるだけの別のページ（/members-guide など）は除外しない', () => {
+    expect(isExcludedPath('/membership')).toBe(false)
+    expect(isExcludedPath('/official/shop')).toBe(false)
+  })
+
   it('管理画面は計測しない', () => {
     expect(isExcludedPath('/admin')).toBe(true)
     expect(isExcludedPath('/admin/events/1/finances')).toBe(true)
@@ -144,34 +161,51 @@ describe('hasAdminSession', () => {
     window.localStorage.clear()
   })
 
-  it('Supabase のログイン情報のキー（sb-<プロジェクト>-auth-token）に値があると true になる', () => {
-    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token': '{"access_token":"x"}' }))).toBe(true)
+  it('管理用のキー（2 番目の引数の sb-<プロジェクト>-auth-token）に値があると true になる', () => {
+    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token': '{"access_token":"x"}' }), 'sb-abcdef-auth-token')).toBe(true)
     // 他のキーと混ざっていても見つける
     expect(
-      hasAdminSession(makeStorage({ lang: 'ja', 'other-app': '1', 'sb-abcdef-auth-token': 'x' }))
+      hasAdminSession(makeStorage({ lang: 'ja', 'other-app': '1', 'sb-abcdef-auth-token': 'x' }), 'sb-abcdef-auth-token')
     ).toBe(true)
   })
 
+  it('管理用のキーと完全一致しないキー（別のプロジェクトの sb-…-auth-token）だけなら false になる', () => {
+    expect(hasAdminSession(makeStorage({ 'sb-other-auth-token': 'x' }), 'sb-abcdef-auth-token')).toBe(false)
+  })
+
+  it('会員用のキー（ei8ht-member-auth）だけでは true にならない', () => {
+    expect(hasAdminSession(makeStorage({ 'ei8ht-member-auth': '{"access_token":"m"}' }), 'sb-abcdef-auth-token')).toBe(false)
+    // 管理用のキーが分からない環境（null）でも、会員用のキーは既定のキーの形に合わないので false
+    expect(hasAdminSession(makeStorage({ 'ei8ht-member-auth': '{"access_token":"m"}' }), null)).toBe(false)
+  })
+
+  it('管理用のキーが分からない（null）ときは、既定のキーの形（sb-…-auth-token）で探す', () => {
+    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token': 'x' }), null)).toBe(true)
+  })
+
   it('実際の window.localStorage でもログイン情報を入れると true、消すと false になる', () => {
-    expect(hasAdminSession(window.localStorage)).toBe(false)
+    expect(hasAdminSession(window.localStorage, 'sb-proj-auth-token')).toBe(false)
     window.localStorage.setItem('sb-proj-auth-token', 'x')
-    expect(hasAdminSession(window.localStorage)).toBe(true)
+    expect(hasAdminSession(window.localStorage, 'sb-proj-auth-token')).toBe(true)
     window.localStorage.removeItem('sb-proj-auth-token')
-    expect(hasAdminSession(window.localStorage)).toBe(false)
+    expect(hasAdminSession(window.localStorage, 'sb-proj-auth-token')).toBe(false)
   })
 
   it('ログイン情報のキーがあっても値が空なら false になる', () => {
-    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token': '' }))).toBe(false)
+    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token': '' }), 'sb-abcdef-auth-token')).toBe(false)
+    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token': '' }), null)).toBe(false)
   })
 
   it('似た名前のキー（-code-verifier 付き・プロジェクト名が空・別アプリ）だけなら false になる', () => {
-    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token-code-verifier': 'x' }))).toBe(false)
-    expect(hasAdminSession(makeStorage({ 'sb--auth-token': 'x' }))).toBe(false)
-    expect(hasAdminSession(makeStorage({ 'auth-token': 'x', 'myapp-auth-token': 'x', 'xsb-a-auth-token': 'x' }))).toBe(false)
+    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token-code-verifier': 'x' }), null)).toBe(false)
+    expect(hasAdminSession(makeStorage({ 'sb--auth-token': 'x' }), null)).toBe(false)
+    expect(hasAdminSession(makeStorage({ 'auth-token': 'x', 'myapp-auth-token': 'x', 'xsb-a-auth-token': 'x' }), null)).toBe(false)
+    expect(hasAdminSession(makeStorage({ 'sb-abcdef-auth-token-code-verifier': 'x' }), 'sb-abcdef-auth-token')).toBe(false)
   })
 
   it('キーが1つも無ければ false になる', () => {
-    expect(hasAdminSession(makeStorage({}))).toBe(false)
+    expect(hasAdminSession(makeStorage({}), 'sb-abcdef-auth-token')).toBe(false)
+    expect(hasAdminSession(makeStorage({}), null)).toBe(false)
   })
 
   it('保存領域の length がエラーを投げると false になる（例外を外に出さない）', () => {
@@ -185,8 +219,8 @@ describe('hasAdminSession', () => {
         throw new Error('SecurityError')
       },
     })
-    expect(() => hasAdminSession(storage)).not.toThrow()
-    expect(hasAdminSession(storage)).toBe(false)
+    expect(() => hasAdminSession(storage, null)).not.toThrow()
+    expect(hasAdminSession(storage, null)).toBe(false)
   })
 
   it('保存領域の key がエラーを投げると false になる（例外を外に出さない）', () => {
@@ -194,8 +228,8 @@ describe('hasAdminSession', () => {
     storage.key = () => {
       throw new Error('SecurityError')
     }
-    expect(() => hasAdminSession(storage)).not.toThrow()
-    expect(hasAdminSession(storage)).toBe(false)
+    expect(() => hasAdminSession(storage, null)).not.toThrow()
+    expect(hasAdminSession(storage, null)).toBe(false)
   })
 })
 

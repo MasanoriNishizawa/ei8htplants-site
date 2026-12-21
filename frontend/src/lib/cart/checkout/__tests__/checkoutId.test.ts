@@ -86,6 +86,21 @@ describe('shouldResetCheckoutId', () => {
   it('408・425・429 は保つ', () => {
     for (const s of [408, 425, 429]) expect(shouldResetCheckoutId(new ApiError(s, String(s), null))).toBe(false)
   })
+  it('FE-MB-CID-01 認証の 401・403 は保つ（会員のトークンが無効でも識別子を捨てず、二重決済を防ぐ）', () => {
+    expect(shouldResetCheckoutId(new ApiError(401, '401 Unauthorized', 'Unauthorized'))).toBe(false)
+    expect(shouldResetCheckoutId(new ApiError(403, '403', { code: 'email_not_confirmed', message: 'x' }))).toBe(false)
+  })
+  it('FE-MB-CID-02 401・403 のあとも、保存済みの購入 ID は同じ値のまま使われる', () => {
+    /** 注文する内容（p-1 を 1 個・東京都） */
+    const lines = [{ product_id: 'p-1', quantity: 1 }]
+    const first = getCheckoutId(lines, '東京都')
+    for (const err of [new ApiError(401, '401', null), new ApiError(403, '403', { code: 'admin_account' })]) {
+      // 注文の画面と同じく、作り直すべきときだけ捨てる
+      if (shouldResetCheckoutId(err)) resetCheckoutIdIf(first)
+      expect(peekCheckoutId()).toBe(first)
+      expect(getCheckoutId(lines, '東京都')).toBe(first)
+    }
+  })
   it('502・500・通信失敗は保つ', () => {
     expect(shouldResetCheckoutId(new ApiError(502, '502', null))).toBe(false)
     expect(shouldResetCheckoutId(new ApiError(500, '500', null))).toBe(false)

@@ -2,6 +2,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useCart } from '../../lib/cart/cart'
 import { TEXT_LOGO } from '../../lib/brand/brands'
 import { useLang } from '../../lib/lang/lang'
+import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
 
 /** ヘッダーの文字に使うゴシック体 */
 const SANS = "'Noto Sans JP', sans-serif"
@@ -21,7 +22,8 @@ const navItemStyle = (isActive: boolean): React.CSSProperties => ({
 
 /**
  * ショップ・ジャーナル・チェックアウト用のコンパクトなヘッダー（ロゴ・Shop / Journal のリンク・カートの点数・言語の切り替え）。
- * 狭い画面では「Official Site」を隠し（ロゴもトップへのリンクなので）、ロゴが潰れないようにする（index.css の .store-header-*）
+ * 狭い画面では「Official Site」と会員の入口「Account」を隠し（ロゴもトップへのリンクなので。Account はフッターからも入れる）、
+ * ロゴが潰れないようにする（index.css の .store-header-*）
  * @returns ヘッダーの要素
  */
 export default function StoreHeader() {
@@ -80,6 +82,13 @@ export default function StoreHeader() {
         >
           Official Site
         </Link>
+        {/* 会員の入口（会員機能の公開フラグがあるときだけ。ほかのナビ項目と同じ見た目。/member 以下を開いている間は選択中の見た目）。
+            狭い画面ではロゴ・ナビ・カートと重ならないよう index.css で隠す（フッターの「More」の列の Account から入れる） */}
+        {MEMBERS_ENABLED && (
+          <NavLink to={MEMBER_PATHS.home} className="store-header-account" style={({ isActive }) => navItemStyle(isActive || pathname.startsWith(`${MEMBER_PATHS.home}/`))}>
+            Account
+          </NavLink>
+        )}
         {/* 言語切り替えボタン（公開サイトのヘッダーと同じ見た目・動き） */}
         <button
           type="button"

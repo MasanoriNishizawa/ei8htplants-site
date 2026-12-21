@@ -18,6 +18,11 @@ interface StoredCheckoutId {
   signature: string
   /** 識別子（UUID） */
   id: string
+  /**
+   * 識別子を作った人のログイン状態（'guest' か会員のユーザー ID）。会員機能が無いときに作ったもの・古い版で保存したものには無い（持ち主は「不明」）。
+   * 会員が切り替わったあとに、前の人の未解決の識別子で別の人の注文を送らないために使う
+   */
+  owner?: string
 }
 
 /**
@@ -101,11 +106,13 @@ export function getCheckoutId(lines: CheckoutLine[], prefecture: string, deliver
 /**
  * 未解決の購入を上書きせず、今回の購入 ID を永続化して確認する。
  * 購入ロックの中で呼ぶ。保存先が読めない・書けないときは決済を始めない。
+ * 新しく保存するときは、作った人のログイン状態（owner）も一緒に保存する（既に保存中の ID を返すときは書き換えない）。
  * @param signature - 今回の購入内容
  * @param preferredId - この画面で既に送った同じ購入の ID
+ * @param owner - 作った人のログイン状態（'guest' か会員のユーザー ID。会員機能が無ければ省略し、持ち主は「不明」になる）
  * @returns 保存した ID。別の購入が残る場合や保存を確認できない場合は null
  */
-export function reserveCheckoutId(signature: string, preferredId?: string): string | null {
+export function reserveCheckoutId(signature: string, preferredId?: string, owner?: string): string | null {
   try {
     const raw = localStorage.getItem(CHECKOUT_ID_STORAGE_KEY)
     if (raw !== null) {
@@ -116,10 +123,10 @@ export function reserveCheckoutId(signature: string, preferredId?: string): stri
       return entry.id
     }
     const id = preferredId ?? generateUuid()
-    const value = JSON.stringify({ signature, id } satisfies StoredCheckoutId)
+    const value = JSON.stringify((owner !== undefined ? { signature, id, owner } : { signature, id }) satisfies StoredCheckoutId)
     localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, value)
     if (localStorage.getItem(CHECKOUT_ID_STORAGE_KEY) !== value) return null
-    memory = { signature, id }
+    memory = owner !== undefined ? { signature, id, owner } : { signature, id }
     storageFailed = false
     return id
   } catch {
@@ -137,14 +144,15 @@ export function reserveCheckoutId(signature: string, preferredId?: string): stri
  * 2. localStorage に書く（書けなければ、以降は記憶を正とする）
  * @param signature - その購入 ID を作ったときの署名（makeSignature の値）
  * @param id - 保存する購入 ID
+ * @param owner - その購入 ID を作った人のログイン状態（省略・null なら保存しない =「不明」）
  * @returns 戻り値なし
  */
-export function saveCheckoutId(signature: string, id: string): void {
+export function saveCheckoutId(signature: string, id: string, owner?: string | null): void {
   // 1. 記憶に入れる
-  memory = { signature, id }
+  memory = owner ? { signature, id, owner } : { signature, id }
   // 2. localStorage に書く
   try {
-    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify({ signature, id } satisfies StoredCheckoutId))
+    localStorage.setItem(CHECKOUT_ID_STORAGE_KEY, JSON.stringify(memory satisfies StoredCheckoutId))
     storageFailed = false
   } catch {
     storageFailed = true
@@ -164,19 +172,21 @@ export function peekCheckoutId(): string | null {
   return peekCheckoutEntry()?.id ?? null
 }
 
-/** peekCheckoutEntry が返す、保存済みの購入 ID とその署名 */
+/** peekCheckoutEntry が返す、保存済みの購入 ID とその署名・持ち主 */
 export interface CheckoutEntry {
   /** 購入 ID（UUID） */
   id: string
   /** その ID を作ったときのカート・都道府県・お届け方法・イベントの署名（保存されていない・壊れているときは null） */
   signature: string | null
+  /** その ID を作った人のログイン状態（'guest' か会員のユーザー ID。保存されていない古い中身・会員機能が無いときに作ったものは項目ごと無い =「不明」） */
+  owner?: string
 }
 
 /**
  * この端末に保存済みの購入 ID と、その ID と一緒に保存した署名を、新しく作らずに読む。
  * 前回の注文の確認（POST /orders/recover）で、確認した ID がどのカートの購入だったかを知るために使う
  * （署名のカート部分と今のカートが一致するときだけカートを空にする）。
- * 1. localStorage を読み、壊れていない ID があれば ID と署名（文字列でなければ null）を返す
+ * 1. localStorage を読み、壊れていない ID があれば ID と署名（文字列でなければ null）と持ち主（保存されているときだけ）を返す
  * 2. 読めない・保存に失敗している環境では、モジュール内の記憶があればそれを返す
  * 3. どちらにも無ければ null（新しい ID は作らない・保存もしない）
  * @returns 保存済みの購入 ID と署名。無ければ null
@@ -189,16 +199,40 @@ export function peekCheckoutEntry(): CheckoutEntry | null {
     if (raw) {
       const stored = JSON.parse(raw) as Partial<StoredCheckoutId> | null
       if (stored && typeof stored.id === 'string' && stored.id) {
-        return { id: stored.id, signature: typeof stored.signature === 'string' ? stored.signature : null }
+        return {
+          id: stored.id,
+          signature: typeof stored.signature === 'string' ? stored.signature : null,
+          // 持ち主は保存されているときだけ入れる（無ければ「不明」として項目ごと付けない）
+          ...(typeof stored.owner === 'string' && stored.owner ? { owner: stored.owner } : {}),
+        }
       }
     }
   } catch {
     readFailed = true
   }
   // 2. 保存先が使えないときだけ、記憶した値を使う
-  if ((readFailed || storageFailed) && memory) return { id: memory.id, signature: memory.signature }
+  if ((readFailed || storageFailed) && memory) return { id: memory.id, signature: memory.signature, ...(memory.owner ? { owner: memory.owner } : {}) }
   // 3. 保存済みの ID は無い
   return null
+}
+
+/**
+ * 未解決の購入 ID の持ち主と、今のログイン状態から、通常の送信を止めて先に前回の注文を確かめるべきかを決める。
+ * - 持ち主が分かっていて、今のログイン状態と違う → 止める（前の人の購入 ID で、今の人の注文を送らない）
+ * - 持ち主が不明（古い保存の中身など）で、今が会員 → 止める（だれの購入か分からないので、会員の注文に使わない）
+ * - 持ち主が不明で、今がゲスト → 止めない（これまでの、ゲストが同じ端末で送り直す使い方を変えない）
+ * - 持ち主と今が同じ → 止めない
+ * 止めたときも購入 ID は捨てない（確かめずに捨てると、前の注文が決済済みのときに二重決済になりうるため）
+ * @param owner - 購入 ID の持ち主（'guest' か会員のユーザー ID。不明なら undefined）
+ * @param current - 今のログイン状態（'guest' か会員のユーザー ID）
+ * @param guestIdentity - ゲストを表す値（'guest'）
+ * @returns 止めるなら true
+ */
+export function checkoutOwnerMismatch(owner: string | undefined, current: string, guestIdentity: string): boolean {
+  // 1. 持ち主が不明なら、今が会員のときだけ止める
+  if (owner === undefined) return current !== guestIdentity
+  // 2. 分かっていれば、違うときだけ止める
+  return owner !== current
 }
 
 /**
@@ -252,7 +286,19 @@ export interface CompletedCheckout {
   orderId: string
   /** 完了がわかった時刻（Date.now() のミリ秒） */
   completedAt: number
+  /**
+   * その注文をした人のログイン状態（'guest' か会員のユーザー ID。持ち主が分からない購入 ID の注文なら UNKNOWN_CHECKOUT_OWNER）。
+   * 古い版で保存した記録・会員機能が無いときの記録には無い（今までどおり、だれにでも再注文の確認を出す）。
+   * 有るときは、同じ持ち主が同じ内容で注文しようとしたときだけ再注文の確認を出す（別の人には注文番号も確認も出さない）
+   */
+  owner?: string
 }
+
+/**
+ * 完了の記録の持ち主のうち、「だれの注文か分からない」を表す値（会員のユーザー ID・'guest' のどれとも一致しない）。
+ * 持ち主が保存されていない古い購入 ID の注文を、会員が確かめたときに使う（だれにも、その注文番号や再注文の確認を出さない）
+ */
+export const UNKNOWN_CHECKOUT_OWNER = 'unknown-owner'
 
 /** 完了した購入の記録を localStorage に書けなかったとき用の、この画面の間だけの記憶（保存できているときは使わない） */
 let completedMemory: CompletedCheckout[] = []
@@ -279,7 +325,8 @@ function isCompletedCheckout(v: unknown): v is CompletedCheckout {
   return typeof r.id === 'string' && r.id !== '' &&
     typeof r.signature === 'string' &&
     typeof r.orderId === 'string' && r.orderId !== '' &&
-    typeof r.completedAt === 'number' && Number.isFinite(r.completedAt)
+    typeof r.completedAt === 'number' && Number.isFinite(r.completedAt) &&
+    (r.owner === undefined || typeof r.owner === 'string')
 }
 
 /**
@@ -323,14 +370,15 @@ function readCompletedCheckouts(now: number): CompletedCheckout[] {
  * @param signature - その購入の署名（makeSignature の値）
  * @param orderId - 完了した注文の ID
  * @param now - 完了がわかった時刻（ミリ秒。省略時は今）
+ * @param owner - その注文をした人のログイン状態（'guest'・会員のユーザー ID・UNKNOWN_CHECKOUT_OWNER。会員機能が無ければ省略）
  * @returns 戻り値なし
  */
-export function recordCompletedCheckout(id: string, signature: string, orderId: string, now: number = Date.now()): void {
+export function recordCompletedCheckout(id: string, signature: string, orderId: string, now: number = Date.now(), owner?: string): void {
   // 1. 既存の記録（同じ ID は差し替える）
   const rest = readCompletedCheckouts(now).filter((r) => r.id !== id)
   // 2. 新しい記録を先頭に
   /** 保存する記録の一覧（新しい順・最大件数まで） */
-  const next = [{ id, signature, orderId, completedAt: now }, ...rest].slice(0, COMPLETED_CHECKOUT_MAX)
+  const next: CompletedCheckout[] = [{ id, signature, orderId, completedAt: now, ...(owner !== undefined ? { owner } : {}) }, ...rest].slice(0, COMPLETED_CHECKOUT_MAX)
   // 3. 保存する
   completedMemory = next
   try {
@@ -411,17 +459,19 @@ export function resetCheckoutIdIf(id: string): boolean {
 
 /**
  * 注文の失敗で識別子を作り直すべきかを返す。
- * サーバーが「決済していない」と確定できる応答（HTTP 400〜499 のうち 408・425・429 を除く）なら true。
+ * サーバーが「決済していない」と確定できる応答（HTTP 400〜499 のうち 401・403・408・425・429 を除く）なら true。
  * 408・425・429・5xx（502 を含む）・通信失敗は決済の状況が不明なので false（同じ値で押し直せるようにする）。
  * 送料変更の 409（detail.code が shipping_fee_changed）も false。決済は走っていないが、別タブが同じ識別子で
  * 試行を作っている間にこちらが別の識別子で押し直すと二重に進む恐れがあるため、識別子は捨てない。
  * 価格変更の 409（detail.code が price_changed）も同じ理由で false。
+ * 401・403 も false（会員機能の決定 1）。注文 API は会員のトークンが無効でもゲストとして通す作りだが、
+ * 認証の失敗の応答が決済のあとに返る経路が将来できても、識別子を捨てて新しい冪等キーで二重に決済しないよう念のため保つ。
  * @param err - 注文 API が投げたエラー
  * @returns 作り直すなら true
  */
 export function shouldResetCheckoutId(err: unknown): boolean {
   // 1. 送料変更・価格変更の 409 は識別子を保つ
   if (shippingFeeChangedFee(err) !== null || isPriceChangedError(err)) return false
-  // 2. 決済していないと確定できる 4xx だけ作り直す
-  return err instanceof ApiError && err.status >= 400 && err.status < 500 && ![408, 425, 429].includes(err.status)
+  // 2. 決済していないと確定できる 4xx だけ作り直す（408・425・429 と、認証の 401・403 は保つ）
+  return err instanceof ApiError && err.status >= 400 && err.status < 500 && ![401, 403, 408, 425, 429].includes(err.status)
 }

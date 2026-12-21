@@ -22,6 +22,7 @@ import { createReserveApi } from './apiDomains/reserve'
 import { createUploadsApi } from './apiDomains/uploads'
 import { createAdminApi } from './apiDomains/admin'
 import { createPrApi } from './apiDomains/pr'
+import { createMembersApi, createAdminMembersApi } from './apiDomains/members'
 
 /** API の URL の頭（同じオリジンの /api。開発中は Vite のプロキシでバックエンドへ送る） */
 const BASE = '/api'
@@ -212,6 +213,50 @@ async function tryAuthRequest<T>(path: string, options?: RequestInit): Promise<T
   }
 }
 
+/** 会員のログインが無い（会員用クライアントにセッションが無い）ときに memberRequest が投げるエラーの文 */
+export const MEMBER_NOT_SIGNED_IN = '401 Member not signed in'
+
+/**
+ * 会員用クライアント（lib/memberSupabase.ts）の今のセッションのアクセストークンを取得する。
+ * 管理用の getAccessToken とは別にし、管理用のセッション・開発用のログイン省略（SKIP_ADMIN_AUTH）は使わない
+ * 1. 会員用クライアントを遅れて読み込む（会員の画面・購入画面でだけ読み込む）
+ * 2. セッションがあればそのトークン、無ければ null
+ * @returns アクセストークン（ログインしていなければ null）
+ */
+export async function getMemberAccessToken(): Promise<string | null> {
+  // 1. 会員用クライアント
+  const { memberSupabase } = await import('../memberSupabase')
+  if (!memberSupabase) return null
+  // 2. 今のセッション（期限が近ければ supabase-js が更新してから返す）
+  const { data } = await memberSupabase.auth.getSession()
+  return data.session?.access_token ?? null
+}
+
+/**
+ * 会員用のトークンを Authorization ヘッダーに付けて送る JSON リクエスト（会員 API 専用）。
+ * 管理用の authRequest と混ぜない（管理画面のトークンを会員 API に送らない・会員のトークンを管理 API に送らない）
+ * 1. accessToken が渡されればそれを使う（退会の再認証のトークン・購入画面で確かめたトークンなど、同じセッションのトークンで送るため）
+ * 2. 渡されなければ会員用クライアントの今のセッションのトークンを使う。無ければ Error(MEMBER_NOT_SIGNED_IN) を投げる（fetch はしない）
+ * 3. 応答は no-store で受け取る（会員の個人情報をブラウザのキャッシュに残さない）
+ * @param path - API パス
+ * @param options - fetch のオプション
+ * @param accessToken - 使うアクセストークン（省略時は今のセッションのもの）
+ * @returns 応答の JSON
+ */
+async function memberRequest<T>(path: string, options?: RequestInit, accessToken?: string): Promise<T> {
+  // 1. 2. 使うトークンを決める
+  /** Authorization に付ける会員のトークン */
+  const token = accessToken ?? await getMemberAccessToken()
+  if (!token) throw new Error(MEMBER_NOT_SIGNED_IN)
+  // 3. no-store で送る
+  const res = await fetchOk(path, {
+    cache: 'no-store',
+    ...options,
+    headers: { Authorization: `Bearer ${token}`, ...options?.headers },
+  })
+  return res.json()
+}
+
 /**
  * 認証済みで、応答をテキストのまま受け取るリクエスト（設計書の Markdown 本文など）
  * @param path - API パス
@@ -251,6 +296,10 @@ export const api = {
   shipping: createShippingApi(request, authRequest),
   /** 注文（公開の注文確定と、管理画面の一覧・詳細・状態変更） */
   orders: createOrdersApi(request, authRequest),
+  /** 会員（お客様）の API。会員用クライアントのトークンで送る（管理用の authRequest とは混ぜない） */
+  members: createMembersApi(memberRequest),
+  /** 管理画面の会員一覧・会員詳細・退会の削除の再試行（管理者のみ） */
+  adminMembers: createAdminMembersApi(authRequest),
   /** Journal の記事 */
   articles: createArticlesApi(request, authRequest),
   /** 広報部エージェントの発信案（管理画面「広報」。管理者のみ） */

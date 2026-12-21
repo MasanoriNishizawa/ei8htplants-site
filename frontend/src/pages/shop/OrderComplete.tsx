@@ -1,8 +1,26 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useT } from '../../lib/lang/lang'
 import PageMeta from '../../components/PageMeta'
 import ContactLink from '../../components/shop/ContactLink'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { MEMBERS_ENABLED } from '../../lib/member/memberConfig'
+import { useMemberSession } from '../../lib/member/memberAuth'
+
+/** 注文のときのログイン状態のうち、ゲストを表す値（購入画面の GUEST_IDENTITY と同じ。会員ならその会員のユーザー ID） */
+const GUEST_IDENTITY = 'guest'
+
+/** 購入画面から router state で渡される値 */
+interface OrderCompleteState {
+  /** 注文の id（UUID） */
+  orderId?: string
+  /** 注文者の名前（購入画面で注文した人と、今の人が同じときだけ渡される） */
+  customerName?: string
+  /** 確認メールの送り先 */
+  customerEmail?: string
+  /** 注文のときのログイン状態（'guest' か会員のユーザー ID。会員機能があるときだけ渡される） */
+  orderIdentity?: string
+}
 
 /** 見出しに使う明朝体 */
 const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
@@ -11,7 +29,13 @@ const SANS = "'Noto Sans JP', sans-serif"
 
 /**
  * 決済完了後に表示される注文確認ページ。router state から注文番号・顧客名・メールを受け取る
- * （再読み込みや直接開いたときは state が無いので、名前・番号・メールを省いた案内になる）
+ * （再読み込みや直接開いたときは state が無いので、名前・番号・メールを省いた案内になる）。
+ * 個人情報を履歴に残さないため、次のようにする:
+ * 1. 表示した時点で、state の氏名・メール・注文のときのログイン状態を画面の中の state に移す
+ * 2. すぐに history.replaceState で、履歴の state から氏名・メール・ログイン状態を消す（注文 ID だけ残す）。
+ *    ほかの画面へ移ってから「戻る」で戻ったときは、氏名・メールを出さない完了の案内になる
+ * 3. 会員機能があるときは、会員のログイン状態を見て、注文のときと違う（確認中も含む）なら氏名・メールを隠す。
+ *    一度違ったら、そのあと同じ状態に戻っても出さない
  * @returns 注文確認の画面
  */
 export default function OrderComplete() {
@@ -20,13 +44,52 @@ export default function OrderComplete() {
   // 現在の表示言語に合わせて文言を選ぶ翻訳関数
   const t = useT()
   // Checkout から navigate で渡された値
-  const { state } = useLocation()
+  const location = useLocation()
+  /** 渡された値（無ければ null） */
+  const state = location.state as OrderCompleteState | null
   // 注文の id（UUID）
   const orderId: string | undefined = state?.orderId
-  // 注文者の名前
-  const customerName: string | undefined = state?.customerName
-  // 確認メールの送り先
-  const customerEmail: string | undefined = state?.customerEmail
+  // 1. 表示した時点の氏名・メール・注文のときのログイン状態（画面の中だけに持つ。履歴の state からはすぐ消す）
+  const [personal] = useState<{ name?: string; email?: string; identity?: string }>(() => ({
+    name: state?.customerName, email: state?.customerEmail, identity: state?.orderIdentity,
+  }))
+  // 会員のログイン状態（会員機能が無ければ見ない）
+  const memberState = useMemberSession(MEMBERS_ENABLED)
+  // 注文のときと違うログイン状態になったことがあるか（true になったら、そのあとは氏名・メールを出さない）
+  const [identityMismatch, setIdentityMismatch] = useState(false)
+
+  // 2. 履歴の state から氏名・メール・ログイン状態を消す（注文 ID だけ残す。React Router の履歴の印（key・idx）はそのまま）
+  useEffect(() => {
+    // 消すものが無ければ何もしない
+    if (!state || (state.customerName === undefined && state.customerEmail === undefined && state.orderIdentity === undefined)) return
+    try {
+      /** 今の履歴の state（React Router は usr に画面の state を入れている） */
+      const current = (window.history.state ?? {}) as Record<string, unknown>
+      window.history.replaceState({ ...current, usr: orderId ? { orderId } : null }, '')
+    } catch {
+      // 置き換えられない環境では何もしない（画面の表示には影響しない）
+    }
+    // 表示したときの 1 回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** 今のログイン状態（会員機能が無い・確認中・確認に失敗したなら null。null の間は氏名・メールを出さない） */
+  const currentIdentity = !MEMBERS_ENABLED || memberState.status === 'loading' || memberState.status === 'error'
+    ? null
+    : memberState.status === 'signedIn' && memberState.session ? memberState.session.userId : GUEST_IDENTITY
+
+  // 3. ログイン状態の確認が終わって、注文のときと違えば、そのあとは氏名・メールを出さない
+  useEffect(() => {
+    if (!MEMBERS_ENABLED || currentIdentity === null) return
+    if (personal.identity === undefined || currentIdentity !== personal.identity) setIdentityMismatch(true)
+  }, [currentIdentity, personal.identity])
+
+  /** 氏名・メールを出してよいか（会員機能があれば、確認が済んで注文のときと同じログイン状態で、違ったことが無いときだけ） */
+  const showPersonal = !MEMBERS_ENABLED || (currentIdentity !== null && !identityMismatch && currentIdentity === personal.identity)
+  // 注文者の名前（出さないときは undefined）
+  const customerName: string | undefined = showPersonal ? personal.name : undefined
+  // 確認メールの送り先（出さないときは undefined）
+  const customerEmail: string | undefined = showPersonal ? personal.email : undefined
   // 画面に出す注文番号（UUID の最初の区切りを大文字にしたもの）
   const orderNo = orderId ? orderId.split('-')[0].toUpperCase() : null
 

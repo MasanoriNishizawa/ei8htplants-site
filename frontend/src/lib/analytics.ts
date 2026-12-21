@@ -6,7 +6,10 @@
  * - SPA なので、自動のページビューは止め（send_page_view: false）、画面が切り替わるたびに自分で送る
  * - 管理画面（/admin）は送信しない（公開ページのレイアウトからだけ呼ぶうえ、念のためここでも除外する）
  * - 管理画面にログインしているブラウザでは、公開ページを見ても送信しない（管理者自身の閲覧を数えないため）
+ * - 会員の画面（/member 以下）は、注文 ID・トークンなど個人に結び付く値がパスに出るため送信しない。会員のログイン自体は計測を止めない
  */
+
+import { ADMIN_SESSION_STORAGE_KEY, isMemberPath } from './member/memberConfig'
 
 /** GA4 の測定 ID（公開して問題ない値。秘密情報ではない） */
 export const GA_MEASUREMENT_ID = 'G-HCVVDNYL94'
@@ -52,26 +55,39 @@ export function isAnalyticsEnabled(hostname: string, isProdBuild: boolean): bool
 }
 
 /**
- * 計測しないパスかを判定する（管理画面）
+ * 計測しないパスかを判定する（管理画面と、会員の画面）。
+ * 会員の画面（/member と /member/ 以下）は、購入履歴の URL に注文 ID が入る・認証コールバックの URL にトークンが付くなど、
+ * 個人に結び付く値がパスに出るため、まとめて送らない
  * @param pathname - URL のパス
- * @returns 管理画面なら true
+ * @returns 計測しないパスなら true
  */
 export function isExcludedPath(pathname: string): boolean {
-  return pathname === '/admin' || pathname.startsWith('/admin/')
+  return pathname === '/admin' || pathname.startsWith('/admin/') || isMemberPath(pathname)
 }
 
-/** Supabase がログイン情報をブラウザに保存するときのキー名（例: sb-<プロジェクト>-auth-token） */
+/**
+ * Supabase がログイン情報をブラウザに保存するときの既定のキー名の形（例: sb-<プロジェクト>-auth-token）。
+ * 管理用のキーが分からない環境（VITE_SUPABASE_URL が無い開発・テスト）でだけ、この形で探す
+ */
 const SUPABASE_SESSION_KEY = /^sb-.+-auth-token$/
 
 /**
  * このブラウザが管理画面にログインしているかを判定する（管理者自身の閲覧を計測から外すため）。
+ * 管理用の Supabase クライアントのキー（sb-<プロジェクト>-auth-token）に完全一致するキーだけを見る。
+ * 会員用のキー（ei8ht-member-auth）は見ないので、会員がログインしていても計測は止めない。
  * Supabase はログイン中の情報を localStorage に保存し、ログアウトすると消すので、そのキーがあるかと値が空でないかだけを見る（ログイン情報の中身は解析も利用もしない）
+ * 1. 管理用のキーが分かっていれば、そのキーの値が空でないかだけを見る
+ * 2. 分からない（VITE_SUPABASE_URL が無い）ときは、既定のキーの形（sb-…-auth-token）に合うキーを探す
+ * 3. 保存領域が使えなければ false
  * @param storage - 調べる保存領域（通常は window.localStorage）
+ * @param adminKey - 管理用のログイン情報のキー（省略時はこのビルドの VITE_SUPABASE_URL から作ったキー。無ければ null）
  * @returns 管理画面のログイン情報があれば true。保存領域が使えないとき（プライベートモードなど）は false
  */
-export function hasAdminSession(storage: Storage): boolean {
+export function hasAdminSession(storage: Storage, adminKey: string | null = ADMIN_SESSION_STORAGE_KEY): boolean {
   try {
-    // 1. 保存されているキーを順に見て、Supabase のログイン情報のキーで値が空でないものがあるか調べる
+    // 1. 管理用のキーが分かっていれば、完全一致のキーだけを見る
+    if (adminKey) return Boolean(storage.getItem(adminKey))
+    // 2. 分からなければ、既定のキーの形に合うキーで値が空でないものがあるか調べる
     for (let i = 0; i < storage.length; i++) {
       // 現在確認している保存領域のキー
       const key = storage.key(i)
@@ -79,7 +95,7 @@ export function hasAdminSession(storage: Storage): boolean {
     }
     return false
   } catch {
-    // 2. 保存領域にアクセスできない環境では、管理者ではないものとして扱う
+    // 3. 保存領域にアクセスできない環境では、管理者ではないものとして扱う
     return false
   }
 }

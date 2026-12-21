@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useT } from '../../lib/lang/lang'
 import { BRAND, BRANDS, TEXT_LOGO } from '../../lib/brand/brands'
 import { BRAND_SITE_URLS } from '../../lib/brand/siteHost'
+import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
 
 /** 特定商取引法のリンクを出すページのパス（ショップ・カート・チェックアウト・注文完了とその下の階層） */
 const SHOP_PATHS = ['/official/shop', '/official/cart', '/official/checkout', '/official/order', '/ei8htplants/shop', '/habitatoides/shop', '/hue/shop']
@@ -17,12 +18,17 @@ const NAV_LINKS = [
   { to: '/official/contact', label: 'Contact' },
 ]
 
-/** 「More」の列に並べる、ヘッダーのナビから外したページへのリンク（ページ自体は残している） */
+/**
+ * 「More」の列に並べる、ヘッダーのナビから外したページへのリンク（ページ自体は残している）。
+ * 会員機能の公開フラグがあるときだけ、最後に会員の入口（Account）を足す
+ * （狭い画面ではショップのヘッダーの Account を隠すので、ここから入れるようにする）
+ */
 const MORE_LINKS = [
   { to: '/official/gallery', label: 'Gallery' },
   { to: '/official/collaborations', label: 'Collaborations' },
   { to: '/official/media', label: 'Media' },
   { to: '/official/journal', label: 'Journal' },
+  ...(MEMBERS_ENABLED ? [{ to: MEMBER_PATHS.home, label: 'Account' }] : []),
 ]
 
 /** 「Brand」の列に並べるブランドページへのリンク */
@@ -102,7 +108,7 @@ export default function Footer() {
               </div>
             </div>
 
-            {/* More: ヘッダーのナビから外したページ（Gallery・Collaborations・Media・Journal）へのリンク */}
+            {/* More: ヘッダーのナビから外したページ（Gallery・Collaborations・Media・Journal。会員機能の公開時は Account も）へのリンク */}
             <div>
               <p style={columnHeadingStyle}>More</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

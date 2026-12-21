@@ -1,0 +1,102 @@
+import type {
+  AdminMemberDeletionRetryResult, AdminMemberDeletions, AdminMemberDetail, AdminMemberList, AdminMemberSearchBody,
+  MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
+} from '../apiTypes'
+
+/**
+ * 会員用の JSON API 呼び出しを受け取る型。
+ * accessToken を渡すとそのトークンで送り、省略すると会員用クライアントの今のセッションのトークンで送る
+ */
+type MemberJsonRequest = <T>(path: string, options?: RequestInit, accessToken?: string) => Promise<T>
+
+/** 管理用の認証付き JSON API 呼び出しを受け取る型 */
+type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+
+/**
+ * 会員（お客様）の API 操作を作成する。通信は api.ts の memberRequest（会員用クライアントのトークン）に委ねる。
+ * 管理用の authRequest とは混ぜない（管理者のトークンを会員 API に送らない）
+ * @param memberRequest - 会員用のトークンを付ける JSON リクエスト
+ * @returns api.members として公開する会員の操作
+ */
+export function createMembersApi(memberRequest: MemberJsonRequest) {
+  return {
+    /**
+     * 会員登録を確定する（members の行を作る）。メール確認のあと最初に呼ぶ。再実行してよい。
+     * accessToken を渡すとそのトークンで送る（メール確認の画面で、リンクのトークンで得た会員として確定するため）
+     * @param accessToken - 送るアクセストークン（省略時は会員用クライアントの今のセッションのもの）
+     * @returns 会員情報（退会済みなら 409 member_withdrawn）
+     */
+    initialize: (accessToken?: string) => memberRequest<MemberProfile>('/members/me/initialize', { method: 'POST' }, accessToken),
+    /**
+     * 本人の会員情報を取得する
+     * @returns 会員情報（members の行が無ければ 403 member_not_initialized）
+     */
+    me: () => memberRequest<MemberProfile>('/members/me'),
+    /**
+     * 本人の会員情報を更新する（送った項目だけ。空文字は消す）。
+     * accessToken を渡すとそのトークンで送る（保存の直前に会員を確かめたセッションのトークンで送り、別の会員に送らないため）
+     * @param body - 更新する項目と expected_updated_at
+     * @param accessToken - 確かめたセッションのアクセストークン（省略時は今のセッションのもの）
+     * @returns 更新後の会員情報（別の画面で先に更新されていれば 409 member_conflict）
+     */
+    update: (body: MemberProfilePatch, accessToken?: string) =>
+      memberRequest<MemberProfile>('/members/me', { method: 'PATCH', body: JSON.stringify(body) }, accessToken),
+    /**
+     * 購入履歴の一覧を取得する（新しい順・1 ページ 20 件）
+     * @param page - ページ番号（1 から）
+     * @returns 1 ページ分の購入履歴
+     */
+    orders: (page: number) => memberRequest<MemberOrderList>(`/members/me/orders?page=${encodeURIComponent(String(page))}`),
+    /**
+     * 購入履歴の詳細を取得する（本人の注文だけ。他人の注文・無い注文は 404 order_not_found）
+     * @param orderId - 注文 ID（パスに入れるので encodeURIComponent する）
+     * @returns 注文の詳細
+     */
+    order: (orderId: string) => memberRequest<MemberOrderDetail>(`/members/me/orders/${encodeURIComponent(orderId)}`),
+    /**
+     * 会員証 QR の一時トークンを発行する（有効期限 5 分。1 分 6 回まで。退会済みは 403 member_withdrawn）
+     * @returns トークンと有効期限
+     */
+    issueCardToken: () => memberRequest<MemberCardToken>('/members/me/card-token', { method: 'POST' }),
+    /**
+     * 退会する。直前にパスワードでログインし直した新しいトークンを渡す（古いトークンでは 403 reauth_required）
+     * @param freshAccessToken - ログインし直したセッションのアクセストークン
+     * @returns 退会の結果
+     */
+    withdraw: (freshAccessToken: string) =>
+      memberRequest<MemberWithdrawResult>('/members/me/withdraw', { method: 'POST' }, freshAccessToken),
+  }
+}
+
+/**
+ * 管理画面の会員の API 操作を作成する。通信は既存の authRequest（管理用のトークン）に委ねる
+ * @param authRequest - 管理用の認証付き JSON リクエスト
+ * @returns api.adminMembers として公開する操作
+ */
+export function createAdminMembersApi(authRequest: AuthJsonRequest) {
+  return {
+    /**
+     * 会員一覧を検索する（検索語をアクセスログに残さないよう POST の本文で送る）
+     * @param body - 検索語とページ番号
+     * @returns 1 ページ分の会員
+     */
+    search: (body: AdminMemberSearchBody) =>
+      authRequest<AdminMemberList>('/admin/members/search', { method: 'POST', body: JSON.stringify(body) }),
+    /**
+     * 会員 1 人の情報と注文の一覧を取得する
+     * @param userId - 会員のユーザー ID
+     * @returns 会員情報と注文
+     */
+    get: (userId: string) => authRequest<AdminMemberDetail>(`/admin/members/${encodeURIComponent(userId)}`),
+    /**
+     * 退会で Supabase Auth のユーザー削除が済んでいない件数を取得する
+     * @returns 件数
+     */
+    pendingDeletions: () => authRequest<AdminMemberDeletions>('/admin/members/deletions'),
+    /**
+     * 退会の削除を再試行する
+     * @returns 再試行の結果
+     */
+    retryDeletions: () => authRequest<AdminMemberDeletionRetryResult>('/admin/members/deletions/retry', { method: 'POST' }),
+  }
+}

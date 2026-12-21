@@ -1,0 +1,140 @@
+import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useT } from '../../lib/lang/lang'
+import { MEMBER_PASSWORD_MIN_LENGTH, MEMBER_PATHS } from '../../lib/member/memberConfig'
+import { loadMemberClient } from '../../lib/member/memberAuth'
+import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
+import { memberInputStyle, memberLabelStyle, memberPanelStyle, memberPrimaryButtonStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
+
+/** 送信の状態（idle: 入力中 / loading: 送信中 / sent: 受け付けた / error: 失敗） */
+type RegisterStatus = 'idle' | 'loading' | 'sent' | 'error'
+
+/**
+ * 会員登録の画面（メールアドレスとパスワード）。
+ * 登録済みのメールアドレスかどうかで文言を変えない（他人のメールアドレスが登録済みかを調べられないようにする）
+ * @returns 会員登録のフォーム、または確認メールを送った旨の案内
+ */
+export default function MemberRegister() {
+  // 現在の表示言語に合わせて文言を選ぶ翻訳関数
+  const t = useT()
+  // label と入力欄を結び付ける id の先頭部分
+  const uid = useId()
+  // メールアドレス・パスワード・確認用のパスワードの入力値
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [passwordConfirm, setPasswordConfirm] = useState('')
+  // 送信の状態
+  const [status, setStatus] = useState<RegisterStatus>('idle')
+  // フォームの下に出すエラー文
+  const [errorMsg, setErrorMsg] = useState('')
+
+  /**
+   * 登録を送る
+   * 1. パスワードの長さと確認用の一致を確かめる
+   * 2. 会員用クライアントで signUp（確認メールの戻り先は /member/auth/confirm）
+   * 3. 登録済みのメールアドレスのときも、新規のときと同じ「確認メールを送りました」を出す
+   * 4. パスワードが弱い・送信回数の上限は理由を出す。それ以外の失敗は共通の文言
+   * @param e - フォームの送信イベント
+   * @returns 戻り値なし。
+   */
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    // 1. 入力の確認
+    if (password.length < MEMBER_PASSWORD_MIN_LENGTH) {
+      setErrorMsg(t(`パスワードは${MEMBER_PASSWORD_MIN_LENGTH}文字以上にしてください。`, `Your password must be at least ${MEMBER_PASSWORD_MIN_LENGTH} characters.`))
+      return
+    }
+    if (password !== passwordConfirm) {
+      setErrorMsg(t('確認用のパスワードが一致しません。', 'The passwords do not match.'))
+      return
+    }
+    setStatus('loading')
+    setErrorMsg('')
+    try {
+      // 2. 登録
+      const client = await loadMemberClient()
+      if (!client) throw new Error('member client unavailable')
+      const { error } = await client.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: `${window.location.origin}${MEMBER_PATHS.authConfirm}` },
+      })
+      // 3. 登録済みのメールアドレスも、受け付けたときと同じ扱い
+      if (!error || error.code === 'user_already_exists' || error.code === 'email_exists') {
+        setStatus('sent')
+        setPassword('')
+        setPasswordConfirm('')
+        return
+      }
+      // 4. 理由を出せる失敗
+      if (error.code === 'weak_password') {
+        setErrorMsg(t('このパスワードは使えません。より推測されにくいパスワードにしてください。', 'This password cannot be used. Please choose a stronger password.'))
+      } else if (error.code === 'over_email_send_rate_limit' || error.status === 429) {
+        setErrorMsg(t('送信が続いたため受け付けられませんでした。時間をおいてからお試しください。', 'Too many attempts. Please wait a while and try again.'))
+      } else {
+        setErrorMsg(t('登録を受け付けられませんでした。時間をおいてもう一度お試しください。', 'We could not accept your registration. Please try again later.'))
+      }
+      setStatus('error')
+    } catch {
+      setErrorMsg(t('登録を受け付けられませんでした。時間をおいてもう一度お試しください。', 'We could not accept your registration. Please try again later.'))
+      setStatus('error')
+    }
+  }
+
+  return (
+    <MemberPage
+      title={t('会員登録', 'Create an account')}
+      lead={t('会員になると、購入履歴をマイページで見られます。', 'As a member, you can view your order history on your account page.')}
+    >
+      {status === 'sent' ? (
+        // 受け付けたあとの案内（登録済みのメールアドレスでも同じ文言）
+        <MemberMessage kind="info">
+          {t(
+            '確認メールを送りました。メールのリンクを開いて登録を完了してください。メールが届かない場合は、迷惑メールのフォルダもご確認ください。すでに登録済みのメールアドレスの場合は、ログイン画面からログインしてください。',
+            'We have sent you a confirmation email. Please open the link in the email to complete your registration. If you do not see it, please check your spam folder. If this email address is already registered, please log in from the login page.',
+          )}
+        </MemberMessage>
+      ) : (
+        <form onSubmit={submit} style={memberPanelStyle}>
+          {/* メールアドレス */}
+          <div style={{ marginBottom: 20 }}>
+            <label htmlFor={`${uid}-email`} style={memberLabelStyle}>{t('メールアドレス', 'Email')}</label>
+            <input id={`${uid}-email`} required type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+              style={memberInputStyle} value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          {/* パスワード（8 文字以上） */}
+          <div style={{ marginBottom: 20 }}>
+            <label htmlFor={`${uid}-password`} style={memberLabelStyle}>
+              {t(`パスワード（${MEMBER_PASSWORD_MIN_LENGTH}文字以上）`, `Password (at least ${MEMBER_PASSWORD_MIN_LENGTH} characters)`)}
+            </label>
+            <input id={`${uid}-password`} required type="password" autoComplete="new-password" minLength={MEMBER_PASSWORD_MIN_LENGTH}
+              style={memberInputStyle} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          {/* 確認用のパスワード */}
+          <div style={{ marginBottom: 8 }}>
+            <label htmlFor={`${uid}-password2`} style={memberLabelStyle}>{t('パスワード（確認）', 'Confirm password')}</label>
+            <input id={`${uid}-password2`} required type="password" autoComplete="new-password" minLength={MEMBER_PASSWORD_MIN_LENGTH}
+              style={memberInputStyle} value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
+          </div>
+          {/* 個人情報の扱いの案内（プライバシーポリシーへのリンク） */}
+          <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.8, margin: '16px 0 0' }}>
+            {t('登録すると、', 'By registering, you agree to our ')}
+            <Link to="/official/privacy" style={memberTextLinkStyle}>{t('プライバシーポリシー', 'Privacy Policy')}</Link>
+            {t('に同意したものとみなします。', '.')}
+          </p>
+          {/* 失敗の文言 */}
+          {errorMsg && <p role="alert" style={{ color: '#c0392b', fontSize: 14, margin: '16px 0 0' }}>{errorMsg}</p>}
+          {/* 送信ボタン（送信中は押せない） */}
+          <button type="submit" disabled={status === 'loading'} style={memberPrimaryButtonStyle}>
+            {status === 'loading' ? t('送信中...', 'Sending...') : t('登録する', 'Register')}
+          </button>
+        </form>
+      )}
+      {/* ログイン画面へのリンク */}
+      <p style={{ textAlign: 'center', fontSize: 14, color: 'var(--c-muted)' }}>
+        {t('会員の方は', 'Already a member? ')}
+        <Link to={MEMBER_PATHS.login} style={memberTextLinkStyle}>{t('ログイン', 'Log in')}</Link>
+      </p>
+    </MemberPage>
+  )
+}

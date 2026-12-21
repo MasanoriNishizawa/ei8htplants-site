@@ -18,6 +18,7 @@ import {
 } from './data'
 import { PAGE_IMAGE_BRANDS } from '../lib/pageImages/pageImageSlots'
 import { hasWsDateSelection, isWorkshopDay, workshopDates } from '../lib/reserve/wsDates'
+import { memberHandlers, recordMockMemberOrder, resetMemberMockData } from './memberHandlers'
 
 /** 送料設定のモック用の都道府県名（北から順の 47 件） */
 const MOCK_PREFECTURE_NAMES = [
@@ -513,6 +514,8 @@ export function resetSavedMockData(): void {
   // 4. 注文の送信が成功した購入 ID の記録を消す
   for (const key of Object.keys(mockCompletedCheckouts)) delete mockCompletedCheckouts[key]
   store.applications = MOCK_EVENT_APPLICATIONS.map((a) => ({ ...a }))
+  // 5. 会員のモック（会員・注文・トークン）を最初の状態に戻す
+  resetMemberMockData()
 }
 
 /** モックの API の一覧。上から順に URL を照らし合わせるので、具体的なパスを :id より前に置く */
@@ -1128,6 +1131,8 @@ export const handlers = [
     /** 作った注文 ID */
     const orderId = newMockId('order')
     if (body.checkout_id) mockCompletedCheckouts[body.checkout_id] = orderId
+    // 4. 会員のトークンが付いていれば、その会員の購入履歴に入れる（無効ならゲストの注文のまま）
+    recordMockMemberOrder(request, orderId, (body.expected_subtotal ?? 0) + (body.expected_shipping_fee ?? 0))
     return HttpResponse.json({ order_id: orderId })
   }),
 
@@ -1494,6 +1499,9 @@ export const handlers = [
     }
     return HttpResponse.json(info)
   }),
+
+  // 会員 API・管理者の会員 API・開発用の Supabase Auth の代わり（mocks/memberHandlers.ts）
+  ...memberHandlers,
 
   // 上のどれにも当たらない /api/ の通信。開発用のモック（npm run mock）で本物のバックエンド（vite の中継先 8000）へ
   // 流れないよう、ここで止めて 501 を返す（モックに足りない API があれば、上にハンドラを足す）

@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { api, ApiError, type Event } from '../../lib/api/api'
 import { isPriceChangedError, orderErrorMessage, recoverErrorMessage, shippingFeeChangedFee } from '../../lib/cart/checkout/orderErrorMessage'
 import { reconcileCartProducts, type CartProductLookupResult, type CartNotice } from '../../lib/cart/checkout/reconcileCartProducts'
 import {
-  cartLinesKey, findCompletedCheckouts, makeSignature, peekCheckoutEntry, recordCompletedCheckout, reserveCheckoutId,
+  UNKNOWN_CHECKOUT_OWNER, cartLinesKey, checkoutOwnerMismatch, findCompletedCheckouts, makeSignature, peekCheckoutEntry, recordCompletedCheckout, reserveCheckoutId,
   resetCheckoutIdIf, shouldResetCheckoutId, signatureCartPart, type CheckoutEntry, type CompletedCheckout,
 } from '../../lib/cart/checkout/checkoutId'
 import { CheckoutLockAbortedError, CheckoutLockTimeoutError, getCheckoutLockManager, withCheckoutLock } from '../../lib/cart/checkout/checkoutLock'
@@ -19,6 +19,10 @@ import { useShopScope } from '../../lib/shop/shopScope'
 import { calcShipping } from '../../lib/shop/shippingSizes'
 import { createPurchaseMark, trackEcommerce, trackPurchaseOnce } from '../../lib/analytics'
 import { cartToEcommerceItems } from '../../lib/shop/ecommerceItems'
+import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
+import { getMemberSession, loadMemberProfile, useMemberSession } from '../../lib/member/memberAuth'
+import { memberErrorMessage } from '../../lib/member/memberErrors'
+import type { MemberProfile, OrderPayload } from '../../lib/api/api'
 
 /** Square のアプリケーション ID（.env の VITE_SQUARE_APP_ID。公開してよい値）。空なら決済フォームを読み込まない */
 const SQUARE_APP_ID = import.meta.env.VITE_SQUARE_APP_ID ?? ''
@@ -77,6 +81,40 @@ const BLANK: FormState = {
   addressLine1: '', addressLine2: '', note: '',
 }
 
+/**
+ * 会員情報を購入画面のフォームに入れる（会員情報に値がある項目だけ入れ、備考は変えない）。
+ * 利用者がすでに手で入力した項目（edited に入っている項目）は、遅れて届いた会員情報で上書きしない。
+ * name → お名前（customer_name）、phone → 電話（customer_phone）、メールはログインのメールアドレス
+ * @param form - 今のフォームの値
+ * @param p - 会員情報
+ * @param edited - 利用者が手で入力した項目の名前の集まり
+ * @returns 会員情報を入れたフォームの値
+ */
+function fillFormFromProfile(form: FormState, p: MemberProfile, edited: ReadonlySet<keyof FormState>): FormState {
+  /**
+   * 1 項目分の値を決める（手で入力済みなら今の値、そうでなければ会員情報の値。会員情報が空なら今の値）
+   * @param key - 項目名
+   * @param value - 会員情報の値（未登録なら null か空文字）
+   * @returns その項目に入れる値
+   */
+  const pick = (key: keyof FormState, value: string | null | undefined): string =>
+    edited.has(key) ? form[key] : (value || form[key])
+  return {
+    ...form,
+    name: pick('name', p.name),
+    email: pick('email', p.email),
+    phone: pick('phone', p.phone),
+    postalCode: pick('postalCode', p.postal_code),
+    prefecture: pick('prefecture', p.prefecture),
+    city: pick('city', p.city),
+    addressLine1: pick('addressLine1', p.address_line1),
+    addressLine2: pick('addressLine2', p.address_line2),
+  }
+}
+
+/** 確定したログイン状態のうち、ログインしていない（ゲスト）を表す値（会員ならその会員のユーザー ID を使う） */
+const GUEST_IDENTITY = 'guest'
+
 /** 送料の取得の状態（idle: 未選択か取得済み / loading: 取得中 / error: 取得に失敗） */
 type ShippingStatus = 'idle' | 'loading' | 'error'
 
@@ -133,6 +171,10 @@ function orderNumberOf(orderId: string): string {
  * - confirmChange: 内容変更の確認が要る（前回の送信と内容が違う・別のタブが別の購入 ID を保存した。注文は送っていない）
  * - formChanged: 「注文を確定する」を押したあと、ロックを取るまでの間にフォームかカートの内容が変わった（古い内容で送らないよう、注文は送っていない）
  * - failed: 注文 API が失敗した（err がそのエラー。購入 ID を捨てるかどうかの処理はロックの中で済んでいる）
+ * - memberChanged: 会員として注文しようとしたが、押した時点の会員と、送る直前の会員が違った・ログアウトしていた
+ *   （別のタブでのログインの切り替えなど。注文は送っていない。購入 ID にも触っていない）
+ * - ownerMismatch: 未解決の購入 ID（checkoutId）が、今と違うログイン状態で作られたもの（持ち主が不明で今が会員のときも含む）。
+ *   通常の注文は送らず、先に前回の注文の状況を確かめる（購入 ID は捨てない）
  */
 type SubmitOutcome =
   | { kind: 'done' }
@@ -141,6 +183,8 @@ type SubmitOutcome =
   | { kind: 'formChanged' }
   | { kind: 'storageBlocked' }
   | { kind: 'failed'; err: unknown }
+  | { kind: 'memberChanged' }
+  | { kind: 'ownerMismatch'; checkoutId: string }
 
 /**
  * Square 決済を使った注文手続きページ
@@ -208,8 +252,9 @@ export default function Checkout() {
   // 最新のカートの行（効果の中から、開始時点ではなく今のカートを読むため）
   const itemsRef = useRef(items)
   itemsRef.current = items
-  // 注文を送信した購入 ID と、そのときのカート・都道府県を表す署名（別タブが localStorage を消しても、409 後の再送で同じ ID を使うため）
-  const sentCheckoutRef = useRef<{ signature: string; id: string } | null>(null)
+  // 注文を送信した購入 ID と、そのときのカート・都道府県を表す署名（別タブが localStorage を消しても、409 後の再送で同じ ID を使うため）。
+  // owner は、その購入 ID を作ったときのログイン状態（'guest' か会員のユーザー ID。会員機能が無ければ無い =「不明」）
+  const sentCheckoutRef = useRef<{ signature: string; id: string; owner?: string } | null>(null)
   // 内容の変更の確認を求めている署名（カート・都道府県などが変わるたびに値が合わなくなり、確認の表示は自然に消える）
   const [changeConfirmSignature, setChangeConfirmSignature] = useState<string | null>(null)
   // 同じ内容の注文が直近に完了しているため確認を求めている署名・その注文番号・確認の枠に出した完了の記録の購入 ID
@@ -245,6 +290,136 @@ export default function Checkout() {
   const mountedRef = useRef(true)
   // 注文フォームの要素（確認の枠のボタン（type="button"）から、フォームの検証と送信を requestSubmit で始めるため）
   const formRef = useRef<HTMLFormElement>(null)
+  // 今のページのパス（「ログインして購入」でログイン画面に戻り先として渡す）
+  const location = useLocation()
+  // 会員のログイン状態（会員機能の公開フラグが無ければ見ない。未ログインのまま）
+  const memberState = useMemberSession(MEMBERS_ENABLED)
+  // 会員のログイン状態を確認している最中か（会員機能があるときだけ。true の間は入力欄とカード入力欄を操作できない。ふつうは一瞬）。
+  // 確認に失敗した（error）ときは確認中とせず、ゲストとして入力・購入できるようにする（ログイン状態はゲストとして扱う）
+  const memberSessionPending = MEMBERS_ENABLED && memberState.status === 'loading'
+  // 「ログインせずに購入」を選んだか（true の間は、ログイン中でも会員のトークンを付けずにゲストとして注文する）
+  const [guestChosen, setGuestChosen] = useState(false)
+  // 会員情報を自動入力した会員のユーザー ID（自動入力していなければ null。決定 7: 送る直前に、この会員のままかを確かめる）
+  const [autofilledUserId, setAutofilledUserId] = useState<string | null>(null)
+  // autofilledUserId の最新値（送信の処理の中で、押した時点ではなく今の値を読むため）
+  const autofilledUserIdRef = useRef<string | null>(null)
+  autofilledUserIdRef.current = autofilledUserId
+  // 会員情報の読み込みの番号（新しい読み込み・会員の切り替わりのあとに届いた古い応答は捨てる）
+  const memberLoadSeqRef = useRef(0)
+  // 会員まわりのお知らせ（会員情報を読めなかった・ログインの状態が変わったなど。空なら出さない）
+  const [memberNotice, setMemberNotice] = useState('')
+  // 購入画面で最後に確定したログイン状態（会員のユーザー ID か GUEST_IDENTITY。まだ確定していなければ null）。
+  // ログイン状態の確認が終わるまでは入力欄・カード入力欄を操作できないので、入力はいつもこの状態の人のもの。
+  // 確定した状態が別のもの（ゲスト→会員・会員→ゲスト・会員 A→会員 B）に変わったら、入力の有無に関係なく入力をまとめて消す
+  const confirmedIdentityRef = useRef<string | null>(null)
+  // 開いてから一度でも、ログイン状態が変わって入力を消したか（消したあとも「前回の注文の状況を確認する」を残すかの判定に使う）
+  const [identityChangedSinceOpen, setIdentityChangedSinceOpen] = useState(false)
+  // 利用者が手で入力した項目の名前の集まり（同じログイン状態の中で、遅れて届いた会員情報で手で入れた項目を上書きしないため。
+  // ログイン状態が変わったら消す）
+  const editedFieldsRef = useRef<Set<keyof FormState>>(new Set())
+  // 会員情報の読み込みをやり直すきっかけ（送信の直前に会員の変わりを見つけたときに増やす）
+  const [memberReloadKey, setMemberReloadKey] = useState(0)
+  // カード入力欄を作り直した回数（増やすと Square の効果が前の入力欄を片付けて、空の入力欄を作り直す）
+  const [cardEpoch, setCardEpoch] = useState(0)
+  // カード入力欄の作り直しを待っているか（注文の送信中は作り直さず、送信が終わってから作り直す）
+  const [cardResetRequested, setCardResetRequested] = useState(false)
+  // 画面を開いた時点で、結果を確認できていない前回の注文の手続き（購入 ID）が端末に残っていたか。
+  // 残っていたなら、会員情報の自動入力のあとも「前回の注文の状況を確認する」を出し続ける（会員機能の公開フラグがあるときだけ）
+  const [hadPendingAtOpen] = useState(() => MEMBERS_ENABLED && peekCheckoutEntry() !== null)
+
+  /**
+   * ログイン中の会員が変わった・ログアウトしたときに、前の人の入力をまとめて消す。
+   * 消すもの: お客様情報・お届け先・備考、自動入力の記録、手で入れた項目の記録、カード入力欄（作り直す）、
+   * 「もう一度注文する」の承認とその確認の表示、内容の変更の確認の表示。
+   * 残すもの: 結果を確認できていない購入 ID（checkout_id）と、完了した注文の記録（二重の決済を防ぐため）
+   * @param message - 会員まわりのお知らせに出す文（空なら出さない）
+   * @returns 戻り値なし。
+   */
+  const resetForMemberChange = (message: string) => {
+    // 1. 読み込み中の会員情報の応答を古いものにする（新しい読み込みの番号は、このあとに発行する）
+    memberLoadSeqRef.current += 1
+    // 2. 手で入れた項目・自動入力の記録を消す
+    editedFieldsRef.current.clear()
+    autofilledUserIdRef.current = null
+    setAutofilledUserId(null)
+    // 3. フォームを空に戻す（備考も消す）
+    setForm(BLANK)
+    // 4. 再注文の承認と確認の表示、内容の変更の確認の表示を消す
+    confirmedRepeatIdsRef.current.clear()
+    setCompletedConfirm(null)
+    setChangeConfirmSignature(null)
+    // 5. カード入力欄の作り直しを頼む（注文の送信中なら、送信が終わってから作り直す）
+    setCardResetRequested(true)
+    // 6. 知らせ、入力を消したことを覚える
+    setMemberNotice(message)
+    setIdentityChangedSinceOpen(true)
+  }
+
+  // ログインの状態が決まった・変わったときの処理を、一つの効果の中で順番に行う。
+  // 1. 会員機能が無い・ログインの状態の確認中なら何もしない（確認中は入力欄・カード入力欄を操作できない）
+  // 2. 今のログイン状態を決める（ログイン中なら会員のユーザー ID、そうでなければ GUEST_IDENTITY）
+  // 3. 前に確定した状態と違えば（ゲスト→会員・会員→ゲスト・会員 A→会員 B）、入力の有無に関係なく前の入力をまとめて消して知らせ、
+  //    今の状態を確定した状態として覚える（初めて確定したときは消さない。まだ何も入力できていないため）
+  // 4. ログイン中で「ログインせずに購入」を選んでおらず、まだこの会員の情報を入れていなければ、会員情報を読む
+  //    （読み込みの番号は 3 で古い要求を無効にしたあとに発行するので、切り替わった直後の新しい会員の読み込みは捨てられない）
+  // 5. 応答が届いた時点で、まだ同じ会員でログイン中か・確定した状態がこの会員のままかを確かめてから、手で入れていない項目だけに入れる
+  // 6. 読めなければ（管理者のアカウント・メール未確認など）理由を出し、ゲストとして購入できるようにする
+  useEffect(() => {
+    // 1. 何もしない場合
+    if (!MEMBERS_ENABLED || memberState.status === 'loading') return
+    // 2. 今のログイン状態
+    /** ログイン中の会員のユーザー ID（未ログイン・設定が無い・確認に失敗した（error。ゲストとして扱う）なら null） */
+    const userId = memberState.status === 'signedIn' && memberState.session ? memberState.session.userId : null
+    /** 今のログイン状態 */
+    const identity = userId ?? GUEST_IDENTITY
+    // 3. 前に確定した状態との突き合わせ
+    if (confirmedIdentityRef.current !== null && confirmedIdentityRef.current !== identity) {
+      resetForMemberChange(t(
+        'ログインの状態が変わったため、入力されていたお客様情報・お届け先・備考とカード情報を消しました。お手数ですが、もう一度入力してください。',
+        'Your login status changed, so the customer details, shipping address, note and card information you entered were cleared. Please enter them again.',
+      ))
+    }
+    confirmedIdentityRef.current = identity
+    // 4. 会員情報を読むか
+    if (userId === null || guestChosen || autofilledUserIdRef.current === userId) return
+    memberLoadSeqRef.current += 1
+    /** この読み込みの番号 */
+    const seq = memberLoadSeqRef.current
+    loadMemberProfile()
+      .then(async (p) => {
+        // 5. まだ同じ会員か（番号と、今のセッションの両方で確かめる）
+        if (seq !== memberLoadSeqRef.current || !mountedRef.current) return
+        const now = await getMemberSession()
+        if (seq !== memberLoadSeqRef.current || !mountedRef.current || now?.userId !== userId) return
+        // 確定したログイン状態が、もうこの会員でなければ入れない
+        if (confirmedIdentityRef.current !== userId) return
+        /** 手で入れた項目の名前の写し（setForm の関数が後で呼ばれても、この時点の記録で決めるため） */
+        const edited = new Set(editedFieldsRef.current)
+        setForm((f) => fillFormFromProfile(f, p, edited))
+        autofilledUserIdRef.current = userId
+        setAutofilledUserId(userId)
+        setMemberNotice('')
+      })
+      .catch((err: unknown) => {
+        // 6. 読めなかった
+        if (seq !== memberLoadSeqRef.current || !mountedRef.current) return
+        setMemberNotice(t(
+          `会員情報を読み込めませんでした。ログインせずに購入できます。（${memberErrorMessage(err, t)}）`,
+          `We could not load your member information. You can still check out without logging in. (${memberErrorMessage(err, t)})`,
+        ))
+      })
+    // 言語の切り替えでは読み込み直さない（resetForMemberChange は毎回作り直されるが、中で使う値は ref と state の更新関数だけ）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberState.status, memberState.session?.userId, guestChosen, memberReloadKey])
+
+  // カード入力欄の作り直しを頼まれていて、注文の送信中でなければ作り直す
+  // （送信中に作り直すと、カードのトークン化の途中で入力欄が消えるため、送信が終わるのを待つ）
+  useEffect(() => {
+    if (!cardResetRequested || status === 'loading') return
+    setCardResetRequested(false)
+    setSdkReady(false)
+    setCardEpoch((n) => n + 1)
+  }, [cardResetRequested, status])
 
   // 表示中かどうかを mountedRef に記録する（開発時の StrictMode の付け外しでも正しくなるよう、付いたときに true へ戻す）。
   // あわせて、画面を離れたら購入手続きのロックを待つのをやめる（離れたあとにロックが空いて、注文や確認が走らないように）
@@ -270,10 +445,11 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Square Web Payments SDK を読み込み、カード入力欄を作る
+  // Square Web Payments SDK を読み込み、カード入力欄を作る（cardEpoch が増えたら、前の入力欄を片付けて空の入力欄を作り直す）。
+  // 会員のログイン状態の確認中（memberSessionPending）は作らない（確定する前の人がカードを入れられないようにするため）
   useEffect(() => {
-    // ID が無ければ読み込まない（カード入力欄は「読み込み中」のまま）
-    if (!SQUARE_APP_ID) return
+    // ID が無い・ログイン状態の確認中なら読み込まない（カード入力欄は「読み込み中」のまま）
+    if (!SQUARE_APP_ID || memberSessionPending) return
 
     // Square は localhost では動かないので、開発中は案内だけ出す
     const hostname = window.location.hostname
@@ -284,10 +460,11 @@ export default function Checkout() {
 
     // 画面を離れたら、読み込みの途中でも以降の処理をやめる
     let cancelled = false
-    // SDK を読み込む script 要素
-    const script = document.createElement('script')
-    script.src = SQUARE_SDK_URL
-    script.onload = async () => {
+    /**
+     * 読み込んだ SDK でカード入力欄を作り、画面に取り付ける
+     * @returns 戻り値なし（失敗したらエラー文を出す）。
+     */
+    const setupCard = async () => {
       if (cancelled) return
       try {
         // 1. Square の決済オブジェクトを作る
@@ -312,18 +489,33 @@ export default function Checkout() {
         }
       }
     }
+    // 作り直し（会員の切り替わりのあと。cardEpoch > 0）で SDK がすでに読み込まれていれば、script を足さずにカード入力欄だけ作る
+    // （開いたときは、これまでどおり必ず script を足して読み込む）
+    if (cardEpoch > 0 && window.Square) {
+      void setupCard()
+      return () => {
+        cancelled = true
+        cardRef.current?.destroy?.()
+        cardRef.current = null
+      }
+    }
+    // SDK を読み込む script 要素
+    const script = document.createElement('script')
+    script.src = SQUARE_SDK_URL
+    script.onload = () => { void setupCard() }
     script.onerror = () => { if (!cancelled) setErrorMsg(t('決済システムの読み込みに失敗しました。', 'Failed to load the payment system.')) }
     document.head.appendChild(script)
-    // 画面を離れたらカード入力欄と script 要素を片付ける
+    // 画面を離れた（または作り直す）ときはカード入力欄と script 要素を片付ける
     return () => {
       cancelled = true
       cardRef.current?.destroy?.()
       cardRef.current = null
       if (document.head.contains(script)) document.head.removeChild(script)
     }
-    // SDK の読み込みはページを開いたときの 1 回だけ（言語の切り替えで読み込み直さない）
+    // SDK の読み込みはページを開いたとき（ログイン状態の確認が終わったとき）と、カード入力欄の作り直しを頼まれたときだけ
+    // （言語の切り替えで読み込み直さない）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [cardEpoch, memberSessionPending])
 
   // 都道府県を変えたら（または「送料を再取得」・送料変更の 409 のあと）送料の表と商品の最新情報を取り直す。
   // 素早く選び直したときに、前の都道府県の応答が後から届いても捨てる
@@ -494,6 +686,9 @@ export default function Checkout() {
    *    targetId は recoverTargetRef に控え、失敗（503 など）のあとに下の確認の枠のボタンで再試行するときも同じ ID を確かめる
    * 4. POST /orders/recover を呼ぶ
    * 5. 成功したら（5-6 までロックの中で行う）:
+   *    5-0. 確かめた購入 ID の持ち主が今のログイン状態と合わない（会員の切り替えの前の人の注文）なら、完了ページへは移らず、
+   *         カートも消さず、前の人の注文の内容（注文番号など）も出さずに「前の注文が完了していた」とだけ案内し、
+   *         同じ ID のときだけ購入 ID を捨てる（次は今の人の新しい購入 ID で注文できる。完了の記録には残さない）
    *    5-1. 署名がわかれば「完了した購入の記録」に残す（別タブに同じカート・配送条件が残っていても、注文前に確認を出すため）
    *    5-2. 保存中の ID が確かめた ID と同じときだけ捨てる（確認中に別タブ・新しい購入が保存した ID は消さない）。
    *         この画面の送信済みの ID も、確かめた ID のときだけ忘れる
@@ -512,6 +707,11 @@ export default function Checkout() {
   const handleRecover = async (targetId?: string) => {
     // 1. 確認中・確かめる ID が無いときは何もしない（ID はロックの中で決め直す。ここではボタンの押し間違いを防ぐだけ）
     if (recoveringRef.current || !(sentCheckoutRef.current ?? peekCheckoutEntry())) return
+    // 会員機能があり、ログイン状態がまだ確定していなければ何もしない（ボタンも押せないようにしている。
+    // 確定する前に確かめると、だれの注文として扱うかを決められないため）
+    if (MEMBERS_ENABLED && confirmedIdentityRef.current === null) return
+    /** 確認を始めたときの確定したログイン状態（会員機能が無ければ null。応答のときに今の状態と比べる） */
+    const recoverStartIdentity = MEMBERS_ENABLED ? confirmedIdentityRef.current : null
     // 排他できない環境では保存中の別の購入 ID を誤って消す恐れがあるため、確認も行わない。
     if (!getCheckoutLockManager()) {
       setRecoverMsg(t('このブラウザでは安全に注文状況を確認できません。同じブラウザを最新版に更新してお試しいただくか、お問い合わせください。', 'This browser cannot safely check your order. Update this browser and try again, or contact us.'))
@@ -576,8 +776,32 @@ export default function Checkout() {
         }
         // 確認が済んだので、再試行のための対象の ID の控えは要らない
         recoverTargetRef.current = null
+        // 5-0. 次のどれかなら、前の人（別の人）の注文として扱う（会員機能があるときだけ）:
+        //      - 確かめた購入 ID の持ち主が今のログイン状態と合わない
+        //      - 応答が届いた時点で、ログイン状態が確認を始めたときから変わっていた
+        //      - ログイン状態が確定しておらず、持ち主を判定できない
+        //      完了ページへは移らず、カートも消さず、注文番号などの前の人の注文の内容は出さずに案内だけ出す。
+        //      完了の記録には、元の持ち主を付けて残す（元の持ち主が同じ内容で注文しようとしたときだけ再注文の確認が出る。
+        //      別の人には出さない。持ち主が保存されていない古い購入 ID なら、だれにも出さない UNKNOWN_CHECKOUT_OWNER を付ける）。
+        //      購入 ID は同じ ID のときだけ捨てる（次の注文は今の人の新しい購入 ID になる）
+        if (MEMBERS_ENABLED && (confirmedIdentityRef.current === null
+          || confirmedIdentityRef.current !== recoverStartIdentity
+          || checkoutOwnerMismatch(entry.owner, confirmedIdentityRef.current, GUEST_IDENTITY))) {
+          if (entry.signature) recordCompletedCheckout(checkoutId, entry.signature, order_id, undefined, entry.owner ?? UNKNOWN_CHECKOUT_OWNER)
+          resetCheckoutIdIf(checkoutId)
+          if (sentCheckoutRef.current?.id === checkoutId) sentCheckoutRef.current = null
+          if (mountedRef.current) {
+            setChangeConfirmSignature(null)
+            setRecoverNotice(t(
+              '前の注文が完了していたことを確かめました。あらためてご注文ください。',
+              'We confirmed that the previous order was completed. Please place your order again.',
+            ))
+          }
+          return
+        }
         // 5-1. 完了した購入として記録する（署名がわからなければ照らし合わせられないので残さない）
-        if (entry.signature) recordCompletedCheckout(checkoutId, entry.signature, order_id)
+        //      持ち主が分かっていれば一緒に残す（持ち主の無い古い購入 ID・会員機能が無いときは付けない）
+        if (entry.signature) recordCompletedCheckout(checkoutId, entry.signature, order_id, undefined, entry.owner)
         // 5-2. 同じ ID のときだけ捨てる（別の購入の ID は残す。残さないと、その購入を開き直したときに新しい ID で二重決済になりうる）。
         //      捨てる前に、別の購入 ID が保存されていないかを控える（5-5 でカートを空にしない理由になる。
         //      ロックの中なので別タブは書き換えないが、ロックの無いブラウザや、ロックを使わない古い版のタブのために確かめ続ける）
@@ -682,7 +906,16 @@ export default function Checkout() {
   // 「前回の注文の状況を確認する」の枠を出すか。確かめられる購入 ID があり理由があるとき。
   // 確認中は途中で状態が変わっても枠を消さない。完了していた案内・確認の失敗の文言が出ている間も枠を残す
   // （送料が読めるようになり、文言も無ければ枠ごと消し、通常の注文に戻す）
-  const showRecover = (recoverableCheckoutId !== null && recoverReason !== null) || recoverStatus === 'loading' || recoverNotice !== '' || recoverMsg !== ''
+  // この画面で送って結果が分からなくなった未解決の購入 ID があるか（送信済みの情報が残っていて、今は送信中でない。
+  // 成功・決済していないと確定した失敗のときは sentCheckoutRef が消えるので、残っていれば結果が分からないまま）
+  const hasUnresolvedSentCheckout = sentCheckoutRef.current !== null && status !== 'loading'
+  // 会員機能があり、未解決の購入 ID（開いた時点で残っていたもの、またはこの画面で送って結果が分からなくなったもの）があるなら、
+  // 会員情報の自動入力・ログイン状態の切り替えのあとも枠を残す（自動入力で都道府県が入って送料が読めるようになると枠が消え、
+  // カードを入れずに前回の注文を確かめる操作が分かりにくくなるため）
+  const showRecover = (recoverableCheckoutId !== null && recoverReason !== null)
+    || (MEMBERS_ENABLED && recoverableCheckoutId !== null && (hadPendingAtOpen || hasUnresolvedSentCheckout)
+      && (autofilledUserId !== null || identityChangedSinceOpen))
+    || recoverStatus === 'loading' || recoverNotice !== '' || recoverMsg !== ''
 
   // 前回の注文の状況の確認の枠（白地に薄い枠線。カード入力・お客様情報の入力は不要で、新しい決済は始めない）
   const recoverBox = showRecover && (
@@ -702,12 +935,13 @@ export default function Checkout() {
         </p>
       )}
       {/* 押すと前回の注文の状況を確かめる（内容変更の確認の枠で対象の ID を指定して失敗したあとの再試行なら、同じ ID を確かめる。
-          フォームを送信しないよう type="button"。確認中・注文の送信中・別のタブの手続き待ちの間は押せない。確かめる ID が無ければ出さない） */}
+          フォームを送信しないよう type="button"。確認中・注文の送信中・別のタブの手続き待ち・会員のログイン状態の確認中は押せない。
+          確かめる ID が無ければ出さない） */}
       {recoverableCheckoutId !== null && (
         <button
           type="button"
           onClick={() => { void handleRecover(recoverTargetRef.current ?? undefined) }}
-          disabled={recoverStatus === 'loading' || status === 'loading' || lockWaiting}
+          disabled={recoverStatus === 'loading' || status === 'loading' || lockWaiting || memberSessionPending}
           style={{ padding: '10px 20px', cursor: recoverStatus === 'loading' ? 'default' : 'pointer' }}
         >
           {recoverStatus === 'loading'
@@ -750,13 +984,18 @@ export default function Checkout() {
   }
 
   /**
-   * フォームの 1 項目を変える
+   * フォームの 1 項目を変える（利用者が手で入力したとき）。
+   * 手で入れた項目として記録する（同じログイン状態の中で、遅れて届いた会員情報で上書きしないため）
    * @param k - 項目名
    * @param v - 新しい値
    * @returns 戻り値なし。
    */
-  const set = <K extends keyof FormState>(k: K, v: string) =>
+  const set = <K extends keyof FormState>(k: K, v: string) => {
+    // 1. 手で入れた項目として記録する
+    editedFieldsRef.current.add(k)
+    // 2. 値を変える
     setForm((f) => ({ ...f, [k]: v }))
+  }
 
   /**
    * 今の内容（署名）で送る前に、内容の変更の確認が必要な前回の送信情報を返す。
@@ -796,8 +1035,10 @@ export default function Checkout() {
    * @returns 承認していない完了の記録（最新の 1 件）。無ければ null
    */
   const unapprovedCompletedCheckout = (signature: string): CompletedCheckout | null => {
-    // 1〜2. 承認していない最新の記録
-    return findCompletedCheckouts(signature).find((r) => !confirmedRepeatIdsRef.current.has(r.id)) ?? null
+    // 1〜2. 承認していない最新の記録。持ち主が付いた記録は、今のログイン状態がその持ち主のときだけ対象にする
+    //       （別の人の注文の注文番号や再注文の確認は出さない。持ち主の無い古い記録・会員機能が無いときは今までどおりだれでも対象）
+    return findCompletedCheckouts(signature).find((r) => !confirmedRepeatIdsRef.current.has(r.id)
+      && (!MEMBERS_ENABLED || r.owner === undefined || r.owner === confirmedIdentityRef.current)) ?? null
   }
 
   /**
@@ -824,6 +1065,26 @@ export default function Checkout() {
     }
     // 3. 古い環境向けの代わり
     if (formEl.reportValidity()) formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  }
+
+  /**
+   * 会員として注文しようとしたときに、ログイン中の会員が変わっていた（決定 7）ときの処理。
+   * 別の会員の情報・購入履歴・カードで注文しないよう、前の人の入力をまとめて消して（resetForMemberChange）知らせ、送信中の状態を戻す。
+   * 会員情報の読み込みもやり直す（今ログイン中の会員がいれば、ログインの状態の知らせが届いたあと、その会員の情報が入る。
+   * 押した時点の画面の表示が古いままでも、読み込みの応答は今のセッションと突き合わせるので、前の会員の情報は入らない）
+   * @returns 戻り値なし。
+   */
+  const handleMemberChanged = () => {
+    // 1. 前の人の入力を消す（お知らせはエラー文で出すので、会員まわりのお知らせは空にする）
+    resetForMemberChange('')
+    // 2. 会員情報の読み込みをやり直す
+    setMemberReloadKey((n) => n + 1)
+    // 3. 送らなかったことを知らせ、送信中の状態を戻す
+    setErrorMsg(t(
+      'ログイン中の会員が変わったため、注文を送りませんでした。入力されていたお客様情報・お届け先・備考とカード情報を消しました。お手数ですが、もう一度入力して「注文を確定する」を押してください。',
+      'The logged-in member changed, so your order was not sent. The customer details, shipping address, note and card information you entered were cleared. Please enter them again and press "Place Order".',
+    ))
+    setStatus('idle')
   }
 
   /**
@@ -892,7 +1153,24 @@ export default function Checkout() {
     setErrorMsg('')
     /** 注文を送信した時点の都道府県（送信前に失敗したら空） */
     let submittedPrefecture = ''
+    /** 送信を始めたときの確定したログイン状態（会員機能が無ければ null。成功の応答のときに今の状態と比べる） */
+    const startIdentity = MEMBERS_ENABLED ? confirmedIdentityRef.current : null
     try {
+      // 1-1. 会員として注文するか決め、押した時点の会員 ID を控える（決定 7）。
+      //      会員機能が有効で、「ログインせずに購入」を選んでおらず、会員情報を自動入力しているときだけ会員として注文する。
+      //      押した時点のログイン中の会員が、自動入力した会員と違う（別のタブで切り替わった・ログアウトした）なら、
+      //      送らずに自動入力を消して知らせる（購入 ID には触らない）
+      /** 押した時点の会員のユーザー ID（ゲストとして注文するなら null） */
+      let clickedMemberId: string | null = null
+      if (MEMBERS_ENABLED && !guestChosen && autofilledUserIdRef.current !== null) {
+        /** 押した時点の会員のセッション */
+        const clicked = await getMemberSession()
+        if (!clicked || clicked.userId !== autofilledUserIdRef.current) {
+          handleMemberChanged()
+          return
+        }
+        clickedMemberId = clicked.userId
+      }
       // 2. カード情報を Square でトークンにする（時間がかかることがあるので、購入手続きのロックの外で先に行う）
       const result = await cardRef.current.tokenize()
       // 失敗したら Square の説明（無ければ共通の文）を出して止める
@@ -921,6 +1199,17 @@ export default function Checkout() {
       const outcome = await withCheckoutLock(async (): Promise<SubmitOutcome> => {
         // ロックを取れたので「別のタブで手続き中」の案内を消す
         if (mountedRef.current) setLockWaiting(false)
+        // 3-0-0. 会員として注文するなら、ロックを取ったあと・送る直前に、押した時点と同じ会員でログイン中かを確かめる（決定 7）。
+        //        違えば送らない（購入 ID には触らない）。送信には、この確認に使ったセッションのアクセストークンを使う。
+        //        この確認には待ち時間があるので、下のフォーム・カートの確認より前に行う（下の確認から送信までは待たない）
+        /** 注文に付ける会員のアクセストークン（ゲストなら undefined） */
+        let memberAccessToken: string | undefined
+        if (clickedMemberId !== null) {
+          /** 送る直前の会員のセッション */
+          const current = await getMemberSession()
+          if (!current || current.userId !== clickedMemberId || autofilledUserIdRef.current !== clickedMemberId) return { kind: 'memberChanged' }
+          memberAccessToken = current.accessToken
+        }
         // 3-0-1. 押した時点から、フォーム（お名前・お届け先など）・カート・お届け方法・受け取りイベントが変わっていないかを確かめる。
         //        送信中は入力欄を無効にしているが、無効にする前の入力の反映や、カートの更新（商品の取り直しなど）で変わることがある。
         //        変わっていたら、画面と違う古い内容で送らないよう、送らずに止めて確かめてもらう（購入 ID には触らない）
@@ -930,6 +1219,19 @@ export default function Checkout() {
           prefectureRef.current, deliveryMethodRef.current, eventIdRef.current,
         )
         if (latestSignature !== signature || JSON.stringify(formValuesRef.current) !== JSON.stringify(submittedForm)) return { kind: 'formChanged' }
+        // 3-0-2. 未解決の購入 ID（端末に保存中のもの、またはこの画面で送ったもの）が、今と違うログイン状態で作られていたら
+        //        （持ち主が不明で今が会員のときも含む。会員機能があるときだけ）、通常の注文は送らずに先に前回の注文を確かめる。
+        //        署名が同じでも止める（前の人の購入 ID のまま送ると、前の人の完了済みの注文が今の人の注文として返ってくるため）。
+        //        購入 ID は捨てない（確かめずに捨てると、前の注文が決済済みのときに二重決済になりうる）
+        if (startIdentity !== null) {
+          /** 端末に保存中の購入 */
+          const storedEntry = peekCheckoutEntry()
+          /** 持ち主が今と合わない未解決の購入（無ければ null） */
+          const mismatched = storedEntry && checkoutOwnerMismatch(storedEntry.owner, startIdentity, GUEST_IDENTITY) ? storedEntry
+            : sentCheckoutRef.current && checkoutOwnerMismatch(sentCheckoutRef.current.owner, startIdentity, GUEST_IDENTITY) ? sentCheckoutRef.current
+              : null
+          if (mismatched) return { kind: 'ownerMismatch', checkoutId: mismatched.id }
+        }
         // カードのトークン化やロックを待つ間に、別タブで同じ内容の注文が完了したり、別の購入 ID が保存されたりしていることがある。
         // create を呼ぶ直前に、ロックの中で完了の記録と保存中の購入 ID をもう一度確かめる（確かめずに進むと、確認なしで二重に決済しうる）
         // 3-1. 同じ内容の完了の記録を読み直す。承認していない記録があれば送らずに確認の枠を出す（取ったトークンは使わずに捨てる）
@@ -946,11 +1248,13 @@ export default function Checkout() {
         const previous = sentCheckoutRef.current
         const preferredId = previous?.signature === signature && !completedIds.has(previous.id) ? previous.id : undefined
         // 端末に今回の ID を保存できなければ、決済の前に止める。
-        const checkoutId = reserveCheckoutId(signature, preferredId)
+        //      新しく保存するときは、作った人のログイン状態（会員機能が無ければ無し）も一緒に保存する
+        const checkoutId = reserveCheckoutId(signature, preferredId, startIdentity ?? undefined)
         if (!checkoutId) return { kind: 'storageBlocked' }
-        sentCheckoutRef.current = { signature, id: checkoutId }
+        sentCheckoutRef.current = startIdentity !== null ? { signature, id: checkoutId, owner: startIdentity } : { signature, id: checkoutId }
         try {
-          const { order_id } = await api.orders.create({
+          /** 注文 API に送る内容 */
+          const payload: OrderPayload = {
             delivery_method: deliveryMethod,
             event_id: deliveryMethod === 'event' ? eventId : undefined,
             customer_name: form.name,
@@ -969,20 +1273,44 @@ export default function Checkout() {
             expected_shipping_fee: shippingFee,
             // 画面に出している商品の小計（サーバーの最新の価格の小計と違えば 409 price_changed で止まり、決済されない）
             expected_subtotal: subtotal,
-          })
+          }
+          // 会員として注文するときだけ、確認に使った会員のアクセストークンを付ける（ゲストは付けない）
+          const { order_id } = memberAccessToken
+            ? await api.orders.create(payload, memberAccessToken)
+            : await api.orders.create(payload)
           // 4. 成功したので完了した購入として記録し（別タブに同じ内容が残っていても、注文前に確認を出すため）、
           //    識別子を捨て（次の購入は新しい値）、カートを空にして完了ページへ。ここまでロックの中で行う。
           //    保存中の ID が送った ID と同じときだけ捨てる（ロックを使わない環境で別タブ・新しい購入が保存した別の ID を消すと、
           //    その購入を開き直したときに新しい ID で送られて二重決済になりうる）。
           //    この画面の送信済みの情報も、送った ID のときだけ忘れる
-          recordCompletedCheckout(checkoutId, signature, order_id)
+          recordCompletedCheckout(checkoutId, signature, order_id, undefined, startIdentity ?? undefined)
           resetCheckoutIdIf(checkoutId)
           if (sentCheckoutRef.current?.id === checkoutId) sentCheckoutRef.current = null
           clear()
-          navigate(scope.completePath, { state: { orderId: order_id, customerName: form.name, customerEmail: form.email } })
+          // 4-1. 応答を待っている間にログイン状態が変わっていないか確かめる（会員機能があるときだけ）。
+          //      確定したログイン状態と、会員用クライアントの今のセッションの両方を、送信を始めたときの状態と比べる。
+          //      変わっていれば、今画面を見ているのは別の人かもしれないので、完了ページに氏名・メールを渡さない
+          //      （前回の注文の確認で完了していたときと同じ、個人情報を含まない完了の案内にする）。
+          //      注文の記録・購入 ID の後処理・カートを空にするのは、上で済ませている
+          /** ログイン状態が変わっていたか */
+          let identityChanged = false
+          if (MEMBERS_ENABLED) {
+            /** 今の会員用クライアントのセッション（読めなければ変わったものとして扱う） */
+            const nowSession = await getMemberSession().catch(() => undefined)
+            /** 今のセッションから決めたログイン状態（読めなければ undefined） */
+            const nowIdentity = nowSession === undefined ? undefined : nowSession?.userId ?? GUEST_IDENTITY
+            identityChanged = startIdentity === null || confirmedIdentityRef.current !== startIdentity || nowIdentity !== startIdentity
+          }
+          navigate(scope.completePath, {
+            // 会員機能があるときは、完了画面でもログイン状態を見比べられるよう、注文のときのログイン状態も渡す
+            // （完了画面は表示したらすぐ履歴の state から氏名・メール・ログイン状態を消す）
+            state: identityChanged
+              ? { orderId: order_id }
+              : { orderId: order_id, customerName: form.name, customerEmail: form.email, ...(startIdentity !== null ? { orderIdentity: startIdentity } : {}) },
+          })
           return { kind: 'done' }
         } catch (err: unknown) {
-          // 5. 決済していないと確定できる応答（4xx。ただし 408・425・429 を除く）なら識別子を作り直す。502・5xx・429 や通信失敗は同じ値を保つ。
+          // 5. 決済していないと確定できる応答（4xx。ただし 401・403・408・425・429 を除く）なら識別子を作り直す。502・5xx・429 や通信失敗は同じ値を保つ。
           //    応答の処理はロックの中で行うので、別タブが同じ購入 ID で次の試行に進んでいる最中に、遅れて届いた失敗の応答で
           //    その ID を消すことはない。成功時と同じく、保存中の ID が送った ID と同じときだけ捨て、
           //    この画面の送信済みの情報も、送った ID のときだけ忘れる
@@ -1032,6 +1360,20 @@ export default function Checkout() {
         setErrorMsg(t('購入情報を安全に保存できないため注文を送信しませんでした。前回の注文がある場合は状況をご確認ください。保存先を利用できるブラウザでお試しください。', 'Your order was not sent because the checkout information could not be saved safely. Check any previous order and use a browser with storage enabled.'))
         setChangeConfirmSignature(signature)
         setStatus('idle')
+        return
+      }
+      // 6-3-1. 押した時点の会員と、送る直前の会員が違った（注文は送っていない。購入 ID にも触っていない）
+      if (outcome.kind === 'memberChanged') {
+        handleMemberChanged()
+        return
+      }
+      // 6-3-2. 未解決の購入 ID の持ち主が今のログイン状態と合わない（注文は送っていない。購入 ID にも触っていない）。
+      //        送信中の状態を戻し、その購入 ID で前回の注文の状況を確かめる（結果の扱いは handleRecover。完了していれば
+      //        前の人の注文として、個人情報を出さず・カートを消さずに案内し、そのあとは新しい購入 ID で注文できる）
+      if (outcome.kind === 'ownerMismatch') {
+        setStatus('idle')
+        setErrorMsg('')
+        void handleRecover(outcome.checkoutId)
         return
       }
       // 6-4. ロックを待つ間にフォームかカートの内容が変わった（注文は送っていない。購入 ID にも触っていない）
@@ -1109,6 +1451,77 @@ export default function Checkout() {
   /** 同じ内容の完了の確認の枠に出している完了の記録の購入 ID（枠を出していなければ null。承認はこの記録に結び付ける） */
   const completedConfirmRecordId = completedConfirm && completedConfirm.signature === currentSignature ? completedConfirm.recordId : null
 
+  /** 会員の案内の文字の見た目（灰色の小さめの文字） */
+  const memberTextStyle: React.CSSProperties = { fontSize: 13, color: '#717171', lineHeight: 1.8, margin: 0 }
+  /** 会員の案内のボタン・リンクの見た目（白地に枠線の小さなボタン） */
+  const memberButtonStyle: React.CSSProperties = {
+    display: 'inline-block', padding: '8px 16px', border: '1px solid #e8e3da', background: '#fff', color: 'var(--c-ink)',
+    fontSize: 13, fontFamily: SANS, textDecoration: 'none', cursor: 'pointer',
+  }
+  /** 会員としてログイン中か（会員機能が有効で、ログイン中のセッションがある） */
+  const memberSignedIn = MEMBERS_ENABLED && memberState.status === 'signedIn' && memberState.session !== null
+  /**
+   * 会員の案内の枠（会員機能の公開フラグがあるときだけ。白地に薄い枠線）。
+   * - ログイン中で自動入力済み: 会員として購入する旨と、「ログインせずに購入する」
+   * - ログイン中で「ログインせずに購入」を選んだ: ゲストで購入する旨と、「会員として購入する」
+   * - 未ログイン: 「ログインして購入」「ログインせずに購入」（ゲストを選んだら枠を閉じる）
+   * ポイントはまだ無いので、ポイントの文言は出さない
+   */
+  const memberBox = MEMBERS_ENABLED && memberState.status !== 'loading' && memberState.status !== 'unavailable' && !(memberState.status === 'signedOut' && guestChosen) && (
+    <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS }}>
+      {memberSignedIn && !guestChosen && autofilledUserId !== null && (
+        <>
+          <p style={memberTextStyle}>
+            {t(
+              `会員（${memberState.session?.email ?? ''}）としてご購入します。会員情報を入れました。ご購入の内容はマイページの購入履歴で見られます。`,
+              `You are checking out as a member (${memberState.session?.email ?? ''}). Your member information has been filled in. You can view this order in your order history.`,
+            )}
+          </p>
+          {/* ゲストとして購入する（会員のトークンを付けない） */}
+          <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(true)} style={{ ...memberButtonStyle, marginTop: 12 }}>
+            {t('ログインせずに購入する', 'Check out without logging in')}
+          </button>
+        </>
+      )}
+      {memberSignedIn && !guestChosen && autofilledUserId === null && !memberNotice && (
+        // 会員情報の読み込み中
+        <p role="status" style={memberTextStyle}>{t('会員情報を読み込んでいます...', 'Loading your member information...')}</p>
+      )}
+      {memberSignedIn && guestChosen && (
+        <>
+          <p style={memberTextStyle}>{t('ログインせずに購入します（この注文はマイページの購入履歴に表示されません）。', 'You are checking out without logging in (this order will not appear in your order history).')}</p>
+          {/* 会員として購入するに戻す */}
+          <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(false)} style={{ ...memberButtonStyle, marginTop: 12 }}>
+            {t('会員として購入する', 'Check out as a member')}
+          </button>
+        </>
+      )}
+      {/* 会員のログイン状態を確認できなかったとき（会員用クライアントの読み込みの通信障害など）。
+          ゲストとして入力・購入できる（会員のトークンは付けない）ことと、確認をやり直すボタンを出す */}
+      {memberState.status === 'error' && (
+        <>
+          <p role="status" style={memberTextStyle}>{t('会員の情報を読み込めませんでした。ゲストとして購入できます。', 'We could not load your member information. You can check out as a guest.')}</p>
+          <button type="button" disabled={status === 'loading'} onClick={() => memberState.retry?.()} style={{ ...memberButtonStyle, marginTop: 12 }}>
+            {t('もう一度読み込む', 'Try again')}
+          </button>
+        </>
+      )}
+      {memberState.status === 'signedOut' && !guestChosen && (
+        <>
+          <p style={memberTextStyle}>{t('会員の方は、ログインするとお客様情報が自動で入り、購入履歴をマイページで見られます。', 'Members can log in to fill in their details automatically and view their order history.')}</p>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
+            {/* ログイン画面へ（ログインのあと、この購入画面に戻る） */}
+            <Link to={MEMBER_PATHS.login} state={{ from: location.pathname }} style={memberButtonStyle}>{t('ログインして購入', 'Log in and check out')}</Link>
+            {/* ゲストとして購入する（枠を閉じる） */}
+            <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(true)} style={memberButtonStyle}>{t('ログインせずに購入', 'Check out as a guest')}</button>
+          </div>
+        </>
+      )}
+      {/* 会員まわりのお知らせ（会員情報を読めなかった・ログインの状態が変わった） */}
+      {memberNotice && <p role="status" style={{ ...memberTextStyle, color: 'var(--c-ink)', marginTop: 12 }}>{memberNotice}</p>}
+    </div>
+  )
+
   return (
     <>
       <PageMeta title={t('ご注文手続き', 'Checkout')} description={t('ご注文手続き', 'Checkout')} />
@@ -1132,10 +1545,22 @@ export default function Checkout() {
 
             {/* フォーム（お客様情報・お届け先・お支払い） */}
             <form ref={formRef} onSubmit={handleSubmit}>
+              {/* 会員のログイン状態の確認中の案内（灰色の小さめの文字。確認が終わるまで入力欄・カード入力欄は操作できない。ふつうは一瞬） */}
+              {memberSessionPending && (
+                <p role="status" style={{ ...memberTextStyle, margin: '0 0 24px', fontFamily: SANS }}>{t('ログインの状態を確認しています...', 'Checking your login status...')}</p>
+              )}
+              {/* 会員の案内（会員機能の公開フラグがあるときだけ。中身は上の memberBox） */}
+              {memberBox}
+              {/* 会員の案内の枠を出さないとき（「ログインせずに購入」を選んだ未ログイン・設定が無い）でも、
+                  ログインの状態が変わって入力を消したお知らせは出す（通常の文字色） */}
+              {!memberBox && memberNotice && (
+                <p role="status" style={{ ...memberTextStyle, color: 'var(--c-ink)', margin: '0 0 24px', fontFamily: SANS }}>{memberNotice}</p>
+              )}
               {/* お客様情報・お届け先の入力と表示を子コンポーネントへ委ね、値と送料連動は親で管理する。
                   注文の送信中（カードのトークン化・別のタブの手続き待ち・注文 API の応答待ち）は、送る内容と画面がずれないよう、
-                  枠ごと無効にして入力できなくする（枠は見た目を変えないよう、枠線・余白・最小幅をなくしている） */}
-              <fieldset disabled={status === 'loading'} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+                  枠ごと無効にして入力できなくする（枠は見た目を変えないよう、枠線・余白・最小幅をなくしている）。
+                  会員のログイン状態の確認中も、確定する前の人が入力しないよう無効にする */}
+              <fieldset disabled={status === 'loading' || memberSessionPending} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
                 <CheckoutCustomerFields
                   values={form}
                   uid={uid}
@@ -1144,8 +1569,8 @@ export default function Checkout() {
                 />
               </fieldset>
 
-              {/* お届け方法と、イベント受け取りの候補（注文の送信中は、送る内容と画面がずれないよう無効にする） */}
-              <fieldset disabled={status === 'loading'} style={{ border: '1px solid #e8e3da', padding: 20, margin: '0 0 24px' }}>
+              {/* お届け方法と、イベント受け取りの候補（注文の送信中・会員のログイン状態の確認中は無効にする） */}
+              <fieldset disabled={status === 'loading' || memberSessionPending} style={{ border: '1px solid #e8e3da', padding: 20, margin: '0 0 24px' }}>
                 <legend>{t('お届け方法', 'Delivery method')}</legend>
                 {([['standard', t('通常発送', 'Standard shipping')], ['combined', t('まとめて発送（着払い）', 'Combined shipping (cash on delivery)')], ['event', t('イベント受け取り', 'Event pickup')]] as const).map(([value, label]) => (
                   <label key={value} style={{ display: 'block', margin: '10px 0' }}>
@@ -1193,12 +1618,13 @@ export default function Checkout() {
                   {/* 前回の注文の状況を確かめる（この枠が対象にしている購入 ID（別のタブが保存した ID ならその ID）を渡し、ロックの中で読み直して確認する。
                       新しい決済はしない。フォームを送信しないよう type="button"）。
                       下の確認の枠（recoverBox）が出ているときは同じボタンが重ならないよう出さない。
-                      確認中・確認の結果の文言があるときは recoverBox が出るので、ここに出るのは確認していない間だけ（注文の送信中は押せない） */}
+                      確認中・確認の結果の文言があるときは recoverBox が出るので、ここに出るのは確認していない間だけ
+                      （注文の送信中・会員のログイン状態の確認中は押せない） */}
                   {!showRecover && (
                     <button
                       type="button"
                       onClick={() => { void handleRecover(changePending.id) }}
-                      disabled={status === 'loading' || lockWaiting}
+                      disabled={status === 'loading' || lockWaiting || memberSessionPending}
                       style={{ padding: '10px 20px', margin: '0 12px 0 0', cursor: 'pointer' }}
                     >
                       {t('前回の注文の状況を確認する', 'Check the status of your previous order')}
