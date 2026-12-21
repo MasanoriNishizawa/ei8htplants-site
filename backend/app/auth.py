@@ -24,8 +24,14 @@
 依存関数の一覧:
 - require_admin: 管理者だけを通す（401 / 403 / 503）。require_auth は互換のための同じ関数の別名
 - optional_auth: 管理者としてログインしているかを bool で返す（会員のトークンは False）
-- require_member: トークンが有効なら誰でも通す（管理者かどうかとは独立。将来の会員機能用。401 / 503）
-- optional_member: ログインは任意で、有効ならユーザー情報を返す（将来の会員機能用）
+- require_member: トークンが有効なら誰でも通す（管理者かどうかとは独立。401 / 503）。
+  単独では管理者だけの操作に使わない。会員 API では require_confirmed_account の最初の段階として使う
+- optional_member: ログインは任意で、有効ならユーザー情報を返す（まだどこにも使っていない。注文は order_member_or_none を使う）
+- require_confirmed_account: メール確認済み・管理者でないアカウントだけを通す（会員登録の確定用。401 / 403 / 503）
+- require_confirmed_member: 上に加え、有効な members の行がある会員だけを通す（会員 API 用。401 / 403 / 503）
+- order_member_or_none: 注文の作成用の任意の会員認証。どんな失敗でも例外にせず None（ゲスト）を返す
+会員用の管理者判定（_is_admin_user_strict）は、DB 関数 is_admin_user（真偽値を 1 つ返す。038）を使い、
+応答が厳密に True・False でなければ 503 にする（管理者を会員として通さない）。require_admin の判定は変えていない。
 """
 import logging
 import os
@@ -458,7 +464,7 @@ def optional_auth(authorization: Optional[str] = Header(None)) -> bool:
 
 
 def require_member(authorization: Optional[str] = Header(None)) -> AuthUser:
-    """ログイン（会員・管理者を問わない）を必須にする依存関数。将来の会員機能用で、まだどこにも使っていない。
+    """ログイン（会員・管理者を問わない）を必須にする依存関数。会員 API の require_confirmed_account の最初の段階で使う。
 
     管理者かどうかは見ない。管理者だけに許す操作には使わないこと（require_admin を使う）。
 
@@ -484,7 +490,8 @@ def require_member(authorization: Optional[str] = Header(None)) -> AuthUser:
 
 
 def optional_member(authorization: Optional[str] = Header(None)) -> Optional[AuthUser]:
-    """ログインは任意で、ログインしていればユーザー情報を返す依存関数。将来の会員機能用で、まだどこにも使っていない。
+    """ログインは任意で、ログインしていればユーザー情報を返す依存関数。まだどこにも使っていない
+    （注文の作成は、失敗を 401 にしない order_member_or_none を使う）。
 
     Args:
         authorization: Authorization リクエストヘッダーの値
@@ -501,3 +508,325 @@ def optional_member(authorization: Optional[str] = Header(None)) -> Optional[Aut
         return None
     # 2. ヘッダーがあれば require_member と同じ検証をする。
     return require_member(authorization)
+
+
+# ============================================================
+# 会員（購入者）用の依存関数（段階 2-1。migrations/038_members.sql）
+# ============================================================
+
+# 会員の情報を入れる DB 表の名前（migrations/038_members.sql で作る）
+_MEMBERS_TABLE = 'members'
+
+
+def _member_error(status: int, code: str, message: str) -> HTTPException:
+    """会員 API の 4xx を、フロントが見分けられる {code, message} の形で作る。
+
+    Args:
+        status: HTTP ステータス（403・409 など）
+        code: 機械が読む識別子（'email_not_confirmed' など）
+        message: 利用者に見せる日本語の文言（メール・トークンなどの値は入れない）
+
+    Returns:
+        detail が {'code': code, 'message': message} の HTTPException
+    """
+    # 1. 決まった形の detail で例外を作って返す（投げるのは呼び出し側）。
+    return HTTPException(status_code=status, detail={'code': code, 'message': message})
+
+
+def _is_admin_user_strict(user: AuthUser) -> bool:
+    """会員 API のための管理者判定。障害や想定外の応答のときは「管理者ではない」とせず 503 にする。
+
+    既存の _is_admin_user（require_admin が使う）は、admin_users の応答が想定外の形のとき「登録なし」として扱う。
+    会員 API では逆に「管理者を会員として通してしまう」ことが危険（管理者が自分にポイントを付ける・退会 API で
+    管理用の Auth アカウントを消す）なので、確かめられないときは通さない。require_admin の動きは変えない。
+
+    Args:
+        user: _verify_bearer が返したユーザー情報
+
+    Raises:
+        HTTPException(503): admin_users を検索できなかった・応答が想定外の形だった場合
+
+    Returns:
+        管理者（許可リストまたは admin_users に登録）なら True、それ以外は False
+    """
+    # 1. 環境変数の許可リストを先に見る（require_admin と同じ条件）。
+    if _is_allowlisted_admin(user):
+        return True
+    # 2. ユーザー ID が無ければ会員 API でも使えないので、ここでは管理者ではないと返す（呼び出し側で 401 にする）。
+    if not user['id']:
+        return False
+    # 3. DB 関数 is_admin_user で admin_users を確かめる。失敗・想定外の応答（True・False 以外）は 503。
+    try:
+        return admin_users_contains(user['id'])
+    except AuthUnavailableError:
+        raise HTTPException(status_code=_UNAVAILABLE_STATUS, detail=_UNAVAILABLE_DETAIL) from None
+
+
+def admin_users_contains(user_id: str) -> bool:
+    """DB 関数 is_admin_user（migrations/038_members.sql）で、admin_users にユーザー ID があるかを確かめる。
+
+    会員 API の管理者判定と、退会の Auth ユーザー削除の前の確認で使う（require_admin は従来の表の検索のまま）。
+    表の検索（select）では、HTTP の応答本文が空のとき SDK が data を [] にしてしまい「登録なし」と区別できない。
+    DB 関数は必ず真偽値を 1 つ返すので、応答が厳密に True か False のときだけ採用し、それ以外は判定失敗にする。
+
+    Args:
+        user_id: 検証済みのユーザー ID
+
+    Raises:
+        AuthUnavailableError: 呼び出しに失敗した・応答が True・False 以外だった場合（例外の原文は出さない）
+
+    Returns:
+        登録があれば True、無ければ False
+    """
+    # 1. DB 関数を呼ぶ（失敗は型名だけをログに残す）。
+    try:
+        # 変数の内容: data: DB 関数の戻り値（正しければ True か False）。
+        data = admin_supabase.rpc('is_admin_user', {'p_user_id': user_id}).execute().data
+    except Exception as e:
+        logger.error('is_admin_user の呼び出しに失敗しました: %s', type(e).__name__)
+        raise AuthUnavailableError() from None
+    # 2. 厳密に真偽値のときだけ採用する（[]・None・文字列・数値などは判定失敗）。
+    if data is True or data is False:
+        return data
+    logger.error('is_admin_user の応答が想定外の形でした: %s', type(data).__name__)
+    raise AuthUnavailableError()
+
+
+def _single_row_or_none(rows: Any, user_id: str, required: tuple[str, ...]) -> Optional[dict]:
+    """主キー（user_id）で 1 件だけ引いた応答を厳しく確かめ、行または None を返す。
+
+    主キーで絞った検索なので、正しい応答は「空のリスト」か「ID が一致する辞書 1 行」のどちらかしかない。
+    それ以外は DB や中継の異常とみなし、「該当なし」とは決めずに例外にする（呼び出し側で 503・ゲスト扱いなどにする）。
+
+    Args:
+        rows: 応答の data
+        user_id: 検索に使ったユーザー ID
+        required: 行に必ずある列の名前（値が None でもよいが、キーは必要）
+
+    Raises:
+        ValueError: リストでない・2 行以上・辞書でない・ID が違う・必要な列が無い場合
+
+    Returns:
+        空のリストなら None、正しい 1 行ならその行
+    """
+    # 1. リストでなければ異常。空のリストだけが「該当なし」。
+    if not isinstance(rows, list):
+        raise ValueError('応答がリストではありません')
+    if not rows:
+        return None
+    # 2. 1 行で、辞書で、ID が一致し、必要な列がそろっていることを確かめる。
+    if len(rows) != 1:
+        raise ValueError('主キーの検索で 2 行以上が返りました')
+    # 変数の内容: row: 返った 1 行。
+    row = rows[0]
+    if not isinstance(row, dict) or row.get('user_id') != user_id:
+        raise ValueError('行の形または ID が想定外です')
+    if any(col not in row for col in required):
+        raise ValueError('必要な列がありません')
+    return row
+
+
+def is_admin_account_for_deletion(user_id: str, email: Optional[str]) -> bool:
+    """Auth のユーザーを消す直前の「管理者のアカウントではないか」の確認（退会の削除と、その再試行で共通に使う）。
+
+    会員 API の判定より広く、管理者らしいものはすべて守る側に倒す。
+    - ADMIN_ALLOWED_EMAILS にメールがある（メールの確認の有無を問わない。消すと管理者が入れなくなるため）
+    - admin_users にユーザー ID がある
+    呼び出し側は、削除の直前に Supabase Auth から最新のユーザー情報（メール）を取り直して渡すこと。
+
+    メールが空でない文字列で取れないときは、許可リストと照合できないので判定失敗にする（消さない）。
+    admin_users への登録は、038 のトリガーが「削除待ち・退会済みの人」を拒むので、この確認から削除までの間に
+    admin_users 経由で管理者になることは無い。許可リスト（環境変数）への追加は運用で防ぐ（手順書に記載）。
+
+    Args:
+        user_id: 消そうとしている Auth のユーザー ID
+        email: 最新の Auth のユーザー情報のメール（取れなければ None）
+
+    Raises:
+        AuthUnavailableError: メールが取れない・admin_users を確かめられなかった・応答が想定外だった場合
+            （呼び出し側は消さずに削除待ちに残す）
+
+    Returns:
+        管理者のアカウントなら True（消してはいけない）
+    """
+    # 1. メールが空でない文字列でなければ、許可リストと照合できないので判定失敗。
+    if not isinstance(email, str) or not email.strip():
+        logger.error('Auth のユーザー削除の前にメールを確かめられませんでした（削除待ちに残します）')
+        raise AuthUnavailableError()
+    # 2. 許可リストにメールがあれば管理者（メール確認の条件は付けない）。
+    if _is_admin_email_allowed(email):
+        return True
+    # 3. DB 関数 is_admin_user で admin_users を確かめる（失敗・想定外は AuthUnavailableError のまま投げる）。
+    return admin_users_contains(user_id)
+
+
+def fetch_member_row(user_id: str) -> Optional[dict]:
+    """members 表からユーザー ID の行を 1 件読む（service_role で読む）。
+
+    Args:
+        user_id: 検証済みトークンのユーザー ID
+
+    Raises:
+        Exception: DB の障害・表が無いなど（握りつぶさずに呼び出し側へ投げる。呼び出し側で 503 やゲスト扱いにする）
+        ValueError: 応答が想定外の形（空のリスト・ID が一致して withdrawn_at の列がある辞書 1 行、のどちらでもない）
+
+    Returns:
+        行（user_id・withdrawn_at を含む dict）。空のリストなら None
+    """
+    # 1. 主キーで 1 件だけ引く。
+    # 変数の内容: result: members の検索結果。
+    result = admin_supabase.table(_MEMBERS_TABLE).select('user_id, withdrawn_at').eq('user_id', user_id).limit(1).execute()
+    # 2. 応答を厳しく確かめる（withdrawn_at の列が無い行を「退会していない」と取り違えない）。
+    return _single_row_or_none(getattr(result, 'data', None), user_id, ('withdrawn_at',))
+
+
+def is_withdrawn_row(row: dict) -> bool:
+    """members の行が退会済みかを判定する。withdrawn_at の値を厳しく見る。
+
+    有効な会員と認めるのは withdrawn_at が None のときだけ。空でない文字列（日時）なら退会済み。
+    それ以外（''・False・0 など、timestamptz 列からは返らないはずの値）は想定外として例外にする
+    （呼び出し側で、会員 API は 503、注文はゲスト扱いにする）。
+
+    Args:
+        row: members の行（withdrawn_at のキーがあること）
+
+    Raises:
+        ValueError: withdrawn_at が None でも空でない文字列でもない場合
+
+    Returns:
+        退会済みなら True、有効な会員なら False
+    """
+    # 1. None なら有効、空でない文字列なら退会済み、それ以外は想定外。
+    # 変数の内容: value: withdrawn_at の値。
+    value = row.get('withdrawn_at')
+    if value is None:
+        return False
+    if isinstance(value, str) and value.strip():
+        return True
+    raise ValueError('withdrawn_at の値が想定外です')
+
+
+def require_confirmed_account(authorization: Optional[str] = Header(None)) -> AuthUser:
+    """会員として使える Auth アカウント（メール確認済み・管理者でない）かを確かめる依存関数。
+
+    members の行があるかは見ない。会員登録の確定（POST /api/members/me/initialize）だけがこれを直接使う。
+    ほかの会員 API は require_confirmed_member を使う。
+
+    Args:
+        authorization: Authorization リクエストヘッダーの値（会員用クライアントのアクセストークン）
+
+    Raises:
+        HTTPException(401): ヘッダーが無い・トークンが無効・ユーザー ID が取れない場合
+        HTTPException(403): メールが未確認（code=email_not_confirmed）・管理者のアカウント（code=admin_account）の場合
+        HTTPException(503): 認証基盤・admin_users の障害で確かめられなかった場合、
+            メール確認済みなのにメールが取れない場合（許可リストの管理者かを確かめられないため）
+
+    Returns:
+        検証済みのユーザー情報（id・email・email_confirmed）
+    """
+    # 1. トークンを確かめる（無効なら 401、障害なら 503。ユーザー ID が無ければ 401）。
+    # 変数の内容: user: 検証済みのユーザー情報。
+    user = require_member(authorization)
+    # 2. メールが確認済みでなければ 403。確認済みなのにメールが取れない（許可リストと照合できない）なら 503。
+    if not user['email_confirmed']:
+        raise _member_error(403, 'email_not_confirmed', 'メールアドレスの確認が済んでいません。届いたメールのリンクを開いてください。')
+    if not user['email']:
+        logger.error('会員 API でメール確認済みのユーザーのメールが取れませんでした')
+        raise HTTPException(status_code=_UNAVAILABLE_STATUS, detail=_UNAVAILABLE_DETAIL)
+    # 3. 管理者は会員 API を使えない（障害なら 503）。
+    if _is_admin_user_strict(user):
+        raise _member_error(403, 'admin_account', '管理者のアカウントでは会員機能を使えません。別のメールアドレスで会員登録してください。')
+    return user
+
+
+def require_confirmed_member(authorization: Optional[str] = Header(None)) -> AuthUser:
+    """確認済みの会員（有効な members の行がある・退会していない）だけを通す依存関数。
+
+    会員 API の行は、ここで返すユーザー ID だけで絞ること（他人の行を読ませない）。
+    退会後もアクセストークンは期限まで有効なことがあるため、毎回 members の withdrawn_at を確かめる。
+
+    Args:
+        authorization: Authorization リクエストヘッダーの値（会員用クライアントのアクセストークン）
+
+    Raises:
+        HTTPException(401): ヘッダーが無い・トークンが無効な場合
+        HTTPException(403): メール未確認（email_not_confirmed）・管理者（admin_account）・
+            会員登録が未確定（member_not_initialized）・退会済み（member_withdrawn）の場合
+        HTTPException(503): 認証基盤・DB の障害で確かめられなかった場合
+
+    Returns:
+        検証済みのユーザー情報（id・email・email_confirmed）
+    """
+    # 1. アカウントの条件（トークン・メール確認・管理者でない）を確かめる。
+    # 変数の内容: user: 検証済みのユーザー情報。
+    user = require_confirmed_account(authorization)
+    # 2. members の行を読む。障害なら 503（例外の原文は出さない）。
+    try:
+        # 変数の内容: row: members の行（無ければ None）。
+        row = fetch_member_row(user['id'])
+    except Exception as e:
+        logger.error('会員 API で members を確認できませんでした: %s', type(e).__name__)
+        raise HTTPException(status_code=_UNAVAILABLE_STATUS, detail=_UNAVAILABLE_DETAIL) from None
+    # 3. 行が無ければ登録の確定がまだ、退会済みなら使えない。withdrawn_at の値が想定外なら 503。
+    if row is None:
+        raise _member_error(403, 'member_not_initialized', '会員登録が完了していません。')
+    try:
+        # 変数の内容: withdrawn: 退会済みなら True。
+        withdrawn = is_withdrawn_row(row)
+    except ValueError:
+        logger.error('会員 API で members の withdrawn_at が想定外の値でした')
+        raise HTTPException(status_code=_UNAVAILABLE_STATUS, detail=_UNAVAILABLE_DETAIL) from None
+    if withdrawn:
+        raise _member_error(403, 'member_withdrawn', 'この会員は退会済みです。')
+    return user
+
+
+def order_member_or_none(authorization: Optional[str]) -> Optional[str]:
+    """注文の作成で使う、任意の会員認証。どんな失敗でも例外を出さず、ゲスト（None）として扱う。
+
+    注文（決済）は会員認証の結果で止めない。トークンが無効・期限切れ・メール未確認・管理者・members の行が無い・
+    退会済み・Supabase Auth や DB の障害・members 表がまだ無い（038 を流す前）は、すべて None（ゲスト）を返す。
+    401・403・503 を返さないので、購入画面が checkout_id を捨てて二重決済になる経路を作らない。
+
+    呼び出し側（routes/orders.py）は、既存の試行・注文の復旧判定（_begin_attempt）を済ませ、新しい snapshot を作った直後
+    （試行の行に保存する前）にだけ呼ぶ。
+
+    Args:
+        authorization: Authorization リクエストヘッダーの値（無ければ None）
+
+    Returns:
+        有効な会員ならそのユーザー ID、それ以外は None
+    """
+    # 1. ヘッダーが無ければゲスト（Supabase を呼ばない）。
+    if not authorization:
+        return None
+    try:
+        # 2. トークンを確かめる。無効（401）・障害（503）はゲスト。
+        try:
+            # 変数の内容: user: 検証済みのユーザー情報。
+            user = _verify_bearer(authorization)
+        except HTTPException:
+            return None
+        # 3. ユーザー ID が無い・メール未確認・確認済みなのにメールが取れない（管理者かを確かめられない）はゲスト。
+        if not user['id'] or not user['email_confirmed'] or not user['email']:
+            return None
+        # 4. 管理者・管理者判定の障害はゲスト。
+        try:
+            if _is_admin_user_strict(user):
+                return None
+        except HTTPException:
+            return None
+        # 5. 有効な members の行があるときだけ会員として扱う（表が無い・障害はゲスト）。
+        try:
+            # 変数の内容: row: members の行（無ければ None）。
+            row = fetch_member_row(user['id'])
+        except Exception as e:
+            logger.warning('注文の会員判定で members を確認できませんでした（ゲストとして続けます）: %s', type(e).__name__)
+            return None
+        if row is None or is_withdrawn_row(row):
+            return None
+        return user['id']
+    except Exception as e:
+        # 6. 想定外の例外もゲストとして続ける（注文を止めない）。型名だけを残す。
+        logger.error('注文の会員判定で想定外のエラー（ゲストとして続けます）: %s', type(e).__name__)
+        return None

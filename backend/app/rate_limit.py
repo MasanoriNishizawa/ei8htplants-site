@@ -173,6 +173,15 @@ restock_limiter = RateLimiter(PUBLIC_WRITE_LIMIT, PUBLIC_WRITE_WINDOW)
 # キーは IP ではなく宛先のメールアドレス。同じ宛先を複数商品に登録して何通も送らせるのを防ぐ（プロセス内の記録）
 restock_mail_limiter = RateLimiter(3, 600)
 
+# 会員 API（段階 2-1。routes/members.py）の回数制限。
+# 会員情報の読み書き・購入履歴など、ログイン中の会員の操作を IP ごとに数える（画面の再読み込みで引っかからない程度に多め）
+member_limiter = RateLimiter(60, 60)
+# 会員証 QR のトークンの発行回数の制限器。キーは IP ではなく会員のユーザー ID（1 分に 6 回まで。4 分ごとの更新と
+# 複数端末・タブの表示には足り、乱発は止める）
+member_card_limiter = RateLimiter(6, 60)
+# 会員登録の確定・退会など、回数の少ない会員の書き込みの IP ごとの制限器
+member_write_limiter = RateLimiter(PUBLIC_WRITE_LIMIT, PUBLIC_WRITE_WINDOW)
+
 
 def reset_all() -> None:
     """公開の書き込み API の回数制限の記録をすべて消す（テストの前に呼ぶ）。
@@ -182,5 +191,6 @@ def reset_all() -> None:
     """
     # 1. 公開書き込み API ごとの回数制限記録を順に初期化する。
     # 変数の内容: limiter: 対象の回数制限インスタンス。
-    for limiter in (contact_limiter, reserve_limiter, cancel_limiter, order_limiter, restock_limiter, restock_mail_limiter):
+    for limiter in (contact_limiter, reserve_limiter, cancel_limiter, order_limiter, restock_limiter, restock_mail_limiter,
+                    member_limiter, member_card_limiter, member_write_limiter):
         limiter.reset()

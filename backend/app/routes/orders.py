@@ -19,11 +19,11 @@ from datetime import datetime, timezone
 from typing import Callable, Literal, Optional
 
 import requests as http
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field, PrivateAttr, field_validator, model_validator
 from requests.exceptions import ConnectTimeout, RequestException, Timeout
 
-from ..auth import require_auth
+from ..auth import order_member_or_none, require_auth
 from ..config import (
     CONTACT_TO_EMAIL,
     NO_REPLY_NOTE,
@@ -2615,7 +2615,7 @@ def _recheck_shipping(body: 'OrderBody', product_map: dict[str, dict], rates: di
 _ZERO_TOTAL_MESSAGE = '金額が 0 円の注文は受け付けられません。'
 
 
-def _create_order_with_attempts(body: 'OrderBody') -> dict:
+def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] = None) -> dict:
     """checkout_id 付きの注文の流れ。checkout_attempts を唯一の状態の源にして、在庫・決済・保存を進める。
 
     1. 旧注文の照会 → 試行の振り分け（_begin_attempt）。2. 購入内容を snapshot に確定して保存し、在庫を原子的に確保。
@@ -2625,6 +2625,10 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
 
     Args:
         body: 注文の入力（checkout_id あり）。送料はこの中で（新しい購入・新しい試行のときだけ）引いて照合する
+        authorization: Authorization ヘッダーの値（会員用のアクセストークン。無ければ None）。
+            既存の試行・注文の復旧判定（_begin_attempt）が済み、新しい snapshot を作るときにだけ order_member_or_none で
+            確かめる（どんな失敗でもゲスト扱いで、例外にならない）。有効な会員なら snapshot の order に member_id を入れる。
+            member_id は購入内容の指紋に含めない。再送・復旧は snapshot の値だけを使う（再送時のログイン状態で所有者を変えない）
 
     Returns:
         {'order_id': 注文 ID}
@@ -2685,6 +2689,14 @@ def _create_order_with_attempts(body: 'OrderBody') -> dict:
         if total < 1:
             raise HTTPException(400, _ZERO_TOTAL_MESSAGE)
         snapshot = _build_snapshot(body, product_map, subtotal, shipping_fee, total)
+        # 2-3. 会員の注文なら snapshot の order に member_id を入れる（会員認証はここで初めて行う。既存の試行・注文の
+        #      復旧判定は上の _begin_attempt で済んでいる）。order_member_or_none は失敗しても None（ゲスト）を返す。
+        #      ゲストのときはキー自体を入れない（従来の snapshot と同じ形のまま）。DB 側（038 の attempt_save_order）は
+        #      保存の時点で有効な会員かを確かめ直し、退会済みなどなら NULL で保存する
+        # 変数の内容: member_id: 有効な会員のユーザー ID（ゲストなら None）。
+        member_id = order_member_or_none(authorization)
+        if member_id:
+            snapshot['order']['member_id'] = member_id
         if not _attempt_update_strict(cid, attempt_no, {'snapshot': snapshot}, ('processing',)):
             raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
         _reserve_attempt_stock(cid, attempt_no, snapshot['items'])
@@ -2817,7 +2829,7 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown
 
 
 @router.post('')
-def create_order(body: OrderBody, request: Request) -> dict:
+def create_order(body: OrderBody, request: Request, authorization: Optional[str] = Header(None)) -> dict:
     """注文を作成する。在庫確保→Square決済→DB保存の順で処理し、各段階でロールバックを持つ。
 
     checkout_id が無ければ従来の流れ（_create_order_plain）。有れば checkout_attempts に途中経過を記録する流れ
@@ -2826,6 +2838,9 @@ def create_order(body: OrderBody, request: Request) -> dict:
     Args:
         body: 注文情報（顧客情報・配送先・商品リスト・Squareトークンなど）
         request: 回数制限に使う送り元の IP を読むためのリクエスト
+        authorization: Authorization ヘッダー（任意。ログイン中の会員のアクセストークン）。checkout_id の流れで
+            新しい snapshot を作るときだけ見る。無効・未確認・管理者・障害などはすべてゲストとして続ける（401・403 は返さない）。
+            checkout_id の無い従来の流れ（_create_order_plain）では使わない（会員の注文にしない）
 
     Returns:
         {"order_id": "<uuid>"} の辞書
@@ -2852,7 +2867,7 @@ def create_order(body: OrderBody, request: Request) -> dict:
     #    checkout_id あり: 再送の復旧を送料表の障害に巻き込まないため、新しい購入のときだけ流れの中で引く
     #    どちらも、expected_subtotal があれば商品の小計を送料より先に照合する（price_changed を優先）
     if body.checkout_id:
-        return _create_order_with_attempts(body)
+        return _create_order_with_attempts(body, authorization)
     fee, breakdown, rates = _resolve_fee_and_price(body)
     return _create_order_plain(body, fee, breakdown, rates)
 
