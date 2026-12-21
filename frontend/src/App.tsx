@@ -115,6 +115,7 @@ const EventSite = lazy(() => import('./pages/events/EventSite'))
 const LegalPage = lazy(() => import('./pages/LegalPage'))
 const ShippingTable = lazy(() => import('./pages/ShippingTable'))
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'))
+const MemberTerms = lazy(() => import('./pages/MemberTerms'))
 // 存在しない URL 用のページ
 const NotFound = lazy(() => import('./pages/NotFound'))
 const HabitatOidesSite = lazy(() => import('./sites/habitat-oides/site'))
@@ -241,6 +242,8 @@ export default function App() {
             <Route path="/official/legal" element={<LegalPage />} />
             <Route path="/official/shipping" element={<ShippingTable />} />
             <Route path="/official/privacy" element={<PrivacyPolicy />} />
+            {/* 会員規約（ページ自体は常に開ける。フッターのリンクは会員機能が有効なときだけ） */}
+            <Route path="/official/member-terms" element={<MemberTerms />} />
             <Route path="/official/chat" element={<Chat />} />
             <Route path="/official/reserve" element={<Reserve />} />
             <Route path="/official/cancel" element={<CancelReservation />} />

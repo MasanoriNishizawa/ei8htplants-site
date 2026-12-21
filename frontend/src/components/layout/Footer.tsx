@@ -153,6 +153,15 @@ export default function Footer() {
             >
               {t('プライバシーポリシー', 'Privacy Policy')}
             </Link>
+            {/* 会員規約は会員機能が有効なときだけ（公開前にリンクだけ出ないように） */}
+            {MEMBERS_ENABLED && (
+              <Link to="/official/member-terms" style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)' }}
+                onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
+              >
+                {t('会員規約', 'Member Terms')}
+              </Link>
+            )}
             {/* 特定商取引法はショップ系のページだけ */}
             {showLegal && (
               <Link to="/official/legal" style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)' }}

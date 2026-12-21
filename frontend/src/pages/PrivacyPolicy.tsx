@@ -9,7 +9,7 @@ const SANS = "'Noto Sans JP', sans-serif"
 const BG = '#faf9f7'
 
 /** 制定日（改定したら更新する） */
-const PRIVACY_POLICY_DATE = { ja: '2026年10月16日 制定・2026年12月20日 改定', en: 'Established October 16, 2026 / Revised December 20, 2026' }
+const PRIVACY_POLICY_DATE = { ja: '2026年10月16日 制定・2026年12月21日 改定', en: 'Established October 16, 2026 / Revised December 21, 2026' }
 
 /** Google アナリティクスのオプトアウト（計測を止める）アドオンの URL */
 export const GA_OPTOUT_URL = 'https://tools.google.com/dlpage/gaoptout'
@@ -52,6 +52,9 @@ const sections: Section[] = [
       '・お問い合わせ：お名前、メールアドレス、お問い合わせ内容',
       '・ワークショップのご予約：お名前、メールアドレス、電話番号（任意）、参加人数、ご希望の日時、植物・鉢の持ち込みの有無、備考',
       '・オンラインショップのご注文：お名前、メールアドレス、電話番号（任意）、お届け先の住所、備考、ご注文内容',
+      '・会員登録：メールアドレス、パスワード（暗号化された形で保存され、当店は元のパスワードを見られません）、お名前、フリガナ、電話番号、お届け先の住所（お名前・フリガナ以外は任意）',
+      '・会員としてのご注文：上のご注文の情報に加えて、どの会員の注文かの結びつき',
+      '・会員証：会員証の QR コードを表示するたびに作る一時的な番号（5 分で無効になります）',
       '・AIチャット：ご入力いただいたメッセージと回答の内容、IPアドレスから作成した識別用の値（IPアドレスそのものは保存しません）',
       '・アクセス情報：閲覧したページ、ご利用の端末・ブラウザの種類、おおよその地域、参照元など（Google アナリティクスによる。第5項）',
       'クレジットカード情報は決済代行会社（Square）が直接受け取り、当店のサーバーでは保存しません。',
@@ -61,6 +64,9 @@ const sections: Section[] = [
       '- Contact form: name, email address and message',
       '- Workshop reservations: name, email address, phone number (optional), number of participants, preferred date and time, whether you bring a plant or pot, and notes',
       '- Online shop orders: name, email address, phone number (optional), shipping address, notes and order details',
+      '- Member registration: email address, password (stored in an encrypted form; we cannot see your original password), name, name in katakana, phone number and shipping address (everything except name and katakana name is optional)',
+      '- Orders placed as a member: the order information above, plus the link showing which member placed the order',
+      '- Member card: a temporary number created each time the QR code of your member card is shown (it becomes invalid after 5 minutes)',
       '- AI chat: the messages you enter and the replies, and an identifier derived from your IP address (the IP address itself is not stored)',
       '- Access information: pages viewed, device and browser type, approximate region, referrer, etc. (via Google Analytics; see Section 5)',
       'Credit card information is received directly by our payment processor (Square) and is not stored on our servers.',
@@ -74,6 +80,9 @@ const sections: Section[] = [
       '・お問い合わせへの回答',
       '・ワークショップの予約受付、確認・変更・キャンセルのご連絡、当日の運営',
       '・ご注文の決済、商品の発送、発送のご連絡、アフターサービス',
+      '・会員サービスの提供（ログイン、会員ページの表示、購入履歴の表示、会員証の表示、ご注文時の入力の補助）',
+      '・ログインの本人確認と、不正な利用の防止',
+      '・会員の方へのご連絡（登録の確認、パスワードの再設定、ご注文に関する連絡）。キャンペーンなどのご案内は、別途同意をいただいた方にだけお送りします',
       '・AIチャットの回答の品質向上と、不正な利用の防止',
       '・本サイトの利用状況の把握と、サービスの改善',
       '・法令に基づく対応',
@@ -83,6 +92,9 @@ const sections: Section[] = [
       '- Responding to your inquiries',
       '- Accepting workshop reservations, contacting you about confirmations, changes and cancellations, and running the workshop',
       '- Processing payments, shipping orders, sending shipping notices and providing after-sales support',
+      '- Providing member services (login, the member page, order history, the member card and filling in your details when you order)',
+      '- Verifying your identity at login and preventing misuse',
+      '- Contacting members (registration confirmation, password reset and order-related messages). We send campaign or promotional announcements only to those who have given separate consent',
       '- Improving the quality of AI chat replies and preventing misuse',
       '- Understanding how the Site is used and improving our services',
       '- Complying with laws and regulations',
@@ -94,7 +106,7 @@ const sections: Section[] = [
     body: [
       '当店は、法令に基づく場合を除き、ご本人の同意なく個人情報を第三者に提供しません。',
       'ただし、本サイトの運営に必要な範囲で、次の外部サービスに情報の保管・処理を委託しています。委託先には、日本国外のサーバーで情報を保管・処理するものがあります。',
-      '・Supabase（データベース・画像の保管）',
+      '・Supabase（データベース・画像の保管、会員のログインの管理）',
       '・Render（本サイトのサーバー）',
       '・Resend（予約・注文・お問い合わせの確認メールの送信）',
       '・Square（クレジットカード決済）',
@@ -103,7 +115,7 @@ const sections: Section[] = [
     bodyEn: [
       'We do not disclose personal information to third parties without your consent, except as required by law.',
       'However, to the extent necessary to operate the Site, we entrust the storage and processing of information to the following service providers, some of which store and process information on servers outside Japan:',
-      '- Supabase (database and image storage)',
+      '- Supabase (database and image storage, and management of member login)',
       '- Render (web server hosting the Site)',
       '- Resend (sending confirmation emails for reservations, orders and inquiries)',
       '- Square (credit card payments)',
@@ -137,10 +149,13 @@ const sections: Section[] = [
       '本サイトでは、表示言語の設定とショッピングカートの中身を、お使いのブラウザ（ローカルストレージ）に保存します。これらは当店のサーバーには送信されず、ブラウザの設定から削除できます。',
       // 2026-12-20 追加: 購入完了の計測を二重に送らないための印（乱数だけ。注文番号や個人情報は入れない）
       'また、購入完了の計測を二重に送らないため、購入手続きのあいだだけ、個人や注文を特定しない印をブラウザ（セッションストレージ）に保存します。この印はブラウザのタブを閉じると消えます。',
+      // 2026-12-21 追加: 会員のログイン状態の保存と、会員ページを GA に送らないこと
+      '会員としてログインしている間、ログイン状態を保つための情報をお使いのブラウザ（ローカルストレージ）に保存します。ログアウトすると削除されます。会員のページ（/member 以下）の閲覧は、Google アナリティクスには送りません。',
     ],
     bodyEn: [
       'The Site stores your language preference and shopping cart contents in your browser (local storage). This data is not sent to our servers and can be deleted from your browser settings.',
       'To avoid counting a completed purchase twice, we also store a marker that does not identify you or your order in your browser (session storage) during checkout. It is removed when you close the browser tab.',
+      'While you are logged in as a member, information used to keep you logged in is stored in your browser (local storage). It is deleted when you log out. Views of member pages (under /member) are not sent to Google Analytics.',
     ],
   },
   {
@@ -164,8 +179,20 @@ const sections: Section[] = [
     ],
   },
   {
-    title: '9. プライバシーポリシーの変更',
-    titleEn: '9. Changes to This Policy',
+    title: '9. 会員の退会と情報の扱い',
+    titleEn: '9. Member Withdrawal and Handling of Information',
+    body: [
+      '会員ページからいつでも退会できます（パスワードの入力が必要です）。退会すると、お名前・フリガナ・電話番号・住所を消し、ログイン用のアカウントも削除します。この操作は取り消せません。',
+      'ご注文の記録（お名前・お届け先・金額・明細）は、取引の記録として退会後も残します。ただし、会員との結びつきは外します。注文の記録は 7 年間保管し、その後に削除します。',
+    ],
+    bodyEn: [
+      'You can withdraw from membership at any time from the member page (your password is required). When you withdraw, we delete your name, katakana name, phone number and address, and delete your login account. This cannot be undone.',
+      'Order records (name, shipping address, amount and line items) are kept after withdrawal as transaction records, but the link to your member account is removed. Order records are kept for 7 years and then deleted.',
+    ],
+  },
+  {
+    title: '10. プライバシーポリシーの変更',
+    titleEn: '10. Changes to This Policy',
     body: [
       '当店は、法令の改正やサービスの変更に応じて、本ポリシーを変更することがあります。変更後の内容は、本ページに掲載した時点から効力を生じます。',
     ],
@@ -174,8 +201,8 @@ const sections: Section[] = [
     ],
   },
   {
-    title: '10. お問い合わせ窓口',
-    titleEn: '10. Contact',
+    title: '11. お問い合わせ窓口',
+    titleEn: '11. Contact',
     body: [
       'ei8ht plants（運営責任者：西澤 政徳）',
       '所在地：埼玉県入間市高倉4丁目9番地',

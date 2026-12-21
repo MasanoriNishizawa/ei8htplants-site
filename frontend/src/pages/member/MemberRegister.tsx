@@ -23,6 +23,8 @@ export default function MemberRegister() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
+  // 会員規約とプライバシーポリシーに同意したか（チェックが無いと登録ボタンを押せない）
+  const [agreed, setAgreed] = useState(false)
   // 送信の状態
   const [status, setStatus] = useState<RegisterStatus>('idle')
   // フォームの下に出すエラー文
@@ -39,6 +41,8 @@ export default function MemberRegister() {
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // 0. 同意のチェックが無ければ送らない（ボタンは無効だが、Enter キーなどでの送信も防ぐ）
+    if (!agreed) return
     // 1. 入力の確認
     if (password.length < MEMBER_PASSWORD_MIN_LENGTH) {
       setErrorMsg(t(`パスワードは${MEMBER_PASSWORD_MIN_LENGTH}文字以上にしてください。`, `Your password must be at least ${MEMBER_PASSWORD_MIN_LENGTH} characters.`))
@@ -116,16 +120,30 @@ export default function MemberRegister() {
             <input id={`${uid}-password2`} required type="password" autoComplete="new-password" minLength={MEMBER_PASSWORD_MIN_LENGTH}
               style={memberInputStyle} value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
           </div>
-          {/* 個人情報の扱いの案内（プライバシーポリシーへのリンク） */}
-          <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.8, margin: '16px 0 0' }}>
-            {t('登録すると、', 'By registering, you agree to our ')}
-            <Link to="/official/privacy" style={memberTextLinkStyle}>{t('プライバシーポリシー', 'Privacy Policy')}</Link>
-            {t('に同意したものとみなします。', '.')}
-          </p>
+          {/* 同意のチェック（会員規約とプライバシーポリシーへのリンクは新しいタブで開く） */}
+          <div style={{ margin: '16px 0 0' }}>
+            <label htmlFor={`${uid}-agree`} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: 'var(--c-body)', lineHeight: 1.8, cursor: 'pointer' }}>
+              <input id={`${uid}-agree`} type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)}
+                style={{ marginTop: 6, flexShrink: 0 }} />
+              <span>
+                <a href="/official/member-terms" target="_blank" rel="noopener noreferrer" style={memberTextLinkStyle}>{t('会員規約', 'Member Terms')}</a>
+                {t('と', ' and ')}
+                <a href="/official/privacy" target="_blank" rel="noopener noreferrer" style={memberTextLinkStyle}>{t('プライバシーポリシー', 'Privacy Policy')}</a>
+                {t('に同意して登録する', ' - I agree and register')}
+              </span>
+            </label>
+            {/* チェックが無いときの理由（登録ボタンが無効な理由） */}
+            {!agreed && (
+              <p style={{ fontSize: 12, color: 'var(--c-muted)', margin: '6px 0 0' }}>
+                {t('登録するには、同意のチェックが必要です。', 'Please check the box to agree before registering.')}
+              </p>
+            )}
+          </div>
           {/* 失敗の文言 */}
           {errorMsg && <p role="alert" style={{ color: '#c0392b', fontSize: 14, margin: '16px 0 0' }}>{errorMsg}</p>}
-          {/* 送信ボタン（送信中は押せない） */}
-          <button type="submit" disabled={status === 'loading'} style={memberPrimaryButtonStyle}>
+          {/* 送信ボタン（送信中と、同意のチェックが無いときは押せない） */}
+          <button type="submit" disabled={status === 'loading' || !agreed}
+            style={{ ...memberPrimaryButtonStyle, ...(agreed ? {} : { opacity: 0.5, cursor: 'not-allowed' }) }}>
             {status === 'loading' ? t('送信中...', 'Sending...') : t('登録する', 'Register')}
           </button>
         </form>
