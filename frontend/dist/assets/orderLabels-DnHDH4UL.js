@@ -1,0 +1,1 @@
+function i(e,r){return e==="paid"?r("お支払い済み","Paid"):e==="shipped"?r("発送済み","Shipped"):e==="delivered"?r("お届け済み","Delivered"):e==="cancelled"?r("キャンセル","Cancelled"):e}function n(e,r){return e==="combined"?r("まとめて発送（着払い）","Combined shipping (cash on delivery)"):e==="event"?r("イベント受け取り","Event pickup"):r("通常発送","Standard shipping")}export{n as a,i as m};

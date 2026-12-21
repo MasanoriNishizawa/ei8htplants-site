@@ -48,8 +48,9 @@
 | PG-24 | [PrivacyPolicy（プライバシーポリシー）](pages/public/24_PrivacyPolicy.md) | `/official/privacy` | — |
 | PG-25 | [RestockConfirm（再入荷通知の確認）](pages/public/25_RestockConfirm.md) | `/official/restock-confirm?token=...` | FT-13（2026-12-06 追加） |
 | PG-26 | [Cart（カート）](pages/public/26_Cart.md) | `/official/cart`（ブランド別: `ei8htplants.com/ei8htplants/shop/cart`・`/habitatoides/shop/cart`・`/hue/shop/cart`） | FT-13, FT-27（2026-12-11 追加） |
+| PG-27 | [会員の画面](pages/public/27_Member.md) | `/member` 以下の 12 画面（`/member`・`/member/login`・`/member/register`・`/member/forgot-password`・`/member/profile`・`/member/orders`・`/member/orders/:orderId`・`/member/card`・`/member/withdraw`・`/member/withdrawn`・`/member/auth/confirm`・`/member/auth/reset-password`）。公開フラグ `VITE_MEMBERS_ENABLED` が `true` のときだけ出る（2026-12-21 追加） | FT-28 |
 
-PG-01〜PG-07・PG-12〜PG-26 の公式サイトページは `Layout`（ショップ・ジャーナルは `StoreLayout`）で表示する。`/ei8htplants` とその配下（`/ei8htplants/about`・`/ei8htplants/plants`）の ei8ht plants ブランドページも `Layout` のルート配下だが、専用の `Ei8htPlantsHeader` を使う。PG-09〜PG-11 は各ブランド専用の `BrandSiteLayout` を使う。予約とキャンセルは公式サイト配下の `Layout` で表示する。
+PG-01〜PG-07・PG-12〜PG-27 の公式サイトページは `Layout`（ショップ・ジャーナルは `StoreLayout`）で表示する。`/ei8htplants` とその配下（`/ei8htplants/about`・`/ei8htplants/plants`）の ei8ht plants ブランドページも `Layout` のルート配下だが、専用の `Ei8htPlantsHeader` を使う。PG-09〜PG-11 は各ブランド専用の `BrandSiteLayout` を使う。予約とキャンセルは公式サイト配下の `Layout` で表示する。
 
 公式サイトのヘッダーのナビは 6 項目（Brands・Events・Shop・Stockists・Concept・Contact）。Gallery・Collaborations・Media・Journal はフッターの「More」列から開く（ページとルートは今までどおり。2026-12-17）。詳しくは [画面遷移図](02_画面遷移図.md) を参照。
 
@@ -84,10 +85,11 @@ PG-01〜PG-07・PG-12〜PG-26 の公式サイトページは `Layout`（ショ�
 | PG-A23 | [Habitat Oides 画像（廃止）](pages/admin/23_HabitatImages.md) | `/admin/habitat-images`（開くと `/admin/page-editor/habitat-oides` に移る） | 2026-11-05 に廃止し PG-A24 に一本化（設計書は廃止と転送先だけを残す） |
 | PG-A24 | [ページ画像の編集](pages/admin/24_PageEditor.md) | `/admin/page-editor/:brand/:page?`（プレビューは `/admin/page-preview/:brand/:page?`） | FT-01, FT-15, FT-27（2026-11-02 追加） |
 | PG-A25 | [応募一覧](pages/admin/25_EventApplications.md) | `/admin/event-applications`（サイドメニューの「イベント」の次。2026-12-11 追加） | FT-01, FT-12 |
-| PG-A26 | [送料設定](pages/admin/26_ShippingRates.md) | `/admin/shipping-rates`（サイドメニューの「注文管理」の次。2026-12-14 追加） | FT-01, FT-13 |
+| PG-A26 | [送料設定](pages/admin/26_ShippingRates.md) | `/admin/shipping-rates`（サイドメニューの「会員」の次。2026-12-14 追加。2026-12-21 までは「注文管理」の次） | FT-01, FT-13 |
 | PG-A27 | [広報](pages/admin/27_Pr.md) | `/admin/pr`（サイドメニューの「記事管理」の次。毎朝 AI が作る SNS・記事の発信案を見て、直す・採用する・却下する。2026-12-17 追加。段階 1 は自動投稿なし） | FT-01 |
+| PG-A28 | [会員一覧・会員詳細](pages/admin/28_Members.md) | `/admin/members`・`/admin/members/:userId`（サイドメニューの「会員」。「注文管理」の次。2026-12-21 追加。会員の一覧・検索・詳細・退会の削除待ちの再試行） | FT-01, FT-28 |
 
-管理ページの設計書のファイル名の番号は、PG-A01〜PG-A10 は ID の番号と同じ、PG-A14 は `11_Finances.md`、PG-A15 以降は ID の番号と同じ（`15_`〜`25_`。`23_`・`24_` は 2026-11-02 追加、`25_` は 2026-12-11 追加、`26_` は 2026-12-14 追加）。
+管理ページの設計書のファイル名の番号は、PG-A01〜PG-A10 は ID の番号と同じ、PG-A14 は `11_Finances.md`、PG-A15 以降は ID の番号と同じ（`15_`〜`25_`。`23_`・`24_` は 2026-11-02 追加、`25_` は 2026-12-11 追加、`26_` は 2026-12-14 追加、`27_` は 2026-12-17 追加、`28_` は 2026-12-21 追加）。
 
 このほか、イベント管理の中に次の画面がある（ID は付けず、[PG-A02 イベント管理](pages/admin/02_Events.md) に書いている）: イベントの新規作成・編集（`/admin/events/new`・`/admin/events/:id/edit`）、管理情報の確認・編集（`/admin/events/:id/admin-info`・`/admin/events/:id/admin-info/edit`）、画像ダウンロード（`/admin/events/:id/images`）。
 
@@ -121,6 +123,7 @@ PG-01〜PG-07・PG-12〜PG-26 の公式サイトページは `Layout`（ショ�
 | FT-25 | [分析ダッシュボード](features/14_分析ダッシュボード.md) | 収支・予約・注文・問い合わせ・アクセス数のグラフ（Streamlit Community Cloud で公開。管理画面と同じアカウントでログイン。2026-10-17 追加） | PG-A01（サイドメニュー「分析 ↗」から新しいタブで開く） |
 | FT-26 | [検索エンジン・SNS 向けの情報](features/15_検索エンジン・SNS向け情報.md) | ページを返すときにタイトル・説明・SNS のプレビュー用の情報（OGP）・正式な URL・構造化データを入れる。`robots.txt`・`sitemap.xml`（2026-10-21 追加） | 公開ページ全部（管理画面などには noindex） |
 | FT-27 | [ブランド別ドメインとサイト表示](features/16_ブランド別ドメインとサイト表示.md) | 3ブランドのドメイン判定、専用レイアウト、管理画面への転送、旧URLの転送（2026-10-26 追加） | PG-01, PG-09, PG-10, PG-11, PG-A01〜PG-A24（PG-A24 のプレビューは3ブランドと公式サイトの対象ページの部品を使う） |
+| FT-28 | [会員機能](features/17_会員機能.md) | 会員登録・ログイン・パスワード再設定・マイページ・購入履歴・会員証（QR）・退会・購入画面への自動入力・管理画面の会員一覧（2026-12-21 追加。段階 2-0・2-1。ポイントはまだ無い） | PG-27, PG-16, PG-17, PG-A28, PG-A09 |
 
 FT-16〜FT-22 は使っていない（欠番）。
 
@@ -133,6 +136,7 @@ FT-16〜FT-22 は使っていない（欠番）。
 | `features/13_AIチャット.md` | FT-24 |
 | `features/14_分析ダッシュボード.md` | FT-25 |
 | `features/15_検索エンジン・SNS向け情報.md` | FT-26 |
+| `features/17_会員機能.md` | FT-28 |
 
 ---
 
@@ -160,4 +164,4 @@ FT-16〜FT-22 は使っていない（欠番）。
 | PG-A09 | PG-A12 |
 | PG-13（`/chat`） | PG-22 |
 
-*最終更新: 2026-12-17（公式サイトのナビ 6 項目・フッター More 列・PG-01 のギャラリー表示の取りやめを反映）／2026-12-17（PG-A27 広報を追加）／2026-12-17（FT-01 の説明に管理者の確認を追記）／2026-12-14（PG-A26 送料設定を追加。FT-13 に送料の変更を追記）／2026-12-11（PG-A25 応募一覧を追加。FT-12 にイベントの公開／非公開と応募一覧を追記）／2026-12-11（PG-26 カートを追加。切り抜きの表示名を変更）／2026-12-09（ブランド別ショップを ei8htplants.com に一本化した内容に修正）／2026-12-09（FT-13 にブランド別ショップ・表示するブランド・画像の切り抜きを追記）／2026-12-06（FT-06 に .ics 添付と前日リマインド、FT-13 に並び替え・お気に入り・再入荷通知を追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（ei8htplants.com の URL の入れ替え: PG-01・PG-08 の URL を直した）／2026-11-13（FT-12 にワークショップの実施日と日ごとの時間枠を追加）／2026-11-05（PG-A23 と「サイト画像」を廃止して PG-A24 に一本化。PG-A24 の URL にページを追加し、公式サイトに対応）／2026-11-02（管理ページ PG-A23 Habitat Oides 画像・PG-A24 ページ画像の編集を追加）／2026-10-26（3ブランドのドメイン別ページURLとFT-27を追加）／2026-10-22（存在しない URL のページ（公開サイト・管理画面）を追記）／2026-10-22（PG-15〜PG-17・PG-19〜PG-24、PG-A15〜PG-A22 のページ設計書を追加。FT-23・FT-24 を索引に追加。旧 ID の対照表を追加）*
+*最終更新: 2026-12-21（会員機能: PG-27・PG-A28・FT-28 を追加）／2026-12-17（公式サイトのナビ 6 項目・フッター More 列・PG-01 のギャラリー表示の取りやめを反映）／2026-12-17（PG-A27 広報を追加）／2026-12-17（FT-01 の説明に管理者の確認を追記）／2026-12-14（PG-A26 送料設定を追加。FT-13 に送料の変更を追記）／2026-12-11（PG-A25 応募一覧を追加。FT-12 にイベントの公開／非公開と応募一覧を追記）／2026-12-11（PG-26 カートを追加。切り抜きの表示名を変更）／2026-12-09（ブランド別ショップを ei8htplants.com に一本化した内容に修正）／2026-12-09（FT-13 にブランド別ショップ・表示するブランド・画像の切り抜きを追記）／2026-12-06（FT-06 に .ics 添付と前日リマインド、FT-13 に並び替え・お気に入り・再入荷通知を追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（ei8htplants.com の URL の入れ替え: PG-01・PG-08 の URL を直した）／2026-11-13（FT-12 にワークショップの実施日と日ごとの時間枠を追加）／2026-11-05（PG-A23 と「サイト画像」を廃止して PG-A24 に一本化。PG-A24 の URL にページを追加し、公式サイトに対応）／2026-11-02（管理ページ PG-A23 Habitat Oides 画像・PG-A24 ページ画像の編集を追加）／2026-10-26（3ブランドのドメイン別ページURLとFT-27を追加）／2026-10-22（存在しない URL のページ（公開サイト・管理画面）を追記）／2026-10-22（PG-15〜PG-17・PG-19〜PG-24、PG-A15〜PG-A22 のページ設計書を追加。FT-23・FT-24 を索引に追加。旧 ID の対照表を追加）*
