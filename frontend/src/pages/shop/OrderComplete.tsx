@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useT } from '../../lib/lang/lang'
 import PageMeta from '../../components/PageMeta'
 import ContactLink from '../../components/shop/ContactLink'
+import PointsPromo from '../../components/member/PointsPromo'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { MEMBERS_ENABLED } from '../../lib/member/memberConfig'
 import { useMemberSession } from '../../lib/member/memberAuth'
@@ -146,6 +147,8 @@ export default function OrderComplete() {
                 {t(`${pointsAwarded.toLocaleString('ja-JP')} ポイントを付与しました。`, `${pointsAwarded.toLocaleString('en-US')} points have been added to your account.`)}
               </p>
             )}
+            {/* ゲストで購入した（未ログインの）人に、会員登録するとポイントが貯まる案内（付与を受けた会員には出さない） */}
+            {pointsAwarded === undefined && <PointsPromo variant="afterOrder" style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 12px' }} />}
             <p style={{ fontFamily: SANS, fontSize: 13, color: '#717171', lineHeight: 2, margin: 0 }}>
               {t(
                 <>発送が完了しましたら、改めてメールでお知らせいたします。<br />ご不明な点は <ContactLink style={{ color: '#717171' }}>お問い合わせフォーム</ContactLink> よりご連絡ください。</>,

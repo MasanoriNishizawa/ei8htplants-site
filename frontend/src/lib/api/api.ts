@@ -22,6 +22,7 @@ import { createReserveApi } from './apiDomains/reserve'
 import { createUploadsApi } from './apiDomains/uploads'
 import { createAdminApi } from './apiDomains/admin'
 import { createPrApi } from './apiDomains/pr'
+import { createVenuePointsApi } from './apiDomains/venuePoints'
 import { createMembersApi, createAdminMembersApi, createAdminPointsApi, createPointsPublicApi } from './apiDomains/members'
 
 /** API の URL の頭（同じオリジンの /api。開発中は Vite のプロキシでバックエンドへ送る） */
@@ -304,6 +305,8 @@ export const api = {
   pointsPublic: createPointsPublicApi(request),
   /** 管理画面のポイント設定（付与率・スイッチ。管理者のみ） */
   adminPoints: createAdminPointsApi(authRequest),
+  /** 会場でのポイント付与（QR の確認・付与・取り消し・一覧。管理者のみ） */
+  venuePoints: createVenuePointsApi(authRequest),
   /** Journal の記事 */
   articles: createArticlesApi(request, authRequest),
   /** 広報部エージェントの発信案（管理画面「広報」。管理者のみ） */

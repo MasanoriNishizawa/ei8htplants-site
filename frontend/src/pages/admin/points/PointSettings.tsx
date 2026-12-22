@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type PointSettings as PointSettingsData } from '../../../lib/api/api'
+import { api, type PointSettings as PointSettingsData, type AdminPointsSummary } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { pointsAdminErrorMessage } from '../shared/pointsErrors'
 import { ORDER_ERROR_BOX_STYLE } from '../orders/orderPresentation'
@@ -14,6 +14,68 @@ const panelStyle: React.CSSProperties = { background: '#fff', border: '1px solid
 const sectionTitleStyle: React.CSSProperties = { fontSize: 15, fontWeight: 500, margin: '0 0 16px', color: 'var(--c-ink)' }
 /** ボタン */
 const buttonStyle: React.CSSProperties = { padding: '8px 20px', border: '1px solid #dddde8', background: '#fff', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }
+
+/** 概要の表の行（左が項目名、右が値） */
+const summaryRowStyle: React.CSSProperties = { borderBottom: '1px solid #f0f0f5' }
+
+/**
+ * ポイントの概要の枠（GET /admin/points/summary）。設定の読み込みとは独立して読み込み、失敗してもこの枠にだけ再試行を出す。
+ * 1. 開いたときに概要を読む
+ * 2. 失敗したら「読み込めませんでした」と再試行ボタンを出す
+ * 3. 残高がマイナスの会員が 1 人以上なら注意の色で出す（0 人のときも行は出す）
+ * @returns 概要の枠
+ */
+function PointsSummaryPanel() {
+  // 読み込んだ概要（読み込み中・失敗は null）
+  const [summary, setSummary] = useState<AdminPointsSummary | null>(null)
+  // 読み込みに失敗したか
+  const [failed, setFailed] = useState(false)
+
+  /**
+   * 概要を読み込む
+   * @returns 読み込みが終わる Promise
+   */
+  const loadSummary = async () => {
+    setFailed(false)
+    try {
+      setSummary(await api.adminPoints.getSummary())
+    } catch {
+      setFailed(true)
+    }
+  }
+
+  // 1. 開いたときに読む
+  useEffect(() => { void loadSummary() }, [])
+
+  /** 項目名のセル */
+  const th: React.CSSProperties = { padding: '8px 12px', fontWeight: 400, textAlign: 'left', color: 'var(--c-muted)', whiteSpace: 'nowrap' }
+  /** 値のセル */
+  const td: React.CSSProperties = { padding: '8px 12px' }
+
+  return (
+    <section style={panelStyle} aria-label="ポイントの概要">
+      <h3 style={sectionTitleStyle}>ポイントの概要</h3>
+      {failed && (
+        <p role="alert" style={{ ...ORDER_ERROR_BOX_STYLE, margin: 0 }}>
+          読み込めませんでした。{' '}
+          <button type="button" onClick={() => { void loadSummary() }} style={buttonStyle}>再試行</button>
+        </p>
+      )}
+      {!summary && !failed && <p style={{ color: 'var(--c-muted)', margin: 0 }}>読み込み中...</p>}
+      {summary && (
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <tbody>
+            <tr style={summaryRowStyle}><th scope="row" style={th}>ポイントを持つ会員</th><td style={td}>{summary.members_with_balance.toLocaleString('ja-JP')} 人</td></tr>
+            <tr style={summaryRowStyle}><th scope="row" style={th}>発行済みの残高の合計</th><td style={td}>{summary.total_balance.toLocaleString('ja-JP')} pt</td></tr>
+            <tr style={summaryRowStyle}><th scope="row" style={th}>30 日以内に期限が切れる</th><td style={td}>{summary.expiring_30d.members.toLocaleString('ja-JP')} 人・{summary.expiring_30d.points.toLocaleString('ja-JP')} pt</td></tr>
+            <tr style={summaryRowStyle}><th scope="row" style={th}>会場での付与の合計</th><td style={td}>{summary.venue_total_granted.toLocaleString('ja-JP')} pt（購入金額 ¥{summary.venue_total_amount_yen.toLocaleString('ja-JP')}）</td></tr>
+            <tr><th scope="row" style={th}>残高がマイナスの会員</th><td data-testid="negative-members" style={{ ...td, color: summary.negative_members > 0 ? '#c0392b' : undefined, fontWeight: summary.negative_members > 0 ? 500 : undefined }}>{summary.negative_members.toLocaleString('ja-JP')} 人</td></tr>
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
 
 /**
  * 管理画面のポイント設定（/admin/points）。付与率（% で入力）・スイッチ（ON/OFF）・変更履歴を扱う。
@@ -108,6 +170,8 @@ export default function PointSettings() {
       {!data && !loadError && <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p>}
       {error && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{error}</p>}
       {message && <p role="status" style={{ fontSize: 13, color: '#155724', background: '#d4edda', padding: '8px 14px', margin: '0 0 16px' }}>{message}</p>}
+      {/* ポイントの概要（設定の読み込みとは別に動く） */}
+      <PointsSummaryPanel />
       {data && (
         <>
           {/* スイッチ */}

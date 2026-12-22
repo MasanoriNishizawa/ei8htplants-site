@@ -14,6 +14,7 @@ import { useFavorites } from '../../hooks/useFavorites'
 import FavoriteButton from '../../components/shop/FavoriteButton'
 import RestockForm from '../../components/shop/RestockForm'
 import ImageLightbox from '../../components/ImageLightbox'
+import PointsPromo from '../../components/member/PointsPromo'
 import { trackEcommerce } from '../../lib/analytics'
 import { toEcommerceItem, trackAddToCart, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
 
@@ -236,6 +237,8 @@ export default function ShopProduct() {
               </span>
             </div>
 
+            {/* 未ログインのときだけ、会員登録するとポイントが貯まる案内（ポイント機能が ON のときのみ） */}
+            <PointsPromo variant="short" style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', margin: '0 0 8px' }} />
             {/* 在庫の残り（カートに入れている数も添える） */}
             <p style={{ fontFamily: SANS, fontSize: 13, color: soldOut ? '#b0362a' : 'var(--c-muted)', margin: '0 0 28px' }}>
               {soldOut

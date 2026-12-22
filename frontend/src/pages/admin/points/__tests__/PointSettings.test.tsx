@@ -15,7 +15,7 @@ import PointSettings from '../PointSettings'
 // ポイント設定の API だけを置き換える（ApiError などはそのまま使う）
 vi.mock('../../../../lib/api/api', async (importActual) => {
   const actual = await importActual<typeof import('../../../../lib/api/api')>()
-  return { ...actual, api: { adminPoints: { getSettings: vi.fn(), updateSettings: vi.fn() } } }
+  return { ...actual, api: { adminPoints: { getSettings: vi.fn(), getSummary: vi.fn(), updateSettings: vi.fn() } } }
 })
 
 /** 既定の設定（ON・1%・確保なし・履歴 1 件） */
@@ -24,11 +24,18 @@ const SETTINGS: PointSettingsData = {
   history: [{ rate_bp: 100, enabled: true, changed_by: 'admin-1', changed_at: '2026-12-20T03:00:00Z' }],
 }
 
+/** 既定の概要 */
+const SUMMARY = {
+  members_with_balance: 12, total_balance: 3400, expiring_30d: { members: 2, points: 150 },
+  venue_total_granted: 500, venue_total_amount_yen: 50000, negative_members: 0,
+}
+
 /** window.confirm のスパイ（既定は「はい」） */
 let confirmSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
   vi.mocked(api.adminPoints.getSettings).mockReset().mockResolvedValue(SETTINGS)
+  vi.mocked(api.adminPoints.getSummary).mockReset().mockResolvedValue(SUMMARY)
   vi.mocked(api.adminPoints.updateSettings).mockReset().mockResolvedValue({ enabled: true, rate_bp: 100, held_count: 0, warning: null })
   confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
@@ -52,7 +59,7 @@ describe('ポイント設定の表示', () => {
     expect(screen.getByText('ON', { selector: 'strong' })).toBeInTheDocument()
     expect(rateInput()).toHaveValue('1')
     expect(screen.getByText(/確保したままの件数: 0 件/)).toBeInTheDocument()
-    const table = screen.getByRole('table')
+    const table = screen.getAllByRole('table')[1]
     expect(within(table).getByText('1%')).toBeInTheDocument()
     expect(within(table).getByText('admin-1')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'OFF にする' })).toBeInTheDocument()
@@ -173,5 +180,33 @@ describe('スイッチの切り替え', () => {
     await openSettings()
     fireEvent.click(screen.getByRole('button', { name: 'OFF にする' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('スイッチの切り替えに失敗しました')
+  })
+})
+
+describe('ポイントの概要', () => {
+  it('各項目を表示し、マイナスの会員が 0 人でも行を出す', async () => {
+    await openSettings()
+    expect(await screen.findByText('12 人')).toBeInTheDocument()
+    expect(screen.getByText('3,400 pt')).toBeInTheDocument()
+    expect(screen.getByText('2 人・150 pt')).toBeInTheDocument()
+    expect(screen.getByText('500 pt（購入金額 ¥50,000）')).toBeInTheDocument()
+    expect(screen.getByTestId('negative-members')).toHaveTextContent('0 人')
+  })
+
+  it('マイナスの会員がいれば注意の色で出す', async () => {
+    vi.mocked(api.adminPoints.getSummary).mockResolvedValue({ ...SUMMARY, negative_members: 3 })
+    await openSettings()
+    const cell = await screen.findByText('3 人')
+    expect(cell).toHaveStyle({ color: '#c0392b' })
+  })
+
+  it('読み込みに失敗しても設定は動き、再試行で読み直せる', async () => {
+    vi.mocked(api.adminPoints.getSummary).mockRejectedValueOnce(new Error('x'))
+    await openSettings()
+    expect(await screen.findByText(/読み込めませんでした。/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'OFF にする' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '再試行' }))
+    expect(await screen.findByText('3,400 pt')).toBeInTheDocument()
+    expect(api.adminPoints.getSummary).toHaveBeenCalledTimes(2)
   })
 })

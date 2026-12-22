@@ -7,6 +7,7 @@ import { useT } from '../../lib/lang/lang'
 import { formatYen } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
 import PageMeta from '../../components/PageMeta'
+import PointsPromo from '../../components/member/PointsPromo'
 
 /** 見出しに使う明朝体 */
 const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
@@ -196,6 +197,8 @@ export default function Cart() {
             <p style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', margin: '6px 0 24px', textAlign: 'right' }}>
               {t('送料はご注文手続きで都道府県を選ぶと確定します', 'Shipping is determined at checkout after selecting your prefecture')}
             </p>
+            {/* 未ログインのときだけ、会員登録するとポイントが貯まる案内（ポイント機能が ON のときのみ） */}
+            <PointsPromo variant="short" style={{ fontFamily: SANS, fontSize: 12, textAlign: 'right', margin: '-12px 0 24px' }} />
             <Link
               to={scope.checkoutPath}
               style={{ display: 'block', textAlign: 'center', background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '14px 24px', fontFamily: SANS, fontSize: 13, letterSpacing: '1px' }}

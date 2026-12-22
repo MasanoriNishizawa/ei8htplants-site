@@ -45,6 +45,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/members', label: '会員' },
   // ポイントの付与率・スイッチ・変更履歴
   { to: '/admin/points', label: 'ポイント' },
+  // 会場で会員の QR 会員証を読み取ってポイントを付与する（スマホで使う）
+  { to: '/admin/venue-points', label: '会場ポイント' },
   { to: '/admin/shipping-rates', label: '送料設定' },
   { to: '/admin/articles', label: '記事管理' },
   { to: '/admin/pr', label: '広報' },

@@ -88,6 +88,7 @@ const AdminOrders = lazy(adminPageLoaders.Orders)
 const AdminMembers = lazy(adminPageLoaders.Members)
 const AdminMemberDetail = lazy(adminPageLoaders.MemberDetail)
 const AdminPointSettings = lazy(adminPageLoaders.PointSettings)
+const AdminVenuePoints = lazy(adminPageLoaders.VenuePoints)
 const AdminShippingRates = lazy(adminPageLoaders.ShippingRates)
 const AdminArticles = lazy(adminPageLoaders.Articles)
 const AdminPr = lazy(adminPageLoaders.Pr)
@@ -319,6 +320,8 @@ export default function App() {
             <Route path="members/:userId" element={<AdminMemberDetail />} />
             {/* ポイントの設定（付与率・スイッチ・変更履歴） */}
             <Route path="points" element={<AdminPointSettings />} />
+            {/* 会場ポイント（QR 会員証を読み取って付与する・付与の一覧と取り消し） */}
+            <Route path="venue-points" element={<AdminVenuePoints />} />
             <Route path="shipping-rates" element={<AdminShippingRates />} />
             <Route path="articles" element={<AdminArticles />} />
             <Route path="pr" element={<AdminPr />} />

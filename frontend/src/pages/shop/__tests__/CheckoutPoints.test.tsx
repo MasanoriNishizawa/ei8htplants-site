@@ -3,7 +3,7 @@
  * 購入画面（pages/shop/Checkout.tsx・components/checkout/CheckoutPointsBox.tsx）のポイント利用のテスト（会員機能の公開フラグが 'true' のとき）
  * - ポイントの欄は「会員として購入していて、ポイント機能が有効（enabled: true）」のときだけ出る
  *   （ゲスト・「ログインせずに購入」・enabled false・残高の取得失敗では出ない）
- * - 未ログインのときは、公開のスイッチが ON のときだけ「ログインするとポイントが貯まります。」を出す
+ * - 未ログインのときは、公開のスイッチが ON のときだけ会員登録・ログインの案内（ポイントが貯まる旨と付与率）を出す
  * - 使える上限（min(残高, 小計, 合計 - 100) を 100 単位に切り下げ）・100 単位・数字だけ。外れると送信を止める
  * - ポイントを使うと、値引きの行と値引き後のお支払い金額を出し、リクエストに points_to_use・expected_points_used・expected_total を付ける。
  *   使わない（0・空）ときは従来のリクエスト（ポイントの項目なし）
@@ -13,7 +13,7 @@
  * 準備は CheckoutMember.test.tsx と同じ（公開フラグ・会員のログイン・Square の SDK・api をモックにする。本番には接続しない）
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, cleanup, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import type { ComponentType } from 'react'
 import { api, ApiError, type MemberProfile, type Product } from '../../../lib/api/api'
@@ -319,11 +319,14 @@ describe('ポイントの欄が出る条件', () => {
 })
 
 describe('未ログインの案内', () => {
-  it('公開のスイッチが ON なら「ログインするとポイントが貯まります。」を出す', async () => {
+  it('公開のスイッチが ON なら、付与率つきで会員登録・ログインの案内を出す', async () => {
     vi.mocked(api.pointsPublic.status).mockResolvedValue({ enabled: true, rate_bp: 100 } as never)
     memberAuthMock.setSession(null)
     openCheckout()
-    expect(await screen.findByText('ログインするとポイントが貯まります。')).toBeInTheDocument()
+    const promo = await screen.findByTestId('points-promo')
+    expect(promo).toHaveTextContent('会員登録すると、お買い物のたびにポイントが貯まります（商品代金の 1%）。')
+    expect(within(promo).getByRole('link', { name: '会員登録' })).toHaveAttribute('href', '/member/register')
+    expect(within(promo).getByRole('link', { name: 'ログイン' })).toHaveAttribute('href', '/member/login')
   })
 
   it.each([
@@ -337,13 +340,13 @@ describe('未ログインの案内', () => {
     await screen.findByRole('link', { name: 'ログインして購入' })
     await act(async () => {})
     expect(api.pointsPublic.status).toHaveBeenCalled()
-    expect(screen.queryByText('ログインするとポイントが貯まります。')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('points-promo')).not.toBeInTheDocument()
   })
 
   it('ログイン中の会員には出さず、公開のスイッチも読まない', async () => {
     vi.mocked(api.pointsPublic.status).mockResolvedValue({ enabled: true, rate_bp: 100 } as never)
     await openAsA()
-    expect(screen.queryByText('ログインするとポイントが貯まります。')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('points-promo')).not.toBeInTheDocument()
     expect(api.pointsPublic.status).not.toHaveBeenCalled()
   })
 })

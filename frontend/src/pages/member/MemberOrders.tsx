@@ -6,6 +6,7 @@ import { memberErrorMessage } from '../../lib/member/memberErrors'
 import { memberOrderStatusLabel } from '../../lib/member/orderLabels'
 import { api, type MemberOrderList } from '../../lib/api/api'
 import { formatYen } from '../../lib/format'
+import { formatPointsDelta } from '../../lib/points/pointsLabels'
 import { formatJstDate } from '../../lib/localDate'
 import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
 import { memberPanelStyle, memberSecondaryButtonStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
@@ -79,6 +80,13 @@ export default function MemberOrders() {
                   <span>{t('注文番号', 'Order')} {o.order_no}</span>
                   <span>{formatYen(o.total)}</span>
                 </span>
+                {/* ポイント行: 使ったポイントと付与されたポイント（0・null のときは出さない） */}
+                {((o.points_used ?? 0) > 0 || (o.points_awarded ?? 0) > 0) && (
+                  <span style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--c-body)', marginBottom: 4 }}>
+                    {(o.points_used ?? 0) > 0 && <span>{t('ポイント利用', 'Points used')} {formatPointsDelta(-(o.points_used ?? 0))}</span>}
+                    {(o.points_awarded ?? 0) > 0 && <span>{t('付与', 'Earned')} {formatPointsDelta(o.points_awarded ?? 0)}</span>}
+                  </span>
+                )}
                 {/* 3 行目: 商品名（3 件まで） */}
                 <span style={{ display: 'block', fontSize: 13, color: 'var(--c-body)', lineHeight: 1.6 }}>
                   {o.items.slice(0, 3).map((i) => i.product_name).join(' / ')}{o.items.length > 3 ? t(` ほか${o.items.length - 3}点`, ` and ${o.items.length - 3} more`) : ''}

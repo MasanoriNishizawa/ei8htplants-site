@@ -98,6 +98,7 @@ export function resetMemberMockData(): void {
       detail: {
         id: 'a1b2c3d4-0000-4000-8000-000000000001', order_no: 'A1B2C3D4', created_at: '2026-12-10T03:00:00.000Z', status: 'shipped',
         subtotal: 8800, shipping_fee: 1230, total: 10030, delivery_method: 'standard', event_name: null,
+        points_used: 300, points_awarded: 85,
         items: [{ product_name: 'アガベ チタノタ', price: 8800, quantity: 1 }],
         pickup_code: null, cod_shipping_fee: null, carrier: 'ヤマト運輸', tracking_number: '1234-5678-9012', tracking_url: null,
         customer_name: '山田 花子', customer_email: 'demo@member.test', customer_phone: '090-0000-0000', postal_code: '1500001',
@@ -109,6 +110,7 @@ export function resetMemberMockData(): void {
       detail: {
         id: 'e5f6a7b8-0000-4000-8000-000000000002', order_no: 'E5F6A7B8', created_at: '2026-12-15T05:00:00.000Z', status: 'paid',
         subtotal: 4400, shipping_fee: 0, total: 4400, delivery_method: 'event', event_name: 'ei8ht plants POP UP',
+        points_used: null, points_awarded: null,
         items: [{ product_name: 'HUE 陶器鉢 S', price: 2200, quantity: 2 }],
         pickup_code: 'P-1234', cod_shipping_fee: null, carrier: null, tracking_number: null, tracking_url: null,
         customer_name: '山田 花子', customer_email: 'demo@member.test', customer_phone: '090-0000-0000', postal_code: '1500001',
@@ -125,7 +127,7 @@ interface MockPointEntry {
   id: number
   /** 会員のユーザー ID */
   userId: string
-  /** 種類（hold・release・grant・revoke・refund・expire・adjust） */
+  /** 種類（hold・release・grant・revoke・refund・expire・adjust・venue_grant・venue_revoke） */
   kind: string
   /** 増減 */
   delta: number
@@ -148,6 +150,34 @@ let pointLedger: MockPointEntry[] = []
 /** 手動調整の operation_id → 結果（同じ ID の再送で二重に反映しないため） */
 const pointOperations = new Map<string, { delta: number; reason: string; balance: number }>()
 
+/** モックの会場での付与 1 件（一覧の応答の形に近い内容） */
+interface MockVenueGrant {
+  /** 付与の記録の ID */
+  id: string
+  /** 金額（円） */
+  amountYen: number
+  /** 付与率（100 = 1%） */
+  rateBp: number
+  /** 付与したポイント */
+  points: number
+  /** 日時 */
+  createdAt: string
+  /** 取り消し済みか */
+  revoked: boolean
+  /** 取り消しの理由 */
+  revokeReason: string | null
+}
+/** モックの会場での付与（古い順に追加。返すときは新しい順） */
+let venueGrants: MockVenueGrant[] = []
+/** 会場の付与の operation_id → 結果（同じ ID の再送は duplicate にするため） */
+const venueOperations = new Map<string, { grantId: string; points: number; balance: number }>()
+/** 付与に使い終わったトークン（再び使うと token_used） */
+const venueUsedTokens = new Set<string>()
+/** モックの会場の確認で見せる会員の残高 */
+let venueBalance = 1200
+/** 会員証のトークンの形（43 文字の base64url） */
+const VENUE_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/
+
 /**
  * モックのポイントを初期状態に戻す（resetSavedMockData から呼ぶ）
  * @returns なし
@@ -161,6 +191,10 @@ export function resetPointMockData(): void {
   pointBalances.clear()
   pointLedger = []
   pointOperations.clear()
+  venueGrants = []
+  venueOperations.clear()
+  venueUsedTokens.clear()
+  venueBalance = 1200
 }
 
 /**
@@ -371,7 +405,8 @@ function summaryOf(o: MockMemberOrder) {
   const d = o.detail
   return {
     id: d.id, order_no: d.order_no, created_at: d.created_at, status: d.status, subtotal: d.subtotal, shipping_fee: d.shipping_fee,
-    total: d.total, delivery_method: d.delivery_method, event_name: d.event_name, items: d.items,
+    total: d.total, delivery_method: d.delivery_method, event_name: d.event_name,
+    points_used: d.points_used ?? null, points_awarded: d.points_awarded ?? null, items: d.items,
   }
 }
 
@@ -395,7 +430,7 @@ export function recordMockMemberOrder(request: Request, orderId: string, total: 
     memberId: m.userId,
     detail: {
       id: orderId, order_no: orderId.split('-')[0].toUpperCase(), created_at: nowIso(), status: 'paid',
-      subtotal: total, shipping_fee: 0, total, delivery_method: 'standard', event_name: null, items: [],
+      subtotal: total, shipping_fee: 0, total, delivery_method: 'standard', event_name: null, points_used: null, points_awarded: null, items: [],
       pickup_code: null, cod_shipping_fee: null, carrier: null, tracking_number: null, tracking_url: null,
       customer_name: m.profile.name, customer_email: m.email, customer_phone: m.profile.phone, postal_code: m.profile.postal_code,
       prefecture: m.profile.prefecture, city: m.profile.city, address_line1: m.profile.address_line1, address_line2: m.profile.address_line2, note: null,
@@ -591,6 +626,12 @@ export const memberHandlers = [
   // 管理画面: ポイント設定の取得
   http.get('/api/admin/points/settings', () => HttpResponse.json({ ...pointSettings, held_count: 0 })),
 
+  // 管理画面: ポイントの概要（固定の値。個人情報は含まない）
+  http.get('/api/admin/points/summary', () => HttpResponse.json({
+    members_with_balance: 12, total_balance: 3400, expiring_30d: { members: 2, points: 150 },
+    venue_total_granted: 500, venue_total_amount_yen: 50000, negative_members: 0,
+  })),
+
   // 管理画面: ポイント設定の更新（rate_bp 0〜1000・enabled の少なくとも 1 つ）
   http.put('/api/admin/points/settings', async ({ request }) => {
     /** 送られた内容 */
@@ -752,6 +793,79 @@ export const memberHandlers = [
     const processed = pendingDeletions
     pendingDeletions = 0
     return HttpResponse.json({ processed, done: processed, failed: 0, skipped: 0, remaining: 0 })
+  }),
+
+  // 管理画面（会場ポイント）: 会員証の QR の確認。43 文字の base64url ならデモ会員として扱う（先頭が 'a' のトークンは管理者として付与不可、'z' は期限切れ）
+  http.post('/api/admin/venue-points/resolve', async ({ request }) => {
+    /** 送られた内容 */
+    const body = (await request.json()) as { token?: string }
+    if (typeof body.token !== 'string' || !VENUE_TOKEN_RE.test(body.token)) return memberError(400, 'token_malformed', '会員証の QR ではありません。')
+    if (body.token.startsWith('z') || venueUsedTokens.has(body.token)) return memberError(409, 'token_invalid', '会員証の QR が無効です。')
+    /** 管理者のトークンか（付与できない会員の確認用） */
+    const isAdmin = body.token.startsWith('a')
+    /** 直近 10 分の付与 */
+    const cutoff = Date.now() - 10 * 60 * 1000
+    return HttpResponse.json({
+      display_name: '山＊＊', balance: venueBalance, ttl_seconds: 240, enabled: pointSettings.enabled, rate_bp: pointSettings.rate_bp,
+      min_amount_yen: pointSettings.rate_bp > 0 ? Math.ceil(10000 / pointSettings.rate_bp) : null, max_amount_yen: 100000, grantable: pointSettings.enabled && !isAdmin,
+      blocked_reason: !pointSettings.enabled ? 'points_disabled' : isAdmin ? 'target_admin' : null,
+      blocked_message: !pointSettings.enabled ? 'ポイント機能が停止中のため、付与できません。' : isAdmin ? '管理者のアカウントにはポイントを付与できません。' : null,
+      recent: venueGrants.filter((g) => Date.parse(g.createdAt) >= cutoff).map((g) => ({ created_at: g.createdAt, amount_yen: g.amountYen, points: g.points, revoked: g.revoked })),
+    })
+  }),
+
+  // 管理画面（会場ポイント）: 付与（同じ operation_id の再送は duplicate。使い終わったトークンは token_used）
+  http.post('/api/admin/venue-points/grant', async ({ request }) => {
+    /** 送られた内容 */
+    const body = (await request.json()) as { token?: string; amount_yen?: number; expected_points?: number; operation_id?: string }
+    if (typeof body.token !== 'string' || !VENUE_TOKEN_RE.test(body.token)) return memberError(400, 'token_malformed', '会員証の QR ではありません。')
+    if (!Number.isInteger(body.amount_yen) || (body.amount_yen as number) < 1 || (body.amount_yen as number) > 100000 || !body.operation_id) return memberError(400, 'invalid_input', '入力が正しくありません。')
+    /** 同じ操作 ID の前回の結果 */
+    const prev = venueOperations.get(body.operation_id)
+    if (prev) return HttpResponse.json({ result: 'duplicate', points: prev.points, balance: prev.balance, grant_id: prev.grantId, display_name: '山＊＊' })
+    if (venueUsedTokens.has(body.token)) return memberError(409, 'token_used', 'この会員証の QR はすでに使われました。')
+    if (!pointSettings.enabled) return memberError(409, 'points_disabled', 'ポイント機能が停止中です。')
+    /** 今の付与率で計算したポイント */
+    const points = Math.floor(((body.amount_yen as number) * pointSettings.rate_bp) / 10000)
+    if (body.expected_points !== points) return memberError(409, 'rate_changed', 'ポイントの付与率が変わりました。')
+    venueUsedTokens.add(body.token)
+    venueBalance += points
+    /** 付与の記録 */
+    const grant: MockVenueGrant = { id: `00000000-0000-4000-8000-${String(venueGrants.length + 1).padStart(12, '0')}`, amountYen: body.amount_yen as number, rateBp: pointSettings.rate_bp, points, createdAt: nowIso(), revoked: false, revokeReason: null }
+    venueGrants.push(grant)
+    venueOperations.set(body.operation_id, { grantId: grant.id, points, balance: venueBalance })
+    return HttpResponse.json({ result: 'applied', points, balance: venueBalance, grant_id: grant.id, display_name: '山＊＊' })
+  }),
+
+  // 管理画面（会場ポイント）: 付与の取り消し（理由は 1〜200 文字）
+  http.post('/api/admin/venue-points/:grantId/revoke', async ({ request, params }) => {
+    /** 対象の付与 */
+    const grant = venueGrants.find((g) => g.id === String(params.grantId))
+    if (!grant) return memberError(404, 'not_found', '付与の記録が見つかりません。')
+    /** 送られた内容 */
+    const body = (await request.json()) as { reason?: string }
+    if (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 200) return memberError(400, 'invalid_reason', '理由が正しくありません。')
+    if (grant.revoked) return HttpResponse.json({ result: 'duplicate', points_revoked: grant.points, balance: venueBalance })
+    grant.revoked = true; grant.revokeReason = body.reason.trim(); venueBalance = Math.max(0, venueBalance - grant.points)
+    return HttpResponse.json({ result: 'revoked', points_revoked: grant.points, balance: venueBalance })
+  }),
+
+  // 管理画面（会場ポイント）: 付与の一覧（新しい順・20 件ずつ）
+  http.get('/api/admin/venue-points', ({ request }) => {
+    /** ページ番号 */
+    const page = Math.max(1, Number(new URL(request.url).searchParams.get('page')) || 1)
+    /** 新しい順に並べた付与 */
+    const sorted = [...venueGrants].reverse()
+    /** このページの付与 */
+    const rows = sorted.slice((page - 1) * 20, page * 20)
+    return HttpResponse.json({
+      items: rows.map((g) => ({
+        id: g.id, display_name: '山＊＊', member_withdrawn: false, amount_yen: g.amountYen, rate_bp: g.rateBp, points: g.points, actor_id: 'mock-admin', by_me: true,
+        event_id: null, created_at: g.createdAt, revoked: g.revoked, revoked_at: g.revoked ? g.createdAt : null, revoked_by: g.revoked ? 'mock-admin' : null,
+        revoke_reason: g.revokeReason, revocable: !g.revoked,
+      })),
+      page, page_size: 20, has_more: sorted.length > page * 20,
+    })
   }),
 
   // 管理画面: 指定された会員のポイント残高

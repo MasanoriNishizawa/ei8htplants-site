@@ -21,12 +21,16 @@ describe('pointKindLabel', () => {
     ['refund', 'ご利用分の返却'],
     ['expire', '有効期限切れ'],
     ['adjust', '調整'],
+    ['venue_grant', '会場での付与'],
+    ['venue_revoke', '会場での付与の取り消し'],
   ])('kind=%s は「%s」と表示する', (kind, label) => {
     expect(pointKindLabel(kind, ja)).toBe(label)
   })
 
   it('英語の翻訳関数なら英語を返す', () => {
     expect(pointKindLabel('grant', en)).toBe('Earned')
+    expect(pointKindLabel('venue_grant', en)).toBe('Earned at the venue')
+    expect(pointKindLabel('venue_revoke', en)).toBe('Venue points revoked')
   })
 
   it('知らない kind は落とさず、そのまま返す', () => {

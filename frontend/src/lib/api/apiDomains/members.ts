@@ -1,7 +1,7 @@
 import type {
   AdminMemberDeletionRetryResult, AdminMemberDeletions, AdminMemberDetail, AdminMemberList, AdminMemberSearchBody,
   MemberPoints, MemberPointHistory, AdminMemberPoints, AdminPointHistory, AdminPointAdjustBody, AdminPointAdjustResult,
-  PointSettings, PointSettingsUpdate, PointSettingsUpdateResult, MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
+  PointSettings, AdminPointsSummary, PointSettingsUpdate, PointSettingsUpdateResult, MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
 } from '../apiTypes'
 
 /**
@@ -145,6 +145,8 @@ export function createAdminPointsApi(authRequest: AuthJsonRequest) {
   return {
     /** ポイント設定（付与率・スイッチ・確保したままの件数・変更履歴）を取得する。 @returns 設定 */
     getSettings: () => authRequest<PointSettings>('/admin/points/settings'),
+    /** ポイントの概要（残高の合計・期限が近い分・会場付与・マイナスの会員数）を取得する。 @returns 概要 */
+    getSummary: () => authRequest<AdminPointsSummary>('/admin/points/summary'),
     /**
      * ポイント設定を更新する（付与率とスイッチは、少なくとも 1 つ送る）
      * @param body - 付与率（0〜1000）とスイッチ

@@ -73,6 +73,10 @@ export interface MemberOrderSummary {
   delivery_method: string | null
   /** イベント受け取りのイベント名 */
   event_name: string | null
+  /** 使ったポイント（整数。古い注文など値が無いときは null） */
+  points_used: number | null
+  /** 付与されたポイント（整数。値が無いときは null） */
+  points_awarded: number | null
   /** 明細 */
   items: MemberOrderItem[]
 }
@@ -257,8 +261,8 @@ export interface MemberPoints {
   enabled: boolean
 }
 
-/** ポイント履歴の種類（kind）。DB と API が実際に返す 7 つ（hold=ご利用の確保・release=確保の取り消し・grant=付与・revoke=付与の取り消し・refund=ご利用分の返却・expire=有効期限切れ・adjust=調整） */
-export type PointKind = 'hold' | 'release' | 'grant' | 'revoke' | 'refund' | 'expire' | 'adjust'
+/** ポイント履歴の種類（kind）。DB と API が実際に返す 7 つ（hold=ご利用の確保・release=確保の取り消し・grant=付与・revoke=付与の取り消し・refund=ご利用分の返却・expire=有効期限切れ・adjust=調整・venue_grant=会場での付与・venue_revoke=会場での付与の取り消し） */
+export type PointKind = 'hold' | 'release' | 'grant' | 'revoke' | 'refund' | 'expire' | 'adjust' | 'venue_grant' | 'venue_revoke'
 
 /** 会員本人のポイント履歴の 1 件（理由・操作した管理者は含まれない） */
 export interface MemberPointHistoryItem {
@@ -370,6 +374,27 @@ export interface PointSettings {
   held_count: number
   /** 変更履歴（最大 20 件） */
   history: PointRateHistoryItem[]
+}
+
+/** ポイントの概要（GET /admin/points/summary）。期限切れの口座は残高の集計に入らない。個人情報は含まない */
+export interface AdminPointsSummary {
+  /** 残高が正の会員の人数 */
+  members_with_balance: number
+  /** 発行済みの残高の合計（pt） */
+  total_balance: number
+  /** 30 日以内に期限が切れる分 */
+  expiring_30d: {
+    /** 対象の会員数 */
+    members: number
+    /** 対象のポイント合計 */
+    points: number
+  }
+  /** 会場での付与の合計（pt） */
+  venue_total_granted: number
+  /** 会場での付与の購入金額の合計（円） */
+  venue_total_amount_yen: number
+  /** 残高がマイナスの会員数 */
+  negative_members: number
 }
 
 /** ポイント設定の更新の本文（PUT /admin/points/settings。少なくとも 1 つ送る） */

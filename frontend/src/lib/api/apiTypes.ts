@@ -72,6 +72,17 @@ export type {
 } from './apiTypes/pr'
 
 export type {
+  VenueBlockedReason,
+  VenueRecentGrant,
+  VenueResolveResult,
+  VenueGrantBody,
+  VenueGrantResult,
+  VenueRevokeResult,
+  VenueGrantListItem,
+  VenueGrantList,
+} from './apiTypes/venuePoints'
+
+export type {
   MemberPoints,
   PointKind,
   MemberPointHistoryItem,
@@ -83,6 +94,7 @@ export type {
   AdminPointAdjustResult,
   PointRateHistoryItem,
   PointSettings,
+  AdminPointsSummary,
   PointSettingsUpdate,
   PointSettingsUpdateResult,
   MemberProfileFields,

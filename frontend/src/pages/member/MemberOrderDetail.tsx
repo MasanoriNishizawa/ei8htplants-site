@@ -6,6 +6,7 @@ import { memberErrorMessage } from '../../lib/member/memberErrors'
 import { memberDeliveryLabel, memberOrderStatusLabel } from '../../lib/member/orderLabels'
 import { api, type MemberOrderDetail as MemberOrderDetailData } from '../../lib/api/api'
 import { formatYen } from '../../lib/format'
+import { formatPointsDelta } from '../../lib/points/pointsLabels'
 import { formatJstDate } from '../../lib/localDate'
 import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
 import { memberPanelStyle, memberSectionTitleStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
@@ -113,8 +114,17 @@ export default function MemberOrderDetail() {
                 <dt style={{ color: 'var(--c-muted)' }}>{t('着払いの送料', 'Cash-on-delivery shipping')}</dt>
                 <dd style={{ margin: 0, textAlign: 'right' }}>{formatYen(order.cod_shipping_fee)}</dd>
               </>}
+              {/* ポイントの利用・付与（0・null のときは出さない） */}
+              {(order.points_used ?? 0) > 0 && <>
+                <dt style={{ color: 'var(--c-muted)' }}>{t('ポイント利用', 'Points used')}</dt>
+                <dd style={{ margin: 0, textAlign: 'right' }}>{formatPointsDelta(-(order.points_used ?? 0))}</dd>
+              </>}
               <dt style={{ color: 'var(--c-ink)' }}>{t('合計', 'Total')}</dt>
               <dd style={{ margin: 0, textAlign: 'right', color: 'var(--c-ink)' }}>{formatYen(order.total)}</dd>
+              {(order.points_awarded ?? 0) > 0 && <>
+                <dt style={{ color: 'var(--c-muted)' }}>{t('付与', 'Earned')}</dt>
+                <dd style={{ margin: 0, textAlign: 'right' }}>{formatPointsDelta(order.points_awarded ?? 0)}</dd>
+              </>}
             </dl>
           </section>
 

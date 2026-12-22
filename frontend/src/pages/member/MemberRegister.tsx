@@ -4,6 +4,7 @@ import { useT } from '../../lib/lang/lang'
 import { MEMBER_PASSWORD_MIN_LENGTH, MEMBER_PATHS } from '../../lib/member/memberConfig'
 import { loadMemberClient } from '../../lib/member/memberAuth'
 import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
+import PointsPromo from '../../components/member/PointsPromo'
 import { memberInputStyle, memberLabelStyle, memberPanelStyle, memberPrimaryButtonStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
 
 /** 送信の状態（idle: 入力中 / loading: 送信中 / sent: 受け付けた / error: 失敗） */
@@ -100,6 +101,8 @@ export default function MemberRegister() {
         </MemberMessage>
       ) : (
         <form onSubmit={submit} style={memberPanelStyle}>
+          {/* 会員の特典（ポイントが貯まる・使える・有効期限）。ポイント機能が ON のときだけ */}
+          <PointsPromo variant="benefits" skipSessionCheck style={{ marginBottom: 24, paddingBottom: 20, borderBottom: '1px solid #f0f0f0' }} />
           {/* メールアドレス */}
           <div style={{ marginBottom: 20 }}>
             <label htmlFor={`${uid}-email`} style={memberLabelStyle}>{t('メールアドレス', 'Email')}</label>

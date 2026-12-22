@@ -24,6 +24,7 @@ import { cartToEcommerceItems } from '../../lib/shop/ecommerceItems'
 import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
 import { getMemberSession, loadMemberProfile, useMemberSession } from '../../lib/member/memberAuth'
 import { memberErrorMessage } from '../../lib/member/memberErrors'
+import PointsPromo from '../../components/member/PointsPromo'
 import type { MemberProfile, OrderPayload } from '../../lib/api/api'
 
 /** Square のアプリケーション ID（.env の VITE_SQUARE_APP_ID。公開してよい値）。空なら決済フォームを読み込まない */
@@ -332,8 +333,6 @@ export default function Checkout() {
   const [pointsReloadKey, setPointsReloadKey] = useState(0)
   // 送信の処理の中で「今」使うポイントを読むための最新値（ロックを待つ間に入力が変わっていないかの確認に使う）
   const pointsToUseRef = useRef(0)
-  // 未ログインの人に「ログインするとポイントが貯まります」を出してよいか（公開のスイッチが ON と分かったときだけ true）
-  const [pointsPublicOn, setPointsPublicOn] = useState(false)
   // 画面を開いた時点で、結果を確認できていない前回の注文の手続き（購入 ID）が端末に残っていたか。
   // 残っていたなら、会員情報の自動入力のあとも「前回の注文の状況を確認する」を出し続ける（会員機能の公開フラグがあるときだけ）
   const [hadPendingAtOpen] = useState(() => MEMBERS_ENABLED && peekCheckoutEntry() !== null)
@@ -369,16 +368,6 @@ export default function Checkout() {
       .catch(() => { if (!cancelled) setPointsInfo(null) })
     return () => { cancelled = true }
   }, [pointsUserId, pointsReloadKey])
-
-  // 2. 未ログインのとき、公開のスイッチを読み込む（ON のときだけ「ログインするとポイントが貯まります」を出す。読めなければ出さない）
-  useEffect(() => {
-    if (!MEMBERS_ENABLED || memberState.status !== 'signedOut') { setPointsPublicOn(false); return }
-    let cancelled = false
-    api.pointsPublic.status()
-      .then((r) => { if (!cancelled) setPointsPublicOn(r.enabled === true) })
-      .catch(() => { if (!cancelled) setPointsPublicOn(false) })
-    return () => { cancelled = true }
-  }, [memberState.status])
 
   /**
    * ログイン中の会員が変わった・ログアウトしたときに、前の人の入力をまとめて消す。
@@ -1612,10 +1601,8 @@ export default function Checkout() {
             {/* ゲストとして購入する（枠を閉じる） */}
             <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(true)} style={memberButtonStyle}>{t('ログインせずに購入', 'Check out as a guest')}</button>
           </div>
-          {/* ポイント機能が有効なときだけ、ログインするとポイントが貯まることを添える */}
-          {pointsPublicOn && (
-            <p style={{ ...memberTextStyle, marginTop: 8 }}>{t('ログインするとポイントが貯まります。', 'Log in to earn points on this purchase.')}</p>
-          )}
+          {/* ポイント機能が有効なときだけ、会員登録・ログインするとポイントが貯まることを添える（付与率は公開 API の値） */}
+          <PointsPromo variant="checkout" skipSessionCheck style={{ marginTop: 8 }} />
         </>
       )}
       {/* 会員まわりのお知らせ（会員情報を読めなかった・ログインの状態が変わった） */}

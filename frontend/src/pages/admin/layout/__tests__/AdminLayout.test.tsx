@@ -238,3 +238,17 @@ describe('AdminLayout のサイドメニュー「ポイント」リンク', () =
     expect(points[0]).not.toHaveAttribute('target')
   })
 })
+
+describe('AdminLayout のサイドメニュー「会場ポイント」リンク', () => {
+  it('「会場ポイント」は /admin/venue-points への管理画面内のリンクで、「ポイント」の次に 1 つだけある', async () => {
+    sessionHolder.session = { user: { email: 'admin@example.com' } }
+    renderLayout()
+    const links = await sidebarLinks()
+    const venue = links.filter((a) => a.textContent === '会場ポイント')
+    expect(venue).toHaveLength(1)
+    expect(venue[0]).toHaveAttribute('href', '/admin/venue-points')
+    expect(venue[0]).not.toHaveAttribute('target')
+    const labels = links.map((a) => a.textContent)
+    expect(labels.indexOf('会場ポイント')).toBe(labels.indexOf('ポイント') + 1)
+  })
+})

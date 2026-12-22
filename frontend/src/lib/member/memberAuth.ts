@@ -2,7 +2,7 @@
 // 会員用の Supabase クライアント（lib/memberSupabase.ts）は、ここから遅れて読み込む（管理画面・公開サイトの最初の表示では読み込まない）
 import { useCallback, useEffect, useState } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
-import { api, type MemberProfile } from '../api/api'
+import { api, ApiError, MEMBER_NOT_SIGNED_IN, type MemberProfile } from '../api/api'
 import { memberErrorCode } from './memberErrors'
 import { MEMBER_SESSION_STORAGE_KEY } from './memberConfig'
 
@@ -131,21 +131,45 @@ function hasStoredMemberSession(): boolean | undefined {
 }
 
 /**
+ * 会員情報の読み込みを自動でやり直すときの待ち時間（ミリ秒）。配列の長さがやり直しの回数（2 回）
+ * 一時的なサーバー・通信の不調（デプロイの切り替わりや DB の再読み込みなど）を、お客様に見せずに吸収するための値
+ */
+const MEMBER_PROFILE_RETRY_DELAYS_MS = [400, 1200]
+
+/**
+ * 一時的な失敗か（サーバーエラー 5xx と、通信の失敗）。401・403・409・422・429 などは、やり直しても結果が変わらないので false
+ * @param err 投げられたエラー
+ * @returns やり直す価値がある一時的な失敗なら true
+ */
+function isTransientMemberError(err: unknown): boolean {
+  // 1. API の応答があるときは 5xx だけ
+  if (err instanceof ApiError) return err.status >= 500
+  // 2. 応答が無い（通信の失敗）。未ログイン・設定なしの印は、やり直しても変わらない
+  return !(err instanceof Error && err.message === MEMBER_NOT_SIGNED_IN)
+}
+
+/**
  * 会員情報を読み込む。members の行がまだ無い（403 member_not_initialized）ときは、会員登録の確定（initialize）を呼んで続ける
- * 1. GET /members/me
+ * 1. GET /members/me（一時的な失敗なら、少し待って最大 2 回やり直す）
  * 2. 403 member_not_initialized なら POST /members/me/initialize の結果を返す
  * 3. それ以外の失敗はそのまま投げる（画面が memberErrorMessage で案内する）
  * @returns 会員情報
  */
 export async function loadMemberProfile(): Promise<MemberProfile> {
-  try {
-    // 1. 会員情報
-    return await api.members.me()
-  } catch (err) {
-    // 2. 未確定なら確定して続ける
-    if (memberErrorCode(err) === 'member_not_initialized') return api.members.initialize()
-    // 3. それ以外
-    throw err
+  // 1. やり直した回数
+  let attempt = 0
+  for (;;) {
+    try {
+      // 2. 会員情報
+      return await api.members.me()
+    } catch (err) {
+      // 3. 未確定なら確定して続ける
+      if (memberErrorCode(err) === 'member_not_initialized') return api.members.initialize()
+      // 4. 一時的な失敗は、少し待ってやり直す。回数を使い切ったら、そのまま投げる
+      if (!isTransientMemberError(err) || attempt >= MEMBER_PROFILE_RETRY_DELAYS_MS.length) throw err
+      await new Promise<void>((resolve) => setTimeout(resolve, MEMBER_PROFILE_RETRY_DELAYS_MS[attempt]))
+      attempt += 1
+    }
   }
 }
 

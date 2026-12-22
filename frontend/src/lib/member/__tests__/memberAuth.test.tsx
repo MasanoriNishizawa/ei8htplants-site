@@ -160,4 +160,29 @@ describe('loadMemberProfile', () => {
     await expect(loadMemberProfile()).rejects.toBeInstanceOf(ApiError)
     expect(api.members.initialize).not.toHaveBeenCalled()
   })
+
+  it('FE-MB-AU-14 一時的なサーバーエラー（503）は自動でやり直し、2 回目で読めれば会員情報を返す', async () => {
+    vi.mocked(api.members.me).mockReset()
+    vi.mocked(api.members.me)
+      .mockRejectedValueOnce(new ApiError(503, '503', 'unavailable'))
+      .mockResolvedValueOnce({ email: 'a@member.test' } as never)
+    expect(await loadMemberProfile()).toEqual({ email: 'a@member.test' })
+    expect(api.members.me).toHaveBeenCalledTimes(2)
+  })
+
+  it('FE-MB-AU-15 サーバーエラーが続くときは、最初と 2 回のやり直しの計 3 回で諦めて投げる', async () => {
+    vi.mocked(api.members.me).mockReset()
+    vi.mocked(api.members.me).mockRejectedValue(new ApiError(503, '503', 'unavailable'))
+    await expect(loadMemberProfile()).rejects.toBeInstanceOf(ApiError)
+    expect(api.members.me).toHaveBeenCalledTimes(3)
+  })
+
+  it('FE-MB-AU-16 やり直しても変わらない失敗（401・429）は 1 回で投げる', async () => {
+    for (const status of [401, 429]) {
+      vi.mocked(api.members.me).mockReset()
+      vi.mocked(api.members.me).mockRejectedValue(new ApiError(status, String(status), 'x'))
+      await expect(loadMemberProfile()).rejects.toBeInstanceOf(ApiError)
+      expect(api.members.me).toHaveBeenCalledTimes(1)
+    }
+  })
 })
