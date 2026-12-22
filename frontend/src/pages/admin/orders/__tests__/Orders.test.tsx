@@ -157,7 +157,8 @@ describe('管理画面の注文ステータス変更', () => {
     const dialog = await openOrderDetail()
     fireEvent.click(within(await dialog).getByRole('button', { name: '配達完了' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('ステータスの変更に失敗しました。元の状態のままです（状態を変更できません）')
+    // 詳細には「日付の記録」の読み込み失敗など、ほかの alert も出うるので、文言で探す
+    expect(await screen.findByText('ステータスの変更に失敗しました。元の状態のままです（状態を変更できません）')).toBeInTheDocument()
     expect(orderStatusSelect()).toHaveValue('paid')
     expect(within(await screen.findByRole('dialog', { name: '注文詳細' })).getByRole('button', { name: '配達完了' })).toBeEnabled()
   })

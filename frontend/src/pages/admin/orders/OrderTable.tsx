@@ -1,7 +1,7 @@
 import { formatYen } from '../../../lib/format'
 import { formatJstDate } from '../../../lib/localDate'
 import type { Order } from '../../../lib/api/api'
-import { ORDER_INPUT_STYLE, STATUS_LABELS } from './orderPresentation'
+import { CHANGEABLE_STATUS_LABELS, ORDER_INPUT_STYLE, StatusBadge } from './orderPresentation'
 
 /** 注文一覧を表示するために親から受け取る値と操作 */
 interface OrderTableProps {
@@ -43,17 +43,21 @@ export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDe
               <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(order.total)}</td>
               {/* 発送済みを選択した場合の入力モーダル制御は親へ委ねる */}
               <td style={{ padding: '10px 14px' }}>
-                <select
-                  aria-label={`${order.customer_name} 様の注文のステータス`}
-                  value={order.status}
-                  disabled={updating}
-                  onChange={(event) => onStatusChange(order.id, event.target.value)}
-                  style={ORDER_INPUT_STYLE}
-                >
-                  {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
+                {/* キャンセル済みの注文は状態を変えられないので、選択欄の代わりにバッジだけを出す。
+                    キャンセルは選択肢に無い（詳細の専用ボタンで行う） */}
+                {order.status === 'cancelled' ? <StatusBadge status="cancelled" /> : (
+                  <select
+                    aria-label={`${order.customer_name} 様の注文のステータス`}
+                    value={order.status}
+                    disabled={updating}
+                    onChange={(event) => onStatusChange(order.id, event.target.value)}
+                    style={ORDER_INPUT_STYLE}
+                  >
+                    {Object.entries(CHANGEABLE_STATUS_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                )}
               </td>
               <td style={{ padding: '10px 14px' }}>
                 <button

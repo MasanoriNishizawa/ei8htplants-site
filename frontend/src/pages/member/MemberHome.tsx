@@ -5,6 +5,8 @@ import { useT } from '../../lib/lang/lang'
 import { MEMBER_PATHS } from '../../lib/member/memberConfig'
 import { useMemberArea } from './MemberArea'
 import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
+import MemberPointHistory from '../../components/member/MemberPointHistory'
+import { formatPoints, formatPointsDate } from '../../lib/points/pointsLabels'
 import { memberPanelStyle, memberSecondaryButtonStyle, memberSectionTitleStyle } from '../../components/member/memberStyles'
 
 /** マイページのメニューのリンクの見た目（白い枠の中の、下線つきの行） */
@@ -63,12 +65,32 @@ export default function MemberHome() {
         </dl>
       </section>
 
-      {/* ポイントは準備中。取得失敗と 0 ポイントを区別する。 */}
+      {/* ポイント。機能が無効のあいだは準備中の案内。取得失敗と 0 ポイントを区別する */}
       <section style={memberPanelStyle}>
-        <h2 style={memberSectionTitleStyle}>{t('ポイント機能準備中', 'Points feature coming soon')}</h2>
+        <h2 style={memberSectionTitleStyle}>{points?.value?.enabled ? t('ポイント', 'Points') : t('ポイント機能準備中', 'Points feature coming soon')}</h2>
         {points?.userId !== session.userId ? <p role="status">{t('読み込み中...', 'Loading...')}</p>
           : points.error ? <p role="alert">{t('ポイントを読み込めませんでした。', 'Could not load points.')}</p>
-            : points.value && <p>{t('ポイントは現在準備中です。', 'Points are not available yet.')}</p>}
+            : points.value && !points.value.enabled ? <p>{t('ポイントは現在準備中です。', 'Points are not available yet.')}</p>
+              : points.value && (
+                <>
+                  {/* 残高と有効期限 */}
+                  <dl style={{ margin: 0, fontSize: 15, lineHeight: 1.8, display: 'grid', gridTemplateColumns: 'minmax(96px, auto) 1fr', gap: '6px 16px' }}>
+                    <dt style={{ color: 'var(--c-muted)' }}>{t('保有ポイント', 'Balance')}</dt>
+                    <dd style={{ margin: 0 }}>{formatPoints(points.value.balance)}</dd>
+                    <dt style={{ color: 'var(--c-muted)' }}>{t('有効期限', 'Expires')}</dt>
+                    <dd style={{ margin: 0 }}>{points.value.expires_at && points.value.balance > 0 ? formatPointsDate(points.value.expires_at) : t('なし', 'None')}</dd>
+                  </dl>
+                  {/* 残高がマイナスのときの注意 */}
+                  {points.value.balance < 0 && (
+                    <p role="status" style={{ fontSize: 13, color: '#c0392b', margin: '12px 0 0', lineHeight: 1.8 }}>
+                      {t('ポイントの残高がマイナスです（キャンセルなどで、すでに使われたポイントの付与を取り消したため）。残高がプラスに戻るまで、ポイントはご利用いただけません。ご不明な点はお問い合わせください。',
+                        'Your points balance is negative (points that were already used had to be revoked, for example because of a cancellation). Points cannot be used until the balance is positive again. Please contact us if you have questions.')}
+                    </p>
+                  )}
+                  {/* 履歴（20 件ずつ） */}
+                  <MemberPointHistory userId={session.userId} accessToken={session.accessToken} />
+                </>
+              )}
       </section>
 
       {/* メニュー（会員情報の編集・購入履歴・会員証・退会） */}

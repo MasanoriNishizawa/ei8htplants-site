@@ -9,7 +9,7 @@ const SANS = "'Noto Sans JP', sans-serif"
 const BG = '#faf9f7'
 
 /** 制定日（改定したら更新する。公開の日が決まったら直す） */
-const MEMBER_TERMS_DATE = { ja: '制定日：2026年12月21日　改定日：2026年12月22日', en: 'Established December 21, 2026; revised December 22, 2026' }
+const MEMBER_TERMS_DATE = { ja: '制定日：2026年12月21日　改定日：2026年12月23日', en: 'Established December 21, 2026; revised December 23, 2026' }
 
 /** 本文の1行。文字列なら段落、{ text, href } ならリンク付きの段落 */
 type Line = string | { text: string; href: string }
@@ -110,18 +110,26 @@ const sections: Section[] = [
     title: '第9条（ポイントについて）',
     titleEn: 'Article 9 (Points)',
     body: [
-      '現在、ポイント制度は始まっていません。開始前に、利用条件の詳細と開始日をお知らせします。以下は開始時に予定している条件です。',
-      'ポイントは3ブランド共通で、会員が利用できます。1ポイントは1円として、100ポイントから100ポイント単位で使えます。商品代金から利用ポイントを差し引いた金額をもとに1%を付与します。付与率は変更することがあります。送料にはポイントを使えず、送料にはポイントを付与しません。',
-      'ポイントは発送完了時または会場での引き渡し完了時に付与します。配達または引き渡しの完了日の翌日を1日目として数え、8日間は保留し、9日目から利用できます。返品・返金の確認中は保留を続けます。有効期限は最後の購入から1年です。',
-      '返品・返金が確定したときは、その商品に使ったポイントをポイントでお返しし、その商品について獲得したポイントは取り消します。一部返品の場合、使用ポイントの返還は商品代金の割合に応じて行います。',
-      '獲得ポイントを取り消すときに残高が足りない場合は、残高がマイナスになり、今後付与されるポイントと相殺します。',
+      '1. ポイントは3ブランド（ei8ht plants・Habitat Oides・HUE）共通で、会員だけが貯めて使えます。ログインせずに購入した場合（ゲスト購入）は、ポイントを貯めることも使うこともできません。',
+      '2. ポイントは、ご購入が確定したとき（決済が完了したとき）に付与します。付与の対象は、商品の代金（小計）からポイントで支払った分を引いた金額で、送料は対象外です。付与率は運営が定める率とし、変更することがあります。現在の率は、サイトでご案内します。',
+      '3. 1ポイントは1円として、100ポイントから100ポイント単位で、商品代金のお支払いに使えます。送料には使えません。',
+      '4. ポイントの有効期限は、最後にご購入された日から1年です。期限を過ぎたポイントは失効します。ご購入のたびに（ポイントを使った場合も、付与された場合も）期限は延びます。ただし、キャンセルによるポイントの返却では、期限は延びません。',
+      '5. ご注文をキャンセルしたときは、その注文で付与されたポイントは取り消し、使われたポイントはお返しします。お代金の返金は、別の手続きで行います。一部だけの返品の場合は、運営が個別にポイントを調整することがあります。付与されたポイントをすでに使っていた場合などは、残高がマイナスになることがあります。マイナスの間は、ポイントを使えません。',
+      '6. 退会すると、ポイントは失効し、元に戻せません。',
+      '7. ポイントを現金に換えたり、他の人に譲ったりすることはできません。不正な方法でポイントを得た、または使ったときは、ポイントを取り消し、または利用を停止することがあります。',
+      '8. 当店は、必要なときに、ポイント制度の内容を変更し、または終了することがあります。その場合は、事前にお知らせし、一定の期間を設けます。',
+      '9. 会員証（QRコード）を使った会場でのポイントの付与・利用は、現在は行っていません。今後、会場でも使えるようにする場合は、お知らせします。',
     ],
     bodyEn: [
-      'The points program has not started yet. Before it begins, we will announce the start date and detailed terms. The following conditions are planned for its launch.',
-      'Members may use points across all three brands. One point is worth one yen, and points may be used in increments of 100, starting at 100 points. Points will be earned at 1% of the price of products after points used have been deducted. The earning rate may change. Points cannot be used for shipping charges, and shipping charges do not earn points.',
-      'Points will be granted when an order is shipped or handed over at an event. Counting the day after delivery or handover as day one, they will be held for eight days and become available on day nine. Points will remain on hold while a return or refund is under review. Points expire one year after the most recent purchase.',
-      'When a return or refund is confirmed, points used for the returned products will be returned as points, and points earned on those products will be cancelled. For a partial return, points used will be returned in proportion to the price of the returned products.',
-      'If the balance is insufficient when earned points are cancelled, the balance will become negative and be offset against points earned in the future.',
+      '1. Points are shared across the three brands (ei8ht plants, Habitat Oides and HUE), and only Members can earn and use them. Points cannot be earned or used for purchases made without logging in (guest purchases).',
+      '2. Points are granted when your purchase is confirmed (when payment is completed). Points are calculated on the product subtotal minus the amount paid with points; shipping charges are not included. The earning rate is set by us and may change. The current rate is announced on the Site.',
+      '3. One point is worth one yen. Points can be used to pay for products in increments of 100, starting at 100 points. They cannot be used for shipping charges.',
+      '4. Points expire one year after the date of your most recent purchase. Points past their expiry date are forfeited. The expiry date is extended with each purchase, whether you used points or earned them. However, a return of points due to a cancellation does not extend the expiry date.',
+      '5. When an order is cancelled, points granted for that order are cancelled and points used for it are returned. Refunds of payment are handled separately. For a partial return, we may adjust points individually. If points that were granted have already been used, the balance may become negative; points cannot be used while the balance is negative.',
+      '6. When you withdraw, your points are forfeited and cannot be restored.',
+      '7. Points cannot be exchanged for cash or transferred to another person. If points are obtained or used by improper means, we may cancel the points or suspend their use.',
+      '8. We may change or end the points program whenever necessary. In that case, we will announce it in advance and allow a reasonable period.',
+      '9. Earning or using points at events with the QR code of the member card is not available at present. If we make points available at events in the future, we will announce it.',
     ],
   },
   {

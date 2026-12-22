@@ -404,3 +404,23 @@ describe('findCompletedCheckouts（同じ署名の完了記録をすべて返す
     expect(findCompletedCheckouts('sig-1', NOW + 20)[0]).toEqual(findCompletedCheckout('sig-1', NOW + 20))
   })
 })
+
+describe('makeSignature（使用ポイント）', () => {
+  /** 署名の確認に使うカートの中身 */
+  const lines = [{ product_id: 'a', quantity: 1 }, { product_id: 'b', quantity: 2 }]
+
+  it('ポイントが 0 のときは、引数を渡さない場合と同じ従来の署名になる', () => {
+    expect(makeSignature(lines, '東京都', 'standard', '', 0)).toBe(makeSignature(lines, '東京都'))
+    expect(makeSignature(lines, '東京都', 'combined', 'e1', 0)).toBe(makeSignature(lines, '東京都', 'combined', 'e1'))
+  })
+
+  it('ポイントを使うと署名が変わり、使う数が違えば別の署名になる', () => {
+    const base = makeSignature(lines, '東京都')
+    expect(makeSignature(lines, '東京都', 'standard', '', 100)).not.toBe(base)
+    expect(makeSignature(lines, '東京都', 'standard', '', 100)).not.toBe(makeSignature(lines, '東京都', 'standard', '', 200))
+  })
+
+  it('ポイントを使う署名でもカートの部分は取り出せる', () => {
+    expect(signatureCartPart(makeSignature(lines, '東京都', 'standard', '', 100))).toBe(cartLinesKey(lines))
+  })
+})

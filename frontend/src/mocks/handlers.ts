@@ -18,7 +18,7 @@ import {
 } from './data'
 import { PAGE_IMAGE_BRANDS } from '../lib/pageImages/pageImageSlots'
 import { hasWsDateSelection, isWorkshopDay, workshopDates } from '../lib/reserve/wsDates'
-import { memberHandlers, recordMockMemberOrder, resetMemberMockData } from './memberHandlers'
+import { applyMockOrderPoints, memberHandlers, recordMockMemberOrder, resetMemberMockData, resetPointMockData } from './memberHandlers'
 
 /** 送料設定のモック用の都道府県名（北から順の 47 件） */
 const MOCK_PREFECTURE_NAMES = [
@@ -516,6 +516,7 @@ export function resetSavedMockData(): void {
   store.applications = MOCK_EVENT_APPLICATIONS.map((a) => ({ ...a }))
   // 5. 会員のモック（会員・注文・トークン）を最初の状態に戻す
   resetMemberMockData()
+  resetPointMockData()
 }
 
 /** モックの API の一覧。上から順に URL を照らし合わせるので、具体的なパスを :id より前に置く */
@@ -1097,7 +1098,7 @@ export const handlers = [
   http.post('/api/orders', async ({ request }) => {
     // 表示した送料がモックの送料と違えば、決済前の 409（送料変更）を返す
     /** 画面から送られた注文の内容（送料の確認に使う項目だけ） */
-    const body = (await request.json()) as { prefecture?: string; items?: { product_id: string; quantity: number }[]; expected_shipping_fee?: number; expected_subtotal?: number; checkout_id?: string }
+    const body = (await request.json()) as { prefecture?: string; items?: { product_id: string; quantity: number }[]; expected_shipping_fee?: number; expected_subtotal?: number; checkout_id?: string; points_to_use?: number; expected_points_used?: number; expected_total?: number }
     // 1. 表示した小計がモックの価格の小計と違えば、決済前の 409（価格変更）を返す（送料の違いより優先）。
     //    モックに無い商品が含まれるときは価格が分からないので照合しない
     /** 注文の各行に対応するモックの商品（見つからなければ undefined） */
@@ -1127,13 +1128,17 @@ export const handlers = [
         )
       }
     }
+    // 2-1. ポイント（使うポイントの確認と、付与の見込み。ポイントを使わず機能が OFF なら何もしない）
+    /** ポイントの結果（失敗の応答・使用と付与の数・無ければ null） */
+    const pointsResult = applyMockOrderPoints(request, body, body.expected_subtotal ?? 0)
+    if (pointsResult instanceof Response) return pointsResult
     // 3. 注文 ID を作り、前回の注文の確認で返せるよう購入 ID と対応させて覚える
     /** 作った注文 ID */
     const orderId = newMockId('order')
     if (body.checkout_id) mockCompletedCheckouts[body.checkout_id] = orderId
     // 4. 会員のトークンが付いていれば、その会員の購入履歴に入れる（無効ならゲストの注文のまま）
     recordMockMemberOrder(request, orderId, (body.expected_subtotal ?? 0) + (body.expected_shipping_fee ?? 0))
-    return HttpResponse.json({ order_id: orderId })
+    return HttpResponse.json(pointsResult ? { order_id: orderId, ...pointsResult, total: (body.expected_subtotal ?? 0) - pointsResult.points_used + (body.expected_shipping_fee ?? 0) } : { order_id: orderId })
   }),
 
   // 前回の注文の状況の確認（新しい決済は始めない）。この購入 ID の注文がモックで成功していれば注文 ID、無ければ 404 no_pending_order
@@ -1158,7 +1163,15 @@ export const handlers = [
 
   // 注文 1 件・注文の状態の変更（モックには注文が無いので 404）
   http.get('/api/orders/:id', () => notFound()),
-  http.patch('/api/orders/:id', () => notFound()),
+  // 状態の変更。cancelled は専用の POST /api/orders/{id}/cancel だけで行うので 400（本物と同じ）。それ以外はモックに注文が無いので 404
+  http.patch('/api/orders/:id', async ({ request }) => {
+    /** 送られた内容 */
+    const body = (await request.json().catch(() => ({}))) as { status?: string }
+    if (body.status === 'cancelled') return HttpResponse.json({ detail: 'キャンセルは専用のボタンから行ってください。' }, { status: 400 })
+    return notFound()
+  }),
+  // 注文のキャンセル（専用。モックには注文が無いので 404）
+  http.post('/api/orders/:id/cancel', () => notFound()),
 
   // WS 予約の一覧（管理画面。当日参加で追加した予約があれば返す。?event_id= があればそのイベントの分だけ）
   http.get('/api/reserves', ({ request }) => {

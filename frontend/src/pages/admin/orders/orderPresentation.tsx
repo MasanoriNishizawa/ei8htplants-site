@@ -1,9 +1,17 @@
 /** 発送モーダルで選択できる配送会社 */
 export const CARRIERS = ['ヤマト運輸', '佐川急便', '日本郵便（ゆうパック）', 'その他']
 
-/** 注文ステータスの値と画面表示名の対応表 */
+/** 注文ステータスの値と画面表示名の対応表（バッジの表示用。cancelled を含む） */
 export const STATUS_LABELS: Record<string, string> = {
   paid: '支払済', shipped: '発送済', delivered: '配達完了', cancelled: 'キャンセル',
+}
+
+/**
+ * 管理画面から状態を変更できるステータスの対応表（cancelled を除く）。
+ * キャンセルはポイントの取り消し・返却を伴うので、select やボタンでは選べず、専用の「キャンセル」ボタン（POST /orders/{id}/cancel）で行う
+ */
+export const CHANGEABLE_STATUS_LABELS: Record<string, string> = {
+  paid: '支払済', shipped: '発送済', delivered: '配達完了',
 }
 
 /** 注文詳細・発送モーダルでエラーを赤く目立たせる共通表示スタイル */

@@ -87,6 +87,7 @@ const AdminProducts = lazy(adminPageLoaders.Products)
 const AdminOrders = lazy(adminPageLoaders.Orders)
 const AdminMembers = lazy(adminPageLoaders.Members)
 const AdminMemberDetail = lazy(adminPageLoaders.MemberDetail)
+const AdminPointSettings = lazy(adminPageLoaders.PointSettings)
 const AdminShippingRates = lazy(adminPageLoaders.ShippingRates)
 const AdminArticles = lazy(adminPageLoaders.Articles)
 const AdminPr = lazy(adminPageLoaders.Pr)
@@ -316,6 +317,8 @@ export default function App() {
             {/* 会員の一覧と詳細（公開フラグに関係なく出す） */}
             <Route path="members" element={<AdminMembers />} />
             <Route path="members/:userId" element={<AdminMemberDetail />} />
+            {/* ポイントの設定（付与率・スイッチ・変更履歴） */}
+            <Route path="points" element={<AdminPointSettings />} />
             <Route path="shipping-rates" element={<AdminShippingRates />} />
             <Route path="articles" element={<AdminArticles />} />
             <Route path="pr" element={<AdminPr />} />

@@ -39,6 +39,65 @@ export function isPriceChangedError(err: unknown): boolean {
   return (d as { code?: unknown }).code === 'price_changed'
 }
 
+/** 注文の 409・503 の detail（辞書）から読み取る、ポイント関係の項目 */
+export interface PointsErrorDetail {
+  /** 識別子（points_changed・total_changed・points_over_limit・points_insufficient・points_member_required・points_disabled・points_unavailable など） */
+  code: string
+  /** points_over_limit に付く、使える上限 */
+  max_points?: number
+  /** points_member_required に付く、時間をおけば直る障害か */
+  retryable?: boolean
+}
+
+/**
+ * 注文 API のエラーの detail が辞書 {code, ...} のとき、その中身を返す。
+ * 1. ApiError でない・detail が辞書でない・code が文字列でないときは null
+ * 2. code と、あれば max_points（数値）・retryable（真偽値）だけを取り出す
+ * @param err - catch で受け取った値
+ * @returns code などを持つ辞書。読めなければ null
+ */
+export function orderErrorDetail(err: unknown): PointsErrorDetail | null {
+  // 1. 辞書の detail を持つ ApiError だけを対象にする
+  if (!(err instanceof ApiError)) return null
+  const d = err.detail
+  if (typeof d !== 'object' || d === null) return null
+  const { code, max_points: max, retryable } = d as { code?: unknown; max_points?: unknown; retryable?: unknown }
+  if (typeof code !== 'string') return null
+  // 2. 使う項目だけを取り出す
+  return {
+    code,
+    ...(typeof max === 'number' ? { max_points: max } : {}),
+    ...(typeof retryable === 'boolean' ? { retryable } : {}),
+  }
+}
+
+/** 409 のうち、金額（ポイント・合計）を読み直して再確認してもらうべき code。決済はされていない */
+export const POINTS_RECONFIRM_CODES: readonly string[] = ['points_changed', 'total_changed', 'points_over_limit', 'points_insufficient']
+
+/**
+ * 注文の失敗が、ポイントの残高・設定を読み直して再確認してもらうべき 409 かを返す
+ * （points_changed・total_changed・points_over_limit・points_insufficient・points_disabled）。
+ * @param err - catch で受け取った値
+ * @returns 該当すれば true
+ */
+export function isPointsReconfirmError(err: unknown): boolean {
+  // 1. 409 の辞書 detail だけを対象にする
+  if (!(err instanceof ApiError) || err.status !== 409) return false
+  const code = orderErrorDetail(err)?.code
+  // 2. 再確認の対象か
+  return code !== undefined && (POINTS_RECONFIRM_CODES.includes(code) || code === 'points_disabled')
+}
+
+/**
+ * 注文の 409 が「支払い合計が変わった」もの（detail.code が total_changed）かを返す。
+ * サーバーの小計・送料が画面と違ったことを表すので、商品と送料を取り直して合計を直す（決済はされていない）
+ * @param err - catch で受け取った値
+ * @returns 合計が変わった 409 なら true
+ */
+export function isTotalChangedError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409 && orderErrorDetail(err)?.code === 'total_changed'
+}
+
 /**
  * 前回の注文の確認（POST /orders/recover）の 404 が「確認できる注文が無い」もの（detail.code が no_pending_order）かを返す。
  * 1. 404 の ApiError 以外は対象外
@@ -186,7 +245,41 @@ export function orderErrorMessage(err: unknown, t: Translate): string {
         `The shipping fee has changed (new fee: ${yen} yen). Please check the total and press the purchase button again.`,
       )
     }
+    // ポイント関係の 409（detail が辞書。決済はされていない）
+    /** ポイント関係の detail（該当しなければ null） */
+    const pd = orderErrorDetail(err)
+    if (pd) {
+      switch (pd.code) {
+        case 'points_changed':
+          return t('ご利用ポイントが最新の内容と変わりました。金額をご確認のうえ、もう一度購入ボタンを押してください。', 'The points to use no longer match the latest data. Please check the amounts and press the purchase button again.')
+        case 'total_changed':
+          return t('お支払い金額が変わりました。金額をご確認のうえ、もう一度購入ボタンを押してください。', 'The payment amount has changed. Please check the amounts and press the purchase button again.')
+        case 'points_over_limit':
+          return t(
+            `ご利用いただけるポイントの上限を超えています${pd.max_points !== undefined ? `（上限 ${pd.max_points.toLocaleString()} ポイント）` : ''}。ポイントを見直して、もう一度お試しください。`,
+            `The points exceed the usable limit${pd.max_points !== undefined ? ` (limit: ${pd.max_points.toLocaleString()} points)` : ''}. Please adjust the points and try again.`,
+          )
+        case 'points_insufficient':
+          return t('ポイントの残高が足りません。使うポイントを見直して、もう一度お試しください。', 'Your points balance is not enough. Please adjust the points to use and try again.')
+        case 'points_member_required':
+          return pd.retryable
+            ? t('会員の確認が一時的にできませんでした。時間をおいてもう一度お試しください。', 'We could not verify your membership right now. Please try again after a while.')
+            : t('ポイントを使うには、会員としてログインしている必要があります。ログインし直してください。', 'You need to be logged in as a member to use points. Please log in again.')
+        case 'points_disabled':
+          return t('いまはポイントを使えません。ポイントを使わずに、金額をご確認のうえもう一度お試しください。', 'Points cannot be used right now. Please check the amounts and try again without using points.')
+        case 'member_unavailable':
+          return t('会員の情報を確認できませんでした。ログインし直してください。', 'We could not confirm your member information. Please log in again.')
+        case 'invalid_points':
+          return t('使うポイントの指定が正しくありません。100 ポイント単位で入力してください。', 'The points to use are not valid. Please enter them in units of 100.')
+        default:
+          break
+      }
+    }
     return fromDetail('在庫が不足しています。カートの数量をご確認ください。', 'Some items are out of stock. Please check the quantities in your cart.')
+  }
+  // ポイントの設定・残高を読めなかった 503（決済はされていない。時間をおいて再度）
+  if (err.status === 503 && orderErrorDetail(err)?.code === 'points_unavailable') {
+    return t('ポイントの情報を読み込めませんでした。時間をおいてもう一度お試しください。', 'We could not load your points information. Please try again after a while.')
   }
   if (err.status === 404) {
     return fromDetail('商品が見つかりません。カートの内容をご確認ください。', 'An item in your cart could not be found. Please check your cart.')

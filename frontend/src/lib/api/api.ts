@@ -22,7 +22,7 @@ import { createReserveApi } from './apiDomains/reserve'
 import { createUploadsApi } from './apiDomains/uploads'
 import { createAdminApi } from './apiDomains/admin'
 import { createPrApi } from './apiDomains/pr'
-import { createMembersApi, createAdminMembersApi } from './apiDomains/members'
+import { createMembersApi, createAdminMembersApi, createAdminPointsApi, createPointsPublicApi } from './apiDomains/members'
 
 /** API の URL の頭（同じオリジンの /api。開発中は Vite のプロキシでバックエンドへ送る） */
 const BASE = '/api'
@@ -300,6 +300,10 @@ export const api = {
   members: createMembersApi(memberRequest),
   /** 管理画面の会員一覧・会員詳細・退会の削除の再試行（管理者のみ） */
   adminMembers: createAdminMembersApi(authRequest),
+  /** ポイント機能の公開の状態（未ログインの購入画面の案内用。backend 側の追加待ち） */
+  pointsPublic: createPointsPublicApi(request),
+  /** 管理画面のポイント設定（付与率・スイッチ。管理者のみ） */
+  adminPoints: createAdminPointsApi(authRequest),
   /** Journal の記事 */
   articles: createArticlesApi(request, authRequest),
   /** 広報部エージェントの発信案（管理画面「広報」。管理者のみ） */

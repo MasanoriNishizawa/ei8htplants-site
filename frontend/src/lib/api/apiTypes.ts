@@ -35,6 +35,7 @@ export type {
   Order,
   OrderItem,
   OrderDetail,
+  OrderCancelResult,
 } from './apiTypes/commerce'
 
 export type { GalleryImage, GalleryBody } from './apiTypes/gallery'
@@ -72,6 +73,18 @@ export type {
 
 export type {
   MemberPoints,
+  PointKind,
+  MemberPointHistoryItem,
+  MemberPointHistory,
+  AdminMemberPoints,
+  AdminPointHistoryItem,
+  AdminPointHistory,
+  AdminPointAdjustBody,
+  AdminPointAdjustResult,
+  PointRateHistoryItem,
+  PointSettings,
+  PointSettingsUpdate,
+  PointSettingsUpdateResult,
   MemberProfileFields,
   MemberProfileField,
   MemberProfile,

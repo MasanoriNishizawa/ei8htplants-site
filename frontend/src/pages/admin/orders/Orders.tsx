@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type Order, type OrderDetail } from '../../../lib/api/api'
+import { api, type Order, type OrderCancelResult, type OrderDetail } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { OrderTable } from './OrderTable'
 import { OrderDetailModal } from './OrderDetailModal'
@@ -24,6 +24,11 @@ export default function AdminOrders() {
   const [updating, setUpdating] = useState(false)
   /** 一覧の読み込み・ステータス変更・詳細の取得の失敗の文言（一覧の上か詳細モーダルの中に出す） */
   const [pageError, setPageError] = useState('')
+
+  /** キャンセルを送信中か（詳細モーダルのボタンを無効にする） */
+  const [cancelling, setCancelling] = useState(false)
+  /** 直前のキャンセルの結果（詳細モーダルに出す。モーダルを閉じる・別の注文を開くと消す） */
+  const [cancelResult, setCancelResult] = useState<OrderCancelResult | null>(null)
 
   /** 発送情報の入力モーダルの対象（null なら閉じている） */
   const [shipModal, setShipModal] = useState<{ orderId: string } | null>(null)
@@ -101,6 +106,10 @@ export default function AdminOrders() {
    * @returns 戻り値なし。
    */
   const handleStatusChange = async (id: string, status: string) => {
+    // キャンセルはここでは受け付けない（専用の handleCancel で行う。サーバーも PATCH の cancelled は 400 にする）
+    if (status === 'cancelled') return
+    // キャンセル済みの注文は状態を変えない（サーバーも 409 にする）
+    if (orders.find((o) => o.id === id)?.status === 'cancelled' || (detail?.id === id && detail.status === 'cancelled')) return
     if (status === 'shipped') { openShipModal(id); return }
     setUpdating(true)
     setPageError('')
@@ -117,12 +126,55 @@ export default function AdminOrders() {
   }
 
   /**
+   * 注文をキャンセルする（専用の API。付与したポイントの取り消しと、使われたポイントの返却を行う。Square の返金はしない）
+   * 1. 送信中にして、前回の結果を消す
+   * 2. POST /orders/{id}/cancel を呼ぶ（応答に注文の行は含まれない）
+   * 3. 応答（取り消し・返却のポイント）を控え、注文を読み直して一覧と詳細に反映する
+   * 4. 失敗しても結果が分からない（通信断・5xx）ことがあるので、注文を読み直して今の状態を見せる。エラーは詳細の中に出す
+   * @param id - キャンセルする注文の id
+   * @returns 戻り値なし。
+   */
+  const handleCancel = async (id: string) => {
+    // 1. 送信中
+    setCancelling(true)
+    setCancelResult(null)
+    setPageError('')
+    try {
+      // 2. キャンセル
+      /** キャンセルの結果 */
+      const result = await api.orders.cancel(id)
+      setCancelResult(result)
+      // 3. 注文を読み直して反映する
+      await refreshOrder(id)
+    } catch (e) {
+      // 4. 失敗（結果不明を含む）。今の状態を読み直してから、エラーを出す
+      setPageError(failMessage('キャンセルに失敗しました', e))
+      await refreshOrder(id).catch(() => undefined)
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  /**
+   * 注文を読み直して、一覧と（開いていれば）詳細に反映する
+   * @param id - 注文の id
+   * @returns 読み直しが終わる Promise
+   */
+  const refreshOrder = async (id: string) => {
+    /** 読み直した注文 */
+    const fresh = await api.orders.get(id)
+    setOrders((prev) => prev.map((o) => o.id === id ? { ...o, status: fresh.status, points_used: fresh.points_used, points_awarded: fresh.points_awarded } : o))
+    setDetail((d) => d && d.id === id ? fresh : d)
+  }
+
+  /**
    * 注文の詳細（明細つき）を取得してモーダルを開く。失敗したら一覧の上にエラーを出す
    * @param id - 注文の id
    * @returns 戻り値なし。
    */
   const openDetail = async (id: string) => {
     setPageError('')
+    setCancelResult(null)
     try {
       setDetail(await api.orders.get(id))
     } catch (e) {
@@ -166,8 +218,11 @@ export default function AdminOrders() {
           detail={detail}
           updating={updating}
           error={pageError}
-          onClose={() => setDetail(null)}
+          onClose={() => { setDetail(null); setCancelResult(null) }}
           onStatusChange={handleStatusChange}
+          cancelling={cancelling}
+          cancelResult={cancelResult}
+          onCancel={handleCancel}
         />
       )}
     </div>

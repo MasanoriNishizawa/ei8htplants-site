@@ -20,6 +20,8 @@ interface OrderCompleteState {
   customerEmail?: string
   /** 注文のときのログイン状態（'guest' か会員のユーザー ID。会員機能があるときだけ渡される） */
   orderIdentity?: string
+  /** 付与したポイント（会員が購入し、付与があったときだけ） */
+  pointsAwarded?: number
 }
 
 /** 見出しに使う明朝体 */
@@ -50,8 +52,8 @@ export default function OrderComplete() {
   // 注文の id（UUID）
   const orderId: string | undefined = state?.orderId
   // 1. 表示した時点の氏名・メール・注文のときのログイン状態（画面の中だけに持つ。履歴の state からはすぐ消す）
-  const [personal] = useState<{ name?: string; email?: string; identity?: string }>(() => ({
-    name: state?.customerName, email: state?.customerEmail, identity: state?.orderIdentity,
+  const [personal] = useState<{ name?: string; email?: string; identity?: string; points?: number }>(() => ({
+    name: state?.customerName, email: state?.customerEmail, identity: state?.orderIdentity, points: state?.pointsAwarded,
   }))
   // 会員のログイン状態（会員機能が無ければ見ない）
   const memberState = useMemberSession(MEMBERS_ENABLED)
@@ -61,7 +63,7 @@ export default function OrderComplete() {
   // 2. 履歴の state から氏名・メール・ログイン状態を消す（注文 ID だけ残す。React Router の履歴の印（key・idx）はそのまま）
   useEffect(() => {
     // 消すものが無ければ何もしない
-    if (!state || (state.customerName === undefined && state.customerEmail === undefined && state.orderIdentity === undefined)) return
+    if (!state || (state.customerName === undefined && state.customerEmail === undefined && state.orderIdentity === undefined && state.pointsAwarded === undefined)) return
     try {
       /** 今の履歴の state（React Router は usr に画面の state を入れている） */
       const current = (window.history.state ?? {}) as Record<string, unknown>
@@ -90,6 +92,8 @@ export default function OrderComplete() {
   const customerName: string | undefined = showPersonal ? personal.name : undefined
   // 確認メールの送り先（出さないときは undefined）
   const customerEmail: string | undefined = showPersonal ? personal.email : undefined
+  // 付与したポイント（注文のときと同じログイン状態のときだけ出す。無い・0 なら出さない）
+  const pointsAwarded: number | undefined = showPersonal && personal.points && personal.points > 0 ? personal.points : undefined
   // 画面に出す注文番号（UUID の最初の区切りを大文字にしたもの）
   const orderNo = orderId ? orderId.split('-')[0].toUpperCase() : null
 
@@ -136,6 +140,12 @@ export default function OrderComplete() {
                 <><br />A confirmation email will be sent to your registered email address.</>
               )}
             </p>
+            {/* ポイントを付与したときの一文 */}
+            {pointsAwarded !== undefined && (
+              <p style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 12px' }}>
+                {t(`${pointsAwarded.toLocaleString('ja-JP')} ポイントを付与しました。`, `${pointsAwarded.toLocaleString('en-US')} points have been added to your account.`)}
+              </p>
+            )}
             <p style={{ fontFamily: SANS, fontSize: 13, color: '#717171', lineHeight: 2, margin: 0 }}>
               {t(
                 <>発送が完了しましたら、改めてメールでお知らせいたします。<br />ご不明な点は <ContactLink style={{ color: '#717171' }}>お問い合わせフォーム</ContactLink> よりご連絡ください。</>,

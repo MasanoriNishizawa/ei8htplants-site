@@ -247,10 +247,147 @@ export interface AdminMemberDeletionRetryResult {
   remaining: number | null
 }
 
-/** ポイント残高と有効期限（準備中の参照 API）。 */
+/** 会員本人のポイント残高と有効期限（GET /members/me/points） */
 export interface MemberPoints {
-  /** 残高（ポイント） */
+  /** 残高（ポイント。負のこともある。期限切れは 0） */
   balance: number
   /** 有効期限。未設定なら null */
   expires_at: string | null
+  /** ポイント機能が有効か（false なら購入画面はポイントの欄を出さない） */
+  enabled: boolean
+}
+
+/** ポイント履歴の種類（kind）。DB と API が実際に返す 7 つ（hold=ご利用の確保・release=確保の取り消し・grant=付与・revoke=付与の取り消し・refund=ご利用分の返却・expire=有効期限切れ・adjust=調整） */
+export type PointKind = 'hold' | 'release' | 'grant' | 'revoke' | 'refund' | 'expire' | 'adjust'
+
+/** 会員本人のポイント履歴の 1 件（理由・操作した管理者は含まれない） */
+export interface MemberPointHistoryItem {
+  /** 種類 */
+  kind: PointKind
+  /** 増減（増えるなら正、減るなら負） */
+  delta: number
+  /** この操作のあとの残高 */
+  balance_after: number
+  /** 日時（ISO 形式） */
+  created_at: string
+}
+
+/** 会員本人のポイント履歴の応答（GET /members/me/points/history?page=N） */
+export interface MemberPointHistory {
+  /** 1 ページ分（新しい順） */
+  items: MemberPointHistoryItem[]
+  /** ページ番号（1 から） */
+  page: number
+  /** 1 ページの件数（20） */
+  page_size: number
+  /** 次のページがあるか */
+  has_more: boolean
+}
+
+/** 管理画面で見る会員のポイント口座（GET /admin/members/{user_id}/points） */
+export interface AdminMemberPoints {
+  /** 残高（期限切れなら 0） */
+  balance: number
+  /** 有効期限。未設定なら null */
+  expires_at: string | null
+  /** 最後の購入日時。無ければ null */
+  last_purchase_at: string | null
+  /** 期限が切れているか */
+  expired: boolean
+}
+
+/** 管理画面で見るポイント履歴の 1 件 */
+export interface AdminPointHistoryItem {
+  /** 台帳の ID */
+  id: string | number
+  /** 種類 */
+  kind: PointKind
+  /** 増減 */
+  delta: number
+  /** この操作のあとの残高 */
+  balance_after: number
+  /** 理由（手動調整のとき） */
+  reason: string | null
+  /** 操作した管理者のユーザー ID（システムの操作なら null） */
+  actor_id: string | null
+  /** 日時（ISO 形式） */
+  created_at: string
+}
+
+/** 管理画面のポイント履歴の応答（GET /admin/members/{user_id}/points/history?page=N） */
+export interface AdminPointHistory {
+  /** 1 ページ分（新しい順） */
+  items: AdminPointHistoryItem[]
+  /** ページ番号（1 から） */
+  page: number
+  /** 1 ページの件数 */
+  page_size: number
+  /** 次のページがあるか */
+  has_more: boolean
+}
+
+/** ポイントの手動調整の本文（POST /admin/members/{user_id}/points/adjust） */
+export interface AdminPointAdjustBody {
+  /** 増減の数（0 不可・絶対値 100000 まで。負なら減らす） */
+  delta: number
+  /** 理由（1〜200 文字。個人情報を書かない） */
+  reason: string
+  /** 画面が作る UUID（二度押し・再送で二重にならないよう、同じ操作では同じ値を送る） */
+  operation_id: string
+}
+
+/** ポイントの手動調整の応答 */
+export interface AdminPointAdjustResult {
+  /** applied: 反映した / duplicate: 同じ operation_id で反映済み */
+  result: 'applied' | 'duplicate'
+  /** 反映後の残高 */
+  balance: number
+}
+
+/** ポイント設定の変更履歴の 1 件 */
+export interface PointRateHistoryItem {
+  /** 付与率（100 = 1%） */
+  rate_bp: number
+  /** スイッチの状態 */
+  enabled: boolean
+  /** 変更した管理者のユーザー ID */
+  changed_by: string | null
+  /** 変更日時（ISO 形式） */
+  changed_at: string
+}
+
+/** ポイント設定（GET /admin/points/settings） */
+export interface PointSettings {
+  /** ポイント機能のスイッチ */
+  enabled: boolean
+  /** 付与率（100 = 1%。0〜1000） */
+  rate_bp: number
+  /** 最終更新日時 */
+  updated_at: string | null
+  /** 最終更新した管理者のユーザー ID */
+  updated_by: string | null
+  /** 決済の途中でポイントを確保したままの件数 */
+  held_count: number
+  /** 変更履歴（最大 20 件） */
+  history: PointRateHistoryItem[]
+}
+
+/** ポイント設定の更新の本文（PUT /admin/points/settings。少なくとも 1 つ送る） */
+export interface PointSettingsUpdate {
+  /** 付与率（0〜1000） */
+  rate_bp?: number
+  /** スイッチ */
+  enabled?: boolean
+}
+
+/** ポイント設定の更新の応答 */
+export interface PointSettingsUpdateResult {
+  /** 更新後のスイッチ */
+  enabled: boolean
+  /** 更新後の付与率 */
+  rate_bp: number
+  /** 確保したままの件数 */
+  held_count: number
+  /** OFF にして確保したままの件数があるときの警告文（無ければ null） */
+  warning: string | null
 }

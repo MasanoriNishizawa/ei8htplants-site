@@ -22,6 +22,11 @@ vi.mock('../../../../lib/supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'admin-test-token' } } }) } },
 }))
 
+// 会員詳細は残高・履歴・会員情報の 3 つの API を同時に呼ぶ。テストの環境では、同時に重なった呼び出しのうち 2 つ目以降が
+// モックした supabase を取れず「トークン無し」になる（Vitest の動的 import の挙動）。そのときは開発用のログイン省略のトークンで送る
+// （MSW は中身を見ないので通る）。単独の呼び出しは上の admin-test-token を付ける
+vi.mock('../../../../lib/devAuth', () => ({ SKIP_ADMIN_AUTH: true, DEV_SKIP_AUTH_TOKEN: 'dev-skip-token' }))
+
 /** モックの最初の会員（demo@member.test）のユーザー ID */
 const DEMO_ID = '00000000-0000-4000-8000-00000000d001'
 

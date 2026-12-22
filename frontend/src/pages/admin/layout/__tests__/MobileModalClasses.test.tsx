@@ -62,7 +62,7 @@ function expectModalClasses(dialog: HTMLElement) {
 
 describe('共通のスマホモーダルを当てた 6 つのモーダル', () => {
   it('注文詳細（OrderDetailModal）に overlay・box の className が付き、閉じると body の固定が戻る', () => {
-    const { unmount } = render(<OrderDetailModal detail={DETAIL} updating={false} error="" onClose={vi.fn()} onStatusChange={vi.fn()} />)
+    const { unmount } = render(<OrderDetailModal detail={DETAIL} updating={false} error="" onClose={vi.fn()} onStatusChange={vi.fn()} cancelling={false} cancelResult={null} onCancel={vi.fn()} />)
     expectModalClasses(screen.getByRole('dialog'))
     unmount()
     expect(document.body.style.position).toBe('')

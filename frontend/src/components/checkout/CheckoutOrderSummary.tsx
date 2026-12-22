@@ -16,6 +16,8 @@ interface CheckoutOrderSummaryProps {
   shippingLines: ShippingLine[] | null
   /** 送料の合計。未確定なら null */
   shippingFee: number | null
+  /** 使うポイント（円と同じ数。0 または省略なら行を出さない）。total にはすでに引いた値を渡す */
+  pointsUsed?: number
   /** 送料取得の状態 */
   shippingStatus: 'idle' | 'loading' | 'error'
   /** 送料を再取得する操作 */
@@ -39,6 +41,7 @@ export default function CheckoutOrderSummary({
   prefecture,
   shippingLines,
   shippingFee,
+  pointsUsed = 0,
   shippingStatus,
   onRetryShipping,
   t,
@@ -98,6 +101,12 @@ export default function CheckoutOrderSummary({
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, fontFamily: sans, fontSize: 13, color: '#717171' }}>
             <span>{t('送料', 'Shipping')}{prefecture ? `（${prefecture}）` : ''}</span>
             <span>{shippingFee !== null ? formatYen(shippingFee) : '—'}</span>
+          </div>
+        )}
+        {/* ポイントを使うときの値引きの行（商品の小計から引く。送料には使えない） */}
+        {pointsUsed > 0 && shippingFee !== null && (
+          <div data-testid="points-discount-line" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontFamily: sans, fontSize: 13, color: '#717171' }}>
+            <span>{t('ポイント利用', 'Points used')}</span><span>-{formatYen(pointsUsed)}</span>
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: serif, fontSize: 19, color: '#1c1c1c' }}>

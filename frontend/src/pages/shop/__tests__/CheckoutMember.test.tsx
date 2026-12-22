@@ -13,7 +13,7 @@
  * 1. 公開フラグ（lib/member/memberConfig の MEMBERS_ENABLED）はモックで true にする（ビルド時の定数のため）
  * 2. 会員のログイン（lib/member/memberAuth）は偽物（memberAuthMock）にして、テストからログイン中の会員を切り替える
  * 3. Square の SDK はモック（window.Square）。カード入力欄を作るたびに新しい偽物を返し、作り直し（destroy と作成）を数える
- * 4. api（商品・送料・注文）はモック。本物の Supabase・Square・本番には接続しない
+ * 4. api（商品・送料・注文・ポイント）はモック。ポイント機能は OFF にしてある（ポイントの動きは CheckoutPoints.test.tsx）。本物の Supabase・Square・本番には接続しない
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react'
@@ -45,6 +45,9 @@ vi.mock('../../../lib/api/api', async (importActual) => {
       shipping: { getFees: vi.fn(), getPrefectures: vi.fn() },
       orders: { create: vi.fn(), recover: vi.fn() },
       events: { list: vi.fn() },
+      // ポイント機能（購入画面が会員の残高と公開のスイッチを読む。このテストでは機能 OFF の状態にして、ポイントの欄を出さない）
+      members: { points: vi.fn() },
+      pointsPublic: { status: vi.fn() },
     },
   }
 })
@@ -154,6 +157,9 @@ beforeEach(() => {
   vi.mocked(api.orders.create).mockReset().mockResolvedValue({ order_id: 'o-new' } as never)
   vi.mocked(api.orders.recover).mockReset()
   vi.mocked(api.events.list).mockReset().mockResolvedValue([])
+  // ポイント機能は OFF（会員の残高の応答は enabled: false、未ログイン向けの公開のスイッチも OFF）
+  vi.mocked(api.members.points).mockReset().mockResolvedValue({ balance: 0, expires_at: null, enabled: false })
+  vi.mocked(api.pointsPublic.status).mockReset().mockResolvedValue({ enabled: false } as never)
 })
 
 afterEach(() => {

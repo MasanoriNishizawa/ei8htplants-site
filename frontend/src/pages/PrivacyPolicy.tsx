@@ -9,7 +9,7 @@ const SANS = "'Noto Sans JP', sans-serif"
 const BG = '#faf9f7'
 
 /** 制定日（改定したら更新する） */
-const PRIVACY_POLICY_DATE = { ja: '2026年10月16日 制定・2026年12月21日 改定', en: 'Established October 16, 2026 / Revised December 21, 2026' }
+const PRIVACY_POLICY_DATE = { ja: '2026年10月16日 制定・2026年12月23日 改定', en: 'Established October 16, 2026 / Revised December 23, 2026' }
 
 /** Google アナリティクスのオプトアウト（計測を止める）アドオンの URL */
 export const GA_OPTOUT_URL = 'https://tools.google.com/dlpage/gaoptout'
@@ -55,6 +55,7 @@ const sections: Section[] = [
       '・会員登録：メールアドレス、パスワード（暗号化された形で保存され、当店は元のパスワードを見られません）、お名前、フリガナ、電話番号、お届け先の住所（お名前・フリガナ以外は任意）',
       '・会員としてのご注文：上のご注文の情報に加えて、どの会員の注文かの結びつき',
       '・会員証：会員証の QR コードを表示するたびに作る一時的な番号（5 分で無効になります）',
+      '・ポイント：ポイントの履歴（付与・使用・調整・失効の日時と数。管理者が手動で調整したときは、その理由）と、残高・有効期限',
       '・AIチャット：ご入力いただいたメッセージと回答の内容、IPアドレスから作成した識別用の値（IPアドレスそのものは保存しません）',
       '・アクセス情報：閲覧したページ、ご利用の端末・ブラウザの種類、おおよその地域、参照元など（Google アナリティクスによる。第5項）',
       'クレジットカード情報は決済代行会社（Square）が直接受け取り、当店のサーバーでは保存しません。',
@@ -67,6 +68,7 @@ const sections: Section[] = [
       '- Member registration: email address, password (stored in an encrypted form; we cannot see your original password), name, name in katakana, phone number and shipping address (everything except name and katakana name is optional)',
       '- Orders placed as a member: the order information above, plus the link showing which member placed the order',
       '- Member card: a temporary number created each time the QR code of your member card is shown (it becomes invalid after 5 minutes)',
+      '- Points: your points history (the date and amount of points earned, used, adjusted and expired; and, when an administrator adjusts points manually, the reason), plus your balance and expiry date',
       '- AI chat: the messages you enter and the replies, and an identifier derived from your IP address (the IP address itself is not stored)',
       '- Access information: pages viewed, device and browser type, approximate region, referrer, etc. (via Google Analytics; see Section 5)',
       'Credit card information is received directly by our payment processor (Square) and is not stored on our servers.',
@@ -80,7 +82,7 @@ const sections: Section[] = [
       '・お問い合わせへの回答',
       '・ワークショップの予約受付、確認・変更・キャンセルのご連絡、当日の運営',
       '・ご注文の決済、商品の発送、発送のご連絡、アフターサービス',
-      '・会員サービスの提供（ログイン、会員ページの表示、購入履歴の表示、会員証の表示、ご注文時の入力の補助）',
+      '・会員サービスの提供（ログイン、会員ページの表示、購入履歴の表示、会員証の表示、ポイントの付与・利用・管理、ご注文時の入力の補助）',
       '・ログインの本人確認と、不正な利用の防止',
       '・会員の方へのご連絡（登録の確認、パスワードの再設定、ご注文に関する連絡）。キャンペーンなどのご案内は、別途同意をいただいた方にだけお送りします',
       '・AIチャットの回答の品質向上と、不正な利用の防止',
@@ -92,7 +94,7 @@ const sections: Section[] = [
       '- Responding to your inquiries',
       '- Accepting workshop reservations, contacting you about confirmations, changes and cancellations, and running the workshop',
       '- Processing payments, shipping orders, sending shipping notices and providing after-sales support',
-      '- Providing member services (login, the member page, order history, the member card and filling in your details when you order)',
+      '- Providing member services (login, the member page, order history, the member card, granting, using and managing points, and filling in your details when you order)',
       '- Verifying your identity at login and preventing misuse',
       '- Contacting members (registration confirmation, password reset and order-related messages). We send campaign or promotional announcements only to those who have given separate consent',
       '- Improving the quality of AI chat replies and preventing misuse',
@@ -182,11 +184,13 @@ const sections: Section[] = [
     title: '9. 会員の退会と情報の扱い',
     titleEn: '9. Member Withdrawal and Handling of Information',
     body: [
-      '会員ページからいつでも退会できます（パスワードの入力が必要です）。退会すると、お名前・フリガナ・電話番号・住所を消し、ログイン用のアカウントも削除します。この操作は取り消せません。',
+      '会員ページからいつでも退会できます（パスワードの入力が必要です）。退会すると、お名前・フリガナ・電話番号・住所を消し、ログイン用のアカウントも削除します。この操作は取り消せません。ポイントの履歴・残高も削除し、残っているポイントは失効して元に戻せません。',
+      '管理者がポイントを手動で調整するときは、理由を記録します。理由には、お名前・メールアドレスなどの個人情報を書きません。',
       'ご注文の記録（お名前・お届け先・金額・明細）は、取引の記録として退会後も残します。ただし、会員との結びつきは外します。注文の記録は 7 年間保管し、その後に削除します。',
     ],
     bodyEn: [
-      'You can withdraw from membership at any time from the member page (your password is required). When you withdraw, we delete your name, katakana name, phone number and address, and delete your login account. This cannot be undone.',
+      'You can withdraw from membership at any time from the member page (your password is required). When you withdraw, we delete your name, katakana name, phone number and address, and delete your login account. This cannot be undone. We also delete your points history and balance; any remaining points expire and cannot be restored.',
+      'When an administrator adjusts points manually, the reason is recorded. Personal information such as your name or email address is not written in the reason.',
       'Order records (name, shipping address, amount and line items) are kept after withdrawal as transaction records, but the link to your member account is removed. Order records are kept for 7 years and then deleted.',
     ],
   },

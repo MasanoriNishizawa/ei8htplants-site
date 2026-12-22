@@ -119,6 +119,127 @@ export function resetMemberMockData(): void {
 }
 resetMemberMockData()
 
+/** モックのポイント履歴 1 件 */
+interface MockPointEntry {
+  /** 台帳の ID */
+  id: number
+  /** 会員のユーザー ID */
+  userId: string
+  /** 種類（hold・release・grant・revoke・refund・expire・adjust） */
+  kind: string
+  /** 増減 */
+  delta: number
+  /** 操作後の残高 */
+  balanceAfter: number
+  /** 理由（手動調整のとき） */
+  reason: string | null
+  /** 操作した管理者の ID */
+  actorId: string | null
+  /** 日時 */
+  createdAt: string
+}
+
+/** モックのポイント設定（初期は OFF。既存の画面は「準備中」のまま動く） */
+const pointSettings = { enabled: false, rate_bp: 100, updated_at: null as string | null, updated_by: null as string | null, history: [] as { rate_bp: number; enabled: boolean; changed_by: string | null; changed_at: string }[] }
+/** モックの会員ごとのポイント残高（無ければ 0） */
+const pointBalances = new Map<string, number>()
+/** モックのポイント履歴（古い順に追加。返すときは新しい順にする） */
+let pointLedger: MockPointEntry[] = []
+/** 手動調整の operation_id → 結果（同じ ID の再送で二重に反映しないため） */
+const pointOperations = new Map<string, { delta: number; reason: string; balance: number }>()
+
+/**
+ * モックのポイントを初期状態に戻す（resetSavedMockData から呼ぶ）
+ * @returns なし
+ */
+export function resetPointMockData(): void {
+  pointSettings.enabled = false
+  pointSettings.rate_bp = 100
+  pointSettings.updated_at = null
+  pointSettings.updated_by = null
+  pointSettings.history = []
+  pointBalances.clear()
+  pointLedger = []
+  pointOperations.clear()
+}
+
+/**
+ * テストから、モックの会員のポイントとスイッチを設定する
+ * @param userId - 会員のユーザー ID
+ * @param balance - 残高
+ * @param enabled - スイッチ
+ * @returns なし
+ */
+export function setMockPoints(userId: string, balance: number, enabled: boolean): void {
+  pointBalances.set(userId, balance)
+  pointSettings.enabled = enabled
+}
+
+/**
+ * モックの注文（POST /api/orders）にポイントの規則を当てる。使うポイントがあれば残高から引き、付与の見込みを返す。
+ * 規則に合わなければ 409 の応答を返す（本物と同じ code）
+ * @param request - 注文のリクエスト（会員のトークンで会員を決める）
+ * @param body - 注文の内容（ポイント関係の項目と小計）
+ * @param subtotal - 小計（円）
+ * @returns 失敗の応答、または {points_used, points_awarded}（ポイントを使わず、付与もないときは null）
+ */
+export function applyMockOrderPoints(
+  request: Request,
+  body: { points_to_use?: number; expected_points_used?: number },
+  subtotal: number,
+): Response | { points_used: number; points_awarded: number } | null {
+  /** 使うポイント */
+  const use = body.points_to_use ?? 0
+  /** 会員（トークンが無効ならゲスト） */
+  const auth = tokenOf(request)
+  const m = auth ? members.get(auth.info.userId) : undefined
+  /** 有効な会員か */
+  const isMember = !!m && !m.withdrawnAt && m.initialized
+  if (use > 0) {
+    if (!isMember || !m) return memberError(409, 'points_member_required', '会員を確認できませんでした。')
+    if (!pointSettings.enabled) return memberError(409, 'points_disabled', 'ポイントは現在使えません。')
+    if (body.expected_points_used !== undefined && body.expected_points_used !== use) return memberError(409, 'points_changed', '使うポイントが変わりました。')
+    /** 残高 */
+    const balance = pointBalances.get(m.userId) ?? 0
+    if (use > balance) return memberError(409, 'points_insufficient', 'ポイントの残高が足りません。')
+    pointBalances.set(m.userId, balance - use)
+    recordPoint(m.userId, 'hold', -use, null, null)
+  }
+  if (!isMember || !m || !pointSettings.enabled) return use > 0 ? { points_used: use, points_awarded: 0 } : null
+  /** 付与（使用後の小計 × 付与率の切り捨て） */
+  const awarded = Math.floor(((subtotal - use) * pointSettings.rate_bp) / 10000)
+  if (awarded > 0) {
+    pointBalances.set(m.userId, (pointBalances.get(m.userId) ?? 0) + awarded)
+    recordPoint(m.userId, 'grant', awarded, null, null)
+  }
+  return { points_used: use, points_awarded: awarded }
+}
+
+/**
+ * ポイントの台帳に 1 行足す（残高はすでに更新済みのものを使う）
+ * @param userId - 会員のユーザー ID
+ * @param kind - 種類
+ * @param delta - 増減
+ * @param reason - 理由
+ * @param actorId - 操作した管理者の ID
+ * @returns なし
+ */
+function recordPoint(userId: string, kind: string, delta: number, reason: string | null, actorId: string | null): void {
+  pointLedger.push({ id: pointLedger.length + 1, userId, kind, delta, balanceAfter: pointBalances.get(userId) ?? 0, reason, actorId, createdAt: nowIso() })
+}
+
+/**
+ * ページ番号から、新しい順の履歴 1 ページ分（20 件）を切り出す
+ * @param userId - 会員のユーザー ID
+ * @param page - ページ番号（1 から）
+ * @returns その会員の台帳の 1 ページ分と、次があるか
+ */
+function pointPage(userId: string, page: number): { rows: MockPointEntry[]; hasMore: boolean } {
+  /** 新しい順の全件 */
+  const all = pointLedger.filter((e) => e.userId === userId).reverse()
+  return { rows: all.slice((page - 1) * 20, page * 20), hasMore: all.length > page * 20 }
+}
+
 /**
  * base64url に変換する（JWT の形のトークンを作るため）
  * @param text - 変換する文字列
@@ -442,10 +563,83 @@ export const memberHandlers = [
     return r instanceof Response ? r : HttpResponse.json(profileOf(r.member))
   }),
 
-  // 会員本人のポイント残高（実際のポイント計算は行わない）
+  // 会員本人のポイント残高・有効期限・スイッチ（スイッチが OFF の間は購入画面にポイントの欄が出ない）
   http.get('/api/members/me/points', ({ request }) => {
     const r = authMember(request)
-    return r instanceof Response ? r : HttpResponse.json({ balance: 0, expires_at: null })
+    if (r instanceof Response) return r
+    /** 残高 */
+    const balance = pointBalances.get(r.member.userId) ?? 0
+    return HttpResponse.json({ balance, expires_at: balance > 0 ? '2027-12-01T00:00:00.000Z' : null, enabled: pointSettings.enabled })
+  }),
+
+  // 会員本人のポイント履歴（20 件ずつ・新しい順。理由・操作した管理者は含めない）
+  http.get('/api/members/me/points/history', ({ request }) => {
+    const r = authMember(request)
+    if (r instanceof Response) return r
+    /** ページ番号 */
+    const page = Math.max(1, Number(new URL(request.url).searchParams.get('page')) || 1)
+    const { rows, hasMore } = pointPage(r.member.userId, page)
+    return HttpResponse.json({
+      items: rows.map((e) => ({ kind: e.kind, delta: e.delta, balance_after: e.balanceAfter, created_at: e.createdAt })),
+      page, page_size: 20, has_more: hasMore,
+    })
+  }),
+
+  // 未ログインの購入画面の案内用: ポイント機能の公開の状態
+  http.get('/api/points/status', () => HttpResponse.json({ enabled: pointSettings.enabled, rate_bp: pointSettings.rate_bp })),
+
+  // 管理画面: ポイント設定の取得
+  http.get('/api/admin/points/settings', () => HttpResponse.json({ ...pointSettings, held_count: 0 })),
+
+  // 管理画面: ポイント設定の更新（rate_bp 0〜1000・enabled の少なくとも 1 つ）
+  http.put('/api/admin/points/settings', async ({ request }) => {
+    /** 送られた内容 */
+    const body = (await request.json()) as { rate_bp?: number; enabled?: boolean }
+    if (body.rate_bp === undefined && body.enabled === undefined) return HttpResponse.json({ detail: 'invalid_input' }, { status: 400 })
+    if (body.rate_bp !== undefined && (!Number.isInteger(body.rate_bp) || body.rate_bp < 0 || body.rate_bp > 1000)) return HttpResponse.json({ detail: 'invalid_input' }, { status: 422 })
+    if (body.rate_bp !== undefined) pointSettings.rate_bp = body.rate_bp
+    if (body.enabled !== undefined) pointSettings.enabled = body.enabled
+    pointSettings.updated_at = nowIso()
+    pointSettings.history.unshift({ rate_bp: pointSettings.rate_bp, enabled: pointSettings.enabled, changed_by: null, changed_at: pointSettings.updated_at })
+    return HttpResponse.json({ enabled: pointSettings.enabled, rate_bp: pointSettings.rate_bp, held_count: 0, warning: null })
+  }),
+
+  // 管理画面: 会員のポイント履歴（理由・操作した管理者つき）
+  http.get('/api/admin/members/:userId/points/history', ({ request, params }) => {
+    if (!members.has(String(params.userId))) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
+    /** ページ番号 */
+    const page = Math.max(1, Number(new URL(request.url).searchParams.get('page')) || 1)
+    const { rows, hasMore } = pointPage(String(params.userId), page)
+    return HttpResponse.json({
+      items: rows.map((e) => ({ id: e.id, kind: e.kind, delta: e.delta, balance_after: e.balanceAfter, reason: e.reason, actor_id: e.actorId, created_at: e.createdAt })),
+      page, page_size: 20, has_more: hasMore,
+    })
+  }),
+
+  // 管理画面: ポイントの手動調整（同じ operation_id の再送は duplicate。0 を下回る減算は 409）
+  http.post('/api/admin/members/:userId/points/adjust', async ({ request, params }) => {
+    /** 対象の会員 */
+    const userId = String(params.userId)
+    const m = members.get(userId)
+    if (!m || m.withdrawnAt) return memberError(404, 'member_unavailable', '会員が見つかりません。')
+    /** 送られた内容 */
+    const body = (await request.json()) as { delta?: number; reason?: string; operation_id?: string }
+    if (!Number.isInteger(body.delta) || !body.delta || Math.abs(body.delta) > 100000) return memberError(400, 'invalid_delta', '増減の数が正しくありません。')
+    if (!body.reason || !body.reason.trim() || body.reason.length > 200) return memberError(400, 'invalid_reason', '理由が正しくありません。')
+    if (!body.operation_id) return memberError(400, 'invalid_input', '操作 ID がありません。')
+    /** 同じ操作 ID の前回の結果 */
+    const prev = pointOperations.get(body.operation_id)
+    if (prev) {
+      if (prev.delta !== body.delta || prev.reason !== body.reason) return memberError(409, 'operation_conflict', '同じ操作 ID で内容が違います。')
+      return HttpResponse.json({ result: 'duplicate', balance: prev.balance })
+    }
+    /** 反映後の残高 */
+    const next = (pointBalances.get(userId) ?? 0) + body.delta
+    if (next < 0) return memberError(409, 'insufficient_balance', '残高が足りません。')
+    pointBalances.set(userId, next)
+    recordPoint(userId, 'adjust', body.delta, body.reason, 'mock-admin')
+    pointOperations.set(body.operation_id, { delta: body.delta, reason: body.reason, balance: next })
+    return HttpResponse.json({ result: 'applied', balance: next })
   }),
 
   // 会員情報の更新（expected_updated_at が今の updated_at と違えば 409 member_conflict）
@@ -563,7 +757,9 @@ export const memberHandlers = [
   // 管理画面: 指定された会員のポイント残高
   http.get('/api/admin/members/:userId/points', ({ params }) => {
     if (!members.has(String(params.userId))) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
-    return HttpResponse.json({ balance: 0, expires_at: null })
+    /** 残高 */
+    const balance = pointBalances.get(String(params.userId)) ?? 0
+    return HttpResponse.json({ balance, expires_at: balance > 0 ? '2027-12-01T00:00:00.000Z' : null, last_purchase_at: null, expired: false })
   }),
 
   // 管理画面: 会員詳細（退会済みも含む）

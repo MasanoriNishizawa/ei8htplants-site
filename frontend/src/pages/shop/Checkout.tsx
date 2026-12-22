@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
-import { api, ApiError, type Event } from '../../lib/api/api'
-import { isPriceChangedError, orderErrorMessage, recoverErrorMessage, shippingFeeChangedFee } from '../../lib/cart/checkout/orderErrorMessage'
+import { api, ApiError, type Event, type MemberPoints } from '../../lib/api/api'
+import { isPointsReconfirmError, isPriceChangedError, isTotalChangedError, orderErrorDetail, orderErrorMessage, recoverErrorMessage, shippingFeeChangedFee } from '../../lib/cart/checkout/orderErrorMessage'
 import { reconcileCartProducts, type CartProductLookupResult, type CartNotice } from '../../lib/cart/checkout/reconcileCartProducts'
 import {
   UNKNOWN_CHECKOUT_OWNER, cartLinesKey, checkoutOwnerMismatch, findCompletedCheckouts, makeSignature, peekCheckoutEntry, recordCompletedCheckout, reserveCheckoutId,
@@ -14,6 +14,8 @@ import PageMeta from '../../components/PageMeta'
 import CheckoutOrderSummary from '../../components/checkout/CheckoutOrderSummary'
 import CheckoutCustomerFields, { type CheckoutCustomerFieldValues } from '../../components/checkout/CheckoutCustomerFields'
 import CheckoutPaymentSection from '../../components/checkout/CheckoutPaymentSection'
+import CheckoutPointsBox from '../../components/checkout/CheckoutPointsBox'
+import { floorToPointUnit, POINT_UNIT } from '../../lib/points/pointsLabels'
 import { formatYen } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { calcShipping } from '../../lib/shop/shippingSizes'
@@ -270,8 +272,6 @@ export default function Checkout() {
   // 指定が無い・確認が済んだ・対象が見つからなかったときは null）
   const recoverTargetRef = useRef<string | null>(null)
   const unmountAbortRef = useRef<AbortController | null>(null)
-  // 現在のカート・都道府県・お届け方法を表す署名（送信済みの署名と比べて、内容が変わったかを判定する）
-  const currentSignature = makeSignature(items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })), form.prefecture, deliveryMethod, eventId)
   // 注文の送信状態
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   // フォームの下に出すエラー文
@@ -323,9 +323,62 @@ export default function Checkout() {
   const [cardEpoch, setCardEpoch] = useState(0)
   // カード入力欄の作り直しを待っているか（注文の送信中は作り直さず、送信が終わってから作り直す）
   const [cardResetRequested, setCardResetRequested] = useState(false)
+  // ログイン中の会員のポイント（残高・有効期限・スイッチ）。どの会員のものかを userId で持ち、別の会員の応答は使わない。
+  // 読み込めていない・未ログインなら null（ポイントの欄は出さない）
+  const [pointsInfo, setPointsInfo] = useState<{ userId: string; value: MemberPoints } | null>(null)
+  // 「使うポイント」の入力中の文字列（空なら使わない）
+  const [pointsInput, setPointsInput] = useState('')
+  // ポイントの読み込みをやり直すきっかけ（409 のあとに残高・スイッチを読み直すときに増やす）
+  const [pointsReloadKey, setPointsReloadKey] = useState(0)
+  // 送信の処理の中で「今」使うポイントを読むための最新値（ロックを待つ間に入力が変わっていないかの確認に使う）
+  const pointsToUseRef = useRef(0)
+  // 未ログインの人に「ログインするとポイントが貯まります」を出してよいか（公開のスイッチが ON と分かったときだけ true）
+  const [pointsPublicOn, setPointsPublicOn] = useState(false)
   // 画面を開いた時点で、結果を確認できていない前回の注文の手続き（購入 ID）が端末に残っていたか。
   // 残っていたなら、会員情報の自動入力のあとも「前回の注文の状況を確認する」を出し続ける（会員機能の公開フラグがあるときだけ）
   const [hadPendingAtOpen] = useState(() => MEMBERS_ENABLED && peekCheckoutEntry() !== null)
+
+  /** ログイン中の会員のユーザー ID（未ログイン・確認中なら null。ポイントの読み込みの対象） */
+  const pointsUserId = MEMBERS_ENABLED && memberState.status === 'signedIn' ? memberState.session?.userId ?? null : null
+  /** ログイン中の会員のアクセストークン（ポイントの読み込みに使う） */
+  const pointsToken = MEMBERS_ENABLED && memberState.status === 'signedIn' ? memberState.session?.accessToken ?? null : null
+  /** pointsToken の最新値（トークンの更新のたびに読み込み直さないよう、効果の中ではこの ref から読む） */
+  const pointsTokenRef = useRef<string | null>(null)
+  pointsTokenRef.current = pointsToken
+
+  // 1. ログイン中の会員のポイント（残高・有効期限・スイッチ）を読み込む。会員が変わる・読み込み直しのきっかけが増えたときだけ。
+  //    読み込めなかったときはポイントの欄を出さない（ポイントを使わない購入はそのまま進められる）。古い応答は捨てる
+  useEffect(() => {
+    // 1-1. 未ログインなら空にして終わる
+    if (!pointsUserId) {
+      setPointsInfo(null)
+      setPointsInput('')
+      return
+    }
+    // 1-2. 読み込む
+    let cancelled = false
+    const token = pointsTokenRef.current
+    if (!token) return
+    api.members.points(token)
+      .then((value) => {
+        if (cancelled) return
+        setPointsInfo({ userId: pointsUserId, value })
+        // スイッチが OFF になっていたら入力を消す
+        if (!value.enabled) setPointsInput('')
+      })
+      .catch(() => { if (!cancelled) setPointsInfo(null) })
+    return () => { cancelled = true }
+  }, [pointsUserId, pointsReloadKey])
+
+  // 2. 未ログインのとき、公開のスイッチを読み込む（ON のときだけ「ログインするとポイントが貯まります」を出す。読めなければ出さない）
+  useEffect(() => {
+    if (!MEMBERS_ENABLED || memberState.status !== 'signedOut') { setPointsPublicOn(false); return }
+    let cancelled = false
+    api.pointsPublic.status()
+      .then((r) => { if (!cancelled) setPointsPublicOn(r.enabled === true) })
+      .catch(() => { if (!cancelled) setPointsPublicOn(false) })
+    return () => { cancelled = true }
+  }, [memberState.status])
 
   /**
    * ログイン中の会員が変わった・ログアウトしたときに、前の人の入力をまとめて消す。
@@ -866,6 +919,28 @@ export default function Checkout() {
   // 送料込みの合計（送料が未確定なら送料 0 として計算し、表示は「—」にする）
   const total = subtotal + (shippingFee ?? 0)
 
+  // ---- ポイントの利用 ----
+  // ポイントを使えるのは、会員として購入するとき（ログイン中・「ログインせずに購入」を選んでいない・会員情報を自動入力済み）だけ
+  const pointsAsMember = MEMBERS_ENABLED && memberState.status === 'signedIn' && !guestChosen && autofilledUserId !== null
+  // 読み込んだポイントが今の会員のもので、機能のスイッチが ON のときだけポイントの欄を出す
+  const pointsOn = pointsAsMember && pointsInfo !== null && pointsInfo.userId === memberState.session?.userId && pointsInfo.value.enabled === true
+  // 残高（負の残高は 0 として扱い、使えない）
+  const pointsBalance = pointsInfo?.value.balance ?? 0
+  // 使える上限 = min(残高, 小計, 合計 - 100) を 100 単位に切り下げ（送料が未確定なら 0。送料にはポイントを使えない。
+  // 最小の決済額の仮の値 100 円を残すため合計 - 100。上限はサーバーも確かめる）
+  const pointsMax = pointsOn && shippingFee !== null ? floorToPointUnit(Math.min(pointsBalance, subtotal, subtotal + shippingFee - POINT_UNIT)) : 0
+  // 入力した文字列の数値（半角の数字だけ。空は 0。それ以外は null）
+  const pointsParsed: number | null = pointsInput === '' ? 0 : /^\d{1,9}$/.test(pointsInput) ? Number(pointsInput) : null
+  // 入力が規則（数字・100 単位・上限以下）に合っていないか
+  const pointsInvalid = pointsOn && pointsInput !== '' && (pointsParsed === null || pointsParsed % POINT_UNIT !== 0 || pointsParsed > pointsMax)
+  // 実際に使うポイント（欄が出ていて入力が正しいときだけ。それ以外は 0）
+  const pointsToUse = pointsOn && !pointsInvalid && pointsParsed !== null ? pointsParsed : 0
+  pointsToUseRef.current = pointsToUse
+  // ポイントを引いたあとのお支払い金額（送料込み）
+  const payTotal = total - pointsToUse
+  // 現在のカート・都道府県・お届け方法・使うポイントを表す署名（送信済みの署名と比べて、内容が変わったかを判定する）
+  const currentSignature = makeSignature(items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })), form.prefecture, deliveryMethod, eventId, pointsToUse)
+
   // 購入手続きの開始（begin_checkout）を送ったか（送料の再計算・入力・取り直しのたびに送り直さないため）
   const beginCheckoutSentRef = useRef(false)
   // 商品の最新情報の取り直しが一度でも始まったか（取り直しを終えてから送るための目印）
@@ -1105,6 +1180,11 @@ export default function Checkout() {
       setErrorMsg(t('前回の注文の状況を確認しています。少しお待ちください。', 'Checking the status of your previous order. Please wait a moment.'))
       return
     }
+    // 使うポイントの入力が規則に合っていないときは送らない（黙ってポイントなしで決済しない）
+    if (pointsInvalid) {
+      setErrorMsg(t(`使うポイントは、半角の数字で ${POINT_UNIT} ポイント単位（${pointsMax.toLocaleString()} ポイントまで）で入力してください。`, `Enter the points to use as digits only, in units of ${POINT_UNIT} (up to ${pointsMax.toLocaleString()} points).`))
+      return
+    }
     if (!cardRef.current || !sdkReady) {
       setErrorMsg(t('カード入力フォームが準備できていません。', 'The card form is not ready yet.'))
       return
@@ -1153,6 +1233,8 @@ export default function Checkout() {
     setErrorMsg('')
     /** 注文を送信した時点の都道府県（送信前に失敗したら空） */
     let submittedPrefecture = ''
+    /** 押した時点の使うポイント（0 ならポイントなしの従来の注文。送信中は入力を無効にしているが、念のため押した時点の値で送る） */
+    const submittedPoints = pointsToUse
     /** 送信を始めたときの確定したログイン状態（会員機能が無ければ null。成功の応答のときに今の状態と比べる） */
     const startIdentity = MEMBERS_ENABLED ? confirmedIdentityRef.current : null
     try {
@@ -1191,7 +1273,7 @@ export default function Checkout() {
       const submittedForm = form
       const cartLines = items.map((i) => ({ product_id: i.product.id, quantity: i.quantity }))
       /** 今回の購入のカート・都道府県を表す署名 */
-      const signature = makeSignature(cartLines, form.prefecture, deliveryMethod, eventId)
+      const signature = makeSignature(cartLines, form.prefecture, deliveryMethod, eventId, submittedPoints)
       // 3-0. 購入手続きのロックを取る。「送る直前の再確認 → 購入 ID の決定 → 注文 API の応答 → 応答の処理」を、
       //      別のタブの同じ区間と重ならないように 1 つずつ動かす（別のタブが持っていれば空くまで待ち、その間は案内を出す。
       //      上限を超えたら購入 ID には触らずに止める）。ロックの中で、購入 ID の読み書き（getCheckoutId・resetCheckoutIdIf）を行う
@@ -1210,13 +1292,15 @@ export default function Checkout() {
           if (!current || current.userId !== clickedMemberId || autofilledUserIdRef.current !== clickedMemberId) return { kind: 'memberChanged' }
           memberAccessToken = current.accessToken
         }
+        // 3-0-0-1. ポイントを使う注文なのに会員として送れない（会員のトークンが無い）ときは、ゲストに黙って切り替えず送らない
+        if (submittedPoints > 0 && memberAccessToken === undefined) return { kind: 'memberChanged' }
         // 3-0-1. 押した時点から、フォーム（お名前・お届け先など）・カート・お届け方法・受け取りイベントが変わっていないかを確かめる。
         //        送信中は入力欄を無効にしているが、無効にする前の入力の反映や、カートの更新（商品の取り直しなど）で変わることがある。
         //        変わっていたら、画面と違う古い内容で送らないよう、送らずに止めて確かめてもらう（購入 ID には触らない）
         /** ロックを取った時点の画面のカート・都道府県・お届け方法・受け取りイベントの署名 */
         const latestSignature = makeSignature(
           itemsRef.current.map((i) => ({ product_id: i.product.id, quantity: i.quantity })),
-          prefectureRef.current, deliveryMethodRef.current, eventIdRef.current,
+          prefectureRef.current, deliveryMethodRef.current, eventIdRef.current, pointsToUseRef.current,
         )
         if (latestSignature !== signature || JSON.stringify(formValuesRef.current) !== JSON.stringify(submittedForm)) return { kind: 'formChanged' }
         // 3-0-2. 未解決の購入 ID（端末に保存中のもの、またはこの画面で送ったもの）が、今と違うログイン状態で作られていたら
@@ -1273,9 +1357,15 @@ export default function Checkout() {
             expected_shipping_fee: shippingFee,
             // 画面に出している商品の小計（サーバーの最新の価格の小計と違えば 409 price_changed で止まり、決済されない）
             expected_subtotal: subtotal,
+            // ポイントを使うときだけ付ける（0 のときは従来どおりのリクエスト）。expected_total は小計 - 使用ポイント + 送料
+            ...(submittedPoints > 0 ? {
+              points_to_use: submittedPoints,
+              expected_points_used: submittedPoints,
+              expected_total: subtotal - submittedPoints + shippingFee,
+            } : {}),
           }
           // 会員として注文するときだけ、確認に使った会員のアクセストークンを付ける（ゲストは付けない）
-          const { order_id } = memberAccessToken
+          const { order_id, points_awarded } = memberAccessToken
             ? await api.orders.create(payload, memberAccessToken)
             : await api.orders.create(payload)
           // 4. 成功したので完了した購入として記録し（別タブに同じ内容が残っていても、注文前に確認を出すため）、
@@ -1305,8 +1395,8 @@ export default function Checkout() {
             // 会員機能があるときは、完了画面でもログイン状態を見比べられるよう、注文のときのログイン状態も渡す
             // （完了画面は表示したらすぐ履歴の state から氏名・メール・ログイン状態を消す）
             state: identityChanged
-              ? { orderId: order_id }
-              : { orderId: order_id, customerName: form.name, customerEmail: form.email, ...(startIdentity !== null ? { orderIdentity: startIdentity } : {}) },
+              ? { orderId: order_id, ...(points_awarded ? { pointsAwarded: points_awarded } : {}) }
+              : { orderId: order_id, customerName: form.name, customerEmail: form.email, ...(startIdentity !== null ? { orderIdentity: startIdentity } : {}), ...(points_awarded ? { pointsAwarded: points_awarded } : {}) },
           })
           return { kind: 'done' }
         } catch (err: unknown) {
@@ -1404,7 +1494,10 @@ export default function Checkout() {
       /** サーバーの最新の送料（送料変更の 409 でなければ null） */
       const newFee = shippingFeeChangedFee(err)
       /** 商品の価格が変わった 409 か（送料も変わっていても、サーバーはこちらを優先して返す） */
-      const priceChanged = isPriceChangedError(err)
+      const priceChanged = isPriceChangedError(err) || isTotalChangedError(err)
+      // 7-3-0. ポイント関係の 409（使うポイント・残高・スイッチ・合計が変わった。決済はされていない）なら、残高とスイッチを読み直す。
+      //        購入 ID の作り直しはロックの中で済んでいる（結果が分からない失敗では作り直さない）。points_disabled はスイッチが OFF になるのでポイントの欄が消える
+      if (isPointsReconfirmError(err) || orderErrorDetail(err)?.code === 'points_member_required') setPointsReloadKey((n) => n + 1)
       if (newFee !== null || priceChanged) {
         // 送信中に都道府県を切り替えていた場合、送料変更の 409 は過去の都道府県に対する応答なので、送料も文言も更新しない
         // （送料は選び直しで取得済み）。ただし価格変更の 409 は都道府県に関係なく商品の価格が変わったことを表すので、
@@ -1465,7 +1558,7 @@ export default function Checkout() {
    * - ログイン中で自動入力済み: 会員として購入する旨と、「ログインせずに購入する」
    * - ログイン中で「ログインせずに購入」を選んだ: ゲストで購入する旨と、「会員として購入する」
    * - 未ログイン: 「ログインして購入」「ログインせずに購入」（ゲストを選んだら枠を閉じる）
-   * ポイントはまだ無いので、ポイントの文言は出さない
+   * ポイントが有効なときは、ログインするとポイントが貯まる旨を添える（ポイントの入力欄は下の pointsBox）
    */
   const memberBox = MEMBERS_ENABLED && memberState.status !== 'loading' && memberState.status !== 'unavailable' && !(memberState.status === 'signedOut' && guestChosen) && (
     <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS }}>
@@ -1494,6 +1587,10 @@ export default function Checkout() {
           <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(false)} style={{ ...memberButtonStyle, marginTop: 12 }}>
             {t('会員として購入する', 'Check out as a member')}
           </button>
+          {/* ポイントが使える状態のとき、会員として購入するとポイントが貯まる・使えることを添える */}
+          {pointsInfo?.value.enabled === true && (
+            <p style={{ ...memberTextStyle, marginTop: 8 }}>{t('会員として購入すると、ポイントが貯まり、使うこともできます。', 'Members earn points on purchases and can use them.')}</p>
+          )}
         </>
       )}
       {/* 会員のログイン状態を確認できなかったとき（会員用クライアントの読み込みの通信障害など）。
@@ -1515,6 +1612,10 @@ export default function Checkout() {
             {/* ゲストとして購入する（枠を閉じる） */}
             <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(true)} style={memberButtonStyle}>{t('ログインせずに購入', 'Check out as a guest')}</button>
           </div>
+          {/* ポイント機能が有効なときだけ、ログインするとポイントが貯まることを添える */}
+          {pointsPublicOn && (
+            <p style={{ ...memberTextStyle, marginTop: 8 }}>{t('ログインするとポイントが貯まります。', 'Log in to earn points on this purchase.')}</p>
+          )}
         </>
       )}
       {/* 会員まわりのお知らせ（会員情報を読めなかった・ログインの状態が変わった） */}
@@ -1551,6 +1652,22 @@ export default function Checkout() {
               )}
               {/* 会員の案内（会員機能の公開フラグがあるときだけ。中身は上の memberBox） */}
               {memberBox}
+              {/* ポイントを使う枠（会員として購入していて、ポイント機能が有効なときだけ） */}
+              {pointsOn && pointsInfo && (
+                <CheckoutPointsBox
+                  inputId={`${uid}-points`}
+                  balance={pointsBalance}
+                  expiresAt={pointsInfo.value.expires_at}
+                  max={pointsMax}
+                  value={pointsInput}
+                  invalid={pointsInvalid}
+                  disabled={status === 'loading' || memberSessionPending || shippingFee === null}
+                  payTotal={shippingFee === null ? null : payTotal}
+                  onChange={setPointsInput}
+                  t={t}
+                  sans={SANS}
+                />
+              )}
               {/* 会員の案内の枠を出さないとき（「ログインせずに購入」を選んだ未ログイン・設定が無い）でも、
                   ログインの状態が変わって入力を消したお知らせは出す（通常の文字色） */}
               {!memberBox && memberNotice && (
@@ -1660,7 +1777,7 @@ export default function Checkout() {
                 errorMsg={errorMsg}
                 status={status}
                 submitDisabled={refreshing || lockWaiting || (deliveryMethod === 'standard' && fetchStatus === 'loading') || (deliveryMethod === 'event' && eventsStatus !== 'idle')}
-                total={total}
+                total={payTotal}
                 t={t}
                 serif={SERIF}
                 sans={SANS}
@@ -1671,7 +1788,8 @@ export default function Checkout() {
             <CheckoutOrderSummary
               items={items}
               subtotal={subtotal}
-              total={total}
+              total={payTotal}
+              pointsUsed={pointsToUse}
               prefecture={form.prefecture}
               shippingLines={deliveryMethod === 'standard' && shippingCalc ? shippingCalc.lines : null}
               shippingFee={shippingFee}

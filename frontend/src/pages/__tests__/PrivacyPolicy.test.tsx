@@ -120,9 +120,9 @@ describe('PrivacyPolicy ページ', () => {
     expect(screen.getByText(/ブラウザ（セッションストレージ）に保存します/)).toBeInTheDocument()
   })
 
-  it('日付は「2026年10月16日 制定・2026年12月21日 改定」と表示する', () => {
+  it('日付は「2026年10月16日 制定・2026年12月23日 改定」と表示する', () => {
     renderPage()
-    expect(screen.getByText('2026年10月16日 制定・2026年12月21日 改定')).toBeInTheDocument()
+    expect(screen.getByText('2026年10月16日 制定・2026年12月23日 改定')).toBeInTheDocument()
   })
 
   it('英語でも、ショップの計測・セッションストレージの印・改定日を書いている', () => {
@@ -131,7 +131,7 @@ describe('PrivacyPolicy ページ', () => {
     expect(screen.getByText(/product views, additions to the cart, the start of checkout, completed purchases, and adding or removing favorites/)).toBeInTheDocument()
     expect(screen.getByText(/never sent to Google/)).toBeInTheDocument()
     expect(screen.getByText(/\(session storage\) during checkout/)).toBeInTheDocument()
-    expect(screen.getByText('Established October 16, 2026 / Revised December 21, 2026')).toBeInTheDocument()
+    expect(screen.getByText('Established October 16, 2026 / Revised December 23, 2026')).toBeInTheDocument()
   })
 
   it('英語に切り替えると英語の本文になる', () => {

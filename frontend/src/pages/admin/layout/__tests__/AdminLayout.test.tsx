@@ -10,6 +10,7 @@
  * 3. 「分析」リンクは管理画面内の現在地にならない（ダッシュボードを開いていても選択中の見た目にならない）
  * 4. 既存のメニュー（ダッシュボード・イベントなど）は管理画面内のリンクのまま（別タブで開かない）
  * 5. 未ログインのときはメニュー自体が出ない（分析リンクも出ない）
+ * 6. サイドメニューに「ポイント」リンクがあり、/admin/points へ行く（管理画面内のリンクで、別タブで開かない）
  *
  * Supabase のクライアントはモックにして、本番の認証サーバーには接続しない。
  */
@@ -223,5 +224,17 @@ describe('AdminLayout の「ページ画像の編集」メニューとプレビ�
     renderLayoutWithPreview('/admin/page-preview/hue')
     expect(await screen.findByRole('button', { name: 'ログイン' })).toBeInTheDocument()
     expect(screen.queryByText('プレビューの中身')).not.toBeInTheDocument()
+  })
+})
+
+describe('AdminLayout のサイドメニュー「ポイント」リンク', () => {
+  it('「ポイント」は /admin/points への管理画面内のリンクで、別タブでは開かない。サイドメニューに 1 つだけある', async () => {
+    sessionHolder.session = { user: { email: 'admin@example.com' } }
+    renderLayout()
+    const links = await sidebarLinks()
+    const points = links.filter((a) => a.textContent === 'ポイント')
+    expect(points).toHaveLength(1)
+    expect(points[0]).toHaveAttribute('href', '/admin/points')
+    expect(points[0]).not.toHaveAttribute('target')
   })
 })

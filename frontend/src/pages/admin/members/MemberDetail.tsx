@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { api, type MemberPoints, type AdminMemberDetail as AdminMemberDetailData } from '../../../lib/api/api'
+import { api, type AdminMemberPoints, type AdminPointHistoryItem, type AdminMemberDetail as AdminMemberDetailData } from '../../../lib/api/api'
+import { pointsAdminErrorMessage } from '../shared/pointsErrors'
+import { generateUuid } from '../../../lib/cart/checkout/checkoutId'
+import { formatPoints, formatPointsDelta, pointKindLabel } from '../../../lib/points/pointsLabels'
 import { failMessage } from '../shared/errorMessage'
 import { formatJstDate } from '../../../lib/localDate'
 import { formatYen } from '../../../lib/format'
@@ -35,14 +38,42 @@ export default function AdminMemberDetail() {
   // 読み込みの失敗の文言
   const [pageError, setPageError] = useState('')
   /** 表示対象に紐づくポイントの読み込み結果 */
-  const [points, setPoints] = useState<{ userId: string; value: MemberPoints | null; error: boolean } | null>(null)
+  const [points, setPoints] = useState<{ userId: string; value: AdminMemberPoints | null; error: boolean } | null>(null)
+  /** ポイント履歴（新しい順に連結）。どの会員のものかを userId で持つ */
+  const [history, setHistory] = useState<{ userId: string; items: AdminPointHistoryItem[]; page: number; hasMore: boolean } | null>(null)
+  /** 履歴の読み込みの失敗の文言 */
+  const [historyError, setHistoryError] = useState('')
+  /** 手動調整の「増減の数」の入力中の文字列（減らすときはマイナス） */
+  const [deltaInput, setDeltaInput] = useState('')
+  /** 手動調整の理由の入力 */
+  const [reasonInput, setReasonInput] = useState('')
+  /** 手動調整の送信中か */
+  const [adjusting, setAdjusting] = useState(false)
+  /** 手動調整の結果の文言と失敗の文言 */
+  const [adjustMessage, setAdjustMessage] = useState('')
+  const [adjustError, setAdjustError] = useState('')
+  /**
+   * 手動調整の操作 ID（画面が作る UUID）。二度押し・再送でも同じ値を送り、二重に反映されないようにする。
+   * 入力（増減・理由）を変えたとき、成功したとき、会員が変わったときに作り直す（同じ ID で内容が違うとサーバーが 409 にするため）
+   */
+  const operationIdRef = useRef(generateUuid())
 
   // 会員が変わるたびに読み込む（古い応答は捨てる）
   useEffect(() => {
     let cancelled = false
     setData(null)
     setPoints(null)
+    setHistory(null)
+    setHistoryError('')
+    setAdjustMessage('')
+    setAdjustError('')
+    setDeltaInput('')
+    setReasonInput('')
+    operationIdRef.current = generateUuid()
     setPageError('')
+    api.adminMembers.pointHistory(userId, 1)
+      .then((r) => { if (!cancelled) setHistory({ userId, items: r.items, page: r.page, hasMore: r.has_more }) })
+      .catch((e: unknown) => { if (!cancelled) setHistoryError(pointsAdminErrorMessage('ポイント履歴の読み込みに失敗しました', e)) })
     api.adminMembers.points(userId)
       .then((value) => { if (!cancelled) setPoints({ userId, value, error: false }) })
       .catch(() => { if (!cancelled) setPoints({ userId, value: null, error: true }) })
@@ -56,6 +87,54 @@ export default function AdminMemberDetail() {
   const m = data?.member
   /** 住所を 1 行にまとめた文字列 */
   const address = m ? [m.postal_code ? `〒${m.postal_code}` : '', m.prefecture, m.city, m.address_line1, m.address_line2].filter(Boolean).join(' ') : ''
+
+  /**
+   * 履歴の次のページを読んで末尾に足す
+   * @returns 読み込みが終わる Promise
+   */
+  const loadMoreHistory = async () => {
+    if (!history) return
+    try {
+      const r = await api.adminMembers.pointHistory(userId, history.page + 1)
+      setHistory((cur) => (cur && cur.userId === userId ? { userId, items: [...cur.items, ...r.items], page: r.page, hasMore: r.has_more } : cur))
+    } catch (e) {
+      setHistoryError(pointsAdminErrorMessage('ポイント履歴の読み込みに失敗しました', e))
+    }
+  }
+
+  /** 入力した増減の数（0 以外の整数で絶対値 100,000 まで。そうでなければ null） */
+  const deltaValue: number | null = /^-?\d{1,6}$/.test(deltaInput) && Number(deltaInput) !== 0 && Math.abs(Number(deltaInput)) <= 100000 ? Number(deltaInput) : null
+  /** 理由（前後の空白を除いた文字数が 1〜200 のとき有効） */
+  const reasonTrimmed = reasonInput.trim()
+  const reasonValid = reasonTrimmed.length >= 1 && reasonTrimmed.length <= 200
+
+  /**
+   * ポイントを手動で調整する。確認ダイアログのあと、画面が作った operation_id つきで送る（二度押しでも同じ値）
+   * 1. 入力が正しいか確かめ、確認ダイアログを出す
+   * 2. POST する（結果が不明で押し直しても、同じ operation_id なので二重に反映されない）
+   * 3. 成功したら入力を空にして操作 ID を作り直し、残高と履歴を読み直す
+   * @returns 送信が終わる Promise
+   */
+  const submitAdjust = async () => {
+    // 1. 確認
+    if (deltaValue === null || !reasonValid || adjusting) return
+    if (!window.confirm(`この会員のポイントを ${formatPointsDelta(deltaValue)} 調整します。\n理由: ${reasonTrimmed}\nよろしいですか？`)) return
+    setAdjusting(true); setAdjustMessage(''); setAdjustError('')
+    try {
+      // 2. 送信
+      /** 調整の結果 */
+      const r = await api.adminMembers.adjustPoints(userId, { delta: deltaValue, reason: reasonTrimmed, operation_id: operationIdRef.current })
+      // 3. 成功
+      setAdjustMessage(`${r.result === 'duplicate' ? '同じ操作はすでに反映済みです' : 'ポイントを調整しました'}（残高: ${formatPoints(r.balance)}）`)
+      setDeltaInput(''); setReasonInput('')
+      operationIdRef.current = generateUuid()
+      const [p, h] = await Promise.all([api.adminMembers.points(userId), api.adminMembers.pointHistory(userId, 1)])
+      setPoints({ userId, value: p, error: false })
+      setHistory({ userId, items: h.items, page: h.page, hasMore: h.has_more })
+    } catch (e) {
+      setAdjustError(pointsAdminErrorMessage('ポイントの調整に失敗しました', e))
+    } finally { setAdjusting(false) }
+  }
 
   /**
    * 日時を表示用にする（無ければ「—」）
@@ -99,12 +178,83 @@ export default function AdminMemberDetail() {
             </dl>
           </section>
 
-          {/* 別 API の残高。失敗時に 0 と表示しない。 */}
+          {/* ポイント（別 API の残高・最終購入日・履歴・手動調整）。失敗時に 0 と表示しない */}
           <section style={panelStyle}>
-            <h3 style={sectionTitleStyle}>ポイント機能準備中</h3>
+            <h3 style={sectionTitleStyle}>ポイント</h3>
             {points?.userId !== userId ? <p role="status">読み込み中...</p>
               : points.error ? <p role="alert">ポイントを読み込めませんでした。</p>
-                : points.value && <p>ポイントは現在準備中です。</p>}
+                : points.value && (
+                  <dl style={dlStyle}>
+                    <dt style={{ color: 'var(--c-muted)' }}>残高</dt><dd style={{ margin: 0 }}>{formatPoints(points.value.balance)}</dd>
+                    <dt style={{ color: 'var(--c-muted)' }}>有効期限</dt>
+                    <dd style={{ margin: 0 }}>{dateOf(points.value.expires_at)}{points.value.expired ? '（期限切れ。残高は 0 として扱います）' : ''}</dd>
+                    <dt style={{ color: 'var(--c-muted)' }}>最終購入日</dt><dd style={{ margin: 0 }}>{dateOf(points.value.last_purchase_at)}</dd>
+                  </dl>
+                )}
+
+            {/* 手動調整（退会済みの会員には出さない） */}
+            {!m.withdrawn_at && (
+              <form onSubmit={(e) => { e.preventDefault(); void submitAdjust() }} style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #f0f0f5' }}>
+                <p style={{ fontSize: 13, fontWeight: 500, margin: '0 0 8px' }}>ポイントの手動調整</p>
+                <p style={{ fontSize: 12, color: '#c0392b', margin: '0 0 12px', lineHeight: 1.7 }}>
+                  理由に個人情報（氏名・メール・電話番号・住所など）を書かないでください。理由は操作した管理者とともに履歴に残ります。
+                </p>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  <label style={{ fontSize: 12 }}>増減の数（減らすときはマイナス。1〜100,000）<br />
+                    <input type="text" inputMode="numeric" value={deltaInput} disabled={adjusting} aria-invalid={deltaInput !== '' && deltaValue === null}
+                      onChange={(e) => { setDeltaInput(e.target.value.trim()); operationIdRef.current = generateUuid() }}
+                      style={{ width: 140, padding: '6px 10px', border: '1px solid #dddde8', fontSize: 13 }} />
+                  </label>
+                  <label style={{ fontSize: 12, flex: '1 1 240px' }}>理由（必須・200 文字まで）<br />
+                    <input type="text" value={reasonInput} maxLength={200} disabled={adjusting}
+                      onChange={(e) => { setReasonInput(e.target.value); operationIdRef.current = generateUuid() }}
+                      style={{ width: '100%', boxSizing: 'border-box', padding: '6px 10px', border: '1px solid #dddde8', fontSize: 13 }} />
+                  </label>
+                  <button type="submit" disabled={adjusting || deltaValue === null || !reasonValid}
+                    style={{ padding: '7px 20px', border: '1px solid #dddde8', background: '#fff', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    {adjusting ? '送信中...' : '調整する'}
+                  </button>
+                </div>
+                {adjustError && <p role="alert" style={{ ...ORDER_ERROR_BOX_STYLE, marginTop: 12 }}>{adjustError}</p>}
+                {adjustMessage && <p role="status" style={{ fontSize: 13, color: '#155724', margin: '12px 0 0' }}>{adjustMessage}</p>}
+              </form>
+            )}
+
+            {/* 履歴（理由・操作した管理者の ID つき。20 件ずつ） */}
+            <div style={{ marginTop: 20 }}>
+              <p style={{ fontSize: 13, fontWeight: 500, margin: '0 0 8px' }}>ポイント履歴</p>
+              {historyError && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{historyError}</p>}
+              {!history && !historyError && <p style={{ color: 'var(--c-muted)', fontSize: 13 }}>読み込み中...</p>}
+              {history && history.items.length === 0 && <p style={{ color: 'var(--c-muted)', fontSize: 13, margin: 0 }}>履歴はありません。</p>}
+              {history && history.items.length > 0 && (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ borderBottom: '2px solid #dddde8', textAlign: 'left' }}>
+                        {['日時', '種類', '増減', '残高', '理由', '操作した管理者 ID'].map((h) => <th key={h} style={{ padding: '8px 12px', fontWeight: 500, whiteSpace: 'nowrap' }}>{h}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.items.map((it) => (
+                        <tr key={it.id} style={{ borderBottom: '1px solid #f0f0f5' }}>
+                          <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>{dateOf(it.created_at)}</td>
+                          <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>{pointKindLabel(it.kind, (ja) => ja)}</td>
+                          <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>{formatPointsDelta(it.delta)}</td>
+                          <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>{formatPoints(it.balance_after)}</td>
+                          <td style={{ padding: '8px 12px' }}>{it.reason ?? '—'}</td>
+                          <td style={{ padding: '8px 12px', wordBreak: 'break-all' }}>{it.actor_id ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {history?.hasMore && (
+                <p style={{ margin: '12px 0 0' }}>
+                  <button type="button" onClick={() => { void loadMoreHistory() }} style={{ padding: '6px 18px', border: '1px solid #dddde8', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>もっと見る</button>
+                </p>
+              )}
+            </div>
           </section>
 
           {/* 注文の一覧（新しい順。押すと注文管理の詳細を開く） */}

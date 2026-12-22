@@ -68,33 +68,41 @@ describe('MemberTerms ページ', () => {
 
   it('FE-MB-LG-13 制定日と運営者を表示する（日本語）', () => {
     renderPage()
-    expect(screen.getByText(/制定日：2026年12月21日/)).toBeInTheDocument()
+    expect(screen.getByText(/制定日：2026年12月21日\s改定日：2026年12月23日/)).toBeInTheDocument()
     expect(screen.getByText(/ei8ht plants（運営責任者：西澤 政徳）/)).toBeInTheDocument()
   })
 
-  it('第9条は開始前の予定として送料・返品・一部返品・負債の条件を示す', () => {
+  it('第9条は購入時の付与・送料の扱い・期限・キャンセル・退会・会場の条件を示す', () => {
     renderPage()
     const section = screen.getByRole('heading', { name: '第9条（ポイントについて）' }).closest('section')!
     const text = within(section)
-    expect(text.getByText(/現在、ポイント制度は始まっていません/)).toHaveTextContent('開始前に、利用条件の詳細と開始日をお知らせ')
-    expect(text.getByText(/完了日の翌日を1日目として数え/)).toHaveTextContent('9日目')
-    expect(text.getByText(/送料にはポイントを使えず/)).toHaveTextContent('送料にはポイントを付与しません')
-    expect(text.getByText(/返品・返金が確定したとき/)).toHaveTextContent('商品代金の割合')
-    expect(text.getByText(/返品・返金が確定したとき/)).toHaveTextContent('獲得したポイントは取り消します')
-    expect(text.getByText(/残高がマイナスになり/)).toHaveTextContent('今後付与されるポイントと相殺')
+    // 開始前の予定ではなく、現在の条件として書く
+    expect(text.queryByText(/ポイント制度は始まっていません/)).toBeNull()
+    expect(text.getByText(/ご購入が確定したとき/)).toHaveTextContent('送料は対象外')
+    expect(text.getByText(/ご購入が確定したとき/)).toHaveTextContent('運営が定める率')
+    expect(text.getByText(/100ポイントから100ポイント単位/)).toHaveTextContent('送料には使えません')
+    expect(text.getByText(/最後にご購入された日から1年/)).toHaveTextContent('返却では、期限は延びません')
+    expect(text.getByText(/キャンセルしたとき/)).toHaveTextContent('使われたポイントはお返しします')
+    expect(text.getByText(/キャンセルしたとき/)).toHaveTextContent('残高がマイナス')
+    expect(text.getByText(/退会すると、ポイントは失効し/)).toBeInTheDocument()
+    expect(text.getByText(/現金に換えたり/)).toBeInTheDocument()
+    expect(text.getByText(/今後、会場でも使えるようにする場合は、お知らせします/)).toBeInTheDocument()
   })
 
-  it('英語の第9条も未開始と送料・返品・一部返品・負債を示す', () => {
+  it('英語の第9条も購入時の付与・送料・期限・キャンセル・退会・会場を示す', () => {
     renderPage()
     fireEvent.click(screen.getByText('言語切替'))
     const section = screen.getByRole('heading', { name: 'Article 9 (Points)' }).closest('section')!
     const text = within(section)
-    expect(text.getByText(/points program has not started yet/)).toHaveTextContent('announce the start date')
-    expect(text.getByText(/Counting the day after delivery or handover as day one/)).toHaveTextContent('day nine')
-    expect(text.getByText(/Points cannot be used for shipping charges/)).toHaveTextContent('shipping charges do not earn points')
-    expect(text.getByText(/When a return or refund is confirmed/)).toHaveTextContent('in proportion to the price')
-    expect(text.getByText(/When a return or refund is confirmed/)).toHaveTextContent('will be cancelled')
-    expect(text.getByText(/balance will become negative/)).toHaveTextContent('offset against points earned in the future')
+    expect(text.queryByText(/has not started yet/)).toBeNull()
+    expect(text.getByText(/granted when your purchase is confirmed/)).toHaveTextContent('shipping charges are not included')
+    expect(text.getByText(/Points can be used to pay for products/)).toHaveTextContent('cannot be used for shipping charges')
+    expect(text.getByText(/expire one year after the date of your most recent purchase/)).toHaveTextContent('does not extend the expiry date')
+    expect(text.getByText(/When an order is cancelled/)).toHaveTextContent('points used for it are returned')
+    expect(text.getByText(/When an order is cancelled/)).toHaveTextContent('balance may become negative')
+    expect(text.getByText(/your points are forfeited/)).toBeInTheDocument()
+    expect(text.getByText(/exchanged for cash/)).toBeInTheDocument()
+    expect(text.getByText(/make points available at events in the future/)).toBeInTheDocument()
   })
 
   it('FE-MB-LG-14 英語に切り替えると、英語の見出し・12 か条・裁判所・制定日・リンクになる', () => {
@@ -106,7 +114,7 @@ describe('MemberTerms ページ', () => {
     expect(titles[0]).toBe('Article 1 (Scope)')
     expect(titles[11]).toBe('Article 12 (Governing Law and Jurisdiction)')
     expect(screen.getByText(/the Saitama District Court shall have exclusive jurisdiction/)).toBeInTheDocument()
-    expect(screen.getByText(/Established December 21, 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Established December 21, 2026; revised December 23, 2026/)).toBeInTheDocument()
     const links = screen.getAllByRole('link', { name: 'Privacy Policy' })
     expect(links).toHaveLength(2)
     for (const a of links) expect(a).toHaveAttribute('href', '/official/privacy')

@@ -1,6 +1,7 @@
 import type {
   AdminMemberDeletionRetryResult, AdminMemberDeletions, AdminMemberDetail, AdminMemberList, AdminMemberSearchBody,
-  MemberPoints, MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
+  MemberPoints, MemberPointHistory, AdminMemberPoints, AdminPointHistory, AdminPointAdjustBody, AdminPointAdjustResult,
+  PointSettings, PointSettingsUpdate, PointSettingsUpdateResult, MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
 } from '../apiTypes'
 
 /**
@@ -37,6 +38,14 @@ export function createMembersApi(memberRequest: MemberJsonRequest) {
      * @returns 残高と有効期限
      */
     points: (accessToken: string) => memberRequest<MemberPoints>('/members/me/points', undefined, accessToken),
+    /**
+     * 本人のポイント履歴を取得する（20 件ずつ・新しい順）
+     * @param page - ページ番号（1 から）
+     * @param accessToken - 表示中の会員のアクセストークン（省略時は今のセッションのもの）
+     * @returns 1 ページ分の履歴
+     */
+    pointHistory: (page: number, accessToken?: string) =>
+      memberRequest<MemberPointHistory>(`/members/me/points/history?page=${encodeURIComponent(String(page))}`, undefined, accessToken),
     /**
      * 本人の会員情報を更新する（送った項目だけ。空文字は消す）。
      * accessToken を渡すとそのトークンで送る（保存の直前に会員を確かめたセッションのトークンで送り、別の会員に送らないため）
@@ -97,7 +106,23 @@ export function createAdminMembersApi(authRequest: AuthJsonRequest) {
      * @param userId - 対象会員 ID
      * @returns 残高と有効期限
      */
-    points: (userId: string) => authRequest<MemberPoints>(`/admin/members/${encodeURIComponent(userId)}/points`),
+    points: (userId: string) => authRequest<AdminMemberPoints>(`/admin/members/${encodeURIComponent(userId)}/points`),
+    /**
+     * 会員のポイント履歴を取得する（理由・操作した管理者つき。20 件ずつ・新しい順）
+     * @param userId - 対象会員 ID
+     * @param page - ページ番号（1 から）
+     * @returns 1 ページ分の履歴
+     */
+    pointHistory: (userId: string, page: number) =>
+      authRequest<AdminPointHistory>(`/admin/members/${encodeURIComponent(userId)}/points/history?page=${encodeURIComponent(String(page))}`),
+    /**
+     * ポイントを手動で調整する（増減。理由必須。同じ operation_id の再送は二重にならない）
+     * @param userId - 対象会員 ID
+     * @param body - 増減・理由・operation_id
+     * @returns 結果（applied か duplicate）と反映後の残高
+     */
+    adjustPoints: (userId: string, body: AdminPointAdjustBody) =>
+      authRequest<AdminPointAdjustResult>(`/admin/members/${encodeURIComponent(userId)}/points/adjust`, { method: 'POST', body: JSON.stringify(body) }),
     /**
      * 退会で Supabase Auth のユーザー削除が済んでいない件数を取得する
      * @returns 件数
@@ -108,5 +133,38 @@ export function createAdminMembersApi(authRequest: AuthJsonRequest) {
      * @returns 再試行の結果
      */
     retryDeletions: () => authRequest<AdminMemberDeletionRetryResult>('/admin/members/deletions/retry', { method: 'POST' }),
+  }
+}
+
+/**
+ * 管理画面のポイント設定の API 操作を作成する（管理者のみ）
+ * @param authRequest - 管理用の認証付き JSON リクエスト
+ * @returns api.adminPoints として公開する操作
+ */
+export function createAdminPointsApi(authRequest: AuthJsonRequest) {
+  return {
+    /** ポイント設定（付与率・スイッチ・確保したままの件数・変更履歴）を取得する。 @returns 設定 */
+    getSettings: () => authRequest<PointSettings>('/admin/points/settings'),
+    /**
+     * ポイント設定を更新する（付与率とスイッチは、少なくとも 1 つ送る）
+     * @param body - 付与率（0〜1000）とスイッチ
+     * @returns 更新後の設定と、OFF にしたときの警告
+     */
+    updateSettings: (body: PointSettingsUpdate) =>
+      authRequest<PointSettingsUpdateResult>('/admin/points/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  }
+}
+
+/**
+ * ポイント機能の公開の状態の API 操作を作成する（認証不要）。
+ * ログインしていない人にも「ログインするとポイントが貯まります」を出してよいか（スイッチが ON か）を知るために使う。
+ * 注意: backend にはまだ無い API（GET /api/points/status）を呼ぶ。無い間は 404 になり、画面は案内を出さない
+ * @param request - 認証不要の共通 JSON リクエスト
+ * @returns api.pointsPublic として公開する操作
+ */
+export function createPointsPublicApi(request: AuthJsonRequest) {
+  return {
+    /** ポイント機能のスイッチと付与率を取得する。 @returns スイッチと付与率（100 = 1%） */
+    status: () => request<{ enabled: boolean; rate_bp: number }>('/points/status'),
   }
 }

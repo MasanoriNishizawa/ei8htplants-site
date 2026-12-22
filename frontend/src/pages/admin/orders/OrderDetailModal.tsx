@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { api } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { formatYen } from '../../../lib/format'
-import type { OrderDetail } from '../../../lib/api/api'
-import { ORDER_ERROR_BOX_STYLE, STATUS_LABELS, StatusBadge } from './orderPresentation'
+import type { OrderCancelResult, OrderDetail } from '../../../lib/api/api'
+import { CHANGEABLE_STATUS_LABELS, ORDER_ERROR_BOX_STYLE, StatusBadge } from './orderPresentation'
 import { FulfillmentDate } from './FulfillmentDate'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
@@ -19,13 +19,23 @@ interface OrderDetailModalProps {
   onClose: () => void
   /** 注文のステータス変更を親へ依頼する */
   onStatusChange: (id: string, status: string) => void
+  /** キャンセルを送信中か（ボタンを無効にする） */
+  cancelling: boolean
+  /** 直前のキャンセルの結果（取り消した付与ポイントと返却した使用ポイント。まだ・失敗なら null） */
+  cancelResult: OrderCancelResult | null
+  /** 専用のキャンセル（POST /orders/{id}/cancel）を親へ依頼する。確認ダイアログで確定したあとに呼ぶ */
+  onCancel: (id: string) => void
 }
 
 /** 注文詳細情報とステータス変更操作を表示するモーダル。
  * @param props - 注文詳細、処理状態、親が所有する操作callback
  * @returns 注文詳細モーダル
  */
-export function OrderDetailModal({ detail, updating, error, onClose, onStatusChange }: OrderDetailModalProps) {
+export function OrderDetailModal({ detail, updating, error, onClose, onStatusChange, cancelling, cancelResult, onCancel }: OrderDetailModalProps) {
+  /** キャンセルの確認ダイアログを開いているか */
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
+  /** キャンセル済みの注文か（true なら状態を変える操作をすべて無効にする） */
+  const isCancelled = detail.status === 'cancelled'
   /** オーバーレイへの参照（開いている間だけ描画されるので常に有効。スマホの背景スクロール停止・入力欄の表示に使う） */
   const overlayRef = useMobileModal(true)
   /** 着払いの実際の料金と通知状態 */
@@ -104,7 +114,11 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
           <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
             <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>小計: {formatYen(detail.subtotal)}</span>
             <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>送料: {formatYen(detail.shipping_fee)}</span>
+            {/* ポイントを使った注文だけ、値引きの行を出す（送料には使えない） */}
+            {(detail.points_used ?? 0) > 0 && <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>ポイント利用: -{formatYen(detail.points_used ?? 0)}</span>}
             <span style={{ fontSize: 17, fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", color: 'var(--c-ink)' }}>合計: {formatYen(detail.total)}</span>
+            {/* 付与したポイント（付与があった注文だけ） */}
+            {(detail.points_awarded ?? 0) > 0 && <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>付与ポイント: {(detail.points_awarded ?? 0).toLocaleString('ja-JP')} pt</span>}
           </div>
         </section>
 
@@ -131,29 +145,82 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
             {codMessage && <p role="status">{codMessage}</p>}
           </section>
         )}
-        {/* 現在のステータスは選択不可。更新処理は親へ依頼する */}
+        {/* 現在のステータスは選択不可。更新処理は親へ依頼する。
+            キャンセルはここには出さず（選べない）、下の専用ボタンで行う。キャンセル済みの注文は状態を変える操作をすべて無効にする */}
         <section style={{ marginBottom: 24 }}>
           <p style={{ fontSize: 11, letterSpacing: 1, color: '#999', margin: '0 0 8px' }}>ステータス変更</p>
           {error && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{error}</p>}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => (
-              <button
-                key={value}
-                disabled={updating || detail.status === value}
-                onClick={() => onStatusChange(detail.id, value)}
-                style={{
-                  padding: '7px 16px', border: '1px solid #dddde8', fontSize: 12,
-                  cursor: detail.status === value ? 'default' : 'pointer',
-                  fontFamily: 'inherit',
-                  background: detail.status === value ? '#1c2417' : '#fff',
-                  color: detail.status === value ? '#fff' : '#3a4535',
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {isCancelled ? (
+            <p style={{ fontSize: 13, color: 'var(--c-muted)', margin: 0 }}>キャンセル済みの注文は、状態を変更できません。</p>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {Object.entries(CHANGEABLE_STATUS_LABELS).map(([value, label]) => (
+                <button
+                  key={value}
+                  disabled={updating || cancelling || detail.status === value}
+                  onClick={() => onStatusChange(detail.id, value)}
+                  style={{
+                    padding: '7px 16px', border: '1px solid #dddde8', fontSize: 12,
+                    cursor: detail.status === value ? 'default' : 'pointer',
+                    fontFamily: 'inherit',
+                    background: detail.status === value ? '#1c2417' : '#fff',
+                    color: detail.status === value ? '#fff' : '#3a4535',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
+
+        {/* 直前のキャンセルの結果（取り消した付与ポイントと返却した使用ポイント） */}
+        {cancelResult && (
+          <p role="status" style={{ fontSize: 13, color: '#155724', background: '#d4edda', padding: '8px 14px', margin: '0 0 16px' }}>
+            {cancelResult.result === 'already_cancelled' ? 'この注文はすでにキャンセル済みです。' : '注文をキャンセルしました。'}
+            付与ポイントの取り消し: {cancelResult.points_revoked.toLocaleString('ja-JP')} pt ／ 使用ポイントの返却: {cancelResult.points_refunded.toLocaleString('ja-JP')} pt
+          </p>
+        )}
+
+        {/* 専用のキャンセル（確認ダイアログつき。キャンセル済みの注文には出さない） */}
+        {!isCancelled && (
+          <section style={{ marginBottom: 24 }}>
+            <p style={{ fontSize: 11, letterSpacing: 1, color: '#999', margin: '0 0 8px' }}>注文のキャンセル</p>
+            {!confirmingCancel ? (
+              <button
+                type="button"
+                disabled={updating || cancelling}
+                onClick={() => setConfirmingCancel(true)}
+                style={{ padding: '7px 16px', border: '1px solid #c0392b', background: '#fff', color: '#c0392b', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+              >
+                この注文をキャンセルする
+              </button>
+            ) : (
+              // 確認ダイアログ（赤い枠）。確定するまで何も送らない
+              <div role="alertdialog" aria-labelledby="order-cancel-title" style={{ border: '1px solid #c0392b', padding: '14px 16px', background: '#fdf0ee' }}>
+                <p id="order-cancel-title" style={{ fontSize: 13, fontWeight: 500, color: '#c0392b', margin: '0 0 8px' }}>この注文をキャンセルしますか？</p>
+                <ul style={{ fontSize: 13, color: 'var(--c-body)', margin: '0 0 12px', paddingLeft: 20, lineHeight: 1.8 }}>
+                  <li>Square の返金は行いません。返金は Square の管理画面で別に行ってください。</li>
+                  <li>付与したポイントの取り消しと、使われたポイントの返却を行います。</li>
+                  <li>取り消せません（キャンセルしたあと、別の状態には戻せません）。</li>
+                </ul>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    disabled={cancelling}
+                    onClick={() => { setConfirmingCancel(false); onCancel(detail.id) }}
+                    style={{ padding: '7px 16px', border: '1px solid #c0392b', background: '#c0392b', color: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+                  >
+                    {cancelling ? 'キャンセル中...' : 'キャンセルを確定する'}
+                  </button>
+                  <button type="button" disabled={cancelling} onClick={() => setConfirmingCancel(false)} style={{ padding: '7px 16px', border: '1px solid #dddde8', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    戻る
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         <div style={{ textAlign: 'right' }}>
           <button onClick={onClose} style={{ padding: '10px 24px', border: '1px solid #dddde8', background: '#fff', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>

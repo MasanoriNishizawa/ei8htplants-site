@@ -113,6 +113,12 @@ export interface OrderPayload {
    * 決済の前に 409（code: price_changed）で止まる。送料も違う場合も price_changed が優先される。省略すると照合しない
    */
   expected_subtotal?: number
+  /** 使うポイント（100 の倍数。使わないときは省略または 0。会員として注文するときだけ） */
+  points_to_use?: number
+  /** 購入画面に表示した使用ポイント（サーバーの値と違えば 409 points_changed）。points_to_use を送るときに同じ値を付ける */
+  expected_points_used?: number
+  /** 購入画面に表示した支払い合計（円。小計 - 使用ポイント + 送料。違えば 409 total_changed） */
+  expected_total?: number
 }
 
 /** 前回の注文の状況の確認（POST /orders/recover）に送る内容。新しい決済は始めない */
@@ -125,6 +131,22 @@ export interface OrderRecoverPayload {
 export interface OrderCreateResult {
   /** 注文 ID（UUID） */
   order_id: string
+  /** 使ったポイント（新しく保存した応答にだけ入る） */
+  points_used?: number
+  /** 付与したポイント（見込み。新しく保存した応答にだけ入る。再送で既存の注文を返す応答には無い） */
+  points_awarded?: number
+  /** 支払い合計（円。新しく保存した応答にだけ入る） */
+  total?: number
+}
+
+/** 注文のキャンセル（POST /orders/{id}/cancel）の応答。注文の行は含まない（画面で読み直す） */
+export interface OrderCancelResult {
+  /** cancelled: 今回キャンセルした / already_cancelled: すでにキャンセル済み */
+  result: 'cancelled' | 'already_cancelled'
+  /** 取り消した付与ポイント */
+  points_revoked: number
+  /** 返却した使用ポイント */
+  points_refunded: number
 }
 
 /** 注文 1 件（管理画面の一覧で見る形） */
@@ -179,6 +201,10 @@ export interface Order {
   tracking_number: string | null
   /** 注文した日時（ISO 形式） */
   created_at: string
+  /** 使ったポイント（ポイント機能の導入前の注文では無い） */
+  points_used?: number | null
+  /** 付与したポイント（同上） */
+  points_awarded?: number | null
 }
 
 /** 注文の明細 1 行 */

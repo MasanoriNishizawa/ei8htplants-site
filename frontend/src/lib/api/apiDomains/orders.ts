@@ -1,4 +1,4 @@
-import type { FulfillmentDateEntry, FulfillmentDatePayload, FulfillmentDateResult, Order, OrderCreateResult, OrderDetail, OrderPayload, OrderRecoverPayload } from '../apiTypes'
+import type { FulfillmentDateEntry, FulfillmentDatePayload, FulfillmentDateResult, Order, OrderCancelResult, OrderCreateResult, OrderDetail, OrderPayload, OrderRecoverPayload } from '../apiTypes'
 
 /** 認証不要の JSON API 呼び出しを受け取る型 */
 type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
@@ -82,6 +82,13 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
      * @param trackingNumber - 追跡番号（省略可）
      * @returns 更新された注文
      */
+    /**
+     * 注文をキャンセルする専用の API（管理者のみ）。付与したポイントの取り消しと、使われたポイントの返却を 1 回で行う。
+     * Square の返金はしない（返金は Square の管理画面で別に行う）。status の PATCH では cancelled にできない
+     * @param id - キャンセルする注文の ID
+     * @returns キャンセルの結果（取り消した付与ポイントと返却した使用ポイント）
+     */
+    cancel: (id: string) => authRequest<OrderCancelResult>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
     updateStatus: (id: string, status: string, carrier?: string, trackingNumber?: string) =>
       authRequest<Order>(`/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status, carrier, tracking_number: trackingNumber }) }),
   }

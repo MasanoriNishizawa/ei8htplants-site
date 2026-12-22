@@ -50,10 +50,16 @@ export function generateUuid(): string {
  * カートの中身と都道府県から、同じ購入かどうかを見分ける文字列を作る（並び順に左右されない）。
  * @param lines - 商品 ID と数量の一覧
  * @param prefecture - 都道府県
+ * @param delivery - お届け方法
+ * @param eventId - 受け取りイベントの ID
+ * @param pointsToUse - 使うポイント（0 なら署名に入れない）
  * @returns 比較用の文字列
  */
-export function makeSignature(lines: CheckoutLine[], prefecture: string, delivery = 'standard', eventId = ''): string {
+export function makeSignature(lines: CheckoutLine[], prefecture: string, delivery = 'standard', eventId = '', pointsToUse = 0): string {
   const sorted = lines.map((l) => `${l.product_id}:${l.quantity}`).sort()
+  // ポイントを使うときだけ、使用ポイントも署名に入れる（同じ購入 ID で使用ポイントを変えると、サーバーは別内容として 409 にするため、
+  // 変えたときは別の購入として扱い、前回の送信の確認を先に出す。使わないときは従来と同じ署名）
+  if (pointsToUse > 0) return JSON.stringify([sorted, prefecture, delivery, eventId, pointsToUse])
   return delivery === 'standard' ? JSON.stringify([sorted, prefecture]) : JSON.stringify([sorted, prefecture, delivery, eventId])
 }
 
