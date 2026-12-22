@@ -781,15 +781,89 @@ def require_confirmed_member(authorization: Optional[str] = Header(None)) -> Aut
     return user
 
 
+# order_member_status が返す「会員でない理由」。
+#   MEMBER_STATUS_OK: 有効な会員（ユーザー ID を返す）
+#   MEMBER_STATUS_NO_HEADER: Authorization ヘッダーが無い（ログインしていない）
+#   MEMBER_STATUS_NOT_MEMBER: トークンが無効・期限切れ・メール未確認・管理者・members の行が無い・退会済みなど
+#     （会員ではないと確かめられた。ログインし直せば解決することがある）
+#   MEMBER_STATUS_UNAVAILABLE: Supabase Auth・admin_users・members の障害や想定外の例外で確かめられなかった
+#     （時間をおいて再度試せば解決することがある）
+MEMBER_STATUS_OK = 'member'
+MEMBER_STATUS_NO_HEADER = 'no_header'
+MEMBER_STATUS_NOT_MEMBER = 'not_member'
+MEMBER_STATUS_UNAVAILABLE = 'unavailable'
+
+
+def order_member_status(authorization: Optional[str]) -> tuple[Optional[str], str]:
+    """注文の作成で使う、任意の会員認証。会員のユーザー ID と、会員でないときの理由を返す（例外は出さない）。
+
+    order_member_or_none と同じ判定をするが、「会員ではないと確かめられた」と「障害で確かめられなかった」を分けて返す。
+    ポイントを使う注文（routes/orders.py）は、会員を確かめられなければ 409 にし、障害のときだけ
+    「時間をおいて再度」の文言にするために使う（ゲストに黙って切り替えて定価で決済しない）。
+
+    Args:
+        authorization: Authorization リクエストヘッダーの値（無ければ None）
+
+    Returns:
+        (ユーザー ID, 理由)。有効な会員なら (ID, MEMBER_STATUS_OK)。
+        それ以外は (None, MEMBER_STATUS_NO_HEADER / MEMBER_STATUS_NOT_MEMBER / MEMBER_STATUS_UNAVAILABLE)
+    """
+    # 1. ヘッダーが無ければゲスト（Supabase を呼ばない）。
+    if not authorization:
+        return None, MEMBER_STATUS_NO_HEADER
+    try:
+        # 2. トークンを確かめる。無効（401）は会員でない、障害（503）は確かめられない。
+        try:
+            # 変数の内容: user: 検証済みのユーザー情報。
+            user = _verify_bearer(authorization)
+        except HTTPException as e:
+            if e.status_code == _UNAVAILABLE_STATUS:
+                return None, MEMBER_STATUS_UNAVAILABLE
+            return None, MEMBER_STATUS_NOT_MEMBER
+        # 3. ユーザー ID が無い・メール未確認は会員でない。確認済みなのにメールが取れない（管理者かを確かめられない）は障害扱い。
+        if not user['id'] or not user['email_confirmed']:
+            return None, MEMBER_STATUS_NOT_MEMBER
+        if not user['email']:
+            return None, MEMBER_STATUS_UNAVAILABLE
+        # 4. 管理者は会員でない。管理者判定の障害は確かめられない。
+        try:
+            if _is_admin_user_strict(user):
+                return None, MEMBER_STATUS_NOT_MEMBER
+        except HTTPException:
+            return None, MEMBER_STATUS_UNAVAILABLE
+        # 5. 有効な members の行があるときだけ会員として扱う（表が無い・障害は確かめられない）。
+        try:
+            # 変数の内容: row: members の行（無ければ None）。
+            row = fetch_member_row(user['id'])
+        except Exception as e:
+            logger.warning('注文の会員判定で members を確認できませんでした（ゲストとして続けます）: %s', type(e).__name__)
+            return None, MEMBER_STATUS_UNAVAILABLE
+        if row is None:
+            return None, MEMBER_STATUS_NOT_MEMBER
+        # 5-1. withdrawn_at が想定外の値なら確かめられない扱い（is_withdrawn_row が ValueError を投げる）
+        try:
+            if is_withdrawn_row(row):
+                return None, MEMBER_STATUS_NOT_MEMBER
+        except ValueError:
+            logger.error('注文の会員判定で members の withdrawn_at が想定外の値でした（ゲストとして続けます）')
+            return None, MEMBER_STATUS_UNAVAILABLE
+        return user['id'], MEMBER_STATUS_OK
+    except Exception as e:
+        # 6. 想定外の例外は確かめられない扱い（注文は止めない）。型名だけを残す。
+        logger.error('注文の会員判定で想定外のエラー（ゲストとして続けます）: %s', type(e).__name__)
+        return None, MEMBER_STATUS_UNAVAILABLE
+
+
 def order_member_or_none(authorization: Optional[str]) -> Optional[str]:
     """注文の作成で使う、任意の会員認証。どんな失敗でも例外を出さず、ゲスト（None）として扱う。
 
     注文（決済）は会員認証の結果で止めない。トークンが無効・期限切れ・メール未確認・管理者・members の行が無い・
     退会済み・Supabase Auth や DB の障害・members 表がまだ無い（038 を流す前）は、すべて None（ゲスト）を返す。
     401・403・503 を返さないので、購入画面が checkout_id を捨てて二重決済になる経路を作らない。
+    判定の中身は order_member_status と同じ（理由を捨てて ID だけを返す）。
 
     呼び出し側（routes/orders.py）は、既存の試行・注文の復旧判定（_begin_attempt）を済ませ、新しい snapshot を作った直後
-    （試行の行に保存する前）にだけ呼ぶ。
+    （試行の行に保存する前）にだけ呼ぶ。ポイントを使う注文は、理由も要るので order_member_status を使う。
 
     Args:
         authorization: Authorization リクエストヘッダーの値（無ければ None）
@@ -797,36 +871,5 @@ def order_member_or_none(authorization: Optional[str]) -> Optional[str]:
     Returns:
         有効な会員ならそのユーザー ID、それ以外は None
     """
-    # 1. ヘッダーが無ければゲスト（Supabase を呼ばない）。
-    if not authorization:
-        return None
-    try:
-        # 2. トークンを確かめる。無効（401）・障害（503）はゲスト。
-        try:
-            # 変数の内容: user: 検証済みのユーザー情報。
-            user = _verify_bearer(authorization)
-        except HTTPException:
-            return None
-        # 3. ユーザー ID が無い・メール未確認・確認済みなのにメールが取れない（管理者かを確かめられない）はゲスト。
-        if not user['id'] or not user['email_confirmed'] or not user['email']:
-            return None
-        # 4. 管理者・管理者判定の障害はゲスト。
-        try:
-            if _is_admin_user_strict(user):
-                return None
-        except HTTPException:
-            return None
-        # 5. 有効な members の行があるときだけ会員として扱う（表が無い・障害はゲスト）。
-        try:
-            # 変数の内容: row: members の行（無ければ None）。
-            row = fetch_member_row(user['id'])
-        except Exception as e:
-            logger.warning('注文の会員判定で members を確認できませんでした（ゲストとして続けます）: %s', type(e).__name__)
-            return None
-        if row is None or is_withdrawn_row(row):
-            return None
-        return user['id']
-    except Exception as e:
-        # 6. 想定外の例外もゲストとして続ける（注文を止めない）。型名だけを残す。
-        logger.error('注文の会員判定で想定外のエラー（ゲストとして続けます）: %s', type(e).__name__)
-        return None
+    # 1. 理由つきの判定を呼び、ID だけを返す。
+    return order_member_status(authorization)[0]

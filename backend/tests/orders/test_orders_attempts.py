@@ -207,7 +207,7 @@ class TestAttemptLifecycle:
         # 行を先に読み（送料の検査のため）、無ければ insert する
         assert [c[0] for c in sb.attempts.calls[:2]] == ['select', 'insert']
         assert sb.attempts.calls[1][1]['status'] == 'processing' and sb.attempts.calls[1][1]['attempt_no'] == 1
-        assert _rpc_names(sb) == ['attempt_reserve_stock', 'attempt_save_order']
+        assert _rpc_names(sb) == ['attempt_reserve_v2', 'attempt_save_order']
         assert sb.attempts.statuses() == ['charged']
         assert row['status'] == 'completed' and row['order_id'] == resp.json()['order_id']
         assert row['snapshot'] is None
@@ -348,7 +348,7 @@ class TestAttemptLifecycle:
         with patch('app.routes.orders._attempt_update_strict', side_effect=lose_snapshot_save):
             resp = _send(sb, http, resend)
         assert resp.status_code == 500
-        assert 'attempt_reserve_stock' not in _rpc_names(sb)
+        assert 'attempt_reserve_v2' not in _rpc_names(sb)
         http.post.assert_not_called()
         row = sb.attempts.rows[CID_A]
         assert row['status'] == 'failed' and row['snapshot'] is None
@@ -507,7 +507,7 @@ class TestAttemptBranches:
         resp = _send(sb, http, resend)
         assert resp.status_code == 200
         assert http.put.call_count == 1
-        assert _rpc_names(sb) == ['attempt_advance', 'attempt_reserve_stock', 'attempt_save_order']
+        assert _rpc_names(sb) == ['attempt_advance', 'attempt_reserve_v2', 'attempt_save_order']
         order_key, pay_key = _keys(http)
         assert order_key == str(uuid.uuid5(_NS, f'{CID_A}:order:2'))
         assert pay_key == str(uuid.uuid5(_NS, f'{CID_A}:payment:2'))
@@ -594,7 +594,7 @@ class TestAttemptBranches:
         sb.attempts.stock['product-1'] = 5
         resp = _send(sb, http, resend)
         assert resp.status_code == 200
-        assert _rpc_names(sb) == ['attempt_advance', 'attempt_reserve_stock', 'attempt_save_order']
+        assert _rpc_names(sb) == ['attempt_advance', 'attempt_reserve_v2', 'attempt_save_order']
         http.get.assert_not_called()
         assert _keys(http)[0] == str(uuid.uuid5(_NS, f'{CID_A}:order:2'))
         assert sb.attempts.rows[CID_A]['attempt_no'] == 2
@@ -605,7 +605,7 @@ class TestAttemptBranches:
         _seed(sb, 'failed', stock_state='reserved')
         resp = _send(sb, http, resend)
         assert resp.status_code == 200
-        assert _rpc_names(sb)[:2] == ['attempt_advance', 'attempt_reserve_stock']
+        assert _rpc_names(sb)[:2] == ['attempt_advance', 'attempt_reserve_v2']
         assert sb.attempts.stock['product-1'] == 4
 
     def test_照会に失敗したら502で状態と在庫を保ち通知する(self):
@@ -633,7 +633,7 @@ class TestAttemptBranches:
         resp = _send(sb, http, resend)
         assert resp.status_code == 200
         http.get.assert_not_called()
-        assert _rpc_names(sb) == ['attempt_advance', 'attempt_reserve_stock', 'attempt_save_order']
+        assert _rpc_names(sb) == ['attempt_advance', 'attempt_reserve_v2', 'attempt_save_order']
         assert sb.attempts.rows[CID_A]['attempt_no'] == 2
         assert sb.attempts.stock['product-1'] == 4
         assert _critical_subjects(resend) == []
@@ -673,7 +673,7 @@ class TestAttemptRaces:
         sb.attempts.lose_advance = True
         resp = _send(sb, http, resend)
         assert resp.status_code == 429
-        assert 'attempt_reserve_stock' not in _rpc_names(sb)
+        assert 'attempt_reserve_v2' not in _rpc_names(sb)
         http.post.assert_not_called()
 
     def test_未払い確定の競合に負けたら再確保せず429(self):
@@ -683,7 +683,7 @@ class TestAttemptRaces:
         sb.attempts.lose_advance = True
         resp = _send(sb, http, resend)
         assert resp.status_code == 429
-        assert 'attempt_reserve_stock' not in _rpc_names(sb)
+        assert 'attempt_reserve_v2' not in _rpc_names(sb)
         http.post.assert_not_called()
 
     def test_主キー挿入で負けた要求は429で在庫を確保しない(self):
@@ -692,7 +692,7 @@ class TestAttemptRaces:
         _seed(sb, 'processing', stock_state='none', snapshot=None)
         resp = _send(sb, http, resend)
         assert resp.status_code == 429
-        assert 'attempt_reserve_stock' not in _rpc_names(sb)
+        assert 'attempt_reserve_v2' not in _rpc_names(sb)
         # 先に読み、行があったので insert せずに既存の行で分岐する
         assert sb.attempts.calls[0][0] == 'select'
         assert 'insert' not in [c[0] for c in sb.attempts.calls]
@@ -715,7 +715,7 @@ class TestAttemptRaces:
         resp = _send(sb, http, resend)
         assert resp.status_code == 429
         http.post.assert_not_called()
-        assert 'attempt_reserve_stock' not in _rpc_names(sb)
+        assert 'attempt_reserve_v2' not in _rpc_names(sb)
         row = sb.attempts.rows[CID_A]
         assert row['attempt_no'] == 1 and row['stock_state'] == 'reserved' and sb.attempts.stock['product-1'] == 4
 

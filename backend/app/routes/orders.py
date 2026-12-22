@@ -1,7 +1,12 @@
 """オンラインショップの注文の API。
 
 公開: 注文の作成（在庫の確保 → Square の決済 → 注文の保存 → メール）
-管理者: 注文一覧・注文の詳細・ステータスの変更（発送にしたら発送のお知らせメール）
+管理者: 注文一覧・注文の詳細・ステータスの変更（発送にしたら発送のお知らせメール）・
+        注文のキャンセル（専用の POST /api/orders/{id}/cancel。DB 関数 order_cancel でポイントの取り消し・返却も行う）
+
+ポイント（041）: checkout_id 付きの注文では、会員が points_to_use で 100 ポイント単位で使える。
+在庫とポイントは DB 関数 attempt_reserve_v2 で一緒に確保し、決済の確定失敗では在庫と一緒に戻す（attempt_release_stock）。
+Square の注文には商品の行ごとに按分した値引きを付け、送料には掛けない。
 
 お金が動く処理なので、各段階で失敗したときの戻し方を決めている。
 - 在庫の確保に失敗: 確保した分を戻して 409
@@ -14,6 +19,7 @@ import json
 import logging
 import secrets
 import string
+import time
 import uuid
 from datetime import date, datetime, timezone
 from typing import Callable, Literal, Optional
@@ -23,7 +29,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field, PrivateAttr, field_validator, model_validator
 from requests.exceptions import ConnectTimeout, RequestException, Timeout
 
-from ..auth import order_member_or_none, require_auth
+from ..auth import MEMBER_STATUS_UNAVAILABLE, order_member_or_none, order_member_status, require_auth
 from ..config import (
     CONTACT_TO_EMAIL,
     NO_REPLY_NOTE,
@@ -79,7 +85,19 @@ MAX_PRODUCT_PRICE = 2_147_483_647
 # （約 10.6 兆円。JavaScript の Number で正確に扱える 2^53 未満）。正当な表示額は必ずこの範囲に入る
 MAX_ORDER_SUBTOTAL = MAX_ITEMS_PER_ORDER * MAX_QUANTITY_PER_ITEM * MAX_PRODUCT_PRICE
 # 注文のステータス。paid=支払済・shipped=発送済・delivered=配達完了・cancelled=キャンセル
+# （cancelled は PATCH では受け付けず 400 にする。キャンセルは専用の POST /api/orders/{id}/cancel で行う）
 OrderStatus = Literal['paid', 'shipped', 'delivered', 'cancelled']
+# ポイントを使うときの単位（1 ポイント = 1 円。100 ポイント単位でだけ使える）
+POINT_USE_UNIT = 100
+# 1 回の注文で指定できる使用ポイントの上限（orders.points_used は PostgreSQL の INTEGER なので、その最大値を 100 単位に切り下げた値）。
+# 実際に使える量は、これとは別に残高と「小計」「合計 - 最小の決済額」で決まる（_max_points_for）
+MAX_POINTS_TO_USE = 2_147_483_600
+# 画面で見た合計（expected_total）の上限（円）。小計の上限 + 送料の上限
+MAX_ORDER_TOTAL = MAX_ORDER_SUBTOTAL + MAX_ORDER_SHIPPING
+# Square のカード決済で、ポイントを使ったあとに残す最小の決済額（円）。
+# Square の JPY の最小額を説明書で確かめられなかったため、安全側の 100 円にしている（DB の attempt_reserve_v2 は 1 円以上を確かめる）。
+# 使用の上限は min(小計, 合計 - この額) を 100 単位に切り下げた値になる
+SQUARE_MIN_CHARGE_JPY = 100
 
 # 配送会社ごとの追跡ページの URL（{} に追跡番号が入る）。None は追跡ページが無いもの
 _CARRIER_TRACKING_URL = {
@@ -133,6 +151,14 @@ class OrderBody(BaseModel):
     # 在庫の確保・決済の前に 409（code=price_changed）を返す。None なら照合しない（古い画面との互換）。
     # 範囲外（負・MAX_ORDER_SUBTOTAL 超え）や整数以外は 422
     expected_subtotal: Optional[int] = Field(default=None, ge=0, le=MAX_ORDER_SUBTOTAL, strict=True)
+    # 使うポイント（任意。既定 0 = 使わない）。整数（strict）・0 以上・100 の倍数・上限 MAX_POINTS_TO_USE。外れたら 422。
+    # 使えるのはログイン中の会員が checkout_id 付きで注文するときだけ（checkout_id の無い従来の流れで 1 以上なら 400）。
+    # 残高・機能のスイッチ・使用の上限はサーバーが DB の値で確かめ、合わなければ 409（detail.code で理由を返す）
+    points_to_use: int = Field(default=0, ge=0, le=MAX_POINTS_TO_USE, multiple_of=POINT_USE_UNIT, strict=True)
+    # 購入画面で見た使用ポイント（任意）。指定があってサーバーの値（= points_to_use）と違えば 409（code=points_changed）
+    expected_points_used: Optional[int] = Field(default=None, ge=0, le=MAX_POINTS_TO_USE, strict=True)
+    # 購入画面で見た支払いの合計（円、任意。小計 - 使用ポイント + 送料）。指定があってサーバーの計算と違えば 409（code=total_changed）
+    expected_total: Optional[int] = Field(default=None, ge=0, le=MAX_ORDER_TOTAL, strict=True)
 
     # 受け取り方法とイベント。イベント名・番号はサーバーが確定する。
     delivery_method: Literal['standard', 'combined', 'event'] = 'standard'
@@ -330,8 +356,8 @@ def _find_order_by_checkout_id(checkout_id: str) -> Optional[dict]:
     Returns:
         注文の行（id・prefecture）。無ければ None
     """
-    # 1. checkout_id で 1 件だけ引く（内容の照合に使う prefecture も読む）
-    rows = admin_supabase.table('orders').select('id, prefecture, delivery_method, event_id').eq('checkout_id', checkout_id).limit(1).execute().data
+    # 1. checkout_id で 1 件だけ引く（内容の照合に使う prefecture・受け取り方法・使用ポイントも読む。points_used は 041 の列）
+    rows = admin_supabase.table('orders').select('id, prefecture, delivery_method, event_id, points_used').eq('checkout_id', checkout_id).limit(1).execute().data
     return rows[0] if rows else None
 
 
@@ -364,7 +390,14 @@ def _existing_order_response(existing: dict, body: Optional['OrderBody'], expect
     # 2. 明細があれば、内容の照合（指定時）をして成功応答
     if items:
         if expected_fingerprint and existing.get('prefecture') and all(i.get('product_id') for i in items):
-            stored = _delivery_fingerprint(_fingerprint_of([(i['product_id'], i['quantity']) for i in items], existing['prefecture']), existing.get('delivery_method') or 'standard', existing.get('event_id'))
+            # 保存済みの注文の使用ポイント（041 の列。無い・数でなければ 0 = 使っていない）も指紋に入れる
+            stored_points = existing.get('points_used')
+            if not isinstance(stored_points, int) or isinstance(stored_points, bool):
+                stored_points = 0
+            stored = _points_fingerprint(
+                _delivery_fingerprint(_fingerprint_of([(i['product_id'], i['quantity']) for i in items], existing['prefecture']), existing.get('delivery_method') or 'standard', existing.get('event_id')),
+                stored_points,
+            )
             if stored != expected_fingerprint:
                 raise HTTPException(409, _MISMATCH_MESSAGE)
         return {'order_id': existing['id']}
@@ -580,17 +613,59 @@ def _cancel_square_order(order_id: str, version: object, idempotency_key: Option
             return
 
 
+def _allocate_points_discount(line_totals: list[int], points_used: int) -> list[int]:
+    """使ったポイント（円）を、商品の行ごとの金額（単価 × 数量）に按分する。
+
+    各行の割り当ては floor(points_used × 行の金額 / 小計)。足りない端数は、切り捨てで落ちた端数の大きい行から
+    1 円ずつ足す（同じなら前の行から）。合計は必ず points_used になり、どの行も行の金額を超えない
+    （points_used <= 小計 なので、floor の値は行の金額以下。端数を足すのは floor < 正確な値の行だけなので超えない）。
+
+    Args:
+        line_totals: 商品の行ごとの金額（円。0 以上）
+        points_used: 使ったポイント（円。0 以上で、line_totals の合計以下）
+
+    Returns:
+        行ごとの値引き額（円）のリスト（line_totals と同じ長さ）
+
+    Raises:
+        ValueError: points_used が負、または小計を超える場合（呼び出し側の検証漏れ。決済しない）
+    """
+    # 1. 小計を出し、範囲を確かめる
+    subtotal = sum(line_totals)
+    if points_used < 0 or points_used > subtotal:
+        raise ValueError('使用ポイントが商品の小計を超えています')
+    if points_used == 0:
+        return [0 for _ in line_totals]
+    # 2. 比例して切り捨てた割り当てと、落ちた端数（余り）を求める
+    shares = [points_used * t // subtotal for t in line_totals]
+    remainders = [points_used * t % subtotal for t in line_totals]
+    # 3. 足りない分を、余りの大きい行から 1 円ずつ足す（同じ余りなら前の行を先にする）
+    short = points_used - sum(shares)
+    order = sorted(range(len(line_totals)), key=lambda i: (-remainders[i], i))
+    for i in order[:short]:
+        shares[i] += 1
+    return shares
+
+
 def _create_square_order(lines: list[tuple[str, int, int]], shipping_breakdown: dict[int, dict], total: int,
-                         checkout_id: Optional[str] = None, attempt_no: int = 1) -> tuple[str, Optional[int]]:
+                         checkout_id: Optional[str] = None, attempt_no: int = 1,
+                         points_used: int = 0) -> tuple[str, Optional[int]]:
     """Square の注文 API で、商品明細と送料を分けた注文を作り、注文 ID と version を返す。
+
+    ポイントを使うとき（points_used > 0）は、商品の行ごとに按分した値引き（FIXED_AMOUNT・scope=LINE_ITEM）を
+    その行だけに当てる（discounts と line_items[].applied_discounts）。送料（service_charges）には値引きを掛けない。
+    1 つの値引きを 1 つの行にだけ当てるので、Square 側で複数の行への配り方が問題にならない。
+    値引きの合計は必ず points_used になる（_allocate_points_discount）。Square が計算した合計（値引き後）が
+    total と違えば、決済せずに注文を取り消して 502 にする（照合はそのまま効く）。
 
     Args:
         lines: 商品明細のリスト。各要素は (商品名, 税込単価（円）, 数量)
         shipping_breakdown: 送料の内訳 {発送サイズ: {"quantity": 個数の合計, "amount": 小計（円）}}。
             サイズごとに 1 行の送料にする。小計が 0 円のサイズは行を付けない
-        total: サーバー側で計算した合計額（円）。Square の合計と一致しなければ失敗にする
+        total: サーバー側で計算した合計額（円。小計 - 使用ポイント + 送料）。Square の合計と一致しなければ失敗にする
         checkout_id: 購入ごとの UUID（あれば注文作成・取り消しのキーを決定的にする）
         attempt_no: 何回目の試行か（キーに含める）
+        points_used: 使ったポイント（円。0 なら値引きを付けない＝従来と同じ注文）
 
     Returns:
         (Square の注文 ID, 注文の version) のタプル。version が応答に無ければ None
@@ -610,6 +685,26 @@ def _create_square_order(lines: list[tuple[str, int, int]], shipping_breakdown: 
         for name, price, quantity in lines
     ]
     order: dict = {'location_id': SQUARE_LOCATION_ID, 'line_items': line_items}
+    # 1-1. ポイントを使うときは、行ごとに按分した値引きを、その行だけに当てる（送料には掛けない）。
+    #      値引きが 0 円になる行（単価 0 円・按分が 0）は値引きを付けない。値引きの uid は注文の中で一意なら何でもよい
+    if points_used > 0:
+        # 変数の内容: shares: 行ごとの値引き額、discounts: Square に渡す値引きの一覧。
+        shares = _allocate_points_discount([price * quantity for _name, price, quantity in lines], points_used)
+        discounts: list[dict] = []
+        for index, share in enumerate(shares):
+            if share <= 0:
+                continue
+            discount_uid = f'points-{index + 1}'
+            discounts.append({
+                'uid': discount_uid,
+                'name': 'ポイント利用',
+                'type': 'FIXED_AMOUNT',
+                'amount_money': {'amount': share, 'currency': 'JPY'},
+                'scope': 'LINE_ITEM',
+            })
+            # 行には値引きの参照（discount_uid）だけを付ける（必須の項目だけにして、Square の検証で弾かれる余地を減らす）
+            line_items[index]['applied_discounts'] = [{'discount_uid': discount_uid}]
+        order['discounts'] = discounts
     # 2. 送料はサイズごとに別の行（サービス料）にする（例「送料（80サイズ × 2個）」）。
     #    小計が 0 円のサイズは付けない。applied_money は Square が計算するので送らない
     # 変数の内容: charges: Square に渡す送料の行のリスト。
@@ -770,6 +865,26 @@ def _rollback_stock(reserved: list[tuple[str, int]]) -> None:
             logger.critical('在庫の戻しに失敗しました（商品 %s・数 %s）: %s', pid, qty, error_summary(e))
 
 
+def _points_note(points_used: object) -> str:
+    """管理者への CRITICAL 通知に入れる「ポイント使用あり（n pt）」の行を作る。
+
+    決済済みなのに注文を保存できない・結果不明のとき、ポイントを確保中（held）の試行は在庫と一緒に
+    ポイントも口座から減らしたままなので、手作業で決着させるときに見落とさないよう本文に書く。
+
+    Args:
+        points_used: 使ったポイント（整数でない・0 以下なら使っていない扱い）
+
+    Returns:
+        使っていれば「ポイント使用あり（n pt）」と案内の行（末尾に改行）。使っていなければ空文字
+    """
+    # 1. 整数（bool を除く）で 1 以上のときだけ行を作る
+    if not isinstance(points_used, int) or isinstance(points_used, bool) or points_used <= 0:
+        return ''
+    return (f'ポイント使用あり（{points_used} pt）\n'
+            'ポイントの状態（確保中か戻し済みか）は checkout_attempts.point_state で確かめてください。'
+            '確保中のままなら口座から減らしたままです。決着のさせ方は手順書（attempt_settle_charged_points など）を確認してください。\n')
+
+
 def _notify_admin_critical(subject: str, text: str) -> None:
     """お金に関わる異常（課金済みなのに注文が無いなど）を管理者にメールで知らせる。
 
@@ -850,7 +965,8 @@ def _send_confirmation(order: dict, body: OrderBody, product_map: dict, payment_
             '【ご注文内容】\n'
             f'{items_lines}\n\n'
             f'  小計    {fmt_yen(order["subtotal"])}\n'
-            f'  送料    {fmt_yen(order["shipping_fee"])}\n'
+            + (f'  ポイント利用  -{fmt_yen(order["points_used"])}\n' if order.get('points_used') else '')
+            + f'  送料    {fmt_yen(order["shipping_fee"])}\n'
             f'  合計    {fmt_yen(order["total"])}（税込）\n\n'
             f'{delivery_text}'
             '─────────────────\n\n'
@@ -900,7 +1016,9 @@ def _notify_admin(order: dict, body: OrderBody, product_map: dict) -> None:
         text = (
             f'新しい注文が入りました。\n\n'
             f'注文番号: {order_no}\n'
-            f'合計: {fmt_yen(order["total"])}\n\n'
+            f'合計: {fmt_yen(order["total"])}\n'
+            + (f'ポイント利用: {order["points_used"]} pt\n' if order.get('points_used') else '')
+            + '\n'
             f'お客様: {body.customer_name}（{body.customer_email}）\n'
             f'お届け先: {body.prefecture}{body.city}{body.address_line1}\n\n'
             f'【商品】\n{items_lines}\n\n'
@@ -1115,7 +1233,27 @@ def _checkout_fingerprint(body: 'OrderBody') -> str:
         sha256 の 16 進文字列（64 文字）
     """
     # 1. カートの各行から (商品 ID, 数量) を取り出して指紋にする
-    return _delivery_fingerprint(_fingerprint_of([(item.product_id, item.quantity) for item in body.items], body.prefecture), body.delivery_method, body.event_id)
+    # 2. 使うポイントがあれば指紋に混ぜる（0 のときは従来の指紋のまま。同じ checkout_id で使用ポイントを変えると 409 になる）
+    base = _delivery_fingerprint(_fingerprint_of([(item.product_id, item.quantity) for item in body.items], body.prefecture), body.delivery_method, body.event_id)
+    return _points_fingerprint(base, body.points_to_use)
+
+
+def _points_fingerprint(base: str, points_used: int) -> str:
+    """購入内容の指紋に、使うポイントを混ぜる。0 のときは base をそのまま返す（ポイント機能より前の指紋と同じ）。
+
+    Args:
+        base: 商品・数量・都道府県・受け取り方法から作った指紋
+        points_used: 使うポイント（0 なら混ぜない）
+
+    Returns:
+        sha256 の 16 進文字列（64 文字）
+    """
+    # 1. 使わない注文は従来の指紋のまま（既存の試行・注文と照合できるように）
+    if not points_used:
+        return base
+    # 2. 使う注文は [base, 'points', 使用ポイント] を JSON にしてハッシュする
+    value = json.dumps([base, 'points', int(points_used)], ensure_ascii=False, separators=(',', ':'))
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()
 
 
 def _now_iso() -> str:
@@ -1381,67 +1519,83 @@ class _AttemptSuperseded(HTTPException):
         super().__init__(429, _BUSY_MESSAGE)
 
 
-def _attempt_still_mine(checkout_id: str, attempt_no: int) -> bool:
-    """在庫確保が拒否されたあとに行を読み直し、まだ自分の試行（在庫確保の前の状態）のままかを返す。
+# 変数の内容: _OUT_OF_STOCK_MESSAGE: 在庫の確保で在庫が足りなかったときの 409 の文言（従来と同じ文字列の detail。画面の表示を変えない）。
+_OUT_OF_STOCK_MESSAGE = '在庫が不足しています（他の注文と競合しました）'
 
-    attempt_reserve_stock は、在庫不足と「試行の番号・status・在庫の状態が合わない（ほかの要求に追い越された）」を
-    同じ false で返す。行を読み直して、試行の番号が同じ・status が processing・stock_state が none なら、
-    拒否の理由は在庫不足（または数量の不正）と判断できる。試行の番号は増える一方で、同じ番号の試行が failed などから
-    processing に戻ることも無いので、関数が false を返したあとに読み直しても、競合を在庫不足と取り違えない。
-
-    Args:
-        checkout_id: 購入ごとの UUID
-        attempt_no: 自分の試行の番号
-
-    Returns:
-        まだ自分の試行（processing・在庫未確保）なら True。行が無い・試行の番号・status・在庫の状態が違えば False
-
-    Raises:
-        HTTPException(500): 読み直しの DB エラー（5xx なので画面は checkout_id を保つ。まだ決済していない）
-    """
-    # 1. 行を読み直す（DB エラーは _attempt_get が 500 にする）
-    row = _attempt_get(checkout_id)
-    # 2. 自分の試行のまま在庫確保の前の状態かを確かめる
-    return bool(row) and row.get('attempt_no') == attempt_no and row.get('status') == 'processing' \
-        and row.get('stock_state') == 'none'
+# 変数の内容: _RESERVE_REASON_ERRORS: attempt_reserve_v2 の拒否の理由 → 409 の detail（code と画面に出す文言）。
+#   どれも DB は何も変えていない（在庫もポイントも減らしていない）。呼び出し側が試行を failed にする（確定した失敗）。
+#   out_of_stock は従来どおり文字列の detail（_OUT_OF_STOCK_MESSAGE）にするので、ここには入れない。
+_RESERVE_REASON_ERRORS = {
+    'points_insufficient': ('points_insufficient', 'ポイントの残高が足りません。使うポイントを見直して、もう一度お試しください。'),
+    'points_disabled': ('points_disabled', 'いまはポイントを使えません。ポイントを使わずにもう一度お試しください。'),
+    'member_unavailable': ('member_unavailable', '会員情報を確認できないため、ポイントを使えません。ログインし直してからもう一度お試しください。'),
+    'invalid_points': ('invalid_points', '使うポイントの指定が正しくありません。金額をご確認のうえ、もう一度お試しください。'),
+    'invalid_items': ('invalid_items', 'ご注文の内容が正しくありません。ページを再読み込みして、もう一度お試しください。'),
+}
 
 
-def _reserve_attempt_stock(checkout_id: str, attempt_no: int, items: list[dict]) -> None:
-    """DB 関数 attempt_reserve_stock で、試行の在庫を原子的に確保する（全商品まとめて 1 トランザクション）。
+def _reserve_attempt_stock(checkout_id: str, attempt_no: int, items: list[dict], points_to_use: int = 0) -> int:
+    """DB 関数 attempt_reserve_v2 で、試行の在庫とポイントを 1 トランザクションで確保する（両方取れるか、どちらも取れないか）。
 
-    関数が false を返したときは、行を読み直して「在庫不足」と「ほかの要求に追い越された（試行の競合）」を分ける。
-    SQL の戻り値は変えていない（030 の関数のまま。追加の SQL は不要）。
+    商品と数量は DB が試行の行の snapshot から読む（items は互換のために受け取るだけで送らない）。
+    呼ぶ前に snapshot の order へ points_used と合計（小計 - 使用ポイント + 送料）を保存しておくこと。
+    ポイントを使わない注文（会員・ゲスト）もこの関数で確保する（ゲスト・スイッチ OFF なら付与率 0 が返る）。
 
     Args:
         checkout_id: 購入ごとの UUID
         attempt_no: 今の試行の番号
-        items: snapshot の商品の一覧（product_id・quantity を使う）
+        items: snapshot の商品の一覧（使わない。呼び出し側の互換のため）
+        points_to_use: 使うポイント（0 なら使わない）
+
+    Returns:
+        付与に使う率（point_rate_bp。0〜1000）
 
     Raises:
-        HTTPException(409): 在庫が足りない場合（在庫は 1 つも減らない。画面は checkout_id を消してよい）
-        _AttemptSuperseded(429): 試行がほかの要求に追い越されていた場合（recover が failed にした・別タブが次の試行に
-            進めた など。在庫は減らしていない。画面は checkout_id を保つ）
-        HTTPException(500): 関数の呼び出し、または読み直しに失敗した場合（まだ決済していない）
+        HTTPException(409): 在庫が足りない（従来の文字列の detail）、またはポイントの確保が拒否された
+            （detail は {"code": points_insufficient / points_disabled / member_unavailable / invalid_points / invalid_items,
+            "message"}）。DB は何も変えていない
+        _AttemptSuperseded(429): 試行がほかの要求に追い越されていた（reason=superseded。何も変えていない。画面は checkout_id を保つ）
+        HTTPException(500): 関数の呼び出しに失敗した・戻り値の形が想定外（まだ決済していない）
     """
-    # 1. 関数を呼ぶ
+    # 1. 関数を呼ぶ（呼び出しの失敗は 500。まだ決済していない）
     try:
-        ok = admin_supabase.rpc('attempt_reserve_stock', {
+        data = admin_supabase.rpc('attempt_reserve_v2', {
             'p_checkout_id': checkout_id,
             'p_attempt_no': attempt_no,
-            'p_items': [{'product_id': i['product_id'], 'quantity': i['quantity']} for i in items],
+            'p_points_to_use': points_to_use,
         }).execute().data
     except Exception as e:
-        logger.error('在庫の確保（attempt_reserve_stock）に失敗しました: %s', error_summary(e))
+        logger.error('在庫とポイントの確保（attempt_reserve_v2）に失敗しました: %s', error_summary(e))
         raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
-    if ok:
-        return
-    # 2. false は DB 側で何も減らしていない。行を読み直して、自分の試行のままなら在庫不足（409）
-    if _attempt_still_mine(checkout_id, attempt_no):
-        raise HTTPException(409, '在庫が不足しています（他の注文と競合しました）')
-    # 3. 自分の試行ではなくなっていた（試行の競合）。在庫不足の 409 にすると画面が共有の checkout_id を消し、
-    #    次の試行が決済済みで応答が届いていないときに、押し直しで別の ID の再決済につながるので 429 にする
-    logger.warning('在庫の確保の前に試行がほかの要求に追い越されていました（checkout %s・試行 %s）', checkout_id[:8], attempt_no)
-    raise _AttemptSuperseded()
+    # 2. 戻り値は 1 行 (ok, reason, points_used, point_rate_bp)。リストでも辞書でも受ける
+    result = data[0] if isinstance(data, list) and data else data
+    if not isinstance(result, dict) or not isinstance(result.get('ok'), bool):
+        logger.error('attempt_reserve_v2 の戻り値の形が想定外です: %s', type(data).__name__)
+        raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
+    reason = result.get('reason')
+    # 3. 確保できた: 使ったポイントが頼んだ量と同じかを確かめ、付与の率を返す
+    if result['ok']:
+        rate = result.get('point_rate_bp')
+        if result.get('points_used') != points_to_use or not isinstance(rate, int) or isinstance(rate, bool) \
+                or not 0 <= rate <= 1000:
+            # 確保は済んでいる（在庫・ポイントを減らした）。呼び出し側の _fail_attempt が返却して failed にする
+            logger.error('attempt_reserve_v2 の確保の結果が想定と違います（checkout %s・試行 %s）', checkout_id[:8], attempt_no)
+            raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
+        return rate
+    # 4. 追い越された（試行の番号・status・在庫やポイントの状態が変わった）: 自分の試行ではないので 429
+    if reason == 'superseded':
+        logger.warning('在庫の確保の前に試行がほかの要求に追い越されていました（checkout %s・試行 %s）', checkout_id[:8], attempt_no)
+        raise _AttemptSuperseded()
+    # 5. 在庫が足りない: 従来と同じ文字列の 409
+    if reason == 'out_of_stock':
+        raise HTTPException(409, _OUT_OF_STOCK_MESSAGE)
+    # 6. ポイント・明細の拒否: code 付きの 409
+    if reason in _RESERVE_REASON_ERRORS:
+        code, message = _RESERVE_REASON_ERRORS[reason]
+        raise HTTPException(409, {'code': code, 'message': message})
+    # 7. 知らない理由は DB とサーバーの食い違い。決済せず 500
+    logger.error('attempt_reserve_v2 が想定外の理由を返しました: %s', str(reason)[:40])
+    raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
 
 
 def _release_attempt_stock(checkout_id: str, attempt_no: int) -> Optional[bool]:
@@ -1480,6 +1634,9 @@ _FAIL_NOT_UPDATED = 'not_updated'
 def _fail_attempt(checkout_id: str, attempt_no: int, square_order_id: Optional[str] = None,
                   from_status: tuple = ('processing',)) -> str:
     """確定失敗（カード拒否など、お金が動いていないと分かっている）の後始末。在庫を 1 度だけ戻し、試行を failed にする。
+
+    （041）ポイントを確保中（held）の試行は、attempt_release_stock が在庫と一緒にポイントも口座に戻す
+    （status が charged・completed のときは戻さない。DB の関数の中で判定する）。
 
     Square の注文の取り消しは、失敗の種類ごとに呼び出し側が「試みて」いる（失敗してもログのみで続けるので、
     取り消しが完了したかはここでは確認していない。再送の照会が取り消しを確かめ直す）。
@@ -1779,7 +1936,52 @@ class _StockAlreadyReleased(Exception):
     """注文を保存しようとしたが、在庫が戻された後だったことを表す（_finish_attempt の中だけで使う）。"""
 
 
-def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_id: Optional[str]) -> dict:
+def _snapshot_points(snapshot: dict) -> int:
+    """snapshot の order に入っている使用ポイントを返す（キーが無い・数でなければ 0）。
+
+    Args:
+        snapshot: 決済の前に確定した購入内容
+
+    Returns:
+        使用ポイント（0 以上の整数）
+    """
+    # 1. order.points_used を読み、整数（bool を除く）で 0 以上のときだけ採用する
+    order = snapshot.get('order') if isinstance(snapshot, dict) else None
+    value = order.get('points_used') if isinstance(order, dict) else None
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        return 0
+    return value
+
+
+def _order_points_response(order_id: str, snapshot: dict, point_rate_bp: Optional[int]) -> dict:
+    """新しく保存した注文の応答（order_id に、使用ポイント・付与ポイントの見込み・支払いの合計を足したもの）を作る。
+
+    付与ポイントは DB の attempt_save_order と同じ式 floor((小計 - 使用ポイント) × 率 / 10000) で計算した見込み。
+    率は確保のときに DB が決めた値（ゲスト・スイッチ OFF なら 0）。snapshot に会員が無ければ 0。
+    保存の時点で会員が退会していた場合は DB では 0 になるので、正確な値は注文の行（orders.points_awarded）を見る。
+
+    Args:
+        order_id: 保存した注文の ID
+        snapshot: 決済の前に確定した購入内容
+        point_rate_bp: 付与率（確保の戻り値。None なら snapshot の order.point_rate_bp、それも無ければ 0）
+
+    Returns:
+        {'order_id', 'points_used', 'points_awarded', 'total'}
+    """
+    # 1. 使用ポイント・小計・合計・率を snapshot から読む
+    order = snapshot.get('order') or {}
+    points_used = _snapshot_points(snapshot)
+    rate = point_rate_bp if point_rate_bp is not None else order.get('point_rate_bp')
+    if not isinstance(rate, int) or isinstance(rate, bool) or not 0 <= rate <= 1000:
+        rate = 0
+    subtotal = order.get('subtotal') if isinstance(order.get('subtotal'), int) else 0
+    # 2. 会員の注文のときだけ付与の見込みを計算する（端数は切り捨て）
+    awarded = max(subtotal - points_used, 0) * rate // 10000 if order.get('member_id') else 0
+    return {'order_id': order_id, 'points_used': points_used, 'points_awarded': awarded, 'total': order.get('total')}
+
+
+def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_id: Optional[str],
+                    point_rate_bp: Optional[int] = None) -> dict:
     """支払い済みの試行の注文を、snapshot の内容で DB 関数 attempt_save_order により 1 トランザクションで保存する。
 
     戻り値は (注文 ID, created)。
@@ -1796,14 +1998,18 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
         attempt_no: 今の試行の番号
         snapshot: 決済の前に確定した購入内容
         payment_id: Square の支払い ID
+        point_rate_bp: 確保のときに DB が決めた付与率（応答の付与ポイントの見込みに使う。None なら snapshot の値）
 
     Returns:
-        {'order_id': 注文 ID}
+        新しく保存したとき: {'order_id', 'points_used', 'points_awarded', 'total'}（_order_points_response）。
+        既存の注文を採用したとき: {'order_id': 注文 ID}（従来と同じ）
 
     Raises:
-        HTTPException(500): 保存に失敗した場合（管理者に CRITICAL 通知）
+        HTTPException(500): 保存に失敗した場合（管理者に CRITICAL 通知。ポイントを使っていれば本文に書く）
     """
     body, product_map = _body_from_snapshot(snapshot, checkout_id)
+    # 変数の内容: points_note: CRITICAL 通知に入れる「ポイント使用あり」の行（使っていなければ空）。
+    points_note = _points_note(_snapshot_points(snapshot))
     order_cols = {**snapshot['order'], 'square_payment_id': payment_id}
     # 1. 注文本体・明細・完了への更新を DB 関数で一度に行う
     try:
@@ -1833,7 +2039,8 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
             f'checkout_id（先頭8文字）: {checkout_id[:8]}\n'
             f'試行の番号: {attempt_no}\n'
             f'顧客: {body.customer_name} <{body.customer_email}>\n'
-            f'金額: {fmt_yen(snapshot["order"]["total"])}\n\n'
+            f'金額: {fmt_yen(snapshot["order"]["total"])}\n'
+            f'{points_note}\n'
             'Squareダッシュボードで支払いを確認し、支払い済みなら、在庫を確認したうえで注文を手動で補ってください。'
             'なお、手動で在庫を戻す（attempt_release_stock）前には、Square で注文が取り消し済みで支払いが無いことを必ず確認してください。',
         )
@@ -1841,13 +2048,31 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
     # 変数の内容: e: 保存の例外。在庫は戻さず status もそのまま。
     except Exception as e:
         logger.critical('決済は成功していましたが注文の保存に失敗しました（Square Payment ID: %s）: %s', payment_id, error_summary(e))
+        # 1. DB 関数が「ポイント確保中の課金済み試行に既存の注文がある」と拒否したときは、再送しても直らないので手作業の案内にする
+        if 'held points on paid attempt with existing order' in str(e):
+            _notify_admin_critical(
+                '課金済み注文の保存に手作業での確認が必要（ポイント確保中・既存の注文あり）',
+                '課金が完了していますが、この試行にはポイントが確保中のまま既存の注文があり、自動では保存できませんでした。'
+                '同じ購入を再送しても直りません。\n\n'
+                f'Square Payment ID: {payment_id}\n'
+                f'checkout_id（先頭8文字）: {checkout_id[:8]}\n'
+                f'顧客: {body.customer_name} <{body.customer_email}>\n'
+                f'金額: {fmt_yen(snapshot["order"]["total"])}\n'
+                f'{points_note}\n'
+                '手作業での確認が必要です。既存の注文と Square の支払いを確かめてください。'
+                'SQL エディタで attempt_settle_charged_points を実行すると order_exists が返ります。\n'
+                f'エラー: {error_summary(e)}',
+            )
+            raise HTTPException(500, _PAID_SAVE_ERROR_MESSAGE)
+        # 2. それ以外は従来どおり（再送で自動的に保存される）
         _notify_admin_critical(
             '課金済み注文レコード作成失敗',
             f'課金が完了しましたが注文レコードの作成に失敗しました。在庫は戻していません。\n\n'
             f'Square Payment ID: {payment_id}\n'
             f'checkout_id（先頭8文字）: {checkout_id[:8]}\n'
             f'顧客: {body.customer_name} <{body.customer_email}>\n'
-            f'金額: {fmt_yen(snapshot["order"]["total"])}\n\n'
+            f'金額: {fmt_yen(snapshot["order"]["total"])}\n'
+            f'{points_note}\n'
             f'Squareダッシュボードで確認してください。同じ購入の再送で自動的に保存されます。\n'
             f'エラー: {error_summary(e)}',
         )
@@ -1858,13 +2083,17 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
     # 3. 確認メールと管理者通知は、今回の呼び出しで注文を新しく保存した処理（created=true）だけが送る
     #    （並行した別の要求が先に保存していたら、その要求が送るので、重複して送らない）。失敗しても注文は成立
     if created:
-        order = {'id': order_id, **{k: snapshot['order'][k] for k in ('subtotal', 'shipping_fee', 'total')}}
+        order = {'id': order_id, **{k: snapshot['order'][k] for k in ('subtotal', 'shipping_fee', 'total')},
+                 'points_used': _snapshot_points(snapshot)}
         _send_confirmation(order, body, product_map, payment_id or '')
         _notify_admin(order, body, product_map)
+        # 4. 新しく保存した注文の応答には、使用ポイント・付与の見込み・支払いの合計を足す（キーの追加だけ）
+        return _order_points_response(order_id, snapshot, point_rate_bp)
     return {'order_id': order_id}
 
 
-def _uncertain_502(checkout_id: str, attempt_no: int, status: str, square_order_id: Optional[str]) -> HTTPException:
+def _uncertain_502(checkout_id: str, attempt_no: int, status: str, square_order_id: Optional[str],
+                   points_used: object = 0) -> HTTPException:
     """再送時に結果を確認できなかったときの後始末（uncertain にして管理者に通知）と、返す 502 を作る。
 
     Args:
@@ -1872,6 +2101,7 @@ def _uncertain_502(checkout_id: str, attempt_no: int, status: str, square_order_
         attempt_no: 今の試行の番号
         status: 試行の今の status
         square_order_id: Square の注文 ID（無ければ None）
+        points_used: 試行で使ったポイント（通知に「ポイント使用あり」を書くため。0 なら書かない）
 
     Returns:
         呼び出し側が raise する HTTPException(502)
@@ -1887,7 +2117,8 @@ def _uncertain_502(checkout_id: str, attempt_no: int, status: str, square_order_
         '在庫は確保したまま（戻していません）、状態は結果不明のままです。新しい決済には進めていません。\n\n'
         f'checkout_id（先頭8文字）: {checkout_id[:8]}\n'
         f'試行の番号: {attempt_no}\n'
-        f'Square 注文 ID: {square_order_id}\n\n'
+        f'Square 注文 ID: {square_order_id}\n'
+        f'{_points_note(points_used)}\n'
         'Squareダッシュボードで決済の有無を確認してください。決済されていれば手動で注文を処理し、'
         'されていなければ Square の注文を取り消してください。在庫は、お客様の再送で自動的に回収されます。'
         '回収されないときは、Square で注文が取り消し済みで支払いが無いことを確認してから、管理画面で在庫を足さず、SQL Editor で attempt_release_stock(checkout_id, 試行の番号) を呼んでください'
@@ -1963,14 +2194,14 @@ def _resolve_attempt(cid: str, row: dict, allow_advance: bool = True) -> tuple[O
         return _advance_or_no_pending(cid, attempt_no, 'no_square_order', allow_advance)
     # 2. 購入内容か Square の注文 ID が無ければ照会できない
     if not isinstance(snapshot, dict) or not sq_id:
-        raise _uncertain_502(cid, attempt_no, status, sq_id)
+        raise _uncertain_502(cid, attempt_no, status, sq_id, row.get('points_used'))
     total = snapshot['order']['total']
     # 3. charged で支払い ID が記録済みなら、GetPayment で今も完了・金額・返金なしかを確かめてから保存する
     #    （管理者が返金したあとの再送で、返金済みの支払いを注文にしない）
     if status == 'charged' and payment_id:
         if _payment_confirmed(payment_id, sq_id, total):
             return _finish_attempt(cid, attempt_no, snapshot, payment_id), attempt_no
-        raise _uncertain_502(cid, attempt_no, status, sq_id)
+        raise _uncertain_502(cid, attempt_no, status, sq_id, row.get('points_used'))
     # 4. Square の注文を取得して分類する。OPEN なら取り消し、もう一度取得して確定させる
     order = _fetch_square_order(sq_id)
     if order is not None:
@@ -1989,7 +2220,7 @@ def _resolve_attempt(cid: str, row: dict, allow_advance: bool = True) -> tuple[O
         kind = 'unknown'
     # 6. 確認できない
     if kind != 'canceled':
-        raise _uncertain_502(cid, attempt_no, status, sq_id)
+        raise _uncertain_502(cid, attempt_no, status, sq_id, row.get('points_used'))
     # 7. 取り消し済みで支払いなしと確認できた。在庫を戻して新しい試行へ（1 つのトランザクション）
     if allow_advance:
         return _advance_to_next_attempt(cid, attempt_no, 'square_canceled')
@@ -2321,7 +2552,8 @@ def _judge_existing_attempt(cid: str, row: dict, body: Optional['OrderBody'],
 
 
 def _uncertain_charge_response(body: 'OrderBody', square_order_id: Optional[str], total: int,
-                               checkout_id: Optional[str] = None, attempt_no: int = 1) -> HTTPException:
+                               checkout_id: Optional[str] = None, attempt_no: int = 1,
+                               points_used: int = 0) -> HTTPException:
     """決済の結果不明（_PaymentUncertain）のとき、管理者に CRITICAL を通知し、返す 502 を作る。
 
     Args:
@@ -2330,6 +2562,7 @@ def _uncertain_charge_response(body: 'OrderBody', square_order_id: Optional[str]
         total: 決済額（円）
         checkout_id: 購入ごとの UUID（checkout_id 付きの流れのときだけ。在庫の案内を変える）
         attempt_no: 今の試行の番号
+        points_used: 使ったポイント（通知に「ポイント使用あり（n pt）」を書く。0 なら書かない）
 
     Returns:
         呼び出し側が raise する HTTPException(502)
@@ -2354,7 +2587,8 @@ def _uncertain_charge_response(body: 'OrderBody', square_order_id: Optional[str]
         '在庫は確保したまま（戻していません）、Square の注文も取り消していません。\n\n'
         f'Square 注文 ID: {square_order_id}\n'
         f'お客様: {body.customer_name} <{body.customer_email}>\n'
-        f'金額: {fmt_yen(total)}\n\n'
+        f'金額: {fmt_yen(total)}\n'
+        f'{_points_note(points_used)}\n'
         'Squareダッシュボードで決済の有無を確認し、決済されていれば手動で注文を処理、'
         + stock_guide,
     )
@@ -2635,6 +2869,162 @@ def _recheck_shipping(body: 'OrderBody', product_map: dict[str, dict], rates: di
 
 # 変数の内容: _ZERO_TOTAL_MESSAGE: 商品代金と送料の合計が 1 円未満のときの 400 の文言。
 _ZERO_TOTAL_MESSAGE = '金額が 0 円の注文は受け付けられません。'
+# 変数の内容: _POINTS_PLAIN_MESSAGE: checkout_id の無い従来の流れでポイントを使おうとしたときの 400 の文言。
+_POINTS_PLAIN_MESSAGE = 'この購入手続きではポイントを使えません。ページを再読み込みしてから、もう一度お試しください。'
+# 変数の内容: _POINTS_MEMBER_REQUIRED_MESSAGE・_POINTS_MEMBER_RETRY_MESSAGE: ポイントを使うのに会員を確かめられなかったときの 409 の文言
+#   （前者は会員でないと確かめられたとき、後者は Auth・DB の障害で確かめられなかったとき）。
+_POINTS_MEMBER_REQUIRED_MESSAGE = 'ポイントを使うには会員としてのログインが必要です。ログインし直してから、もう一度お試しください。'
+_POINTS_MEMBER_RETRY_MESSAGE = 'いまは会員情報を確認できないため、ポイントを使えません。時間をおいて再度お試しください。'
+# 変数の内容: _POINTS_UNAVAILABLE_DETAIL: ポイントの設定・残高を読めなかったときの 503 の detail（決済の前。お金は動いていない）。
+_POINTS_UNAVAILABLE_DETAIL = {'code': 'points_unavailable', 'message': 'いまはポイントを確認できません。時間をおいて再度お試しください。'}
+
+
+def _points_error(code: str, message: str, **extra: object) -> HTTPException:
+    """ポイントに関わる 409 を作る（detail は {"code", "message", ...追加の値} の辞書）。
+
+    Args:
+        code: 画面が見分ける識別子（points_member_required・points_disabled など）
+        message: 画面に出す日本語の文言
+        extra: detail に足す値（残高・使える上限・サーバーの計算した金額など）
+
+    Returns:
+        HTTPException(409)（raise は呼び出し側）
+    """
+    # 1. code と文言と追加の値を 1 つの辞書にして返す
+    return HTTPException(409, {'code': code, 'message': message, **extra})
+
+
+def _max_points_for(subtotal: int, shipping_fee: int) -> int:
+    """この注文で使えるポイントの上限（残高を考えない）を返す。
+
+    上限 = min(小計, 合計 - 最小の決済額) を 100 単位に切り下げた値（0 未満なら 0）。
+    送料にはポイントを充てず、Square の最小の決済額（SQUARE_MIN_CHARGE_JPY）を必ず残す。
+
+    Args:
+        subtotal: 商品の小計（円）
+        shipping_fee: 送料（円）
+
+    Returns:
+        使えるポイントの上限（100 の倍数。0 以上）
+    """
+    # 1. 小計と「合計 - 最小の決済額」の小さいほうを、100 単位に切り下げる
+    limit = min(subtotal, subtotal + shipping_fee - SQUARE_MIN_CHARGE_JPY)
+    return max(limit, 0) // POINT_USE_UNIT * POINT_USE_UNIT
+
+
+def _read_point_settings() -> dict:
+    """ポイント機能の設定（point_settings の 1 行）を読む。行が無ければ OFF・率 0 として扱う（DB 関数と同じ）。
+
+    Returns:
+        {'enabled': スイッチ（bool）, 'rate_bp': 付与率（0〜1000）}
+
+    Raises:
+        Exception: DB の障害・想定外の応答の形（呼び出し側で 503 にする。OFF と取り違えない）
+    """
+    # 1. id = 1 の行を読む
+    rows = admin_supabase.table('point_settings').select('enabled, rate_bp').eq('id', 1).limit(1).execute().data
+    if not isinstance(rows, list):
+        raise ValueError('point_settings の応答の形が想定外です')
+    if not rows:
+        return {'enabled': False, 'rate_bp': 0}
+    # 2. 値の形を確かめる（bool と 0〜1000 の整数）
+    row = rows[0]
+    enabled, rate = (row.get('enabled'), row.get('rate_bp')) if isinstance(row, dict) else (None, None)
+    if not isinstance(enabled, bool) or not isinstance(rate, int) or isinstance(rate, bool) or not 0 <= rate <= 1000:
+        raise ValueError('point_settings の値が想定外です')
+    return {'enabled': enabled, 'rate_bp': rate}
+
+
+def _read_point_balance(member_id: str) -> int:
+    """会員の使えるポイント残高を DB 関数 point_get_balance で読む（書かない。期限切れで正の残高は 0 として返る）。
+
+    Args:
+        member_id: 会員のユーザー ID
+
+    Returns:
+        残高（口座が無ければ 0。負のときはそのまま）
+
+    Raises:
+        Exception: DB の障害・想定外の応答の形（呼び出し側で 503 にする）
+    """
+    # 1. 関数を呼ぶ。0 行（口座が無い）なら 0
+    data = admin_supabase.rpc('point_get_balance', {'p_member_id': member_id}).execute().data
+    rows = data if isinstance(data, list) else [data] if isinstance(data, dict) else None
+    if rows is None:
+        raise ValueError('point_get_balance の応答の形が想定外です')
+    if not rows:
+        return 0
+    # 2. 残高が整数（bool を除く）であることを確かめる
+    balance = rows[0].get('balance') if isinstance(rows[0], dict) else None
+    if not isinstance(balance, int) or isinstance(balance, bool):
+        raise ValueError('point_get_balance の残高が想定外です')
+    return balance
+
+
+def _check_points(body: 'OrderBody', member_id: Optional[str], member_status: str,
+                  subtotal: int, shipping_fee: int) -> int:
+    """使うポイントと画面で見た金額を、サーバーが DB から読んだ値で確かめ、支払いの合計を返す（在庫・決済の前に呼ぶ）。
+
+    確かめる順:
+    1. 画面で見た使用ポイント（expected_points_used）が points_to_use と違えば 409（points_changed）
+    2. ポイントを使うとき: 会員を確かめられない → 409（points_member_required。障害なら「時間をおいて再度」の文言）、
+       スイッチ OFF → 409（points_disabled）、上限超え → 409（points_over_limit。max_points 付き）、
+       残高不足 → 409（points_insufficient。balance 付き）。設定・残高を読めなければ 503（points_unavailable）
+    3. 合計 = 小計 - 使用ポイント + 送料。画面で見た合計（expected_total）と違えば 409（total_changed）
+    残高の確保そのものは attempt_reserve_v2 が行う（ここは早めに分かりやすい理由を返すための事前の確認）。
+
+    Args:
+        body: 注文の入力
+        member_id: 会員のユーザー ID（確かめられなければ None）
+        member_status: 会員判定の理由（app.auth の MEMBER_STATUS_*）
+        subtotal: DB の価格で計算した商品の小計（円）
+        shipping_fee: 送料（円）
+
+    Returns:
+        支払いの合計（円）
+
+    Raises:
+        HTTPException(409): 上のいずれか（detail.code で理由を返す）
+        HTTPException(503): ポイントの設定・残高を読めなかった場合
+    """
+    # 変数の内容: points: 使うポイント（0 なら使わない）。
+    points = body.points_to_use
+    # 1. 画面で見た使用ポイントとの照合
+    if body.expected_points_used is not None and body.expected_points_used != points:
+        raise _points_error('points_changed', '使うポイントの表示が変わりました。金額をご確認のうえ、もう一度お試しください。',
+                            points_used=points)
+    # 2. ポイントを使うときの確認
+    if points > 0:
+        # 2-1. 会員でなければ使えない（ゲストに切り替えて定価で決済しない）
+        if member_id is None:
+            message = _POINTS_MEMBER_RETRY_MESSAGE if member_status == MEMBER_STATUS_UNAVAILABLE else _POINTS_MEMBER_REQUIRED_MESSAGE
+            raise _points_error('points_member_required', message, retryable=member_status == MEMBER_STATUS_UNAVAILABLE)
+        # 2-2. スイッチ・上限・残高（読めなければ 503。OFF や 0 と取り違えない）
+        try:
+            settings = _read_point_settings()
+        except Exception as e:
+            logger.error('ポイントの設定を読めませんでした: %s', error_summary(e))
+            raise HTTPException(503, dict(_POINTS_UNAVAILABLE_DETAIL))
+        if not settings['enabled']:
+            raise _points_error('points_disabled', 'いまはポイントを使えません。ポイントを使わずにもう一度お試しください。')
+        max_points = _max_points_for(subtotal, shipping_fee)
+        if points > max_points:
+            raise _points_error('points_over_limit', f'この注文で使えるポイントは {max_points} ポイントまでです。',
+                                max_points=max_points)
+        try:
+            balance = _read_point_balance(member_id)
+        except Exception as e:
+            logger.error('ポイントの残高を読めませんでした: %s', error_summary(e))
+            raise HTTPException(503, dict(_POINTS_UNAVAILABLE_DETAIL))
+        if balance < points:
+            raise _points_error('points_insufficient', 'ポイントの残高が足りません。使うポイントを見直して、もう一度お試しください。',
+                                balance=balance)
+    # 3. 合計を計算し、画面で見た合計と照合する
+    total = subtotal - points + shipping_fee
+    if body.expected_total is not None and body.expected_total != total:
+        raise _points_error('total_changed', 'お支払いの合計が変わりました。金額をご確認のうえ、もう一度お試しください。',
+                            subtotal=subtotal, shipping_fee=shipping_fee, points_used=points, total=total)
+    return total
 
 
 def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] = None) -> dict:
@@ -2653,7 +3043,8 @@ def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] 
             member_id は購入内容の指紋に含めない。再送・復旧は snapshot の値だけを使う（再送時のログイン状態で所有者を変えない）
 
     Returns:
-        {'order_id': 注文 ID}
+        新しく保存したとき {'order_id', 'points_used', 'points_awarded', 'total'}。
+        再送で既存の注文を返すときは {'order_id'} だけ（従来と同じ）
 
     Raises:
         HTTPException: create_order と同じ
@@ -2691,7 +3082,48 @@ def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] 
             fee_box.append(_resolve_fee_and_price(body))
         return fee_box[0]
 
-    early, attempt_no = _begin_attempt(body, _checkout_fingerprint(body), precheck=_fee)
+    # 変数の内容: member_box: 会員判定の結果 (ユーザー ID, 理由) を 1 回だけ求めて入れておく入れ物。
+    member_box: list[tuple[Optional[str], str]] = []
+
+    def _member() -> tuple[Optional[str], str]:
+        """会員判定の結果を（まだなら）求めて返す。
+
+        ポイントを使う注文は理由も要るので order_member_status、使わない注文は従来どおり order_member_or_none を使う
+        （どちらも例外を出さない）。precheck と購入内容の確定の両方から呼ばれても、Auth を呼ぶのは 1 回だけ。
+
+        Returns:
+            (会員のユーザー ID（ゲストなら None）, 理由（app.auth の MEMBER_STATUS_*）)
+        """
+        # 1. まだなら判定して入れ物に入れ、入れ物の値を返す
+        if not member_box:
+            if body.points_to_use > 0:
+                member_box.append(order_member_status(authorization))
+            else:
+                mid = order_member_or_none(authorization)
+                member_box.append((mid, 'member' if mid else 'guest'))
+        return member_box[0]
+
+    def _precheck() -> None:
+        """新しい行を作る直前の検査（_begin_attempt の precheck）。送料・小計の照合に加え、ポイントと合計を事前に確かめる。
+
+        ポイントを使う注文は、会員を確かめられなければ（Auth の障害を含む）ここで 409 にする（行を作らない）。
+        ポイントも画面の合計（expected_total）も指定が無ければ、従来どおり送料と小計の照合だけ（商品の読み込みを増やさない）。
+
+        Raises:
+            HTTPException: _fee・_load_products・_check_points と同じ（409・400・404・503）
+        """
+        # 1. 送料と小計（expected_subtotal があれば）の照合
+        shipping_fee = _fee()[0]
+        # 2. ポイント・合計の指定があるときだけ、商品を読んで小計を出し、ポイントと合計を確かめる
+        if body.points_to_use > 0 or body.expected_total is not None or body.expected_points_used is not None:
+            member_id, member_status = _member() if body.points_to_use > 0 else (None, 'guest')
+            if body.points_to_use > 0 and member_id is None:
+                # 2-1. 会員を確かめられない（商品を読む前に断る）
+                _check_points(body, None, member_status, 0, shipping_fee)
+            product_map = _load_products(body)
+            _check_points(body, member_id, member_status, _subtotal_of(body, product_map), shipping_fee)
+
+    early, attempt_no = _begin_attempt(body, _checkout_fingerprint(body), precheck=_precheck)
     if early is not None:
         return early
     # 2. 購入内容（価格・送料・合計）を確定して snapshot に保存し、在庫を確保する。
@@ -2707,21 +3139,29 @@ def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] 
         _check_subtotal(body, product_map, subtotal, shipping_rates, shipping_fee)
         # 商品を読んだ時点の発送サイズで送料を計算し直す（読み込みの間の商品更新で送料が変わっていたら 409）
         shipping_breakdown = _recheck_shipping(body, product_map, shipping_rates, shipping_fee)
-        total = subtotal + shipping_fee
+        # 2-3. 会員判定（既存の試行・注文の復旧判定は上の _begin_attempt で済んでいる。precheck で判定済みならその結果）。
+        #      ポイントを使わない注文は従来どおり、どんな失敗でもゲスト（None）として続ける
+        # 変数の内容: member_id: 有効な会員のユーザー ID（ゲストなら None）、member_status: 判定の理由。
+        member_id, member_status = _member()
+        # 2-4. 読み直した小計・送料と、DB のスイッチ・残高で、ポイントと合計を確かめる（違えば 409。この試行は failed にする）
+        #      合計 = 小計 - 使用ポイント + 送料
+        total = _check_points(body, member_id, member_status, subtotal, shipping_fee)
         if total < 1:
             raise HTTPException(400, _ZERO_TOTAL_MESSAGE)
         snapshot = _build_snapshot(body, product_map, subtotal, shipping_fee, total)
-        # 2-3. 会員の注文なら snapshot の order に member_id を入れる（会員認証はここで初めて行う。既存の試行・注文の
-        #      復旧判定は上の _begin_attempt で済んでいる）。order_member_or_none は失敗しても None（ゲスト）を返す。
-        #      ゲストのときはキー自体を入れない（従来の snapshot と同じ形のまま）。DB 側（038 の attempt_save_order）は
-        #      保存の時点で有効な会員かを確かめ直し、退会済みなどなら NULL で保存する
-        # 変数の内容: member_id: 有効な会員のユーザー ID（ゲストなら None）。
-        member_id = order_member_or_none(authorization)
+        # 2-5. ポイントを使うときは snapshot の order に points_used を入れる（DB の attempt_reserve_v2 が、合計の式と
+        #      引数の使用ポイントと照合する）。使わないときはキー自体を入れない（従来の snapshot と同じ形のまま）
+        if body.points_to_use > 0:
+            snapshot['order']['points_used'] = body.points_to_use
+        # 2-6. 会員の注文なら snapshot の order に member_id を入れる。ゲストのときはキー自体を入れない。
+        #      DB 側（attempt_reserve_v2・attempt_save_order）は、その時点で有効な会員かを確かめ直す
         if member_id:
             snapshot['order']['member_id'] = member_id
         if not _attempt_update_strict(cid, attempt_no, {'snapshot': snapshot}, ('processing',)):
             raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
-        _reserve_attempt_stock(cid, attempt_no, snapshot['items'])
+        # 2-7. 在庫とポイントを 1 トランザクションで確保する（ポイントを使わない注文も同じ関数。付与の率が返る）
+        # 変数の内容: point_rate_bp: 付与に使う率（ゲスト・スイッチ OFF なら 0）。
+        point_rate_bp = _reserve_attempt_stock(cid, attempt_no, snapshot['items'], body.points_to_use)
     except _AttemptSuperseded:
         # 2-x. 試行がほかの要求に追い越されていた（在庫は減らしていない）。この行はもう自分の試行ではないので、
         #      後始末（failed への更新）はせず、そのまま 429 を返す（画面は checkout_id を保つ）
@@ -2745,9 +3185,10 @@ def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] 
             logger.error('Square の注文を作る前に試行の状態が変わっていました（checkout %s・試行 %s）', cid[:8], attempt_no)
             raise HTTPException(500, _ATTEMPT_DB_ERROR_MESSAGE)
         # 3-1. 商品明細と送料を分けた注文を先に作る
+        #      ポイントを使うときは、商品の行ごとに按分した値引きを付ける（送料には掛けない。合計は値引き後の total）
         square_order_id, square_order_version = _create_square_order(
             [(product_map[i.product_id]['name'], product_map[i.product_id]['price'], i.quantity) for i in body.items],
-            shipping_breakdown, total, cid, attempt_no,
+            shipping_breakdown, total, cid, attempt_no, points_used=body.points_to_use,
         )
         # 3-2. Square の注文 ID の保存を決済の前提にする（保存できなければ、結果不明時に照会できないので決済しない）
         if not _attempt_update_strict(cid, attempt_no, {'square_order_id': square_order_id}, ('processing',)):
@@ -2763,14 +3204,14 @@ def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] 
         _attempt_mark(cid, attempt_no, {'status': 'charged', 'square_payment_id': payment_id}, ('processing',))
     except _PaymentUncertain:
         _attempt_mark(cid, attempt_no, {'status': 'uncertain'}, ('processing',))
-        raise _uncertain_charge_response(body, square_order_id, total, cid, attempt_no)
+        raise _uncertain_charge_response(body, square_order_id, total, cid, attempt_no, body.points_to_use)
     except Exception:
-        # 確定失敗: 在庫を 1 度だけ戻し、試行を failed にする（Square の注文の取り消しは上で試みている。完了の確認はしない）
+        # 確定失敗: 在庫（と確保したポイント）を 1 度だけ戻し、試行を failed にする（Square の注文の取り消しは上で試みている。完了の確認はしない）
         _fail_attempt(cid, attempt_no, square_order_id)
         raise
 
-    # 4. 注文を snapshot の内容で保存する（失敗は status を charged のまま、在庫を戻さず 500）
-    return _finish_attempt(cid, attempt_no, snapshot, payment_id)
+    # 4. 注文を snapshot の内容で保存する（失敗は status を charged のまま、在庫とポイントを戻さず 500）
+    return _finish_attempt(cid, attempt_no, snapshot, payment_id, point_rate_bp)
 
 
 def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown: dict[int, dict], shipping_rates: dict[int, dict[str, int]]) -> dict:
@@ -2799,6 +3240,10 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown
     # 商品を読んだ時点の発送サイズで送料を計算し直す（読み込みの間の商品更新で送料が変わっていたら 409）
     shipping_breakdown = _recheck_shipping(body, product_map, shipping_rates, shipping_fee)
     total = subtotal + shipping_fee
+    # 画面で見た合計（expected_total）の指定があれば照合する（この流れではポイントを使わないので 小計 + 送料）
+    if body.expected_total is not None and body.expected_total != total:
+        raise _points_error('total_changed', 'お支払いの合計が変わりました。金額をご確認のうえ、もう一度お試しください。',
+                            subtotal=subtotal, shipping_fee=shipping_fee, points_used=0, total=total)
     # 合計が 1 円未満の注文は、在庫確保の前に断る
     if total < 1:
         raise HTTPException(400, _ZERO_TOTAL_MESSAGE)
@@ -2865,10 +3310,18 @@ def create_order(body: OrderBody, request: Request, authorization: Optional[str]
             checkout_id の無い従来の流れ（_create_order_plain）では使わない（会員の注文にしない）
 
     Returns:
-        {"order_id": "<uuid>"} の辞書
+        {"order_id": "<uuid>"} の辞書。checkout_id 付きの流れで新しく保存したときは、
+        {"order_id", "points_used": 使ったポイント, "points_awarded": 付与ポイントの見込み, "total": 支払いの合計} を返す
+        （キーの追加だけ。再送で既存の注文を返すとき・checkout_id の無い流れは {"order_id"} だけ）
 
     Raises:
-        HTTPException(400): 未対応の都道府県、購入不可商品、または合計が 0 円の場合
+        HTTPException(400): 未対応の都道府県、購入不可商品、または合計が 0 円の場合。
+            checkout_id の無い流れで points_to_use（または expected_points_used）が 1 以上の場合
+        HTTPException(409): ポイント・合計の確認（detail.code）: points_member_required（会員を確かめられない。
+            Auth の障害なら retryable=true と「時間をおいて再度」の文言）・points_disabled・points_over_limit（max_points 付き）・
+            points_insufficient（balance 付き）・points_changed・total_changed（subtotal・shipping_fee・points_used・total 付き）・
+            member_unavailable・invalid_points・invalid_items（DB の確保での拒否）
+        HTTPException(503): ポイントの設定・残高を読めない場合（code=points_unavailable）
         HTTPException(503): 送料表を確認できない場合（決済・在庫確保の前）
         HTTPException(402): Square 決済が失敗した場合
         HTTPException(404): 商品が存在しない場合
@@ -2890,6 +3343,9 @@ def create_order(body: OrderBody, request: Request, authorization: Optional[str]
     #    どちらも、expected_subtotal があれば商品の小計を送料より先に照合する（price_changed を優先）
     if body.checkout_id:
         return _create_order_with_attempts(body, authorization)
+    # 2-1. checkout_id の無い従来の流れではポイントを使えない（試行の記録が無いと、確保したポイントを確実に戻せないため）
+    if body.points_to_use > 0 or (body.expected_points_used or 0) > 0:
+        raise HTTPException(400, _POINTS_PLAIN_MESSAGE)
     fee, breakdown, rates = _resolve_fee_and_price(body)
     return _create_order_plain(body, fee, breakdown, rates)
 
@@ -3252,6 +3708,88 @@ def _send_shipping_notification(order: dict) -> None:
         logger.error('発送のお知らせメールの送信に失敗しました: %s', error_summary(e))
 
 
+# 変数の内容: _CANCEL_VIA_PATCH_MESSAGE: PATCH で cancelled を送られたときの 400 の文言。
+_CANCEL_VIA_PATCH_MESSAGE = 'キャンセルは注文の詳細の「キャンセル」ボタン（専用の操作）から行ってください。'
+# 変数の内容: _CANCELLED_IMMUTABLE_MESSAGE: キャンセル済みの注文などをトリガーが拒んだときの 409 の文言。
+_CANCELLED_IMMUTABLE_MESSAGE = 'キャンセル済みの注文の状態は変えられません。画面を更新してください。'
+# 変数の内容: _ORDER_TRIGGER_MARKERS: 041 のトリガーが投げる例外の文言の先頭（どれかを含めば、状態の食い違いとして 409 にする）。
+_ORDER_TRIGGER_MARKERS = (
+    'order_cancelled_immutable', 'order_cancel_required', 'orders_points_readonly', 'checkout_attempts_guard_points',
+)
+# 変数の内容: _CANCEL_RETRY_WAIT_SECONDS: order_cancel が 40001（注文の会員が途中で変わった）を返したとき、再試行の前に待つ秒数。
+_CANCEL_RETRY_WAIT_SECONDS = 0.2
+
+
+def _order_trigger_error(e: BaseException) -> bool:
+    """DB の例外が、041 のトリガー（キャンセル済みの注文の保護・ポイントの列の保護）の拒否かを返す。
+
+    Args:
+        e: DB の呼び出しで起きた例外（postgrest の APIError は message に本文、code に SQLSTATE が入る）
+
+    Returns:
+        トリガーの文言を含めば True
+    """
+    # 1. message 属性と例外の文字列の両方を見る（どちらかに文言が入る）
+    text = f'{getattr(e, "message", "")} {e}'
+    return any(marker in text for marker in _ORDER_TRIGGER_MARKERS)
+
+
+@router.post('/{order_id}/cancel')
+def cancel_order(order_id: str, _=Depends(require_auth)) -> dict:
+    """注文をキャンセルする（管理者のみ）。DB 関数 order_cancel で、付与の取り消し・使用の返却・status の変更を 1 トランザクションで行う。
+
+    Square の返金はしない（Square で返金したら、管理画面でもこの操作でキャンセルする運用）。
+    キャンセル済みの注文は他の状態に戻せない（API とトリガーの両方）。
+
+    Args:
+        order_id: 注文の ID（UUID でなければ 404）
+        _: 管理者の確認（require_auth）。値は使わない
+
+    Returns:
+        {"result": "cancelled"（今回キャンセルした）| "already_cancelled"（キャンセル済み。何も変えない）,
+         "points_revoked": 取り消した付与ポイント, "points_refunded": 返した使用ポイント}
+
+    Raises:
+        HTTPException(401・403・503): require_auth と同じ
+        HTTPException(404): 注文が無い・ID の形が違う
+        HTTPException(409): トリガーが拒否した、または注文の会員が変わり（40001）再試行しても同じだった
+        HTTPException(503): DB の障害・戻り値の形が想定外
+    """
+    # 1. ID の形を確かめる
+    if not is_uuid(order_id):
+        raise HTTPException(404, '注文が見つかりません')
+    # 2. order_cancel を呼ぶ。40001（会員が途中で変わった）は短く待って 1 回だけやり直す
+    data = None
+    for attempt in range(2):
+        try:
+            data = admin_supabase.rpc('order_cancel', {'p_order_id': order_id}).execute().data
+            break
+        except Exception as e:
+            code = getattr(e, 'code', None)
+            if code == '40001':
+                if attempt == 0:
+                    logger.warning('order_cancel が 40001 を返しました。1 回だけやり直します')
+                    time.sleep(_CANCEL_RETRY_WAIT_SECONDS)
+                    continue
+                raise HTTPException(409, '注文の内容が変わったため、キャンセルできませんでした。画面を更新してから、もう一度お試しください。') from None
+            if _order_trigger_error(e):
+                raise HTTPException(409, _CANCELLED_IMMUTABLE_MESSAGE) from None
+            logger.error('注文のキャンセル（order_cancel）に失敗しました: %s', error_summary(e))
+            raise HTTPException(503, 'キャンセルできませんでした。時間をおいてもう一度お試しください。') from None
+    # 3. 戻り値の形を確かめる（jsonb。辞書で result と数がそろっていること）
+    result = data[0] if isinstance(data, list) and data else data
+    if not isinstance(result, dict) or result.get('result') not in ('cancelled', 'already_cancelled', 'not_found'):
+        logger.error('order_cancel の戻り値の形が想定外です: %s', type(data).__name__)
+        raise HTTPException(503, 'キャンセルの結果を確認できませんでした。画面を更新して状態を確認してください。')
+    if result['result'] == 'not_found':
+        raise HTTPException(404, '注文が見つかりません')
+    revoked, refunded = result.get('points_revoked'), result.get('points_refunded')
+    if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (revoked, refunded)):
+        logger.error('order_cancel のポイントの数が想定外です')
+        raise HTTPException(503, 'キャンセルの結果を確認できませんでした。画面を更新して状態を確認してください。')
+    return {'result': result['result'], 'points_revoked': revoked, 'points_refunded': refunded}
+
+
 @router.patch('/{order_id}')
 def update_order_status(order_id: str, body: OrderStatusPatch, _=Depends(require_auth)) -> dict:
     """注文ステータスを更新し、shipped に変更した場合は発送通知メールを送信する（管理者のみ）。
@@ -3265,8 +3803,13 @@ def update_order_status(order_id: str, body: OrderStatusPatch, _=Depends(require
         更新後の注文レコード
 
     Raises:
+        HTTPException(400): status に cancelled を送った場合（キャンセルは POST /api/orders/{id}/cancel で行う）
         HTTPException(404): 注文が存在しない場合
+        HTTPException(409): キャンセル済みの注文の状態を変えようとした場合（DB のトリガーが拒否）
     """
+    # 0. キャンセルは専用の窓口だけで行う（付与の取り消し・使用の返却を同じトランザクションで行うため）
+    if body.status == 'cancelled':
+        raise HTTPException(400, _CANCEL_VIA_PATCH_MESSAGE)
     # 1. ステータスと、発送時だけ使う配送情報を更新内容にまとめる。
     # 変数の内容: patch: 注文行へ保存するステータス・配送会社・追跡番号。
     patch: dict = {'status': body.status}
@@ -3277,7 +3820,15 @@ def update_order_status(order_id: str, body: OrderStatusPatch, _=Depends(require
             patch['tracking_number'] = body.tracking_number
     # 2. 対象注文を更新し、存在しない ID は 404 にする。
     # 変数の内容: updated: 更新後の注文行。
-    updated = first_or_404(execute_or_404(admin_supabase.table('orders').update(patch).eq('id', order_id)))
+    #    DB のトリガー（041）が拒否した（キャンセル済みの注文の状態を変えようとした）ときは 409 にする
+    try:
+        updated = first_or_404(execute_or_404(admin_supabase.table('orders').update(patch).eq('id', order_id)))
+    except HTTPException:
+        raise
+    except Exception as e:
+        if _order_trigger_error(e):
+            raise HTTPException(409, _CANCELLED_IMMUTABLE_MESSAGE) from None
+        raise
     # 3. イベント受け取りは配送しないため、発送通知を送らない。
     if body.status == 'shipped' and updated.get('delivery_method') != 'event':
         _send_shipping_notification(updated)

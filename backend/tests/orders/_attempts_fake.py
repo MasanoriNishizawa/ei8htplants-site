@@ -1,4 +1,8 @@
-"""checkout_attempts 表と、在庫・注文保存の DB 関数（attempt_reserve_stock / attempt_release_stock / attempt_save_order）のモック。
+"""checkout_attempts 表と、在庫・注文保存の DB 関数（attempt_reserve_stock / attempt_reserve_v2 / attempt_release_stock /
+attempt_save_order）のモック。
+
+attempt_reserve_v2（041）は、在庫とポイントを一緒に確保する振る舞い（理由コード・スイッチ・会員・残高）を再現する。
+ポイントの口座は balances（会員 ID → 残高）、有効な会員は members、設定は point_settings に持つ。
 
 Supabase には接続しない。メモリ上で、表の insert / select / update と、030 の DB 関数の振る舞い
 （1 トランザクションで原子的に動く・二重に戻さない・保存の競合で在庫に触れない）を再現する。
@@ -236,6 +240,14 @@ class FakeAttempts:
         self.no_items_orders: set = set()
         self.lose_advance = False
         self.before_rpc: dict = {}
+        # 変数の内容: point_settings: ポイントの設定（enabled = スイッチ、rate_bp = 付与率。041 の初期値は OFF・100）、
+        #   members: 有効な会員の ID の集合（attempt_reserve_v2 が snapshot の member_id を確かめる）、
+        #   balances: 会員 ID → ポイントの残高（口座が無い会員はキーが無い）、
+        #   ledger: (会員 ID, operation_key, kind, delta) の台帳の記録。
+        self.point_settings: dict = {'enabled': False, 'rate_bp': 100}
+        self.members: set = set()
+        self.balances: dict = {}
+        self.ledger: list = []
 
     def table(self) -> _Query:
         """新しいクエリを返す。
@@ -294,6 +306,8 @@ class FakeAttempts:
             return _Rpc(self._seal_recovery(params))
         if name == 'attempt_reserve_stock':
             return _Rpc(self._reserve(params))
+        if name == 'attempt_reserve_v2':
+            return _Rpc(self._reserve_v2(params))
         if name == 'attempt_release_stock':
             return _Rpc(self._release(params))
         if name == 'attempt_advance':
@@ -345,6 +359,80 @@ class FakeAttempts:
         row['stock_state'] = 'reserved'
         return True
 
+    def _reserve_v2(self, p: dict) -> list:
+        """attempt_reserve_v2（041）の再現。snapshot の items で在庫を、snapshot の会員の口座からポイントを、一緒に確保する。
+
+        手順: 1. 行の状態（processing・番号・snapshot・stock_state/point_state が none）。2. items と金額の確認。
+        3. 率（スイッチ OFF・ゲストなら 0）。4. ポイントを使うならスイッチ・会員・残高。5. 在庫（足りなければ何も変えない）。
+        6. ポイントを減らして台帳に hold。7. reserved・held にし、snapshot に率を書く。
+
+        Args:
+            p: 関数の引数（p_checkout_id・p_attempt_no・p_points_to_use）
+
+        Returns:
+            [{'ok', 'reason', 'points_used', 'point_rate_bp'}]
+        """
+        def no(reason: str) -> list:
+            """拒否の 1 行を作る。"""
+            return [{'ok': False, 'reason': reason, 'points_used': 0, 'point_rate_bp': 0}]
+        # 1. 行の状態
+        cid, points = p['p_checkout_id'], p.get('p_points_to_use') or 0
+        row = self.rows.get(cid)
+        if not row or row['attempt_no'] != p['p_attempt_no'] or row['status'] != 'processing' \
+                or row['snapshot'] is None or row['stock_state'] != 'none' or row.get('point_state', 'none') != 'none':
+            return no('superseded')
+        # 2. items と金額
+        order, items = row['snapshot'].get('order') or {}, row['snapshot'].get('items') or []
+        if not items or any(it['quantity'] <= 0 for it in items):
+            return no('invalid_items')
+        sub, ship, total = order['subtotal'], order['shipping_fee'], order['total']
+        snap_points = order.get('points_used') or 0
+        if points < 0 or points % 100 or snap_points != points or points > sub or total != sub - points + ship or total < 1:
+            return no('invalid_points')
+        # 3. 率と会員
+        member = order.get('member_id') if order.get('member_id') in self.members else None
+        enabled = self.point_settings['enabled']
+        rate = self.point_settings['rate_bp'] if enabled and member else 0
+        # 4. ポイントを使うときの確認
+        if points > 0:
+            if not enabled:
+                return no('points_disabled')
+            if member is None:
+                return no('member_unavailable')
+            if member not in self.balances or self.balances[member] < points:
+                return no('points_insufficient')
+        # 5. 在庫（同じ商品は合計する）
+        need: dict = {}
+        for it in items:
+            need[it['product_id']] = need.get(it['product_id'], 0) + it['quantity']
+        if any(self.stock.get(pid, 0) < q for pid, q in need.items()):
+            return no('out_of_stock')
+        for pid, q in need.items():
+            self.stock[pid] -= q
+        # 6. ポイントを減らす
+        if points > 0:
+            self.balances[member] -= points
+            self.ledger.append((member, f'hold:{cid}:{row["attempt_no"]}', 'hold', -points))
+        # 7. 状態を進め、率を snapshot に書く
+        row.update({'stock_state': 'reserved', 'point_state': 'held' if points else 'none', 'points_used': points,
+                    'points_member_id': member if points else None})
+        row['snapshot'] = {**row['snapshot'], 'order': {**order, 'point_rate_bp': rate}}
+        return [{'ok': True, 'reason': 'ok', 'points_used': points, 'point_rate_bp': rate}]
+
+    def _return_points(self, row: dict) -> None:
+        """確保中（held）のポイントを口座に戻し、released にする（返却の関数の共通部分の再現）。
+
+        Args:
+            row: 試行の行
+        """
+        # 1. held のときだけ戻す
+        if row.get('point_state') == 'held':
+            member, points = row.get('points_member_id'), row.get('points_used') or 0
+            if member in self.members:
+                self.balances[member] = self.balances.get(member, 0) + points
+                self.ledger.append((member, f'release:{row["checkout_id"]}:{row["attempt_no"]}', 'release', points))
+            row.update({'point_state': 'released', 'points_member_id': None})
+
     def _release(self, p: dict) -> bool:
         """attempt_release_stock の再現。reserved のときだけ snapshot の商品の在庫を戻して released にする（二重に戻さない）。
 
@@ -358,7 +446,11 @@ class FakeAttempts:
         row = self.rows.get(p['p_checkout_id'])
         if not row or row['attempt_no'] != p['p_attempt_no'] or row['stock_state'] != 'reserved' or row['snapshot'] is None:
             return False
-        # 2. snapshot の商品の在庫を戻し、released にする
+        # 1-1. （041）ポイントを確保中で決済済み（charged・completed）なら何も戻さない
+        if row.get('point_state') == 'held' and row['status'] in ('charged', 'completed'):
+            return False
+        # 2. ポイント → 在庫の順に戻し、released にする
+        self._return_points(row)
         for it in row['snapshot']['items']:
             self.stock[it['product_id']] = self.stock.get(it['product_id'], 0) + it['quantity']
         row['stock_state'] = 'released'
@@ -397,11 +489,13 @@ class FakeAttempts:
         if row['stock_state'] == 'reserved':
             if row['snapshot'] is None:
                 return None
+            self._return_points(row)
             for it in row['snapshot']['items']:
                 self.stock[it['product_id']] = self.stock.get(it['product_id'], 0) + it['quantity']
-        # 4. 新しい試行にする
+        # 4. 新しい試行にする（041: ポイントの列も初期化する）
         row.update({'attempt_no': row['attempt_no'] + 1, 'status': 'processing', 'stock_state': 'none',
-                    'square_order_id': None, 'square_payment_id': None, 'snapshot': None})
+                    'square_order_id': None, 'square_payment_id': None, 'snapshot': None,
+                    'point_state': 'none', 'points_used': 0, 'points_member_id': None})
         return row['attempt_no']
 
     def _save(self, p: dict) -> list:
@@ -434,16 +528,22 @@ class FakeAttempts:
             # 3. 注文が無い。在庫が reserved でなければ保存しない
             if row['stock_state'] != 'reserved':
                 return [{'saved_order_id': None, 'created': False}]
+            # 3-0. （041）使用数は試行の行から読み、p_order と食い違えば例外
+            if (p['p_order'].get('points_used') or 0) != (row.get('points_used') or 0):
+                raise Exception('points_used mismatch')
             order_id = f'order-saved-{len(self.orders) + 1}'
             self.orders[cid] = order_id
             self.saved.append((p['p_order'], p['p_items']))
             created = True
             row['stock_state'] = 'sold'
+            if row.get('point_state') == 'held':
+                row.update({'point_state': 'consumed', 'points_member_id': None})
         if not created:
             # 4. 既存の注文の明細が無ければ、何も変えない。あれば確保中の在庫を戻す
             if cid in self.no_items_orders:
                 return [{'saved_order_id': order_id, 'created': False}]
             if row['stock_state'] == 'reserved' and row['snapshot'] is not None:
+                self._return_points(row)
                 for it in row['snapshot']['items']:
                     self.stock[it['product_id']] = self.stock.get(it['product_id'], 0) + it['quantity']
                 row['stock_state'] = 'released'

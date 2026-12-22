@@ -420,9 +420,10 @@ class TestOrderStatusLiteral:
         assert resp.status_code == 422
         mock_sb.table.assert_not_called()
 
-    @pytest.mark.parametrize('status', ['paid', 'shipped', 'delivered', 'cancelled'])
-    def test_決められた4つのステータスは受け付ける(self, status):
-        """4 つのステータスはどれも 200 で更新できること。
+    @pytest.mark.parametrize('status', ['paid', 'shipped', 'delivered'])
+    def test_決められた3つのステータスは受け付ける(self, status):
+        """PATCH で更新できる 3 つのステータスはどれも 200 で更新できること。
+        （2026-12-23 のポイント機能で cancelled は PATCH では 400 になった。キャンセルは専用の POST /cancel。下のテストで確かめる）
 
         Args:
             status: 検証対象の HTTP ステータスコード。
@@ -443,6 +444,21 @@ class TestOrderStatusLiteral:
 
         assert resp.status_code == 200
         assert resp.json()['status'] == status
+
+    def test_cancelledを送ると400になりDBを更新しない(self):
+        """PATCH で cancelled を送ると 400（キャンセルは専用の POST /api/orders/{id}/cancel で行う）になり、DB を更新しないこと。
+
+        Returns:
+            なし。
+        """
+        # 変数の内容: mock_sb: Supabase クライアントのモック。
+        mock_sb = MagicMock()
+        with patch('app.routes.orders.admin_supabase', mock_sb), \
+             patch('app.routes.orders.RESEND_API_KEY', ''):
+            resp = TestClient(app).patch('/api/orders/order-uuid-1', json={'status': 'cancelled'})
+
+        assert resp.status_code == 400
+        mock_sb.table.assert_not_called()
 
     def test_存在しない注文のステータスを変えると404になる(self):
         """更新の結果が 0 件（存在しない注文）なら 404 になり、メールは送らないこと。

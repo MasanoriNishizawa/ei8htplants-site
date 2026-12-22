@@ -5,7 +5,8 @@
 - GET   /api/members/me                   会員情報
 - PATCH /api/members/me                   会員情報の更新（送った項目だけ。取得時の updated_at が必須。食い違えば 409）
 - GET   /api/members/me/orders            購入履歴の一覧（ページ送り）
-- GET   /api/members/me/points            ポイント残高（準備中の読み取り専用）
+- GET   /api/members/me/points            ポイント残高・有効期限・機能のスイッチ（購入画面がポイントの欄を出すかに使う）
+- GET   /api/members/me/points/history    ポイントの履歴（本人の台帳。新しい順。種類・増減・増減後の残高・日時だけ）
 - GET   /api/members/me/orders/{order_id} 購入履歴の詳細（本人の注文だけ。他人の注文は 404）
 - POST  /api/members/me/card-token        会員証 QR の一時トークンの発行（有効期限 5 分。DB 関数で有効な会員かを確かめて保存）
 - POST  /api/members/me/withdraw          退会（直近 5 分以内にパスワードでログインし直したトークンが必要）
@@ -16,7 +17,11 @@
 - GET  /api/admin/members/deletions          Auth のユーザー削除が済んでいない退会の件数
 - POST /api/admin/members/deletions/retry    Auth のユーザー削除の再試行
 - GET  /api/admin/members/{user_id}          会員の詳細と注文の一覧
-- GET  /api/admin/members/{user_id}/points   会員のポイント残高（管理者のみ）
+- GET  /api/admin/members/{user_id}/points   会員のポイント残高・期限（管理者のみ）
+- GET  /api/admin/members/{user_id}/points/history  会員のポイントの履歴（理由・操作した管理者も返す）
+- POST /api/admin/members/{user_id}/points/adjust   会員のポイントの手動調整（DB 関数 point_admin_adjust）
+- GET  /api/admin/points/settings            ポイントの設定（スイッチ・付与率・確保中の数・変更履歴）
+- PUT  /api/admin/points/settings            ポイントの設定の変更（DB 関数 point_set_rate・point_set_enabled）
 
 守っていること:
 - 会員の API の行は、検証済みトークンのユーザー ID（require_confirmed_member が返す id）だけで絞る。
@@ -31,11 +36,13 @@ import json
 import logging
 import secrets
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi.routing import APIRoute
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..auth import (
     AuthApiError,
@@ -63,6 +70,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix='/members', tags=['members'])
 # 管理者の会員の API のルーター（/api/admin/members）
 admin_router = APIRouter(prefix='/admin/members', tags=['admin-members'])
+# 管理者のポイントの設定の API のルーター（/api/admin/points）
+points_admin_router = APIRouter(prefix='/admin/points', tags=['admin-points'])
 
 # 会員の情報を入れる表・会員証のトークンの表・退会の記録の表（038 で作る）
 _MEMBERS_TABLE = 'members'
@@ -91,6 +100,14 @@ _REAUTH_CLOCK_SKEW_SECONDS = 60
 
 # 会員の購入履歴の 1 ページの件数
 MEMBER_ORDERS_PAGE_SIZE = 20
+# ポイントの履歴の 1 ページの件数（会員・管理者とも）
+POINT_HISTORY_PAGE_SIZE = 20
+# 管理画面のポイントの設定で返す、設定の変更履歴の件数
+POINT_SETTINGS_HISTORY_LIMIT = 20
+# 管理者の手動調整の 1 回の上限（DB 関数 point_admin_adjust と同じ値。入力の段階でも 422 にする）
+MAX_POINT_ADJUST = 100_000
+# 付与率の上限（基点。1000 = 10%。DB の point_settings と同じ値）
+MAX_POINT_RATE_BP = 1000
 # 管理画面の会員一覧の 1 ページの件数
 ADMIN_MEMBERS_PAGE_SIZE = 20
 # 管理画面の会員詳細に出す注文の最大件数
@@ -574,37 +591,196 @@ def _member_order_summary(row: dict) -> dict:
 
 
 def _point_balance(user_id: str) -> dict:
-    """指定会員のポイント記録を読む。記録が無ければ残高 0 を返す。
+    """会員のポイント残高を DB 関数 point_get_balance で読む（書かない）。口座が無ければ残高 0。
+
+    point_get_balance は、期限切れで残高が正なら 0 を返す（失効の記録は次に残高を変える DB 関数が書く）。
+    負の残高（キャンセルで付与を取り消したとき）はそのまま返す。
 
     Args:
-        user_id: 認証済みまたは管理者が選択した会員の ID。
+        user_id: 認証済みの会員本人、または管理者が選んだ会員の ID
+
     Returns:
-        balance と expires_at を含む辞書。利用可能額の計算や失効処理はまだ行わない。
+        {'balance': 使える残高（負もある）, 'expires_at': 有効期限（無ければ None）,
+         'last_purchase_at': 最後の購入の日時（無ければ None）, 'expired': 期限切れか}
+
+    Raises:
+        HTTPException(503): DB の障害・想定外の応答（0 と取り違えない）
     """
     try:
-        rows = _rows(admin_supabase.table('point_accounts').select('member_id,balance,expires_at')
-                     .eq('member_id', user_id).limit(2).execute())
-        if not rows:
-            return {'balance': 0, 'expires_at': None}
-        if len(rows) != 1 or rows[0].get('member_id') != user_id:
+        # 1. 関数を呼ぶ（0 行なら口座が無い）
+        data = admin_supabase.rpc('point_get_balance', {'p_member_id': user_id}).execute().data
+        rows = data if isinstance(data, list) else [data] if isinstance(data, dict) else None
+        if rows is None or any(not isinstance(r, dict) for r in rows) or len(rows) > 1:
             raise ValueError('ポイント残高の応答が不正です')
+        if not rows:
+            return {'balance': 0, 'expires_at': None, 'last_purchase_at': None, 'expired': False}
+        # 2. 値の形を確かめる（残高は JavaScript で正確に扱える範囲の整数。日時は読める形。期限切れは真偽値）
         row = rows[0]
-        balance, expiry = row.get('balance'), row.get('expires_at')
-        if (type(balance) is not int or not 0 <= balance <= MAX_POINT_BALANCE or 'expires_at' not in row
+        balance, expiry, last_purchase = row.get('balance'), row.get('expires_at'), row.get('last_purchase_at')
+        expired = row.get('expired')
+        if (type(balance) is not int or not -MAX_POINT_BALANCE <= balance <= MAX_POINT_BALANCE
                 or (expiry is not None and _parse_timestamp(expiry) is None)
-                or (balance > 0 and expiry is None)):
+                or (last_purchase is not None and _parse_timestamp(last_purchase) is None)
+                or (balance > 0 and expiry is None) or not isinstance(expired, bool)):
             raise ValueError('ポイント残高の値が不正です')
-        return {'balance': balance, 'expires_at': expiry}
+        return {'balance': balance, 'expires_at': expiry, 'last_purchase_at': last_purchase, 'expired': expired}
     except Exception as e:
         logger.error('ポイント残高を確認できませんでした: %s', error_summary(e))
         raise _unavailable() from None
 
 
+def _point_settings_row() -> dict:
+    """ポイントの設定（point_settings の 1 行）を読む。行が無ければ OFF・率 0（DB 関数と同じ扱い）。
+
+    Returns:
+        {'enabled': スイッチ, 'rate_bp': 付与率, 'updated_at': 最後に変えた日時, 'updated_by': 変えた管理者の ID}
+
+    Raises:
+        HTTPException(503): DB の障害・想定外の応答（OFF と取り違えない）
+    """
+    try:
+        # 1. id = 1 の行を読む
+        rows = _rows(admin_supabase.table('point_settings').select('enabled, rate_bp, updated_at, updated_by')
+                     .eq('id', 1).limit(1).execute())
+        if not rows:
+            return {'enabled': False, 'rate_bp': 0, 'updated_at': None, 'updated_by': None}
+        # 2. 値の形を確かめる
+        row = rows[0]
+        enabled, rate = row.get('enabled'), row.get('rate_bp')
+        if not isinstance(enabled, bool) or type(rate) is not int or not 0 <= rate <= MAX_POINT_RATE_BP:
+            raise ValueError('ポイントの設定の値が不正です')
+        return {'enabled': enabled, 'rate_bp': rate, 'updated_at': row.get('updated_at'), 'updated_by': row.get('updated_by')}
+    except Exception as e:
+        logger.error('ポイントの設定を確認できませんでした: %s', error_summary(e))
+        raise _unavailable() from None
+
+
+def _point_history(user_id: str, page: int, columns: str, keys: tuple[str, ...]) -> dict:
+    """会員のポイントの台帳（point_ledger）を新しい順に 1 ページ分読む。
+
+    台帳には注文 ID を持たない（退会で切った注文との結びつきを戻せないようにするため）。
+    1 件多く読んで、次のページがあるかを決める（全件数は数えない）。
+
+    Args:
+        user_id: 会員の ID（会員 API では検証済みトークンの ID だけを渡す）
+        page: ページ番号（1 から）
+        columns: 読む列（会員と管理者で変える）
+        keys: 応答に入れる列
+
+    Returns:
+        {'items': [行], 'page': ページ番号, 'page_size': 1 ページの件数, 'has_more': 次のページがあるか}
+
+    Raises:
+        HTTPException(503): DB の障害・想定外の応答
+    """
+    # 1. 1 ページ分 + 1 件を新しい順（同じ日時なら ID の大きい順）に読む
+    offset = (page - 1) * POINT_HISTORY_PAGE_SIZE
+    try:
+        rows = _rows(
+            admin_supabase.table('point_ledger').select(columns).eq('member_id', user_id)
+            .order('created_at', desc=True).order('id', desc=True)
+            .range(offset, offset + POINT_HISTORY_PAGE_SIZE).execute()
+        )
+    except Exception as e:
+        logger.error('ポイントの履歴を読めませんでした: %s', error_summary(e))
+        raise _unavailable() from None
+    # 2. 返す列を限定し、次のページの有無を付ける
+    return {
+        'items': [{k: r.get(k) for k in keys} for r in rows[:POINT_HISTORY_PAGE_SIZE]],
+        'page': page,
+        'page_size': POINT_HISTORY_PAGE_SIZE,
+        'has_more': len(rows) > POINT_HISTORY_PAGE_SIZE,
+    }
+
+
+# 会員の履歴で返す列（個人情報・理由・操作した管理者は含めない）
+_MEMBER_HISTORY_KEYS = ('kind', 'delta', 'balance_after', 'created_at')
+# 管理者の履歴で返す列（理由・操作した管理者の ID も返す）
+_ADMIN_HISTORY_KEYS = ('id', 'kind', 'delta', 'balance_after', 'reason', 'actor_id', 'created_at')
+
+
 @router.get('/me/points')
 def get_my_points(request: Request, user: AuthUser = Depends(require_confirmed_member)) -> dict:
-    """認証済みの会員本人のポイント記録を返す。"""
+    """認証済みの会員本人のポイント残高・有効期限と、ポイント機能のスイッチを返す。
+
+    Args:
+        request: 回数制限に使う送り元の IP を読むためのリクエスト
+        user: 確認済みの会員（行はこの ID だけで絞る）
+
+    Returns:
+        {'balance': 使える残高（期限切れで正なら 0。負はそのまま）, 'expires_at': 有効期限（無ければ null）,
+         'enabled': ポイント機能のスイッチ（購入画面がポイントの欄を出すかを決める）}
+
+    Raises:
+        HTTPException(401・403・503): require_confirmed_member と同じ
+        HTTPException(429): 回数制限
+        HTTPException(503): DB の障害（code=member_unavailable）
+    """
+    # 1. 回数制限（IP ごと）
     member_limiter.check(client_ip(request))
-    return _point_balance(user['id'])
+    # 2. 残高とスイッチを読んで返す
+    balance = _point_balance(user['id'])
+    settings = _point_settings_row()
+    return {'balance': balance['balance'], 'expires_at': balance['expires_at'], 'enabled': settings['enabled']}
+
+
+def get_public_point_status(request: Request, response: Response) -> dict:
+    """未ログインの購入画面が「ログインするとポイントが貯まります」を出すか決めるための、公開の設定を返す。
+
+    認証なしで呼べる。返すのは機能のスイッチと付与率だけ（個人情報・更新者・日時などは返さない）。
+    設定を読めないときは enabled=false を返さず 503 にする（画面は案内を出さないだけで、購入には影響しない）。
+
+    Args:
+        request: 回数制限に使う送り元の IP を読むためのリクエスト
+        response: キャッシュ不可のヘッダーを付けるための応答
+
+    Returns:
+        {'enabled': ポイント機能のスイッチ, 'rate_bp': 付与率（1 = 0.01%）}
+
+    Raises:
+        HTTPException(429): 回数制限
+        HTTPException(503): DB の障害（code=member_unavailable）
+    """
+    # 1. 回数制限（IP ごと。認証なしなので必ず付ける）
+    member_limiter.check(client_ip(request))
+    # 2. 設定の変更がすぐ画面に出るよう、キャッシュさせない（main.py の cache_control は明示された no-store を尊重する）
+    response.headers['Cache-Control'] = 'no-store'
+    # 3. 設定を読み（失敗は 503）、公開してよい 2 項目だけを返す
+    settings = _point_settings_row()
+    return {'enabled': settings['enabled'], 'rate_bp': settings['rate_bp']}
+
+
+# 公開の GET /api/points/status を、既存の router（prefix が /members）の外のパスに載せる。
+# 理由: ルーターの総数を増やさない（router_registry の登録数を保つ）ため。add_api_route は router の prefix を
+# 付けてしまうので、APIRoute を直接作って routes に足す（include_router が /api を付けて登録する）
+router.routes.append(APIRoute('/points/status', get_public_point_status, methods=['GET'], tags=['points']))
+
+
+@router.get('/me/points/history')
+def get_my_point_history(request: Request, page: int = Query(1, ge=1, le=_MAX_PAGE),
+                         user: AuthUser = Depends(require_confirmed_member)) -> dict:
+    """認証済みの会員本人のポイントの履歴を新しい順に返す（台帳の行。個人情報は含めない）。
+
+    Args:
+        request: 回数制限に使う送り元の IP を読むためのリクエスト
+        page: ページ番号（1 から。1 ページ POINT_HISTORY_PAGE_SIZE 件）
+        user: 確認済みの会員（台帳はこの ID だけで絞る）
+
+    Returns:
+        {'items': [{'kind': 種類（hold・release・grant・revoke・refund・expire・adjust）, 'delta': 増減,
+                    'balance_after': 増減後の残高, 'created_at': 日時}],
+         'page', 'page_size', 'has_more'}
+
+    Raises:
+        HTTPException(401・403・503): require_confirmed_member と同じ
+        HTTPException(422): page が範囲外
+        HTTPException(429): 回数制限
+        HTTPException(503): DB の障害
+    """
+    # 1. 回数制限（IP ごと）
+    member_limiter.check(client_ip(request))
+    # 2. 本人の台帳を読む（理由・操作した管理者は読まない）
+    return _point_history(user['id'], page, 'kind, delta, balance_after, created_at', _MEMBER_HISTORY_KEYS)
 
 
 @router.get('/me/orders')
@@ -1211,17 +1387,358 @@ def admin_retry_deletions(_=Depends(require_admin)) -> dict:
     return {'processed': len(targets), 'done': done, 'failed': failed, 'skipped': skipped, 'remaining': remaining}
 
 
-@admin_router.get('/{user_id}/points')
-def admin_get_member_points(user_id: str, _=Depends(require_admin)) -> dict:
-    """管理者が有効な会員のポイント記録を読む。"""
+def _require_active_member(user_id: str) -> None:
+    """管理者のポイントの API の前に、対象が有効な会員（行があり退会していない）かを確かめる。
+
+    存在しない ID を「残高 0」「履歴なし」と取り違えないため。
+
+    Args:
+        user_id: 対象の会員の ID
+
+    Raises:
+        HTTPException(404): ID の形が違う・会員がいない・退会済み
+        HTTPException(503): DB の障害
+    """
+    # 1. ID の形・行の有無・退会を確かめる
     if not is_uuid(user_id):
         raise HTTPException(status_code=404, detail='Not found')
-    # 1. 会員の存在と退会状態を確かめ、存在しない ID を 0 ポイントと誤認しない。
     member = _load_profile_row(user_id)
     if member is None or _withdrawn(member):
         raise HTTPException(status_code=404, detail='Not found')
-    # 2. 記録だけを読み、会員情報を返さない。
+
+
+def _admin_actor_id(admin: Any) -> str:
+    """require_admin の結果から、操作した管理者のユーザー ID（UUID）を取り出す（DB 関数の p_actor_id に渡す）。
+
+    Args:
+        admin: require_admin が返したユーザー情報
+
+    Returns:
+        管理者のユーザー ID
+
+    Raises:
+        HTTPException(503): ID が取れない・UUID の形でない（だれが操作したか記録できないので操作しない）
+    """
+    # 1. 辞書の id が UUID の形のときだけ使う
+    actor = admin.get('id') if isinstance(admin, dict) else None
+    if not isinstance(actor, str) or not is_uuid(actor):
+        logger.error('管理者のユーザー ID を確認できませんでした')
+        raise HTTPException(status_code=503, detail={'code': 'admin_unavailable', 'message': '管理者の情報を確認できません。ログインし直してください。'})
+    return actor
+
+
+@admin_router.get('/{user_id}/points')
+def admin_get_member_points(user_id: str, _=Depends(require_admin)) -> dict:
+    """管理者が、有効な会員のポイント残高と有効期限を読む。
+
+    Args:
+        user_id: 会員のユーザー ID（UUID）
+        _: require_admin の結果（管理者であることの確認だけに使う）
+
+    Returns:
+        {'balance': 使える残高（負もある。期限切れで正なら 0）, 'expires_at', 'last_purchase_at', 'expired': 期限切れか}
+
+    Raises:
+        HTTPException(401・403・503): require_admin と同じ
+        HTTPException(404): 会員がいない・退会済み・ID の形が違う
+        HTTPException(503): DB の障害
+    """
+    # 1. 会員の存在と退会状態を確かめ、存在しない ID を 0 ポイントと誤認しない。
+    _require_active_member(user_id)
+    # 2. 残高だけを読み、会員情報は返さない。
     return _point_balance(user_id)
+
+
+@admin_router.get('/{user_id}/points/history')
+def admin_get_member_point_history(user_id: str, page: int = Query(1, ge=1, le=_MAX_PAGE),
+                                   _=Depends(require_admin)) -> dict:
+    """管理者が、有効な会員のポイントの履歴を新しい順に読む（理由・操作した管理者の ID も返す）。
+
+    Args:
+        user_id: 会員のユーザー ID（UUID）
+        page: ページ番号（1 から。1 ページ POINT_HISTORY_PAGE_SIZE 件）
+        _: require_admin の結果（管理者であることの確認だけに使う）
+
+    Returns:
+        {'items': [{'id', 'kind', 'delta', 'balance_after', 'reason': 調整の理由（adjust のときだけ）,
+                    'actor_id': 調整した管理者の ID（adjust のときだけ）, 'created_at'}], 'page', 'page_size', 'has_more'}
+
+    Raises:
+        HTTPException(401・403・503): require_admin と同じ
+        HTTPException(404): 会員がいない・退会済み・ID の形が違う
+        HTTPException(422): page が範囲外
+        HTTPException(503): DB の障害
+    """
+    # 1. 会員を確かめてから台帳を読む
+    _require_active_member(user_id)
+    return _point_history(user_id, page, 'id, kind, delta, balance_after, reason, actor_id, created_at', _ADMIN_HISTORY_KEYS)
+
+
+class PointAdjustBody(BaseModel):
+    """管理者のポイントの手動調整の入力。"""
+
+    # 知らない項目は 422
+    model_config = ConfigDict(extra='forbid')
+
+    # 増減（整数。0 不可・絶対値は MAX_POINT_ADJUST まで。正で増やす・負で減らす）
+    delta: int = Field(ge=-MAX_POINT_ADJUST, le=MAX_POINT_ADJUST, strict=True)
+    # 理由（前後の空白を除いて 1〜200 文字。台帳に残り、会員には見せない）
+    reason: str
+    # 操作の ID（画面が 1 回の操作ごとに作る UUID。再送で二重に調整しない）
+    operation_id: uuid.UUID
+
+    @field_validator('delta')
+    @classmethod
+    def _nonzero(cls, v: int) -> int:
+        """0 の調整を断る。
+
+        Args:
+            v: 増減
+
+        Returns:
+            そのままの値
+
+        Raises:
+            ValueError: 0 のとき（422）
+        """
+        # 1. 0 は意味が無いので断る
+        if v == 0:
+            raise ValueError('増減に 0 は指定できません')
+        return v
+
+    @field_validator('reason', mode='before')
+    @classmethod
+    def _strip_reason(cls, v: object) -> object:
+        """理由の前後の空白を除いてから、1〜200 文字かを確かめる（DB 関数も同じく前後の空白を除いて確かめる）。
+
+        Args:
+            v: 理由（文字列以外は型の検証に任せるのでそのまま返す）
+
+        Returns:
+            前後の空白を除いた理由
+
+        Raises:
+            ValueError: 空白だけのとき、または空白を除いて 200 文字を超えるとき（422）
+        """
+        # 1. 文字列以外はそのまま返す（後段の型検証が 422 にする）
+        if not isinstance(v, str):
+            return v
+        # 2. 前後の空白を除いて空なら断る
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError('理由を入力してください')
+        # 3. 空白を除いたあとの長さで上限を判定する
+        if len(stripped) > 200:
+            raise ValueError('理由は 200 文字以内で入力してください')
+        return stripped
+
+
+# 変数の内容: _ADJUST_REJECTIONS: point_admin_adjust の拒否の理由 → (HTTP ステータス, 画面に出す文言)。
+#   400 = 入力の誤り（同じ内容で送り直しても通らない）、404 = 対象の会員がいない、
+#   409 = 状態による拒否（自分自身・管理者・同じ操作 ID で違う内容・残高不足）
+_ADJUST_REJECTIONS = {
+    'invalid_input': (400, '入力が足りません。'),
+    'invalid_delta': (400, f'増減は 1〜{MAX_POINT_ADJUST:,} ポイントで指定してください（0 は不可）。'),
+    'invalid_reason': (400, '理由を 1〜200 文字で入力してください。'),
+    'member_unavailable': (404, '会員が見つかりません（退会済みの可能性があります）。'),
+    'self_adjust': (409, '自分自身のポイントは調整できません。'),
+    'target_admin': (409, '管理者のアカウントのポイントは調整できません。'),
+    'operation_conflict': (409, '同じ操作がすでに別の内容で行われています。画面を更新してから、もう一度お試しください。'),
+    'insufficient_balance': (409, '調整後の残高が 0 を下回るため、減らせません。'),
+}
+
+
+@admin_router.post('/{user_id}/points/adjust')
+def admin_adjust_member_points(user_id: str, body: PointAdjustBody, admin: AuthUser = Depends(require_admin)) -> dict:
+    """管理者が会員のポイントを手動で増減する（DB 関数 point_admin_adjust。台帳に理由と管理者の ID を残す）。
+
+    同じ operation_id の再送は、内容が同じなら何もせず result=duplicate を返す（二重に調整しない）。
+
+    Args:
+        user_id: 会員のユーザー ID（UUID でなければ 404）
+        body: {delta: 増減, reason: 理由, operation_id: 操作の UUID}
+        admin: require_admin の結果（操作した管理者の ID を p_actor_id に渡す）
+
+    Returns:
+        {'result': 'applied'（調整した）| 'duplicate'（同じ操作がすでに済んでいた）, 'balance': 調整後の残高}
+
+    Raises:
+        HTTPException(400): 入力の誤り（detail.code = invalid_input・invalid_delta・invalid_reason）
+        HTTPException(401・403・503): require_admin と同じ
+        HTTPException(404): ID の形が違う、または会員がいない・退会済み（detail.code = member_unavailable）
+        HTTPException(409): 状態による拒否（detail.code = self_adjust・target_admin・operation_conflict・insufficient_balance）
+        HTTPException(422): 入力の形が違う（delta が 0・範囲外・整数でない、理由が空・長すぎる、operation_id が UUID でない、知らない項目）
+        HTTPException(503): DB の障害・戻り値が想定外・管理者の ID が取れない
+    """
+    # 1. ID の形と、操作した管理者の ID を確かめる
+    if not is_uuid(user_id):
+        raise HTTPException(status_code=404, detail='Not found')
+    actor = _admin_actor_id(admin)
+    # 2. DB 関数を呼ぶ（会員・管理者・自分自身・残高・冪等の確認は DB の中で行う）
+    try:
+        result = admin_supabase.rpc('point_admin_adjust', {
+            'p_member_id': user_id, 'p_delta': body.delta, 'p_reason': body.reason,
+            'p_operation_id': str(body.operation_id), 'p_actor_id': actor,
+        }).execute().data
+    except Exception as e:
+        logger.error('ポイントの手動調整に失敗しました: %s', error_summary(e))
+        raise _unavailable() from None
+    # 3. 戻り値を分ける（拒否は理由コードで 400・404・409、成功は結果と残高）
+    if not isinstance(result, dict) or not isinstance(result.get('ok'), bool):
+        logger.error('point_admin_adjust の戻り値の形が想定外です: %s', type(result).__name__)
+        raise _unavailable()
+    if not result['ok']:
+        reason = result.get('reason')
+        if reason not in _ADJUST_REJECTIONS:
+            logger.error('point_admin_adjust が想定外の理由を返しました: %s', str(reason)[:40])
+            raise _unavailable()
+        status, message = _ADJUST_REJECTIONS[reason]
+        raise _member_error(status, reason, message)
+    balance = result.get('balance')
+    if result.get('result') not in ('applied', 'duplicate') or type(balance) is not int:
+        logger.error('point_admin_adjust の成功の値が想定外です')
+        raise _unavailable()
+    return {'result': result['result'], 'balance': balance}
+
+
+class PointSettingsBody(BaseModel):
+    """管理者のポイントの設定の変更の入力（送った項目だけを変える。少なくとも 1 つ必要）。"""
+
+    # 知らない項目は 422
+    model_config = ConfigDict(extra='forbid')
+
+    # 付与率（基点。1 = 0.01%、100 = 1%。0〜MAX_POINT_RATE_BP。整数だけ）
+    rate_bp: Optional[int] = Field(default=None, ge=0, le=MAX_POINT_RATE_BP, strict=True)
+    # 機能のスイッチ（true = 使える。false にしても確保中のポイントの返却・確定は動く）
+    enabled: Optional[bool] = Field(default=None, strict=True)
+
+    @model_validator(mode='after')
+    def _at_least_one(self) -> 'PointSettingsBody':
+        """どちらも送られていなければ断る。
+
+        Returns:
+            自分自身
+
+        Raises:
+            ValueError: rate_bp も enabled も無いとき（422）
+        """
+        # 1. 少なくとも 1 つの項目が要る
+        if self.rate_bp is None and self.enabled is None:
+            raise ValueError('rate_bp か enabled のどちらかを指定してください')
+        return self
+
+
+def _count_held_points() -> int:
+    """ポイントを確保中（point_state = held）の購入の試行の数を数える（ロックしない。目安）。
+
+    Returns:
+        件数
+
+    Raises:
+        Exception: DB の障害・件数が取れない（呼び出し側で扱う）
+    """
+    # 1. 件数だけを取る
+    result = admin_supabase.table('checkout_attempts').select('checkout_id', count='exact').eq('point_state', 'held').limit(1).execute()
+    count = getattr(result, 'count', None)
+    if isinstance(count, bool) or not isinstance(count, int):
+        raise ValueError('件数が取れません')
+    return count
+
+
+# 変数の内容: _HELD_WARNING: スイッチを OFF にしたとき、ポイントを確保中の購入が残っている場合の警告の文言。
+_HELD_WARNING = ('ポイントを確保中の購入が {n} 件あります。OFF にしても、それらの購入の確定・返却は続きます。'
+                 'すべて決着するまで、手順書に沿って確保中の件数が 0 になるのを確かめてください。')
+
+
+@points_admin_router.get('/settings')
+def admin_get_point_settings(_=Depends(require_admin)) -> dict:
+    """ポイントの設定（スイッチ・付与率）と、確保中の件数・設定の変更履歴（新しい順）を返す。
+
+    Args:
+        _: require_admin の結果（管理者であることの確認だけに使う）
+
+    Returns:
+        {'enabled', 'rate_bp', 'updated_at', 'updated_by', 'held_count': 確保中の件数（数えられなければ null）,
+         'history': [{'rate_bp', 'enabled', 'changed_by', 'changed_at'}]（最大 POINT_SETTINGS_HISTORY_LIMIT 件）}
+
+    Raises:
+        HTTPException(401・403・503): require_admin と同じ
+        HTTPException(503): DB の障害
+    """
+    # 1. 設定を読む（障害は 503）
+    settings = _point_settings_row()
+    # 2. 変更の履歴を新しい順に読む（障害は 503）
+    try:
+        history = _rows(admin_supabase.table('point_rate_history').select('rate_bp, enabled, changed_by, changed_at')
+                        .order('changed_at', desc=True).order('id', desc=True).limit(POINT_SETTINGS_HISTORY_LIMIT).execute())
+    except Exception as e:
+        logger.error('ポイントの設定の履歴を読めませんでした: %s', error_summary(e))
+        raise _unavailable() from None
+    # 3. 確保中の件数（できたらする処理。数えられなければ null）
+    held: Optional[int] = None
+    try:
+        held = _count_held_points()
+    except Exception as e:
+        logger.warning('ポイントを確保中の件数を数えられませんでした: %s', error_summary(e))
+    return {
+        **settings,
+        'held_count': held,
+        'history': [{k: h.get(k) for k in ('rate_bp', 'enabled', 'changed_by', 'changed_at')} for h in history],
+    }
+
+
+@points_admin_router.put('/settings')
+def admin_update_point_settings(body: PointSettingsBody, admin: AuthUser = Depends(require_admin)) -> dict:
+    """ポイントの設定を変える（付与率は point_set_rate、スイッチは point_set_enabled。履歴は DB が追記する）。
+
+    両方送られたときは、付与率 → スイッチの順に変える（別々のトランザクション。スイッチの変更で失敗したときは
+    付与率だけ変わっていることがある。応答は 503 になるので、画面は設定を読み直す）。
+    スイッチを OFF にしたとき、ポイントを確保中の購入が残っていれば warning を返す（OFF にはなる）。
+
+    Args:
+        body: {rate_bp?: 付与率, enabled?: スイッチ}
+        admin: require_admin の結果（操作した管理者の ID を p_actor_id に渡す）
+
+    Returns:
+        {'enabled', 'rate_bp', 'held_count': 確保中の件数（スイッチを変えたときだけ。それ以外は null）,
+         'warning': 警告の文言（OFF にして確保中が残るときだけ。それ以外は null）}
+
+    Raises:
+        HTTPException(400): DB 関数が入力を拒否した（22023）
+        HTTPException(401・403・503): require_admin と同じ
+        HTTPException(422): 入力の形が違う（範囲外・型違い・どちらも無い・知らない項目）
+        HTTPException(503): DB の障害・戻り値が想定外・管理者の ID が取れない
+    """
+    # 1. 操作した管理者の ID を確かめる
+    actor = _admin_actor_id(admin)
+    # 変数の内容: state: 最後に呼んだ DB 関数が返した設定、held: 確保中の件数（スイッチを変えたときだけ）。
+    state: Optional[dict] = None
+    held: Optional[int] = None
+    try:
+        # 2. 付与率を変える
+        if body.rate_bp is not None:
+            state = admin_supabase.rpc('point_set_rate', {'p_rate_bp': body.rate_bp, 'p_actor_id': actor}).execute().data
+            if not isinstance(state, dict):
+                raise ValueError('point_set_rate の戻り値が想定外です')
+        # 3. スイッチを変える（確保中の件数も返る）
+        if body.enabled is not None:
+            state = admin_supabase.rpc('point_set_enabled', {'p_enabled': body.enabled, 'p_actor_id': actor}).execute().data
+            if not isinstance(state, dict):
+                raise ValueError('point_set_enabled の戻り値が想定外です')
+            held_value = state.get('held_count')
+            held = held_value if type(held_value) is int else None
+    except Exception as e:
+        if getattr(e, 'code', None) == '22023':
+            raise _member_error(400, 'invalid_settings', '設定の値が正しくありません。') from None
+        logger.error('ポイントの設定を変えられませんでした: %s', error_summary(e))
+        raise _unavailable() from None
+    # 4. 戻り値の形を確かめて返す（OFF にして確保中が残れば警告を付ける）
+    enabled, rate = state.get('enabled'), state.get('rate_bp')
+    if not isinstance(enabled, bool) or type(rate) is not int:
+        logger.error('ポイントの設定の戻り値の値が想定外です')
+        raise _unavailable()
+    warning = _HELD_WARNING.format(n=held) if body.enabled is False and held else None
+    return {'enabled': enabled, 'rate_bp': rate, 'held_count': held, 'warning': warning}
 
 
 @admin_router.get('/{user_id}')

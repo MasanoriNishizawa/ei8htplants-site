@@ -147,7 +147,10 @@ class TestRecover:
             for p in patches:
                 p.stop()
         assert resp.status_code == 200
-        assert resp.json() == {'order_id': sb.attempts.rows[CID_A]['order_id']}
+        # 2026-12-23 のポイント機能で応答に points_awarded・points_used・total が増えた。キーの追加を許し、order_id と合計を確かめる
+        body = resp.json()
+        assert body['order_id'] == sb.attempts.rows[CID_A]['order_id']
+        assert body['total'] == _TOTAL and body['points_used'] == 0 and body['points_awarded'] == 0
         assert sb.attempts.rows[CID_A]['status'] == 'completed'
         assert sb.attempts.saved[0][0]['square_payment_id'] == 'pay-7'
         assert sb.attempts.saved[0][0]['total'] == _TOTAL
@@ -511,13 +514,15 @@ class TestRecoverWhileOriginalStalled:
         sb, http, resend = _env()
         real_reserve = orders_module._reserve_attempt_stock
 
-        def reserve_then_stall(cid, attempt_no, items):
-            """本来の在庫確保のあと、止まっている間に recover が来た状態を作る。"""
-            # 1. 在庫を確保する（5 → 4）
-            real_reserve(cid, attempt_no, items)
+        def reserve_then_stall(cid, attempt_no, items, points_to_use=0):
+            """本来の在庫確保のあと、止まっている間に recover が来た状態を作る。
+            （2026-12-23 に _reserve_attempt_stock の引数が 4 つ目の使用ポイント points_to_use まで増えた。返り値は付与率）"""
+            # 1. 在庫を確保する（5 → 4）。付与率を覚えておき、最後に本物と同じく返す
+            rate = real_reserve(cid, attempt_no, items, points_to_use)
             assert sb.attempts.stock['product-1'] == 4
             # 2. 止まっている間の recover（failed に確定・在庫を戻す）
             _recover_while_stalled(sb)
+            return rate
 
         with patch('app.routes.orders._reserve_attempt_stock', side_effect=reserve_then_stall):
             resp = _send(sb, http, resend)
@@ -711,7 +716,7 @@ class TestPriceChanged:
         assert resp.status_code == 409
         detail = resp.json()['detail']
         assert detail['code'] == 'price_changed' and detail['subtotal'] == 4000 and detail['shipping_fee'] == _TOKYO_60
-        assert 'attempt_reserve_stock' not in _rpc_names(sb)
+        assert 'attempt_reserve_v2' not in _rpc_names(sb)
         http.post.assert_not_called()
         assert sb.attempts.rows[CID_A]['status'] == 'failed'
         assert sb.attempts.stock['product-1'] == 5
@@ -722,7 +727,7 @@ class TestPriceChanged:
         _seed(sb, 'failed', stock_state='released', snapshot=None)
         resp = _send(sb, http, resend, _priced(expected_subtotal=1))
         assert resp.status_code == 409 and resp.json()['detail']['code'] == 'price_changed'
-        assert 'attempt_reserve_stock' not in _rpc_names(sb)
+        assert 'attempt_reserve_v2' not in _rpc_names(sb)
         http.post.assert_not_called()
 
     def test_checkout_idなしでも読み直しで照合する(self):
@@ -740,7 +745,7 @@ _BUSY = '前の処理が続いています。少し待ってからご確認く�
 
 
 def _supersede_before_reserve(sb, status: str = 'processing', attempt_no: int = 2) -> None:
-    """在庫確保（attempt_reserve_stock）の直前に、試行がほかの要求に追い越された状態を作る（1 回だけ）。
+    """在庫確保（attempt_reserve_v2）の直前に、試行がほかの要求に追い越された状態を作る（1 回だけ）。
 
     止まっていた古い POST /api/orders が再開するまでの間に、recover が failed に確定し、別タブが同じ checkout_id で
     次の試行（attempt_no=2・processing・在庫未確保）を始めた状況を再現する。
@@ -758,10 +763,10 @@ def _supersede_before_reserve(sb, status: str = 'processing', attempt_no: int = 
         # 1. 別の要求が進めたあとの行にする（在庫は未確保・snapshot は消えている）
         sb.attempts.rows[CID_A].update(attempt_no=attempt_no, status=status, stock_state='none', snapshot=None,
                                        square_order_id=None, updated_at=_ago(0))
-        sb.attempts.before_rpc.pop('attempt_reserve_stock')
+        sb.attempts.before_rpc.pop('attempt_reserve_v2')
 
     # 1. 在庫確保の直前に割り込ませる
-    sb.attempts.before_rpc['attempt_reserve_stock'] = superseded
+    sb.attempts.before_rpc['attempt_reserve_v2'] = superseded
 
 
 class TestReserveConflict:
@@ -805,20 +810,37 @@ class TestReserveConflict:
         assert sb.attempts.stock['product-1'] == 0
         assert _square_writes(http) == []
 
-    def test_読み直しに失敗したら500(self):
-        """在庫確保が拒否されたあとの読み直しが DB エラーなら、在庫不足とも競合とも言えないので 500（5xx なので画面は
-        checkout_id を保つ）にし、Square に触れないこと。"""
+    def test_確保が拒否されても行を読み直さず理由コードだけで決める(self):
+        """【仕様変更 2026-12-23】在庫確保が attempt_reserve_v2 になり、拒否の理由（superseded・out_of_stock など）が
+        確保の応答に入るので、拒否後に行を読み直して在庫不足か競合かを分ける処理はなくなった。
+        旧テスト（読み直しの DB エラーなら 500）の意図「DB が不調でも在庫不足と競合を取り違えない・Square に触れない」は、
+        次の形で守る: 表の読み取りが壊れていても、在庫不足は 409 のまま（誤って 429・500 にならない）で、Square に触れない。"""
         sb, http, resend = _env()
 
         def break_select():
-            """在庫確保の直前から、表の読み取りを失敗させる。"""
-            # 1. 以降の select を失敗させ、在庫確保は在庫不足で拒否させる
+            """在庫確保の直前から、表の読み取りを失敗させ、在庫確保は在庫不足で拒否させる。"""
+            # 1. 以降の select を失敗させ、在庫を 0 にする
             sb.attempts.fail_with = Exception('db down')
             sb.attempts.fail_ops = {'select'}
             sb.attempts.stock['product-1'] = 0
-            sb.attempts.before_rpc.pop('attempt_reserve_stock')
+            sb.attempts.before_rpc.pop('attempt_reserve_v2')
 
-        sb.attempts.before_rpc['attempt_reserve_stock'] = break_select
+        sb.attempts.before_rpc['attempt_reserve_v2'] = break_select
+        resp = _send(sb, http, resend)
+        assert resp.status_code == 409
+        assert _square_writes(http) == []
+
+    def test_確保の関数の呼び出しに失敗したら500でSquareに触れない(self):
+        """在庫確保の関数（attempt_reserve_v2）の呼び出し自体が DB エラーなら、在庫不足とも競合とも言えないので 500
+        （5xx なので画面は checkout_id を保つ）にし、Square に触れないこと。（旧「読み直しに失敗したら 500」の意図を引き継ぐ）"""
+        sb, http, resend = _env()
+
+        def break_rpc():
+            """在庫確保の関数の呼び出しを DB エラーにする（1 回だけ）。"""
+            sb.attempts.before_rpc.pop('attempt_reserve_v2')
+            raise Exception('db down')
+
+        sb.attempts.before_rpc['attempt_reserve_v2'] = break_rpc
         resp = _send(sb, http, resend)
         assert resp.status_code == 500
         assert _square_writes(http) == []

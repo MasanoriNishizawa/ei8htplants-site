@@ -31,7 +31,7 @@ from app.routes import (
 )
 
 
-# 定数の内容: API_PREFIX_ROUTER_CALLS: `/api` prefix で登録する26個の実 router object と登録順
+# 定数の内容: API_PREFIX_ROUTER_CALLS: `/api` prefix で登録する27個の実 router object と登録順
 #   （2026-12-21 に会員の members.router・管理者の会員の members.admin_router を pr の後ろに追加）。
 API_PREFIX_ROUTER_CALLS = (
     (events.router, '/api'),
@@ -60,6 +60,8 @@ API_PREFIX_ROUTER_CALLS = (
     (pr.router, '/api'),
     (members.router, '/api'),
     (members.admin_router, '/api'),
+    # 2026-12-23 に管理者のポイントの設定の members.points_admin_router を追加（ポイント機能 段階 2-2）。
+    (members.points_admin_router, '/api'),
 )
 
 
@@ -98,7 +100,7 @@ class TestRouterRegistry:
     """router_registry が既存の登録順と prefix を保つことを確認する。"""
 
     def test_apiルーターを指定順にapi_prefixで登録する(self):
-        """26個の実 router object が現在の順序で `/api` 登録されることを確認する。
+        """27個の実 router object が現在の順序で `/api` 登録されることを確認する。
 
         Args:
             self: テストクラスのインスタンス。
@@ -112,11 +114,11 @@ class TestRouterRegistry:
         # 1. router_registry に登録を依頼する。
         router_registry.register_routers(app)
 
-        # 2. 先行する26個の API router の object identity と prefix を順番ごと確認する。
+        # 2. 先行する27個の API router の object identity と prefix を順番ごと確認する。
         assert app.calls[:len(API_PREFIX_ROUTER_CALLS)] == list(API_PREFIX_ROUTER_CALLS)
 
     def test_seo_routerを最後にprefixなしで登録する(self):
-        """27個目の SEO router が実 object のまま prefix なしで最後に登録されることを確認する。
+        """28個目の SEO router が実 object のまま prefix なしで最後に登録されることを確認する。
 
         Args:
             self: テストクラスのインスタンス。
@@ -131,11 +133,11 @@ class TestRouterRegistry:
         router_registry.register_routers(app)
 
         # 2. 登録数と、SEO router が prefix なしの最後であることを確認する。
-        assert len(app.calls) == 27
+        assert len(app.calls) == 28
         assert app.calls[-1] == (seo.router, None)
 
     def test_会員のルーター2つがprの直後にapi_prefixで登録され_URLが分かれる(self):
-        """会員の router と管理者の会員の router が、実 object のまま pr の直後・SEO の直前に `/api` で登録され、
+        """会員の router と管理者の会員の router が、実 object のまま pr の直後・SEO の直前に `/api` で登録され（その間に管理者のポイントの設定の router が入る）、
         それぞれの prefix が `/members`・`/admin/members` であることを確認する（件数だけでは順番や取り違えを見逃すため）。
 
         Args:
@@ -156,8 +158,9 @@ class TestRouterRegistry:
         index = routers.index(pr.router)
         assert routers[index + 1] is members.router
         assert routers[index + 2] is members.admin_router
-        assert routers[index + 3] is seo.router
-        assert app.calls[index + 1][1] == '/api' and app.calls[index + 2][1] == '/api'
+        assert routers[index + 3] is members.points_admin_router
+        assert routers[index + 4] is seo.router
+        assert all(app.calls[index + n][1] == '/api' for n in (1, 2, 3))
 
         # 3. 会員の router と管理者の会員の router は別の object で、URL の prefix が分かれている。
         assert members.router is not members.admin_router
