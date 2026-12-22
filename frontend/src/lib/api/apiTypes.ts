@@ -26,6 +26,9 @@ export type {
   Product,
   ProductBody,
   ProductUpdateBody,
+  FulfillmentDateEntry,
+  FulfillmentDateResult,
+  FulfillmentDatePayload,
   OrderPayload,
   OrderRecoverPayload,
   OrderCreateResult,
@@ -68,6 +71,7 @@ export type {
 } from './apiTypes/pr'
 
 export type {
+  MemberPoints,
   MemberProfileFields,
   MemberProfileField,
   MemberProfile,

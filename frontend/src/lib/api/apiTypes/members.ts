@@ -246,3 +246,11 @@ export interface AdminMemberDeletionRetryResult {
   /** まだ残っている件数（数えられなければ null） */
   remaining: number | null
 }
+
+/** ポイント残高と有効期限（準備中の参照 API）。 */
+export interface MemberPoints {
+  /** 残高（ポイント） */
+  balance: number
+  /** 有効期限。未設定なら null */
+  expires_at: string | null
+}

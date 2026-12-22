@@ -15,7 +15,7 @@ import logging
 import secrets
 import string
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Callable, Literal, Optional
 
 import requests as http
@@ -229,6 +229,28 @@ class OrderStatusPatch(BaseModel):
 class CodShippingNotificationBody(BaseModel):
     """発送後に確定した着払い送料（円）。"""
     fee: int = Field(ge=0, le=MAX_ORDER_SHIPPING, strict=True)
+
+
+class FulfillmentDateBody(BaseModel):
+    """管理者が確認した配達日または引渡日と、更新競合の確認情報。"""
+    date: date
+    expected_revision: int = Field(ge=0, le=2147483646, strict=True)
+    operation_id: uuid.UUID
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator('date', mode='before')
+    @classmethod
+    def _date_string_only(cls, value: object) -> object:
+        """日付を YYYY-MM-DD 形式の文字列だけに限定する。"""
+        if not isinstance(value, str) or len(value) != 10:
+            raise ValueError('日付を YYYY-MM-DD 形式で入力してください')
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError:
+            raise ValueError('日付を YYYY-MM-DD 形式で入力してください') from None
+        if parsed.isoformat() != value:
+            raise ValueError('日付を YYYY-MM-DD 形式で入力してください')
+        return value
 
 
 class _PaymentUncertain(Exception):
@@ -3035,6 +3057,72 @@ def list_orders(_=Depends(require_auth)) -> list[dict]:
     """
     # 1. 全注文を新着順で返す（管理者のみ）。
     return admin_supabase.table('orders').select('*').order('created_at', desc=True).execute().data
+
+
+@router.get('/{order_id}/fulfillment-date')
+def get_fulfillment_date(order_id: str, _=Depends(require_auth)) -> dict:
+    """管理者が記録した配達日または引渡日と、その訂正履歴を返す。"""
+    if not is_uuid(order_id):
+        raise HTTPException(404, '注文が見つかりません')
+    # 1. 注文自体が無い場合は、履歴が空の注文とは区別する。
+    fetch_one_or_404(admin_supabase.table('orders').select('id').eq('id', order_id))
+    try:
+        # 2. 最初に読んだ範囲を版の降順でたどる。取得中の新しい追記で行がずれないようにする。
+        history = []
+        before_revision = None
+        while True:
+            query = (admin_supabase.table('order_fulfillment_date_history')
+                     .select('fulfillment_date,revision,recorded_at,recorded_by,reason')
+                     .eq('order_id', order_id))
+            if before_revision is not None:
+                query = query.lt('revision', before_revision)
+            rows = query.order('revision', desc=True).limit(500).execute().data
+            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+                raise ValueError('履歴の応答が不正です')
+            for row in rows:
+                revision = row.get('revision')
+                if type(revision) is not int or revision < 1 or (before_revision is not None and revision >= before_revision):
+                    raise ValueError('履歴の版が不正です')
+                before_revision = revision
+            history.extend({'date': row['fulfillment_date'], 'revision': row['revision'],
+                            'recorded_at': row['recorded_at'], 'recorded_by': row['recorded_by'],
+                            'reason': row['reason']} for row in rows)
+            if len(rows) < 500:
+                break
+        return {'current': history[0] if history else None, 'history': history}
+    except Exception as e:
+        logger.error('配達日・引渡日の履歴を確認できませんでした: %s', error_summary(e))
+        raise HTTPException(503, '履歴を確認できません。時間をおいてお試しください。') from None
+
+
+@router.put('/{order_id}/fulfillment-date')
+def record_fulfillment_date(order_id: str, body: FulfillmentDateBody, admin=Depends(require_auth)) -> dict:
+    """管理者が確認した配達日・引渡日を、競合を検出して履歴に追加する。"""
+    if not is_uuid(order_id):
+        raise HTTPException(404, '注文が見つかりません')
+    actor = admin.get('id') if isinstance(admin, dict) else None
+    if not isinstance(actor, str) or not is_uuid(actor):
+        raise HTTPException(503, '管理者情報を確認できません。')
+    try:
+        # 1. 注文の状態・版を DB が行ロック下で照合し、履歴を追記する。
+        result = admin_supabase.rpc('record_order_fulfillment_date', {
+            'p_order_id': order_id, 'p_date': body.date.isoformat(),
+            'p_expected_revision': body.expected_revision, 'p_operation_id': str(body.operation_id),
+            'p_actor_id': actor, 'p_reason': body.reason,
+        }).execute().data
+        if not isinstance(result, dict) or not all(k in result for k in ('date', 'revision', 'recorded_at', 'recorded_by', 'reason')):
+            raise ValueError('記録結果が不正です')
+        return result
+    except Exception as e:
+        code = getattr(e, 'code', None)
+        if code == 'P0002':
+            raise HTTPException(404, '注文が見つかりません') from None
+        if code == '22023':
+            raise HTTPException(400, '日付または入力内容が不正です。') from None
+        if code in ('P0001', '23505', '40001'):
+            raise HTTPException(409, '注文の状態または記録が変更されています。画面を更新してください。') from None
+        logger.error('配達日・引渡日を記録できませんでした: %s', error_summary(e))
+        raise HTTPException(503, '記録できません。時間をおいてお試しください。') from None
 
 
 @router.get('/{order_id}')

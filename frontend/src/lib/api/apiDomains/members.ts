@@ -1,6 +1,6 @@
 import type {
   AdminMemberDeletionRetryResult, AdminMemberDeletions, AdminMemberDetail, AdminMemberList, AdminMemberSearchBody,
-  MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
+  MemberPoints, MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
 } from '../apiTypes'
 
 /**
@@ -32,6 +32,11 @@ export function createMembersApi(memberRequest: MemberJsonRequest) {
      * @returns 会員情報（members の行が無ければ 403 member_not_initialized）
      */
     me: () => memberRequest<MemberProfile>('/members/me'),
+    /** 本人のポイント残高を指定セッションで取得する。
+     * @param accessToken - 表示中の会員のアクセストークン
+     * @returns 残高と有効期限
+     */
+    points: (accessToken: string) => memberRequest<MemberPoints>('/members/me/points', undefined, accessToken),
     /**
      * 本人の会員情報を更新する（送った項目だけ。空文字は消す）。
      * accessToken を渡すとそのトークンで送る（保存の直前に会員を確かめたセッションのトークンで送り、別の会員に送らないため）
@@ -88,6 +93,11 @@ export function createAdminMembersApi(authRequest: AuthJsonRequest) {
      * @returns 会員情報と注文
      */
     get: (userId: string) => authRequest<AdminMemberDetail>(`/admin/members/${encodeURIComponent(userId)}`),
+    /** 管理者が指定した会員のポイント残高を取得する。
+     * @param userId - 対象会員 ID
+     * @returns 残高と有効期限
+     */
+    points: (userId: string) => authRequest<MemberPoints>(`/admin/members/${encodeURIComponent(userId)}/points`),
     /**
      * 退会で Supabase Auth のユーザー削除が済んでいない件数を取得する
      * @returns 件数

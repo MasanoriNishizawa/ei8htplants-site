@@ -442,6 +442,12 @@ export const memberHandlers = [
     return r instanceof Response ? r : HttpResponse.json(profileOf(r.member))
   }),
 
+  // 会員本人のポイント残高（実際のポイント計算は行わない）
+  http.get('/api/members/me/points', ({ request }) => {
+    const r = authMember(request)
+    return r instanceof Response ? r : HttpResponse.json({ balance: 0, expires_at: null })
+  }),
+
   // 会員情報の更新（expected_updated_at が今の updated_at と違えば 409 member_conflict）
   http.patch('/api/members/me', async ({ request }) => {
     /** 確認の結果 */
@@ -552,6 +558,12 @@ export const memberHandlers = [
     const processed = pendingDeletions
     pendingDeletions = 0
     return HttpResponse.json({ processed, done: processed, failed: 0, skipped: 0, remaining: 0 })
+  }),
+
+  // 管理画面: 指定された会員のポイント残高
+  http.get('/api/admin/members/:userId/points', ({ params }) => {
+    if (!members.has(String(params.userId))) return HttpResponse.json({ detail: 'Not found' }, { status: 404 })
+    return HttpResponse.json({ balance: 0, expires_at: null })
   }),
 
   // 管理画面: 会員詳細（退会済みも含む）

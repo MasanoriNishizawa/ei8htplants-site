@@ -4,6 +4,7 @@ import { failMessage } from '../shared/errorMessage'
 import { formatYen } from '../../../lib/format'
 import type { OrderDetail } from '../../../lib/api/api'
 import { ORDER_ERROR_BOX_STYLE, STATUS_LABELS, StatusBadge } from './orderPresentation'
+import { FulfillmentDate } from './FulfillmentDate'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
 /** 注文詳細モーダルへ親から渡す表示値と操作 */
@@ -115,6 +116,8 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
             {detail.tracking_number && <Row label="追跡番号" value={detail.tracking_number} mono />}
           </section>
         )}
+
+        <FulfillmentDate key={detail.id} orderId={detail.id} isEvent={detail.delivery_method === 'event'} status={detail.status} />
 
         {/* 発送後に実際の着払い金額を入力して通知する */}
         {detail.delivery_method === 'combined' && ['shipped', 'delivered'].includes(detail.status) && (

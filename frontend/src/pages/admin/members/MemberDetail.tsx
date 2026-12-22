@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { api, type AdminMemberDetail as AdminMemberDetailData } from '../../../lib/api/api'
+import { api, type MemberPoints, type AdminMemberDetail as AdminMemberDetailData } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { formatJstDate } from '../../../lib/localDate'
 import { formatYen } from '../../../lib/format'
@@ -34,12 +34,18 @@ export default function AdminMemberDetail() {
   const [data, setData] = useState<AdminMemberDetailData | null>(null)
   // 読み込みの失敗の文言
   const [pageError, setPageError] = useState('')
+  /** 表示対象に紐づくポイントの読み込み結果 */
+  const [points, setPoints] = useState<{ userId: string; value: MemberPoints | null; error: boolean } | null>(null)
 
   // 会員が変わるたびに読み込む（古い応答は捨てる）
   useEffect(() => {
     let cancelled = false
     setData(null)
+    setPoints(null)
     setPageError('')
+    api.adminMembers.points(userId)
+      .then((value) => { if (!cancelled) setPoints({ userId, value, error: false }) })
+      .catch(() => { if (!cancelled) setPoints({ userId, value: null, error: true }) })
     api.adminMembers.get(userId)
       .then((r) => { if (!cancelled) setData(r) })
       .catch((e: unknown) => { if (!cancelled) setPageError(failMessage('会員の読み込みに失敗しました', e)) })
@@ -91,6 +97,14 @@ export default function AdminMemberDetail() {
               <dt style={{ color: 'var(--c-muted)' }}>最終ログイン</dt><dd style={{ margin: 0 }}>{dateOf(m.last_sign_in_at)}</dd>
               <dt style={{ color: 'var(--c-muted)' }}>更新日</dt><dd style={{ margin: 0 }}>{dateOf(m.updated_at)}</dd>
             </dl>
+          </section>
+
+          {/* 別 API の残高。失敗時に 0 と表示しない。 */}
+          <section style={panelStyle}>
+            <h3 style={sectionTitleStyle}>ポイント機能準備中</h3>
+            {points?.userId !== userId ? <p role="status">読み込み中...</p>
+              : points.error ? <p role="alert">ポイントを読み込めませんでした。</p>
+                : points.value && <p>ポイントは現在準備中です。</p>}
           </section>
 
           {/* 注文の一覧（新しい順。押すと注文管理の詳細を開く） */}

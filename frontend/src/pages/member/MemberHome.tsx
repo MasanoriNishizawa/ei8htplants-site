@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { api, type MemberPoints } from '../../lib/api/api'
 import { Link, useLocation } from 'react-router-dom'
 import { useT } from '../../lib/lang/lang'
 import { MEMBER_PATHS } from '../../lib/member/memberConfig'
@@ -24,6 +26,17 @@ export default function MemberHome() {
   // セッション・会員情報・ログアウト
   const { session, profile, logout, logoutError } = useMemberArea()
 
+  /** 読み込んだ会員と残高。遅れた他会員の応答は表示しない。 */
+  const [points, setPoints] = useState<{ userId: string; value: MemberPoints | null; error: boolean } | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    setPoints(null)
+    api.members.points(session.accessToken)
+      .then((value) => { if (!cancelled) setPoints({ userId: session.userId, value, error: false }) })
+      .catch(() => { if (!cancelled) setPoints({ userId: session.userId, value: null, error: true }) })
+    return () => { cancelled = true }
+  }, [session.userId, session.accessToken])
+
   /** 住所を 1 行にまとめた文字列（入力が無ければ空） */
   const address = [profile.postal_code ? `〒${profile.postal_code}` : '', profile.prefecture, profile.city, profile.address_line1, profile.address_line2]
     .filter(Boolean).join(' ')
@@ -48,6 +61,14 @@ export default function MemberHome() {
           <dt style={{ color: 'var(--c-muted)' }}>{t('住所', 'Address')}</dt>
           <dd style={{ margin: 0 }}>{address || t('未入力', 'Not set')}</dd>
         </dl>
+      </section>
+
+      {/* ポイントは準備中。取得失敗と 0 ポイントを区別する。 */}
+      <section style={memberPanelStyle}>
+        <h2 style={memberSectionTitleStyle}>{t('ポイント機能準備中', 'Points feature coming soon')}</h2>
+        {points?.userId !== session.userId ? <p role="status">{t('読み込み中...', 'Loading...')}</p>
+          : points.error ? <p role="alert">{t('ポイントを読み込めませんでした。', 'Could not load points.')}</p>
+            : points.value && <p>{t('ポイントは現在準備中です。', 'Points are not available yet.')}</p>}
       </section>
 
       {/* メニュー（会員情報の編集・購入履歴・会員証・退会） */}

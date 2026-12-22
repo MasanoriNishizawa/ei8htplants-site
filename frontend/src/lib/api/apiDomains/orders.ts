@@ -1,4 +1,4 @@
-import type { Order, OrderCreateResult, OrderDetail, OrderPayload, OrderRecoverPayload } from '../apiTypes'
+import type { FulfillmentDateEntry, FulfillmentDatePayload, FulfillmentDateResult, Order, OrderCreateResult, OrderDetail, OrderPayload, OrderRecoverPayload } from '../apiTypes'
 
 /** 認証不要の JSON API 呼び出しを受け取る型 */
 type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
@@ -46,6 +46,10 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
         method: 'POST',
         body: JSON.stringify({ checkout_id: checkoutId } satisfies OrderRecoverPayload),
       }),
+    /** 配達日・引渡日の現在値と訂正履歴を取得する。 @param id - 注文 ID @returns 記録 */
+    getFulfillmentDate: (id: string) => authRequest<FulfillmentDateResult>(`/orders/${encodeURIComponent(id)}/fulfillment-date`),
+    /** 配達日・引渡日を版と操作 ID 付きで記録する。 @param id - 注文 ID @param body - 日付と版 @returns 更新後の記録 */
+    saveFulfillmentDate: (id: string, body: FulfillmentDatePayload) => authRequest<FulfillmentDateEntry>(`/orders/${encodeURIComponent(id)}/fulfillment-date`, { method: 'PUT', body: JSON.stringify(body) }),
     /** 発送後に実際の着払い送料を通知する（注文 ID は encodeURIComponent してパスに入れる）。
      * @param id - 注文 ID
      * @param fee - 実際の送料（円）

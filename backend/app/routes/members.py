@@ -5,6 +5,7 @@
 - GET   /api/members/me                   会員情報
 - PATCH /api/members/me                   会員情報の更新（送った項目だけ。取得時の updated_at が必須。食い違えば 409）
 - GET   /api/members/me/orders            購入履歴の一覧（ページ送り）
+- GET   /api/members/me/points            ポイント残高（準備中の読み取り専用）
 - GET   /api/members/me/orders/{order_id} 購入履歴の詳細（本人の注文だけ。他人の注文は 404）
 - POST  /api/members/me/card-token        会員証 QR の一時トークンの発行（有効期限 5 分。DB 関数で有効な会員かを確かめて保存）
 - POST  /api/members/me/withdraw          退会（直近 5 分以内にパスワードでログインし直したトークンが必要）
@@ -15,6 +16,7 @@
 - GET  /api/admin/members/deletions          Auth のユーザー削除が済んでいない退会の件数
 - POST /api/admin/members/deletions/retry    Auth のユーザー削除の再試行
 - GET  /api/admin/members/{user_id}          会員の詳細と注文の一覧
+- GET  /api/admin/members/{user_id}/points   会員のポイント残高（管理者のみ）
 
 守っていること:
 - 会員の API の行は、検証済みトークンのユーザー ID（require_confirmed_member が返す id）だけで絞る。
@@ -77,6 +79,8 @@ _PROFILE_REQUIRED = (*_PROFILE_FIELDS, 'created_at', 'updated_at', 'withdrawn_at
 
 # 会員証のトークンの有効期限（秒）。5 分
 CARD_TOKEN_TTL_SECONDS = 300
+# API の数値を JavaScript で正確に表せる残高の上限。
+MAX_POINT_BALANCE = 9007199254740991
 # 会員証のトークンの乱数のバイト数（32 バイト = 256 ビット）
 _CARD_TOKEN_BYTES = 32
 
@@ -567,6 +571,40 @@ def _member_order_summary(row: dict) -> dict:
             for i in items if isinstance(i, dict)
         ],
     }
+
+
+def _point_balance(user_id: str) -> dict:
+    """指定会員のポイント記録を読む。記録が無ければ残高 0 を返す。
+
+    Args:
+        user_id: 認証済みまたは管理者が選択した会員の ID。
+    Returns:
+        balance と expires_at を含む辞書。利用可能額の計算や失効処理はまだ行わない。
+    """
+    try:
+        rows = _rows(admin_supabase.table('point_accounts').select('member_id,balance,expires_at')
+                     .eq('member_id', user_id).limit(2).execute())
+        if not rows:
+            return {'balance': 0, 'expires_at': None}
+        if len(rows) != 1 or rows[0].get('member_id') != user_id:
+            raise ValueError('ポイント残高の応答が不正です')
+        row = rows[0]
+        balance, expiry = row.get('balance'), row.get('expires_at')
+        if (type(balance) is not int or not 0 <= balance <= MAX_POINT_BALANCE or 'expires_at' not in row
+                or (expiry is not None and _parse_timestamp(expiry) is None)
+                or (balance > 0 and expiry is None)):
+            raise ValueError('ポイント残高の値が不正です')
+        return {'balance': balance, 'expires_at': expiry}
+    except Exception as e:
+        logger.error('ポイント残高を確認できませんでした: %s', error_summary(e))
+        raise _unavailable() from None
+
+
+@router.get('/me/points')
+def get_my_points(request: Request, user: AuthUser = Depends(require_confirmed_member)) -> dict:
+    """認証済みの会員本人のポイント記録を返す。"""
+    member_limiter.check(client_ip(request))
+    return _point_balance(user['id'])
 
 
 @router.get('/me/orders')
@@ -1171,6 +1209,19 @@ def admin_retry_deletions(_=Depends(require_admin)) -> dict:
     except Exception as e:
         logger.warning('退会の作業の残り件数を数えられませんでした: %s', error_summary(e))
     return {'processed': len(targets), 'done': done, 'failed': failed, 'skipped': skipped, 'remaining': remaining}
+
+
+@admin_router.get('/{user_id}/points')
+def admin_get_member_points(user_id: str, _=Depends(require_admin)) -> dict:
+    """管理者が有効な会員のポイント記録を読む。"""
+    if not is_uuid(user_id):
+        raise HTTPException(status_code=404, detail='Not found')
+    # 1. 会員の存在と退会状態を確かめ、存在しない ID を 0 ポイントと誤認しない。
+    member = _load_profile_row(user_id)
+    if member is None or _withdrawn(member):
+        raise HTTPException(status_code=404, detail='Not found')
+    # 2. 記録だけを読み、会員情報を返さない。
+    return _point_balance(user_id)
 
 
 @admin_router.get('/{user_id}')

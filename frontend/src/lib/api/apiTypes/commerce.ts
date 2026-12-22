@@ -199,3 +199,26 @@ export interface OrderItem {
 
 /** 注文と明細（管理画面の注文の詳細） */
 export type OrderDetail = Order & { items: OrderItem[] }
+
+/** 管理者が確認した配達日・引渡日の記録。 */
+export interface FulfillmentDateEntry {
+  date: string
+  revision: number
+  recorded_at: string
+  recorded_by: string
+  reason: string | null
+}
+
+/** 現在の記録と訂正履歴。 */
+export interface FulfillmentDateResult {
+  current: FulfillmentDateEntry | null
+  history: FulfillmentDateEntry[]
+}
+
+/** 日付記録の更新内容。 */
+export interface FulfillmentDatePayload {
+  date: string
+  expected_revision: number
+  operation_id: string
+  reason?: string | null
+}

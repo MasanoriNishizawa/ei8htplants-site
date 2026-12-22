@@ -1,5 +1,15 @@
 # DD-06 — API仕様
 
+## 配達日・会場引渡日（開発中・040 実行完了の申告あり（適用先未確認））
+
+管理者認証が必要。`GET /api/orders/{order_id}/fulfillment-date` は最新の記録 `current`（未登録なら null）と新しい版からの `history` を返す。各記録は `date`・`revision`・`recorded_at`・`recorded_by`・`reason` を含む。
+
+`PUT /api/orders/{order_id}/fulfillment-date` は `date`（YYYY-MM-DD）、`expected_revision`（初回 0）、`operation_id`（UUID）、任意の `reason`（500 文字以内）を受け取り、認証された管理者 ID とともに DB に渡す。成功時は保存された 1 件を返す。未来日等は 400、不正な本文は 422、注文なしは 404、注文状態・版・操作 ID の競合は 409、DB 障害等は 503。同一操作の再送は同じ内容に限って受け付ける。返金の確認やポイント処理は行わない。
+
+## ポイント残高の読み取り（準備中）
+
+`GET /api/members/me/points` は本人認証、`GET /api/admin/members/{user_id}/points` は管理者認証が必要。応答は `{"balance": 整数, "expires_at": 日時または null}`。記録が無ければ 0 と null を返す。DB 障害や不正な値は 503、管理者の参照対象が存在しない・退会済みの場合は 404。失効・増減・会場利用は未実装。[設計案](../01_BD/features/18_ポイント機能_設計案.md) を参照。
+
 ## 受け取り方法と着払い通知（2026-12-15）
 
 `POST /api/orders` は `delivery_method` に `standard`（省略時）・`combined`・`event` を受け付ける。`event` のときだけ `event_id` が必須。イベントは公開中かつ終了前であることを決済前に検証し、イベント名と英大文字・数字 16 文字の引換番号を注文に保存する。`combined` と `event` は送料 0 円で、`expected_shipping_fee` が 0 以外なら 409。確認メールには選択した受け取り情報を記載する。

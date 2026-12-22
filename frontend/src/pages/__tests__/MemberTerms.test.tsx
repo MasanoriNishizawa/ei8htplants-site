@@ -3,7 +3,7 @@
  * - 日英の見出し・12 か条・制定日・さいたま地方裁判所・プライバシーポリシーへのリンク
  */
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import MemberTerms from '../MemberTerms'
 import { LangProvider, useLang } from '../../lib/lang/lang'
@@ -70,6 +70,31 @@ describe('MemberTerms ページ', () => {
     renderPage()
     expect(screen.getByText(/制定日：2026年12月21日/)).toBeInTheDocument()
     expect(screen.getByText(/ei8ht plants（運営責任者：西澤 政徳）/)).toBeInTheDocument()
+  })
+
+  it('第9条は開始前の予定として送料・返品・一部返品・負債の条件を示す', () => {
+    renderPage()
+    const section = screen.getByRole('heading', { name: '第9条（ポイントについて）' }).closest('section')!
+    const text = within(section)
+    expect(text.getByText(/現在、ポイント制度は始まっていません/)).toHaveTextContent('開始前に、利用条件の詳細と開始日をお知らせ')
+    expect(text.getByText(/完了日の翌日を1日目として数え/)).toHaveTextContent('9日目')
+    expect(text.getByText(/送料にはポイントを使えず/)).toHaveTextContent('送料にはポイントを付与しません')
+    expect(text.getByText(/返品・返金が確定したとき/)).toHaveTextContent('商品代金の割合')
+    expect(text.getByText(/返品・返金が確定したとき/)).toHaveTextContent('獲得したポイントは取り消します')
+    expect(text.getByText(/残高がマイナスになり/)).toHaveTextContent('今後付与されるポイントと相殺')
+  })
+
+  it('英語の第9条も未開始と送料・返品・一部返品・負債を示す', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('言語切替'))
+    const section = screen.getByRole('heading', { name: 'Article 9 (Points)' }).closest('section')!
+    const text = within(section)
+    expect(text.getByText(/points program has not started yet/)).toHaveTextContent('announce the start date')
+    expect(text.getByText(/Counting the day after delivery or handover as day one/)).toHaveTextContent('day nine')
+    expect(text.getByText(/Points cannot be used for shipping charges/)).toHaveTextContent('shipping charges do not earn points')
+    expect(text.getByText(/When a return or refund is confirmed/)).toHaveTextContent('in proportion to the price')
+    expect(text.getByText(/When a return or refund is confirmed/)).toHaveTextContent('will be cancelled')
+    expect(text.getByText(/balance will become negative/)).toHaveTextContent('offset against points earned in the future')
   })
 
   it('FE-MB-LG-14 英語に切り替えると、英語の見出し・12 か条・裁判所・制定日・リンクになる', () => {

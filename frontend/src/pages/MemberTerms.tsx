@@ -9,7 +9,7 @@ const SANS = "'Noto Sans JP', sans-serif"
 const BG = '#faf9f7'
 
 /** 制定日（改定したら更新する。公開の日が決まったら直す） */
-const MEMBER_TERMS_DATE = { ja: '制定日：2026年12月21日', en: 'Established December 21, 2026' }
+const MEMBER_TERMS_DATE = { ja: '制定日：2026年12月21日　改定日：2026年12月22日', en: 'Established December 21, 2026; revised December 22, 2026' }
 
 /** 本文の1行。文字列なら段落、{ text, href } ならリンク付きの段落 */
 type Line = string | { text: string; href: string }
@@ -109,8 +109,20 @@ const sections: Section[] = [
   {
     title: '第9条（ポイントについて）',
     titleEn: 'Article 9 (Points)',
-    body: ['現在、本サービスにポイントの制度はありません。始めるときは、内容を別に定めて、事前にお知らせします。'],
-    bodyEn: ['There is currently no points program in the Service. If we start one, we will set out its details separately and notify you in advance.'],
+    body: [
+      '現在、ポイント制度は始まっていません。開始前に、利用条件の詳細と開始日をお知らせします。以下は開始時に予定している条件です。',
+      'ポイントは3ブランド共通で、会員が利用できます。1ポイントは1円として、100ポイントから100ポイント単位で使えます。商品代金から利用ポイントを差し引いた金額をもとに1%を付与します。付与率は変更することがあります。送料にはポイントを使えず、送料にはポイントを付与しません。',
+      'ポイントは発送完了時または会場での引き渡し完了時に付与します。配達または引き渡しの完了日の翌日を1日目として数え、8日間は保留し、9日目から利用できます。返品・返金の確認中は保留を続けます。有効期限は最後の購入から1年です。',
+      '返品・返金が確定したときは、その商品に使ったポイントをポイントでお返しし、その商品について獲得したポイントは取り消します。一部返品の場合、使用ポイントの返還は商品代金の割合に応じて行います。',
+      '獲得ポイントを取り消すときに残高が足りない場合は、残高がマイナスになり、今後付与されるポイントと相殺します。',
+    ],
+    bodyEn: [
+      'The points program has not started yet. Before it begins, we will announce the start date and detailed terms. The following conditions are planned for its launch.',
+      'Members may use points across all three brands. One point is worth one yen, and points may be used in increments of 100, starting at 100 points. Points will be earned at 1% of the price of products after points used have been deducted. The earning rate may change. Points cannot be used for shipping charges, and shipping charges do not earn points.',
+      'Points will be granted when an order is shipped or handed over at an event. Counting the day after delivery or handover as day one, they will be held for eight days and become available on day nine. Points will remain on hold while a return or refund is under review. Points expire one year after the most recent purchase.',
+      'When a return or refund is confirmed, points used for the returned products will be returned as points, and points earned on those products will be cancelled. For a partial return, points used will be returned in proportion to the price of the returned products.',
+      'If the balance is insufficient when earned points are cancelled, the balance will become negative and be offset against points earned in the future.',
+    ],
   },
   {
     title: '第10条（個人情報）',
