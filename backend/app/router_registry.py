@@ -30,6 +30,7 @@ from .routes import (
     shipping,
     stockists,
     upload,
+    venue_points,
 )
 
 
@@ -64,6 +65,8 @@ API_PREFIX_ROUTER_CALLS = (
     members.admin_router,
     # 管理者のポイントの設定の API（/api/admin/points）。段階 2-2
     members.points_admin_router,
+    # 管理者の会場でのポイントの付与の API（/api/admin/venue-points）。段階 2-3
+    venue_points.router,
 )
 
 
@@ -76,7 +79,7 @@ def register_routers(app) -> None:
     Returns:
         なし。受け取ったアプリへルーターを登録する。
     """
-    # 1. 27個の API router を、順番を保って `/api` prefix 付きで登録する。
+    # 1. 28個の API router を、順番を保って `/api` prefix 付きで登録する。
     # 変数の内容: router: 登録順に取り出した API router object。
     for router in API_PREFIX_ROUTER_CALLS:
         app.include_router(router, prefix='/api')

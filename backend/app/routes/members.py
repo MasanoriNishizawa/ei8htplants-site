@@ -6,7 +6,8 @@
 - PATCH /api/members/me                   会員情報の更新（送った項目だけ。取得時の updated_at が必須。食い違えば 409）
 - GET   /api/members/me/orders            購入履歴の一覧（ページ送り）
 - GET   /api/members/me/points            ポイント残高・有効期限・機能のスイッチ（購入画面がポイントの欄を出すかに使う）
-- GET   /api/members/me/points/history    ポイントの履歴（本人の台帳。新しい順。種類・増減・増減後の残高・日時だけ）
+- GET   /api/members/me/points/history    ポイントの履歴（本人の台帳。新しい順。種類・増減・増減後の残高・日時だけ。
+                                          会場での付与 venue_grant・取り消し venue_revoke も含む。042）
 - GET   /api/members/me/orders/{order_id} 購入履歴の詳細（本人の注文だけ。他人の注文は 404）
 - POST  /api/members/me/card-token        会員証 QR の一時トークンの発行（有効期限 5 分。DB 関数で有効な会員かを確かめて保存）
 - POST  /api/members/me/withdraw          退会（直近 5 分以内にパスワードでログインし直したトークンが必要）
@@ -58,7 +59,7 @@ from ..auth import (
     require_confirmed_member,
 )
 from ..db import admin_supabase
-from ..rate_limit import client_ip, member_card_limiter, member_limiter, member_write_limiter
+from ..rate_limit import admin_points_summary_limiter, client_ip, member_card_limiter, member_limiter, member_write_limiter
 from ..utils.errors import error_summary
 from ..utils.ids import is_uuid
 from .orders import _CARRIER_TRACKING_URL, _order_no
@@ -120,12 +121,12 @@ _MAX_PAGE = 1000
 # 購入履歴の一覧で返す注文の列（内部情報は返さない）
 _MEMBER_ORDER_LIST_SELECT = (
     'id, created_at, status, subtotal, shipping_fee, total, delivery_method, event_name, '
-    'order_items(product_name, price, quantity)'
+    'points_used, points_awarded, order_items(product_name, price, quantity)'
 )
 # 購入履歴の詳細で返す注文の列（checkout_id・square_payment_id・cod_notification_state・cod_shipping_notified_at は返さない）
 _MEMBER_ORDER_DETAIL_SELECT = (
-    'id, created_at, status, subtotal, shipping_fee, total, delivery_method, event_name, pickup_code, '
-    'cod_shipping_fee, carrier, tracking_number, customer_name, customer_email, customer_phone, postal_code, '
+    'id, created_at, status, subtotal, shipping_fee, total, delivery_method, event_name, '
+    'points_used, points_awarded, pickup_code, cod_shipping_fee, carrier, tracking_number, customer_name, customer_email, customer_phone, postal_code, '
     'prefecture, city, address_line1, address_line2, note, order_items(product_name, price, quantity)'
 )
 # 管理画面の会員詳細で返す注文の列
@@ -152,6 +153,22 @@ def _unavailable() -> HTTPException:
     """
     # 1. 決まった文言の 503 を作って返す（投げるのは呼び出し側）。
     return HTTPException(status_code=503, detail=_UNAVAILABLE_DETAIL)
+
+
+def _summary_unavailable() -> HTTPException:
+    """ポイント概要（GET /api/admin/points/summary）を DB の障害で作れなかったときの 503 を作る。
+
+    会員の API の _unavailable（code=member_unavailable）は、会場付与の API などで「会員が退会済み」の理由コードとしても
+    使っており、画面が取り違えるおそれがあるので、概要では専用のコード summary_unavailable を使う
+    （venue_points.py の venue_unavailable と同じ流儀）。例外の原文は出さない。
+
+    Returns:
+        HTTPException(503)。detail は {'code': 'summary_unavailable', 'message': 決まった文言}
+    """
+    # 1. 決まった文言の 503 を作って返す（投げるのは呼び出し側）。
+    return HTTPException(status_code=503, detail={
+        'code': 'summary_unavailable', 'message': 'いまはポイントの概要を読み込めません。時間をおいてもう一度お試しください。',
+    })
 
 
 def _member_error(status: int, code: str, message: str) -> HTTPException:
@@ -568,7 +585,8 @@ def _member_order_summary(row: dict) -> dict:
 
     Returns:
         {'id', 'order_no', 'created_at', 'status', 'subtotal', 'shipping_fee', 'total',
-         'delivery_method', 'event_name', 'items': [{'product_name', 'price', 'quantity'}]}
+         'delivery_method', 'event_name', 'points_used': 使ったポイント, 'points_awarded': 付与されたポイント,
+         'items': [{'product_name', 'price', 'quantity'}]}
     """
     # 1. 注文の列と明細を、決まった項目だけ取り出す。
     # 変数の内容: items: 明細のリスト（想定外の形なら空）。
@@ -583,6 +601,9 @@ def _member_order_summary(row: dict) -> dict:
         'total': row.get('total'),
         'delivery_method': row.get('delivery_method'),
         'event_name': row.get('event_name'),
+        # ポイントの使用・付与（orders の列。古い注文・列が無い行は None）
+        'points_used': row.get('points_used'),
+        'points_awarded': row.get('points_awarded'),
         'items': [
             {'product_name': i.get('product_name'), 'price': i.get('price'), 'quantity': i.get('quantity')}
             for i in items if isinstance(i, dict)
@@ -693,7 +714,8 @@ def _point_history(user_id: str, page: int, columns: str, keys: tuple[str, ...])
     }
 
 
-# 会員の履歴で返す列（個人情報・理由・操作した管理者は含めない）
+# 会員の履歴で返す列（個人情報・理由・操作した管理者は含めない。会場での付与 venue_grant・venue_revoke も
+# 種類として返すが、操作した管理者の ID（actor_id）と理由は返さない）
 _MEMBER_HISTORY_KEYS = ('kind', 'delta', 'balance_after', 'created_at')
 # 管理者の履歴で返す列（理由・操作した管理者の ID も返す）
 _ADMIN_HISTORY_KEYS = ('id', 'kind', 'delta', 'balance_after', 'reason', 'actor_id', 'created_at')
@@ -767,7 +789,8 @@ def get_my_point_history(request: Request, page: int = Query(1, ge=1, le=_MAX_PA
         user: 確認済みの会員（台帳はこの ID だけで絞る）
 
     Returns:
-        {'items': [{'kind': 種類（hold・release・grant・revoke・refund・expire・adjust）, 'delta': 増減,
+        {'items': [{'kind': 種類（hold・release・grant・revoke・refund・expire・adjust・
+                             venue_grant＝会場での付与・venue_revoke＝会場での付与の取り消し）, 'delta': 増減,
                     'balance_after': 増減後の残高, 'created_at': 日時}],
          'page', 'page_size', 'has_more'}
 
@@ -1648,6 +1671,138 @@ def _count_held_points() -> int:
 # 変数の内容: _HELD_WARNING: スイッチを OFF にしたとき、ポイントを確保中の購入が残っている場合の警告の文言。
 _HELD_WARNING = ('ポイントを確保中の購入が {n} 件あります。OFF にしても、それらの購入の確定・返却は続きます。'
                  'すべて決着するまで、手順書に沿って確保中の件数が 0 になるのを確かめてください。')
+
+
+# 管理画面のポイント概要で、1 回の読み込みの件数（PostgREST の既定の上限 1000 に合わせる）
+_SUMMARY_PAGE_SIZE = 1000
+# ポイント概要で読むページ数の上限（1000 件 x 100 = 10 万件。会員が数千人の規模では届かない。暴走の防止）
+_SUMMARY_MAX_PAGES = 100
+# 「表が存在しない」を示すエラーコード（PostgREST の PGRST205、PostgreSQL の 42P01）
+_SUMMARY_TABLE_MISSING_CODES = {'PGRST205', '42P01'}
+# 期限が近い（概要の expiring_30d）とみなす日数
+_SUMMARY_EXPIRING_DAYS = 30
+
+
+def _summary_pages(table: str, columns: str, order_col: str, filters: tuple = ()):
+    """表を 1000 件ずつ読み、1 ページ分の行のリストを順に返す（全件を一度にメモリに載せない）。
+
+    Args:
+        table: 表の名前
+        columns: 読む列（個人情報の列は指定しない）
+        order_col: 並べる列（ページ送りでずれないよう、一意な列）
+        filters: (メソッド名, 列, 値) の組。例 ('gt', 'balance', 0)
+
+    Yields:
+        1 ページ分の行のリスト（空になったら終わり）
+
+    Raises:
+        Exception: DB の障害・ページ数の上限超え（呼び出し側で扱う）
+    """
+    # 1. 1 ページずつ range で読み、最後のページ（件数が満たない）で止める
+    for page in range(_SUMMARY_MAX_PAGES):
+        query = admin_supabase.table(table).select(columns)
+        for method, col, value in filters:
+            query = getattr(query, method)(col, value)
+        start = page * _SUMMARY_PAGE_SIZE
+        rows = _rows(query.order(order_col).range(start, start + _SUMMARY_PAGE_SIZE - 1).execute())
+        yield rows
+        if len(rows) < _SUMMARY_PAGE_SIZE:
+            return
+    raise ValueError('ポイント概要の読み込みがページ数の上限を超えました')
+
+
+def _is_table_missing(e: Exception) -> bool:
+    """例外が「表が存在しない」（042 を本番に流す前）ことを示すかを返す。
+
+    Args:
+        e: 例外
+
+    Returns:
+        表が無いなら True
+    """
+    # 1. エラーコード、または辞書の形の本文の code を見る
+    code = getattr(e, 'code', None)
+    if code is None and e.args and isinstance(e.args[0], dict):
+        code = e.args[0].get('code')
+    return code in _SUMMARY_TABLE_MISSING_CODES
+
+
+@points_admin_router.get('/summary')
+def admin_points_summary(admin: AuthUser = Depends(require_admin)) -> dict:
+    """ポイント全体の概要（残高のある会員・期限が近いポイント・会場付与の合計・マイナスの会員）を返す。
+
+    個人情報（名前・メール・ID）は返さない。期限が切れた口座（expires_at が今以前）の残高は、
+    point_get_balance と同じく 0 とみなして数えない。会場付与の表（042）がまだ無いときは、その集計を 0 にする。
+
+    Args:
+        admin: require_admin の結果（回数制限のキーに使う）
+
+    Returns:
+        {'members_with_balance': 残高が正（期限内）の会員の人数, 'total_balance': その残高の合計,
+         'expiring_30d': {'members': 30 日以内に期限が切れる会員の人数, 'points': そのポイントの合計},
+         'venue_total_granted': 会場付与のポイントの累計（042 の表ができてからの全期間の合計。今の残高ではない。
+                                 取り消した付与は除く。退会した会員への付与も記録が残るので含む。期間で絞らない）,
+         'venue_total_amount_yen': 会場付与の購入金額の累計（同じく全期間・取り消し除く・退会した会員の分も含む）,
+         'negative_members': 残高がマイナスの会員の人数}
+
+    Raises:
+        HTTPException(401・403・503): require_admin と同じ
+        HTTPException(429): 回数制限
+        HTTPException(503): DB の障害（code=summary_unavailable）
+    """
+    # 1. 回数制限（管理者ごと）
+    admin_points_summary_limiter.check(_admin_actor_id(admin))
+    now = datetime.now(timezone.utc)
+    limit = now + timedelta(days=_SUMMARY_EXPIRING_DAYS)
+    # 変数の内容: with_balance・total・exp_members・exp_points: 集計の途中経過。
+    with_balance = total = exp_members = exp_points = 0
+    try:
+        # 2. 残高が正の口座を 1000 件ずつ読み、期限内のものを集計する
+        for rows in _summary_pages('point_accounts', 'member_id, balance, expires_at', 'member_id', (('gt', 'balance', 0),)):
+            for r in rows:
+                balance = r.get('balance')
+                expires = _parse_timestamp(r.get('expires_at'))
+                if isinstance(balance, bool) or not isinstance(balance, int) or balance <= 0:
+                    continue
+                # 期限が無い・読めない・切れている口座は残高 0 とみなす
+                if expires is None or expires <= now:
+                    continue
+                with_balance += 1
+                total += balance
+                if expires <= limit:
+                    exp_members += 1
+                    exp_points += balance
+        # 3. 残高がマイナスの会員の人数（件数だけ取る）
+        negative = getattr(admin_supabase.table('point_accounts').select('member_id', count='exact')
+                           .lt('balance', 0).limit(1).execute(), 'count', None)
+        if isinstance(negative, bool) or not isinstance(negative, int):
+            raise ValueError('マイナスの会員の件数が取れません')
+    except Exception as e:
+        logger.error('ポイント概要を読めませんでした: %s', error_summary(e))
+        raise _summary_unavailable() from None
+    # 4. 会場付与の累計（全期間。取り消されていないものだけ。表が無ければ 0）
+    venue_points = venue_amount = 0
+    try:
+        for rows in _summary_pages('venue_point_grants', 'id, points, amount_yen', 'id', (('is_', 'revoked_at', 'null'),)):
+            for r in rows:
+                if isinstance(r.get('points'), int) and isinstance(r.get('amount_yen'), int):
+                    venue_points += r['points']
+                    venue_amount += r['amount_yen']
+    except Exception as e:
+        if _is_table_missing(e):
+            logger.warning('venue_point_grants がまだありません（042 未適用）。会場付与の集計は 0 にします')
+            venue_points = venue_amount = 0
+        else:
+            logger.error('会場付与の集計を読めませんでした: %s', error_summary(e))
+            raise _summary_unavailable() from None
+    return {
+        'members_with_balance': with_balance,
+        'total_balance': total,
+        'expiring_30d': {'members': exp_members, 'points': exp_points},
+        'venue_total_granted': venue_points,
+        'venue_total_amount_yen': venue_amount,
+        'negative_members': negative,
+    }
 
 
 @points_admin_router.get('/settings')

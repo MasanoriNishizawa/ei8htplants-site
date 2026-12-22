@@ -182,6 +182,19 @@ member_card_limiter = RateLimiter(6, 60)
 # 会員登録の確定・退会など、回数の少ない会員の書き込みの IP ごとの制限器
 member_write_limiter = RateLimiter(PUBLIC_WRITE_LIMIT, PUBLIC_WRITE_WINDOW)
 
+# 会場での QR 会員証によるポイントの付与（段階 2-3。routes/venue_points.py）の回数制限。
+# キーは IP ではなく操作した管理者のユーザー ID（会場ではスマホの回線が共有されることがあるため）。
+# 会員証の確認（失敗も数える。トークンの総当たりを遅くする）は 1 分 30 回まで
+venue_resolve_limiter = RateLimiter(30, 60)
+# 会場での付与は 1 分 10 回まで
+venue_grant_limiter = RateLimiter(10, 60)
+# 会場での付与の取り消しは 1 分 10 回まで
+venue_revoke_limiter = RateLimiter(10, 60)
+
+# 管理画面のポイント概要（GET /api/admin/points/summary。全件を読むので重い）の回数制限。
+# キーは操作した管理者のユーザー ID。1 分 12 回まで
+admin_points_summary_limiter = RateLimiter(12, 60)
+
 
 def reset_all() -> None:
     """公開の書き込み API の回数制限の記録をすべて消す（テストの前に呼ぶ）。
@@ -192,5 +205,6 @@ def reset_all() -> None:
     # 1. 公開書き込み API ごとの回数制限記録を順に初期化する。
     # 変数の内容: limiter: 対象の回数制限インスタンス。
     for limiter in (contact_limiter, reserve_limiter, cancel_limiter, order_limiter, restock_limiter, restock_mail_limiter,
-                    member_limiter, member_card_limiter, member_write_limiter):
+                    member_limiter, member_card_limiter, member_write_limiter,
+                    venue_resolve_limiter, venue_grant_limiter, venue_revoke_limiter, admin_points_summary_limiter):
         limiter.reset()
