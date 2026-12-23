@@ -126,7 +126,7 @@ export const HABITAT_HOME_PHOTO_SLOTS: readonly PageImageSlot[] = [
   {
     key: 'habitat-world',
     label: '考え方の写真',
-    note: '縦長 1200×1500px 程度（JPEG / WebP）。「私たちの考え方」の欄の左に、枠いっぱいに切り抜いて表示します。',
+    note: '縦長 1200×1500px 程度（JPEG / WebP）。「景色を仕立てる」の欄の左に、枠いっぱいに切り抜いて表示します。',
     localSrc: HABITAT_WORKSHOP_PHOTO_SRC,
   },
   {

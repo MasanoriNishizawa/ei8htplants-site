@@ -105,7 +105,7 @@
 .hue-intro-lead { margin: 34px 0 0; color: var(--hue-k-body); font-size: var(--brand-type-body-small); letter-spacing: .16em; }
 /* 説明文 */
 .hue-intro-description { max-width: 440px; margin: 18px 0 0; color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 2; }
-/* 「HUEの考え方」のリンク: 下線付きの文字。タップしやすいよう高さ 44px 以上 */
+/* 「HUEについて」のリンク: 下線付きの文字。タップしやすいよう高さ 44px 以上 */
 .hue-intro-link {
   display: inline-flex;
   align-items: center;
@@ -126,7 +126,7 @@
 
 /* ---- トップ: 考え方と、一鉢ができるまで（.hue-thought） ---- */
 
-/* 区画全体: 壁の色の地に、広い余白。「HUEの考え方」のリンクで飛んだとき、固定ヘッダーに隠れないよう上に余白をとる */
+/* 区画全体: 壁の色の地に、広い余白。「HUEについて」のリンクで飛んだとき、固定ヘッダーに隠れないよう上に余白をとる */
 .hue-thought { padding: 112px 9vw 120px; background: var(--hue-k-wall); scroll-margin-top: var(--hue-k-header); }
 /* 見出しと本文の 2 列 */
 .hue-thought-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr); align-items: start; gap: 8vw; max-width: 1280px; margin: 56px auto 0; }

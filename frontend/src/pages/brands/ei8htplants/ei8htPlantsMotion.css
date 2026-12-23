@@ -1,6 +1,6 @@
 /*
  * ei8ht plants のブランドページ（/ei8htplants・/ei8htplants/about・/ei8htplants/plants）専用の、
- * 「植物図鑑・標本ラベル」のような見せ方と、静かで精密な動きの CSS。
+ * 「植物図鑑」のような見せ方と、静かで精密な動きの CSS。
  * 3 つのページ（Ei8htPlants.tsx・Ei8htPlantsAbout.tsx・Ei8htPlantsPlants.tsx）が import する。
  *
  * 決まりごと
@@ -19,7 +19,7 @@
 
 /* ページの外枠（3 ページの一番外の div）: 動きの指定の起点にするだけで、見た目は変えない */
 .e8p-page {
-  /* 細い罫線の色（標本ラベルの罫線。本文より薄く、地のエクリュより濃い墨の灰） */
+  /* 細い罫線の色（写真の枠・罫線。本文より薄く、地のエクリュより濃い墨の灰） */
   --e8p-rule: #8f9384;
   /* 写真の内側に引く細い枠の色（写真の上でも、写真が無いときの下地の上でも見える半透明の白） */
   --e8p-frame: rgba(255, 255, 255, .62);
@@ -70,24 +70,6 @@
   border-right: 1px solid var(--e8p-frame);
   transform-origin: center top;
 }
-/* 植物のページの説明（標本ラベル）: 見出しの上に、ラベルの上端のような細い罫線を引く */
-.e8p-label {
-  position: relative;
-  padding-top: 22px;
-}
-/* ラベルの上端の罫線: 説明の幅いっぱい（最大 540px）に 1px の墨の灰の線。動くときは左から右へ伸びる */
-.e8p-label::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  max-width: 540px;
-  height: 1px;
-  background: var(--e8p-rule);
-  transform-origin: left center;
-}
-
 /* 紹介ページの考え方（2 列）: 右の列の左に、2 列を分ける縦の細い罫線を引く */
 .e8p-divided {
   position: relative;
@@ -175,15 +157,13 @@
   html[data-reveal-ready] .e8p-page [data-reveal].e8p-framed:not([data-revealed])::after {
     scale: 1 0;
   }
-  /* 罫線（ロゴの下・締めの見出しの上・ラベルの上端・2 列の区切り）: 0.7 秒で伸ばす */
+  /* 罫線（ロゴの下・締めの見出しの上・2 列の区切り）: 0.7 秒で伸ばす */
   html[data-reveal-ready] .e8p-page .e8p-rule,
-  html[data-reveal-ready] .e8p-page .e8p-label::before,
   html[data-reveal-ready] .e8p-page .e8p-divided::before {
     transition: scale .7s var(--e8p-ease);
   }
   /* 横の罫線: 画面に入る前は幅 0 にしておく */
-  html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-rule,
-  html[data-reveal-ready] .e8p-page [data-reveal].e8p-label:not([data-revealed])::before {
+  html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-rule {
     scale: 0 1;
   }
   /* 2 列の区切りの縦の罫線: 画面に入る前は高さ 0 にしておく */

@@ -52,9 +52,9 @@ export default function Concept() {
       </div>
 
       <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 20px' }}>
-        {/* Philosophy: ブランドの考え方 */}
+        {/* 植物との付き合い方（見出しと本文） */}
         <div style={{ marginTop: 80 }}>
-          <h2 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-subheading)', letterSpacing: '0.04em', color: 'var(--c-ink)', fontWeight: 400, margin: '0 0 40px', paddingBottom: 16, borderBottom: '1px solid var(--c-border)' }}>{t('私たちの考え方', 'Our philosophy')}</h2>
+          <h2 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-subheading)', letterSpacing: '0.04em', color: 'var(--c-ink)', fontWeight: 400, margin: '0 0 40px' }}>{t('植物との付き合い方', 'Living with plants')}</h2>
           <div data-reveal style={{ maxWidth: 750, margin: '0 auto', lineHeight: 2, fontSize: 16, color: 'var(--c-body)', textAlign: 'justify' }}>
             {t(
               <>

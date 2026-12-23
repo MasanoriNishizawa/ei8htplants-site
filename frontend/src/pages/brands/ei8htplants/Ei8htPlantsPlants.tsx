@@ -20,7 +20,7 @@ import './ei8htPlantsMotion.css'
  * お客様の画面では、写真が無い種類の枠は出さない。管理画面のプレビュー（編集モード）では、
  * 写真を入れる場所が分かるよう、飾りのない平らな枠と編集の枠（PageImageSlotTarget）を出す。
  *
- * 見せ方と動き（ei8htPlantsMotion.css）: 説明は上端に罫線を引いた標本ラベルにする。
+ * 見せ方と動き（ei8htPlantsMotion.css）: 説明は見出しと本文が順に現れる（罫線は各種類の下の 1 本だけ）。
  * 画面に入ると、ラベルの罫線・見出し・説明が順に現れる。
  * 動きを減らす設定・見張りが動いていない画面では、最初から全部見える。
  * @returns ei8ht plants の植物ライン紹介ページの React 要素。
@@ -77,8 +77,8 @@ export default function Ei8htPlantsPlants() {
                 </figure>
               )}
               {/* 見出しは日本語表示なら「日本語名＋英語名」、英語表示なら英語名だけ（同じ名前を 2 回並べない） */}
-              {/* 標本ラベルのような説明: 上端の罫線が引かれ、見出し・説明が順に現れる（e8p-label） */}
-              <div className="ep-plant-line-copy e8p-label e8p-stage" data-reveal>
+              {/* 種類の説明: 見出し・説明が順に現れる（区切りの線は外側の article の下の 1 本だけ） */}
+              <div className="ep-plant-line-copy e8p-stage" data-reveal>
                 <h2 className="e8p-title e8p-d1">{t(line.nameJa, line.nameEn)}{t<ReactNode>(<em>{line.nameEn}</em>, null)}</h2>
                 <p className="e8p-rise e8p-d2">{t(line.copyJa, line.copyEn)}</p>
               </div>

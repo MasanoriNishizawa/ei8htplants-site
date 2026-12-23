@@ -81,7 +81,7 @@ export default function Ei8htPlants() {
           <h2 id="ep-home-intro-title" className="e8p-title">{t(<>かたちの奥にある、<br /><em>その株だけの時間。</em></>, <>Every form holds<br /><em>its own story.</em></>)}</h2>
           <div className="e8p-rise e8p-d2">
             <p>{t('葉の重なり、幹の曲線、育ってきた時間。珍しさだけではなく、一株ごとに異なる姿と向き合いながら、植物との関係が長く続く一株を提案します。', 'The way leaves overlap, the curve of a trunk, the time held in its form. We look beyond rarity to help each plant find a lasting place in your life.')}</p>
-            <Link className="ep-editorial-link" to="/ei8htplants/about">{t('私たちの考え方', 'Our approach')}</Link>
+            <Link className="ep-editorial-link" to="/ei8htplants/about">{t('植物の選び方を読む', 'How we choose plants')}</Link>
           </div>
         </div>
       </section>

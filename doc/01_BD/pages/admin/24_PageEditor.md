@@ -27,7 +27,7 @@
 | ei8ht plants | 植物のページ | 植物の種類の写真（アガベ・塊根植物・灌木・樹木・多肉植物） | `ei8ht-plant-01`〜`04` | 各種類の説明の横（スマホでは上）。縦長 4:5 で枠いっぱいに切り抜く（2026-12-23 追加） | なし（登録しない種類は文章だけを出す） |
 | Habitat Oides | トップページ | 一番上の画像 01〜05 | `habitat-hero-01`〜`05` | 一番上のスライダー | 01 だけ `/img/habitatOides/habitat_oides_hero.jpg`。02〜05 はなし |
 | Habitat Oides | トップページ | オブジェクト 01〜06 | `habitat-object-01`〜`06` | スクロールで動くオブジェクト（06 はスマホだけ） | なし |
-| Habitat Oides | トップページ | 考え方の写真 | `habitat-world` | 「私たちの考え方」の欄の左（2026-11-05 追加） | `/img/habitatOides/habitat_oides_workshop_main.jpg` |
+| Habitat Oides | トップページ | 考え方の写真 | `habitat-world` | 「景色を仕立てる」の欄の左（2026-11-05 追加。説明文は 2026-12-24 に変更） | `/img/habitatOides/habitat_oides_workshop_main.jpg` |
 | Habitat Oides | トップページ | ワークショップの欄の写真 | `habitat-workshop-photo` | ワークショップの案内の欄の左（スマホでは上）（2026-11-05 追加） | `/img/habitatOides/habitat_oides_workshop_main.jpg` |
 | Habitat Oides | Workshop | Workshop のメインの写真 | `habitat-workshop-main` | 「ワークショップについて」の欄の左（スマホでは上）（2026-11-05 追加） | `/img/habitatOides/habitat_oides_workshop_main.jpg` |
 | HUE | トップページ | 色の写真 01〜06 | `hue-color-01`〜`06` | 「一鉢から、暮らしに植物を。」の棚に並ぶ写真6枚。01・03・05 は窓辺・棚・テーブルの3つの場面（幅 900px 以上かつ高さ 640px 以上のときだけ横に流れ、それ以外は縦に並ぶ）、02・04・06 は下の読みもののカードにも出る | なし |

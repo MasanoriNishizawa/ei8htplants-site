@@ -253,7 +253,7 @@ export default function Hue() {
                 '植物を、陶器の鉢に仕立てて。届いたらそのまま暮らしに迎えられる一鉢で、植物のある毎日のお手伝いをします。',
                 'Plants set in ceramic pots. Each one is ready to welcome into your home, as a small help for living with plants.',
               )}</p>
-              <a className="hue-intro-link" href="#point-of-view">{t('HUEの考え方', 'Discover HUE')}</a>
+              <a className="hue-intro-link" href="#point-of-view">{t('HUEについて', 'About HUE')}</a>
             </Reveal>
           </div>
           <figure className="hue-intro-figure">
@@ -337,7 +337,7 @@ export default function Hue() {
             <h2 id="hue-guide-title">
               <RiseLines still={still} inView lines={t(['植物と暮らすヒントを、', 'もう少し。'], ['A little more about', 'living with plants.'])} emphasisIndex={1} />
             </h2>
-            <Reveal still={still} delay={0.2}><p>{t('HUEの考え方や、一鉢との出会い方。気になるテーマからご覧ください。', 'Explore HUE’s point of view, choosing a plant, and making room for it at home.')}</p></Reveal>
+            <Reveal still={still} delay={0.2}><p>{t('HUEのことや、一鉢との出会い方。気になるテーマからご覧ください。', 'Explore HUE’s point of view, choosing a plant, and making room for it at home.')}</p></Reveal>
           </div>
           <div className="hue-guide-grid">
             {readingLinks.map((item, index) => (
