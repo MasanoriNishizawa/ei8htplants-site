@@ -533,12 +533,14 @@ class TestRunnerInterruptLogging(unittest.TestCase):
         Returns:
             なし。"""
         # 1. Vitest 中断・後続3 suiteの未実行・中断判定をログで区別する。
+        #    並行の既定では Vitest と pytest・分析が同時に始まるため、この「後続を呼ばない」契約は直列（--serial）で確かめる。
+        #    並行での中断は TestRunnerParallel で別に確かめる。
         with tempfile.TemporaryDirectory() as temp_dir:
             log_path = Path(temp_dir) / "test-log.md"
             with patch.object(run_tests, "LOG", log_path), \
                     patch.object(run_tests, "ROOT", Path(temp_dir)), \
                     patch.object(run_tests, "git_info", return_value="`test`"), \
-                    patch.object(sys, "argv", ["run_tests.py", "--note", "割り込みログ確認"]), \
+                    patch.object(sys, "argv", ["run_tests.py", "--note", "割り込みログ確認", "--serial"]), \
                     patch.object(run_tests, "run_tsc", return_value=self._successful_result("tsc")), \
                     patch.object(run_tests, "run_build", return_value=self._successful_result("build")), \
                     patch.object(run_tests, "run_runner_tests", return_value=self._successful_result("runner")), \

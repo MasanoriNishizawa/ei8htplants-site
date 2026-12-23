@@ -32,6 +32,7 @@ def make_entry(
     git_revision: str,
     targets: list[str] | None = None,
     now: datetime | None = None,
+    elapsed: float | None = None,
 ) -> str:
     """テスト結果・省略内容を、ログへ追加する Markdown 1 件に整える。
 
@@ -42,6 +43,8 @@ def make_entry(
         git_revision: テスト時のコミット番号と未コミット状態。
         targets: 対象を絞った実行の対象一覧。全件実行は None。
         now: 記録日時。省略時は現在の日本時間を使う。
+        elapsed: 実行全体の実時間（秒）。並行に流すと各テスト枠の時間の合計は実時間より長くなるため、
+            run_tests.py は実時間を渡す。省略時は従来どおり各テスト枠の時間の合計を使う。
 
     Returns:
         ログファイルへ追加する Markdown。
@@ -52,7 +55,7 @@ def make_entry(
     failed_results = any(r["code"] != 0 or r["failed"] != 0 for r in results if not r.get("interrupted", False))
     has_skips = bool(skipped_suites) or any(r["skipped"] > 0 for r in results)
     # elapsed / timestamp: suite時間の合計とJSTへそろえた記録日時。
-    elapsed = sum(r["sec"] for r in results)
+    elapsed = sum(r["sec"] for r in results) if elapsed is None else elapsed
     timestamp = (now or datetime.now(JST)).astimezone(JST).strftime("%Y-%m-%d %H:%M")
     if interrupted and failed_results:
         # verdict: 中断・失敗・省略を反映した実行全体の判定文字列。

@@ -38,6 +38,15 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         "--analytics", action="store_true",
         help="絞った実行で、分析ダッシュボードのテストも流す",
     )
+    parser.add_argument(
+        "--serial", action="store_true",
+        help="並行にせず、従来どおり 1 つずつ順番に流す（並行で不安定なときの切り分け用）",
+    )
+    parser.add_argument(
+        "--no-db", action="store_true",
+        help="本物の PostgreSQL を使う DB テスト用の一時コンテナを起動しない（DB テストはスキップのまま）",
+    )
+    # --serial: 並行グループを使わず直列で流す指定。--no-db: DB テスト用のコンテナを起動しない指定。
     # --note: 実行ログに記録する変更内容。--no-log: ログファイルへの書き込みを止める。
     # --vitest / --e2e / --pytest: 各suiteへ渡す対象ファイルの一覧。
     # --analytics: 絞り込み時に分析suiteを含める指定。--no-e2e: Playwrightを省く指定。

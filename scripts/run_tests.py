@@ -5,6 +5,8 @@
     python scripts/run_tests.py --note "..." --no-e2e    # 画面テストを省く（急ぐとき。ログに「省略」と残る）
     python scripts/run_tests.py --no-e2e                 # E2E 以外の全テストを実行し、部分実行として記録
     python scripts/run_tests.py --no-log                 # ログに残さず結果を見るだけ
+    python scripts/run_tests.py --serial                 # 並行にせず従来どおり 1 つずつ流す（切り分け用）
+    python scripts/run_tests.py --no-db                  # DB テスト用の一時コンテナを起動しない
 
 関連するテストだけを流す（CLAUDE.md の「どのテストを流すか」の表に従って選ぶ）:
     python scripts/run_tests.py --note "..." \
@@ -17,6 +19,22 @@
     - --no-e2e だけを指定すると、Vitest・Backend pytest・Analytics pytest（analytics/.venv がある場合）を実行し、Playwright だけを省く（部分実行として記録）
     - 型チェックと本番ビルドは、絞った実行でも必ず流す（全体の食い違いを拾うため）
     - 何も指定しなければ、これまでどおりすべてのテストを流す
+
+実行の順と並行:
+    1. tsc → 本番ビルド → テストランナー（unittest）を順番に
+    2. Vitest を単独で（CPU を多く使うため、ほかと重ねない）
+    3. pytest（バックエンド）と pytest（分析ダッシュボード）だけを並行に（「〜を並行で実行中…」と表示。軽く待ち時間が多い）。
+       DB テスト用の一時コンテナはこの段階の終わりまでに必ず削除される
+    4. Playwright を最後に単独で（CPU の取り合いで画面テストが不安定になった実績があるため、ほかと重ねない）
+    --serial を付けると、従来どおり tsc → ビルド → unittest → Vitest → Playwright → pytest → 分析の順に 1 つずつ流す。
+    ログの表は実行の順に並ぶ。段階が変わるたびに、開始と完了（判定・所要時間）を標準出力に出す。
+
+本物の PostgreSQL を使う DB テスト（backend/tests の *_postgres.py）:
+    pytest（バックエンド）の対象に DB テストが含まれるときは、pytest の前に使い捨ての docker コンテナ
+    （postgres:15-alpine・ネットワークなし・ポート公開なし）を起動して準備完了を待ち、コンテナ名を環境変数で渡す。
+    終わったら（失敗・中断でも）必ず削除する。docker が無い・イメージが無い・同じ名前のコンテナが既にある、
+    などで起動できないときは警告して DB テストをスキップのまま続け、ログの「省略理由」に「DB テストは省略」と残す。
+    詳しくは scripts/runner_db.py を参照。
 
 実行するテスト:
     1. TypeScript チェック（型エラーがないか）  cd frontend && npx tsc --noEmit -p tsconfig.app.json
@@ -31,6 +49,8 @@
 ログは新しいものが上。管理画面の「設計書」→「04_TEST」→「08_テスト実行ログ」で見られる。
 1 つでも失敗があれば終了コード 1 を返す（コミットしてはいけない合図）。
 """
+import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -40,7 +60,8 @@ from pathlib import Path
 try:
     # unittest からの読み込みではパッケージ相対、直接実行では同じディレクトリから読み込む。
     from .runner_log import HEADER, MARKER, make_entry as _make_log_entry, append_log as _append_log
-    from .runner_process import run_process
+    from .runner_process import cancel_all_processes, is_cancelled, reset_cancel, run_process
+    from .runner_db import db_test_containers
     from .runner_execution import execute_suites
     from .runner_cli import parse_arguments
     from .runner_plan import SuiteRunners, build_suite_plan
@@ -51,7 +72,8 @@ try:
     from .runner_selection import select_tests
 except ImportError:
     from runner_log import HEADER, MARKER, make_entry as _make_log_entry, append_log as _append_log
-    from runner_process import run_process
+    from runner_process import cancel_all_processes, is_cancelled, reset_cancel, run_process
+    from runner_db import db_test_containers
     from runner_execution import execute_suites
     from runner_cli import parse_arguments
     from runner_plan import SuiteRunners, build_suite_plan
@@ -67,18 +89,21 @@ ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "doc/04_TEST/08_テスト実行ログ.md"
 
 
-def run(cmd: list[str], cwd: Path) -> tuple[int, str, float]:
+def run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> tuple[int, str, float]:
     """従来の呼び出し口を保ち、コマンド実行を専用モジュールへ委ねる。
 
     Args:
         cmd: 実行するコマンド
         cwd: 実行するディレクトリ
+        env: 子プロセスに渡す環境変数の全体。None なら今の環境変数を引き継ぐ
 
     Returns:
         (終了コード, 出力（標準出力＋標準エラー）, かかった秒数)
     """
-    # 1. コマンドの実行と中断時の後始末は共通処理へ委ねる。
-    return run_process(cmd, cwd)
+    # 1. コマンドの実行と中断時の後始末は共通処理へ委ねる（env は指定があるときだけ渡す）。
+    if env is None:
+        return run_process(cmd, cwd)
+    return run_process(cmd, cwd, env)
 
 
 def num(pattern: str, text: str) -> int:
@@ -185,14 +210,18 @@ def run_playwright(targets: list[str] | None = None) -> dict:
     return parse_playwright_result(code, out, sec)
 
 
-def run_pytest(targets: list[str] | None = None) -> dict:
+def run_pytest(targets: list[str] | None = None, use_db: bool = True) -> dict:
     """バックエンドテスト（pytest）を実行して結果をまとめる。
+
+    対象に本物の PostgreSQL を使う DB テストが含まれるときは、その前に使い捨てのコンテナを起動し、
+    コンテナ名を環境変数で pytest に渡す。終わったら（失敗・中断でも）コンテナを削除する。
 
     Args:
         targets: 流すテストファイル（backend/ から見たパス）。None ならすべて
+        use_db: False なら DB テスト用のコンテナを起動しない（--no-db）
 
     Returns:
-        件数・終了コード・診断を含むpytest結果dict。
+        件数・終了コード・診断を含むpytest結果dict。DB テストを省略したときは skip_reason に理由が入る。
     """
     # 1. バックエンド用の作業場所と利用可能なPython実行環境を選ぶ。
     # backend: pytestを実行するバックエンドの作業ディレクトリ。
@@ -206,10 +235,22 @@ def run_pytest(targets: list[str] | None = None) -> dict:
     # venv_python / python_cmd: backend専用環境があれば優先し、なければ現在のPythonを使う。
     venv_python = backend / ".venv" / "bin" / "python"
     python_cmd = str(venv_python) if venv_python.exists() else sys.executable
-    # 2. pytestを起動し、標準出力と終了コードを共通の結果形式へ変換する。
-    # code / out / sec: pytestの終了コード・標準出力と標準エラー・実行秒数。
-    code, out, sec = run([python_cmd, "-m", "pytest", "-rfE", *(targets or [])], backend)
-    return parse_pytest_result("バックエンド（pytest）", code, out, sec)
+    # 2. DB テスト用のコンテナを用意し（不要・使えなければ何もしない）、pytestを起動する。
+    #    with を抜けるとき（失敗・中断でも）コンテナは削除される。
+    with db_test_containers(
+        targets, backend, enabled=use_db, cancelled=is_cancelled,
+        print_fn=lambda message: print(message, flush=True),
+    ) as db:
+        # env: DB テストのコンテナ名を足した環境変数。コンテナを使わないときは None（今の環境変数をそのまま使う）。
+        env = {**os.environ, **db.env} if db.env else None
+        # code / out / sec: pytestの終了コード・標準出力と標準エラー・実行秒数。
+        code, out, sec = run([python_cmd, "-m", "pytest", "-rfE", *(targets or [])], backend, env)
+    # 3. 標準出力と終了コードを共通の結果形式へ変換し、DB テストを省略したならその理由を添える。
+    # result: ログに使う pytest の結果dict。
+    result = parse_pytest_result("バックエンド（pytest）", code, out, sec)
+    if db.skip_reason:
+        result["skip_reason"] = db.skip_reason
+    return result
 
 
 def run_analytics() -> dict:
@@ -287,7 +328,10 @@ def git_info() -> str:
     return f"`{head}`" + ("＋未コミット" if dirty else "")
 
 
-def make_entry(results: list[dict], note: str, skipped_suites: list[tuple[str, str]], targets: list[str] | None = None) -> str:
+def make_entry(
+    results: list[dict], note: str, skipped_suites: list[tuple[str, str]],
+    targets: list[str] | None = None, elapsed: float | None = None,
+) -> str:
     """従来の呼び出し口を保ったまま、ログ1件の整形を専用モジュールへ委ねる。
 
     Args:
@@ -295,12 +339,13 @@ def make_entry(results: list[dict], note: str, skipped_suites: list[tuple[str, s
         note: 今回の変更内容。
         skipped_suites: 実行対象から省いたテスト枠と理由。
         targets: 対象を絞った実行の対象一覧。全件実行は None。
+        elapsed: 実行全体の実時間（秒）。None なら各テスト枠の時間の合計。
 
     Returns:
         ログファイルへ追加する Markdown。
     """
     # 1. 現在のGit情報を付け、ログ記録の整形を専用モジュールへ委ねる。
-    return _make_log_entry(results, note, skipped_suites, git_revision=git_info(), targets=targets)
+    return _make_log_entry(results, note, skipped_suites, git_revision=git_info(), targets=targets, elapsed=elapsed)
 
 
 def append_log(text: str) -> None:
@@ -338,6 +383,40 @@ def main() -> int:
         no_e2e=args.no_e2e,
     )
 
+    # 1-2. 前回の中断の合図を下ろし、SIGTERM（kill など）でも Ctrl-C と同じ後始末（コンテナの削除など）を通るようにする。
+    reset_cancel()
+
+    def _on_sigterm(signum, frame):  # noqa: ARG001 — signal の決まった引数
+        """SIGTERM を KeyboardInterrupt に置き換え、finally の後始末を必ず通す。"""
+        raise KeyboardInterrupt
+
+    # previous_sigterm: 元の SIGTERM の処理（終わったら戻す）。メインスレッド以外からの呼び出しでは設定しない。
+    previous_sigterm = None
+    try:
+        previous_sigterm = signal.signal(signal.SIGTERM, _on_sigterm)
+    except ValueError:
+        previous_sigterm = None
+    try:
+        return _main_body(args, selection)
+    finally:
+        # 元の SIGTERM の処理に戻し、中断の合図も下ろす（同じプロセスで続けて呼ばれても影響を残さない）。
+        if previous_sigterm is not None:
+            signal.signal(signal.SIGTERM, previous_sigterm)
+        reset_cancel()
+
+
+def _main_body(args, selection) -> int:
+    """計画を作ってsuiteを流し、結果を表示・記録する（main の本体）。
+
+    Args:
+        args: CLI引数の解析結果。
+        selection: 実行するsuiteの選択結果。
+
+    Returns:
+        全suite成功なら0、失敗があれば1、中断時は130。
+    """
+    # wall_started: ログの「かかった時間」に使う、実行全体の実時間の開始時刻（並行の分を重ねて数えないため）。
+    wall_started = time.monotonic()
     # 2. 選択結果とrunner関数から、専用関数でsuite実行計画を作る。
     # suites: 固定suiteと選択されたoptional suiteを実行順に並べた計画。
     suites = build_suite_plan(
@@ -351,21 +430,24 @@ def main() -> int:
             runner_tests=run_runner_tests,
             vitest=run_vitest,
             playwright=run_playwright,
-            pytest=run_pytest,
+            # --no-db のときは DB テスト用のコンテナを起動しない。run_pytest は呼ぶ時点で引く（テストでの差し替えのため）。
+            pytest=lambda targets: run_pytest(targets, use_db=not args.no_db) if args.no_db else run_pytest(targets),
             analytics=run_analytics,
         ),
+        parallel=not args.serial,
     )
 
     # 3. 実行順・進捗・中断後の未実行suite記録を専用モジュールへ委ねる。
     # execution: suiteの結果、省略内容、中断有無を集めた返却値。
-    execution = execute_suites(suites, selection.skipped_suites)
+    # 並行グループで中断を受けたら、起動中の子プロセスを全部止める（各スレッドの後始末を通すため）。
+    execution = execute_suites(suites, selection.skipped_suites, on_interrupt=cancel_all_processes)
     # results: 実行済みsuiteの結果dictを呼び出し順で保持する。
     results = execution.results
     # skipped_suites: 初期選択または中断による未実行suiteとその理由。
     skipped_suites = execution.skipped_suites
 
     # text: 標準出力とログファイルに使う、今回の実行記録Markdown。
-    text = make_entry(results, args.note, skipped_suites, selection.targets)
+    text = make_entry(results, args.note, skipped_suites, selection.targets, elapsed=time.monotonic() - wall_started)
     print("\n" + text)
 
     if not args.no_log:
