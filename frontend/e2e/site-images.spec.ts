@@ -27,9 +27,11 @@ test('E2E-V-01: 古いサイト画像の URL はページ画像の編集（HUE�
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
   // React Router と遅延読み込みされた HUE ページの描画完了を待つ。
+  // 写真が入っていない枠は公開ページでは隠すので、保存した写真が届くまでは 6 枠すべてが空で、一覧の高さは 0 になる。
+  // そのため、先に写真 1 枚が出るのを待ってから、一覧が見えていることを確かめる（負荷が高いときのために待ちは長めにする）
+  await expect(page.locator('.hue-photo-grid img')).toHaveCount(1, { timeout: 20000 })
   await expect(page.locator('.hue-photo-grid')).toBeVisible()
   await expect(page.locator('.hue-photo-grid .hue-photo-shape')).toHaveCount(6)
-  await expect(page.locator('.hue-photo-grid img')).toHaveCount(1)
   // デスクトップ幅で写真グリッドに設定された列数。
   const desktopColumns = await page.locator('.hue-photo-grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
   expect(desktopColumns).toBe(6)
