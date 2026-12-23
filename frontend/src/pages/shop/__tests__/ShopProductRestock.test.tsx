@@ -65,4 +65,26 @@ describe('ShopProduct の再入荷通知フォーム', () => {
     expect(await screen.findByRole('button', { name: /カートに入れる/ })).toBeInTheDocument()
     expect(screen.queryByLabelText('メールアドレス')).toBeNull()
   })
+
+  it('売り切れ商品では金額と「税込・送料別」を出さず、「売り切れ」の表示は残る', async () => {
+    // 1. 在庫 0（3,000 円）の商品ページを開く
+    vi.mocked(api.products.get).mockResolvedValue(prod(0))
+    renderPage()
+    await screen.findByLabelText('メールアドレス')
+    // 2. 金額と税の注記は出ない
+    expect(screen.queryByText('¥3,000')).toBeNull()
+    expect(screen.queryByText('税込・送料別')).toBeNull()
+    // 3. 「売り切れ」の表示は出る
+    expect(screen.getAllByText('売り切れ').length).toBeGreaterThan(0)
+  })
+
+  it('在庫がある商品では金額と「税込・送料別」が出る', async () => {
+    // 1. 在庫 5（3,000 円）の商品ページを開く
+    vi.mocked(api.products.get).mockResolvedValue(prod(5))
+    renderPage()
+    await screen.findByRole('button', { name: /カートに入れる/ })
+    // 2. 金額と税の注記が出る
+    expect(screen.getByText('¥3,000')).toBeInTheDocument()
+    expect(screen.getByText('税込・送料別')).toBeInTheDocument()
+  })
 })

@@ -260,7 +260,9 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     for (const [index, product] of MOCK_PRODUCTS.entries()) {
       await expect(cards.nth(index)).toHaveAttribute('href', `/official/shop/${product.id}`)
       await expect(cards.nth(index)).toContainText(product.name)
-      await expect(cards.nth(index)).toContainText(`¥${product.price.toLocaleString('ja-JP')}`)
+      // 在庫がある商品だけ金額が出る。売り切れ（在庫0）の商品は金額を出さない
+      if (product.stock > 0) await expect(cards.nth(index)).toContainText(`¥${product.price.toLocaleString('ja-JP')}`)
+      else await expect(cards.nth(index)).not.toContainText(`¥${product.price.toLocaleString('ja-JP')}`)
     }
     await expect(section.getByRole('link', { name: 'すべての商品' })).toHaveAttribute('href', '/official/shop')
 

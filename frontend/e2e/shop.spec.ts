@@ -65,6 +65,24 @@ test.describe('Shop', () => {
     await expect(page.getByText('現在売り切れです')).toBeVisible()
   })
 
+  // 売り切れ（在庫 0）の商品は金額を出さない。一覧・商品ページ・在庫がある商品との違いを確認する
+  test('売り切れ商品は一覧にも商品ページにも金額が出ず、在庫がある商品には出る', async ({ page }) => {
+    // 1. 一覧: 在庫がある商品（3,800 円）には金額が出て、売り切れ商品（9,800 円）には出ない
+    await page.goto('/official/shop')
+    await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
+    await expect(page.getByText('¥3,800')).toBeVisible()
+    await expect(page.getByText('¥9,800')).toHaveCount(0)
+    // 2. 売り切れ商品のページ: 金額と税の注記が出ず、「現在売り切れです」は出る
+    await page.goto('/official/shop/p-sold-out')
+    await expect(page.getByText('現在売り切れです')).toBeVisible()
+    await expect(page.getByText('¥9,800')).toHaveCount(0)
+    await expect(page.getByText('税込・送料別')).toHaveCount(0)
+    // 3. 在庫がある商品のページ: 金額と税の注記が出る
+    await page.goto('/official/shop/p-1')
+    await expect(page.getByText('¥3,800').first()).toBeVisible()
+    await expect(page.getByText('税込・送料別').first()).toBeVisible()
+  })
+
   // 品切れ商品では「カートに入れる」ボタンが表示されないことを確認
   // ShopProduct は soldOut===true のとき購入ボタンブロック全体を非表示にする
   test('品切れ商品では「カートに入れる」ボタンが表示されない', /**

@@ -253,6 +253,19 @@ describe('Shop の並び替え・絞り込み', () => {
     expect(within(card('鉢A')).queryByText('残りわずか')).toBeNull()
   })
 
+  it('売り切れの商品には金額が出ず、在庫がある商品には金額が出る', async () => {
+    // 1. 鉢B（在庫 0・1,000 円）と鉢A（在庫 10・3,000 円）を含む一覧を開く
+    renderShop()
+    await screen.findByText('鉢A')
+    const card = (name: string) => screen.getByRole('link', { name: new RegExp(name) })
+    // 2. 在庫がある商品のカードには金額が出る
+    expect(within(card('鉢A')).getByText('¥3,000')).toBeInTheDocument()
+    expect(within(card('鉢C')).getByText('¥2,000')).toBeInTheDocument()
+    // 3. 売り切れのカードには金額が出ず、SOLD OUT は残る
+    expect(within(card('鉢B')).queryByText('¥1,000')).toBeNull()
+    expect(within(card('鉢B')).getByText('SOLD OUT')).toBeInTheDocument()
+  })
+
   it('売り切れの商品には SOLD OUT が出る', async () => {
     renderShop()
     await screen.findByText('鉢A')

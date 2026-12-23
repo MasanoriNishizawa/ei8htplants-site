@@ -222,10 +222,13 @@ export default function JournalArticle() {
                   <Link to={`/official/shop/${p.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                     <p style={{ fontFamily: SERIF, fontSize: 15, fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 6px', lineHeight: 1.5 }}>{p.name}</p>
                   </Link>
-                  <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: '0 0 12px' }}>
-                    {formatYen(p.price)}
-                    <span style={{ fontSize: 12, color: 'var(--c-muted)', marginLeft: 5 }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
-                  </p>
+                  {/* 金額と税の注記: 売り切れの商品は出さない（下の「売り切れ」の表示だけにする） */}
+                  {p.stock > 0 && (
+                    <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: '0 0 12px' }}>
+                      {formatYen(p.price)}
+                      <span style={{ fontSize: 12, color: 'var(--c-muted)', marginLeft: 5 }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
+                    </p>
+                  )}
                   {/* 在庫があればカートに入れるボタン、無ければ「売り切れ」 */}
                   {p.stock > 0 ? (
                     <button

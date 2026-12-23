@@ -113,3 +113,25 @@ describe('JournalArticle の紹介商品の add_to_cart', () => {
     expect(JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '[]')[0].quantity).toBe(1)
   })
 })
+
+describe('JournalArticle の紹介商品の金額表示', () => {
+  it('在庫がある商品には金額と「税込・送料別」が出る', async () => {
+    // 1. 在庫 3・2,500 円の紹介商品がある記事を開く
+    await renderArticle()
+    // 2. 金額と税の注記が出る
+    expect(screen.getByText(/¥2,500/)).toBeInTheDocument()
+    expect(screen.getByText('税込・送料別')).toBeInTheDocument()
+  })
+
+  it('売り切れの商品には金額と「税込・送料別」を出さず、「売り切れ」だけ出す', async () => {
+    // 1. 在庫 0 の紹介商品がある記事を開く
+    vi.mocked(api.products.list).mockResolvedValue([prod({ stock: 0 })])
+    await renderArticle()
+    // 2. 金額と税の注記は出ない
+    expect(screen.queryByText(/¥2,500/)).toBeNull()
+    expect(screen.queryByText('税込・送料別')).toBeNull()
+    // 3. 「売り切れ」の表示は出て、カートに入れるボタンは出ない
+    expect(screen.getByText('売り切れ')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /カートに入れる/ })).toBeNull()
+  })
+})

@@ -10,7 +10,7 @@ import { formatYen } from '../../../lib/format'
 
 describe('HomeShopSection の商品表示', () => {
   /** 商品一覧の順序・商品詳細URL・一覧URL・共通価格書式を確認する。 */
-  it('商品順と各リンク先、すべての商品、円価格を表示する', () => {
+  it('商品順と各リンク先、すべての商品、在庫がある商品の円価格を表示する', () => {
     // 1. 既存の商品fixtureを使ってショップ領域を描画する。
     render(<MemoryRouter><HomeShopSection products={MOCK_PRODUCTS} /></MemoryRouter>)
 
@@ -24,7 +24,8 @@ describe('HomeShopSection の商品表示', () => {
     MOCK_PRODUCTS.forEach((product, index) => {
       expect(cards[index]).toHaveAttribute('href', `/official/shop/${product.id}`)
       expect(within(cards[index]).getByText(product.name)).toBeInTheDocument()
-      expect(within(cards[index]).getByText(formatYen(product.price))).toBeInTheDocument()
+      // 在庫がある商品だけ金額が出る（売り切れは出さない仕様。下の専用テストでも確かめる）
+      if (product.stock > 0) expect(within(cards[index]).getByText(formatYen(product.price))).toBeInTheDocument()
     })
 
     // 3. 商品一覧リンクは公式ショップへ遷移することを確認する。
@@ -59,6 +60,22 @@ describe('HomeShopSection の商品表示', () => {
     const availableCard = screen.getByRole('link', { name: /Habitat Style Pot S/ })
     const soldOutCard = screen.getByRole('link', { name: /Habitat Style Pot L \(Sold Out\)/ })
     expect(within(availableCard).queryByText('SOLD OUT')).not.toBeInTheDocument()
+    expect(within(soldOutCard).getByText('SOLD OUT')).toBeInTheDocument()
+  })
+
+  /** 売り切れ（在庫0）の商品は公開サイトに金額を出さない仕様を確認する。 */
+  it('在庫0の商品には金額を出さず、在庫がある商品には金額を出す', () => {
+    // 1. 在庫あり・売切れfixtureを同じ一覧へ渡す。
+    render(<MemoryRouter><HomeShopSection products={[MOCK_PRODUCTS[0], MOCK_PRODUCTS[2]]} /></MemoryRouter>)
+
+    // 2. 在庫ありのカードには金額が出る。
+    const availableCard = screen.getByRole('link', { name: /Habitat Style Pot S/ })
+    expect(within(availableCard).getByText(formatYen(MOCK_PRODUCTS[0].price))).toBeInTheDocument()
+
+    // 3. 売切れのカードには金額が出ず、SOLD OUTの表示は残る。
+    const soldOutCard = screen.getByRole('link', { name: /Habitat Style Pot L \(Sold Out\)/ })
+    expect(within(soldOutCard).queryByText(formatYen(MOCK_PRODUCTS[2].price))).not.toBeInTheDocument()
+    expect(soldOutCard.textContent).not.toContain('9,800')
     expect(within(soldOutCard).getByText('SOLD OUT')).toBeInTheDocument()
   })
 })

@@ -47,7 +47,8 @@ export default function HomeShopSection({ products }: HomeShopSectionProps) {
                 )}
               </div>
               <p style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-body)', color: 'var(--c-ink)', margin: '0 0 5px', lineHeight: 1.5 }}>{p.name}</p>
-              <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-body-small)', color: 'var(--c-body)', margin: 0 }}>{formatYen(p.price)}</p>
+              {/* 金額: 売り切れの商品は出さない（画像の上の「SOLD OUT」だけにする） */}
+              {p.stock > 0 && <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-body-small)', color: 'var(--c-body)', margin: 0 }}>{formatYen(p.price)}</p>}
             </div>
           </Link>
         ))}

@@ -217,8 +217,9 @@ export default function ShopProduct() {
 
             {/* 価格・税の注記・在庫の状態・お気に入り */}
             <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '6px 12px', marginBottom: 8 }}>
-              <span style={{ fontFamily: SERIF, fontSize: 28, color: 'var(--c-ink)' }}>{formatYen(product.price)}</span>
-              <span style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
+              {/* 金額と税の注記: 売り切れのときは出さない（「売り切れ」の表示だけにする） */}
+              {!soldOut && <span style={{ fontFamily: SERIF, fontSize: 28, color: 'var(--c-ink)' }}>{formatYen(product.price)}</span>}
+              {!soldOut && <span style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>}
               {soldOut && <span style={{ fontFamily: SANS, fontSize: 13, color: '#b0362a' }}>{t('売り切れ', 'Sold out')}</span>}
               {!soldOut && product.stock <= LOW_STOCK_MAX && <span style={{ fontFamily: SANS, fontSize: 13, color: '#b0362a' }}>{t('残りわずか', 'Low stock')}</span>}
               {/* お気に入りのハート（右端） */}

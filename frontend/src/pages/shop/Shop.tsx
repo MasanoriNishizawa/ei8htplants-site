@@ -383,9 +383,12 @@ function ProductCard({ product, favorite, onToggleFavorite }: { product: Product
         <p style={{ fontFamily: SERIF, fontSize: 'clamp(15px, 1.4vw, 16px)', color: 'var(--c-ink)', margin: '0 0 5px', lineHeight: 1.5 }}>
           {product.name}
         </p>
-        <p style={{ fontFamily: SANS, fontSize: 14, color: product.stock === 0 ? 'var(--c-muted)' : 'var(--c-body)', margin: 0 }}>
-          {formatYen(product.price)}
-        </p>
+        {/* 金額: 売り切れの商品は公開サイトに金額を出さない（在庫があるときだけ出す） */}
+        {product.stock > 0 && (
+          <p style={{ fontFamily: SANS, fontSize: 14, color: 'var(--c-body)', margin: 0 }}>
+            {formatYen(product.price)}
+          </p>
+        )}
       </div>
     </Link>
     {/* お気に入りのハート: リンクの兄弟として、カード（=画像の先頭）の右上に重ねる */}
