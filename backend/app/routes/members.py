@@ -7,9 +7,11 @@
 - GET   /api/members/me/orders            購入履歴の一覧（ページ送り）
 - GET   /api/members/me/points            ポイント残高・有効期限・機能のスイッチ（購入画面がポイントの欄を出すかに使う）
 - GET   /api/members/me/points/history    ポイントの履歴（本人の台帳。新しい順。種類・増減・増減後の残高・日時だけ。
-                                          会場での付与 venue_grant・取り消し venue_revoke も含む。042）
+                                          会場での付与 venue_grant・取り消し venue_revoke（042）、
+                                          会場での使用 venue_use・使用の戻し venue_use_refund（043）も含む）
 - GET   /api/members/me/orders/{order_id} 購入履歴の詳細（本人の注文だけ。他人の注文は 404）
-- POST  /api/members/me/card-token        会員証 QR の一時トークンの発行（有効期限 5 分。DB 関数で有効な会員かを確かめて保存）
+- POST  /api/members/me/card-token        会員証 QR の一時トークンの発行（有効期限 5 分。DB 関数で有効な会員かを確かめて保存）。
+                                          本文 {"use_points"} で会場で使うポイントを結びつけられる（043。使用つきは 2 分）
 - POST  /api/members/me/withdraw          退会（直近 5 分以内にパスワードでログインし直したトークンが必要）
 
 管理者の API（/api/admin/members...）:
@@ -41,9 +43,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.routing import APIRoute
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from ..auth import (
     AuthApiError,
@@ -89,6 +91,11 @@ _PROFILE_REQUIRED = (*_PROFILE_FIELDS, 'created_at', 'updated_at', 'withdrawn_at
 
 # 会員証のトークンの有効期限（秒）。5 分
 CARD_TOKEN_TTL_SECONDS = 300
+# 会場で使うポイントを結びつけた会員証のトークンの有効期限（秒）。2 分（043。DB の venue_use_config と同じ値。
+# 使う量に同意した QR を長く残さないため短くする）
+CARD_TOKEN_USE_TTL_SECONDS = 120
+# 会場で使うポイントの単位（100 の倍数だけ使える。043。DB の venue_use_config の use_unit と同じ値）
+CARD_USE_POINTS_UNIT = 100
 # API の数値を JavaScript で正確に表せる残高の上限。
 MAX_POINT_BALANCE = 9007199254740991
 # 会員証のトークンの乱数のバイト数（32 バイト = 256 ビット）
@@ -714,8 +721,9 @@ def _point_history(user_id: str, page: int, columns: str, keys: tuple[str, ...])
     }
 
 
-# 会員の履歴で返す列（個人情報・理由・操作した管理者は含めない。会場での付与 venue_grant・venue_revoke も
-# 種類として返すが、操作した管理者の ID（actor_id）と理由は返さない）
+# 会員の履歴で返す列（個人情報・理由・操作した管理者は含めない。会場での付与 venue_grant・venue_revoke（042）、
+# 使用 venue_use・使用の戻し venue_use_refund（043）も種類として返すが、操作した管理者の ID（actor_id）と理由は返さない。
+# 種類は台帳の値をそのまま返す（ここで種類を絞っていないので、新しい種類が増えても返し方は変えなくてよい）
 _MEMBER_HISTORY_KEYS = ('kind', 'delta', 'balance_after', 'created_at')
 # 管理者の履歴で返す列（理由・操作した管理者の ID も返す）
 _ADMIN_HISTORY_KEYS = ('id', 'kind', 'delta', 'balance_after', 'reason', 'actor_id', 'created_at')
@@ -790,7 +798,8 @@ def get_my_point_history(request: Request, page: int = Query(1, ge=1, le=_MAX_PA
 
     Returns:
         {'items': [{'kind': 種類（hold・release・grant・revoke・refund・expire・adjust・
-                             venue_grant＝会場での付与・venue_revoke＝会場での付与の取り消し）, 'delta': 増減,
+                             venue_grant＝会場での付与・venue_revoke＝会場での付与の取り消し・
+                             venue_use＝会場での使用・venue_use_refund＝会場での使用の戻し）, 'delta': 増減,
                     'balance_after': 増減後の残高, 'created_at': 日時}],
          'page', 'page_size', 'has_more'}
 
@@ -914,51 +923,126 @@ def get_my_order(order_id: str, request: Request, user: AuthUser = Depends(requi
     }
 
 
-@router.post('/me/card-token')
-def issue_card_token(request: Request, user: AuthUser = Depends(require_confirmed_member)) -> dict:
-    """会員証 QR の一時トークンを発行する（有効期限 5 分）。
+class CardTokenBody(BaseModel):
+    """会員証の発行の入力（本文は任意。043）。"""
 
-    QR の中身はこの乱数だけ（会員 ID・メール・名前は入れない）。DB には SHA-256 だけを保存する。
-    保存は DB 関数 member_issue_card_token で行う。関数は有効な会員の行を FOR SHARE でロックして確かめてから、
+    # 知らない項目は断る（400 invalid_use_points）
+    model_config = ConfigDict(extra='forbid')
+
+    # 会場で使うポイント（整数だけ。0 か 100 の倍数。省略・0 は付与だけ＝042 と同じ）
+    use_points: int = Field(0, strict=True, ge=0, le=MAX_POINT_BALANCE, multiple_of=CARD_USE_POINTS_UNIT)
+
+
+# 変数の内容: _CARD_TOKEN_REJECTIONS: 会員証の発行を断った理由 → (HTTP ステータス, 画面に出す文言)。
+_CARD_TOKEN_REJECTIONS = {
+    'invalid_use_points': (400, '使うポイントは 100 ポイント単位で選んでください。'),
+    'insufficient_balance': (409, 'ポイントの残高が足りません。使うポイントを選び直してください。'),
+    'points_disabled': (409, 'いまはポイントを使えません（ポイント機能が停止中です）。'),
+    'member_withdrawn': (403, 'この会員は退会済みです。'),
+}
+
+
+def _card_token_error(reason: str) -> HTTPException:
+    """会員証の発行を断った理由コードを、決めておいたステータスと {code, message} の例外にする。
+
+    Args:
+        reason: _CARD_TOKEN_REJECTIONS のキー
+
+    Returns:
+        HTTPException
+    """
+    # 1. 表からステータスと文言を引いて例外を作る
+    status, message = _CARD_TOKEN_REJECTIONS[reason]
+    return _member_error(status, reason, message)
+
+
+def _parse_card_token_body(payload: Any) -> int:
+    """会員証の発行の本文を確かめ、使うポイントを返す（本文が無ければ 0）。
+
+    形の誤りはすべて 400 invalid_use_points にする（入力の値は応答に入れない）。
+
+    Args:
+        payload: 受け取った本文（無ければ None）
+
+    Returns:
+        使うポイント（0 か 100 の倍数）
+
+    Raises:
+        HTTPException(400): 本文が辞書でない・知らない項目・use_points が整数でない・負・100 の倍数でない（code=invalid_use_points）
+    """
+    # 1. 本文が無ければ付与だけ
+    if payload is None:
+        return 0
+    # 2. モデルで確かめる（true・小数・文字列も断る）
+    try:
+        return CardTokenBody.model_validate(payload).use_points
+    except ValidationError:
+        raise _card_token_error('invalid_use_points') from None
+
+
+@router.post('/me/card-token')
+def issue_card_token(request: Request, payload: Any = Body(None),
+                     user: AuthUser = Depends(require_confirmed_member)) -> dict:
+    """会員証 QR の一時トークンを発行する（有効期限 5 分。会場で使うポイントを結びつけたときは 2 分）。
+
+    QR の中身はこの乱数だけ（会員 ID・メール・名前・使う量は入れない）。DB には SHA-256 と使う量だけを保存する。
+    保存は DB 関数 member_issue_card_token_v2 で行う（043）。関数は有効な会員の行を FOR SHARE でロックして確かめてから、
     同じトランザクションでトークンを保存する（退会と同時に走っても、退会後にトークンが残らない）。
-    同じ人が複数の端末・タブで同時に表示できる（発行のたびに前のトークンを消さない）。期限切れの掃除も関数の中で行う。
+    同じ人が複数の端末・タブで同時に表示できる（付与だけのトークンは発行のたびに消さない）。
+    使う量を選んだとき（use_points > 0）は、スイッチ ON・100 の倍数・残高が足りるかを DB 関数が確かめる
+    （最終の判定は会場での確定のとき）。発行のたびに、この会員の「使用つき」の古いトークンは消える。
 
     Args:
         request: 回数制限に使う送り元の IP を読むためのリクエスト（この API はユーザー ID で数えるので使わない）
+        payload: 本文（任意）{use_points: 会場で使うポイント（0 か 100 の倍数）}
         user: 確認済みの会員
 
     Returns:
         {'token': QR に入れる文字列（URL で安全な base64・43 文字）, 'expires_at': 有効期限（DB が決めた時刻）,
-         'ttl_seconds': 有効期限までの秒数}
+         'ttl_seconds': 有効期限までの秒数（使用つきは 120、付与だけは 300）, 'use_points': 結びつけた使う量（0 は付与だけ）}
 
     Raises:
+        HTTPException(400): use_points の形が違う（code=invalid_use_points）
         HTTPException(401・403・503): require_confirmed_member と同じ
         HTTPException(403): 発行の時点で退会済みだった（code=member_withdrawn）
+        HTTPException(409): 残高が足りない（code=insufficient_balance）・ポイント機能が停止中（code=points_disabled）
         HTTPException(429): 回数制限（会員ごとに 1 分 6 回まで）
         HTTPException(503): DB の障害
     """
     # 1. 回数制限（会員のユーザー ID ごと）。
     member_card_limiter.check(user['id'])
-    # 2. 乱数とそのハッシュを作る（乱数そのものは保存しない・ログに出さない）。
+    # 2. 本文から使う量を読む（無ければ 0）。使用つきなら有効期限を短くする。
+    use_points = _parse_card_token_body(payload)
+    ttl = CARD_TOKEN_USE_TTL_SECONDS if use_points > 0 else CARD_TOKEN_TTL_SECONDS
+    # 3. 乱数とそのハッシュを作る（乱数そのものは保存しない・ログに出さない）。
     # 変数の内容: token: QR に入れる乱数、token_hash: その SHA-256（16 進 64 文字）。
     token = secrets.token_urlsafe(_CARD_TOKEN_BYTES)
     token_hash = hashlib.sha256(token.encode('ascii')).hexdigest()
-    # 3. DB 関数で、有効な会員かの確認と保存を 1 トランザクションで行う。戻り値は有効期限（発行できなければ None）。
+    # 4. DB 関数で、有効な会員か・使う量の確認と保存を 1 トランザクションで行う。
     try:
-        # 変数の内容: expires_at: DB が決めた有効期限（ISO 形式の文字列。退会済みなら None）。
-        expires_at = admin_supabase.rpc('member_issue_card_token', {
-            'p_user_id': user['id'], 'p_token_hash': token_hash, 'p_ttl_seconds': CARD_TOKEN_TTL_SECONDS,
+        # 変数の内容: data: DB 関数の戻り値（{ok, expires_at, ttl_seconds, use_points} か {ok: false, reason}）。
+        data = admin_supabase.rpc('member_issue_card_token_v2', {
+            'p_user_id': user['id'], 'p_token_hash': token_hash, 'p_ttl_seconds': ttl, 'p_use_points': use_points,
         }).execute().data
     except Exception as e:
         logger.error('会員証のトークンの保存に失敗しました: %s', error_summary(e))
         raise _unavailable() from None
-    # 4. 発行できなかった（認証のあとに退会された）なら 403。想定外の戻り値は 503。
-    if expires_at is None:
-        raise _member_error(403, 'member_withdrawn', 'この会員は退会済みです。')
-    if not isinstance(expires_at, str) or not expires_at:
-        logger.error('member_issue_card_token の戻り値が想定外です: %s', type(expires_at).__name__)
+    # 5. 断られたら理由ごとのステータスにする。想定外の戻り値は 503。
+    if not isinstance(data, dict) or not isinstance(data.get('ok'), bool):
+        logger.error('member_issue_card_token_v2 の戻り値が想定外です: %s', type(data).__name__)
         raise _unavailable()
-    return {'token': token, 'expires_at': expires_at, 'ttl_seconds': CARD_TOKEN_TTL_SECONDS}
+    if not data['ok']:
+        reason = data.get('reason')
+        if isinstance(reason, str) and reason in _CARD_TOKEN_REJECTIONS:
+            raise _card_token_error(reason)
+        logger.error('member_issue_card_token_v2 が想定外の理由を返しました: %s', str(reason)[:40])
+        raise _unavailable()
+    expires_at, ttl_seconds, issued_use = data.get('expires_at'), data.get('ttl_seconds'), data.get('use_points')
+    if (not isinstance(expires_at, str) or not expires_at or type(ttl_seconds) is not int or not 0 < ttl_seconds <= 600
+            or issued_use != use_points or type(issued_use) is not int):
+        logger.error('member_issue_card_token_v2 の成功の値が想定外です')
+        raise _unavailable()
+    return {'token': token, 'expires_at': expires_at, 'ttl_seconds': ttl_seconds, 'use_points': use_points}
 
 
 def _jwt_claims(authorization: str) -> Optional[dict]:
@@ -1743,6 +1827,7 @@ def admin_points_summary(admin: AuthUser = Depends(require_admin)) -> dict:
          'venue_total_granted': 会場付与のポイントの累計（042 の表ができてからの全期間の合計。今の残高ではない。
                                  取り消した付与は除く。退会した会員への付与も記録が残るので含む。期間で絞らない）,
          'venue_total_amount_yen': 会場付与の購入金額の累計（同じく全期間・取り消し除く・退会した会員の分も含む）,
+         'venue_total_used': 会場で使われたポイントの累計（043。同じく全期間・取り消し除く・退会した会員の分も含む）,
          'negative_members': 残高がマイナスの会員の人数}
 
     Raises:
@@ -1781,17 +1866,23 @@ def admin_points_summary(admin: AuthUser = Depends(require_admin)) -> dict:
         logger.error('ポイント概要を読めませんでした: %s', error_summary(e))
         raise _summary_unavailable() from None
     # 4. 会場付与の累計（全期間。取り消されていないものだけ。表が無ければ 0）
-    venue_points = venue_amount = 0
+    # 変数の内容: venue_points・venue_amount・venue_used: 会場の付与ポイント・購入金額・使用ポイントの累計。
+    venue_points = venue_amount = venue_used = 0
     try:
-        for rows in _summary_pages('venue_point_grants', 'id, points, amount_yen', 'id', (('is_', 'revoked_at', 'null'),)):
+        for rows in _summary_pages('venue_point_grants', 'id, points, amount_yen, used_points', 'id',
+                                   (('is_', 'revoked_at', 'null'),)):
             for r in rows:
                 if isinstance(r.get('points'), int) and isinstance(r.get('amount_yen'), int):
                     venue_points += r['points']
                     venue_amount += r['amount_yen']
+                    # 使用（043 の列）。bool は数えない
+                    used = r.get('used_points')
+                    if isinstance(used, int) and not isinstance(used, bool):
+                        venue_used += used
     except Exception as e:
         if _is_table_missing(e):
             logger.warning('venue_point_grants がまだありません（042 未適用）。会場付与の集計は 0 にします')
-            venue_points = venue_amount = 0
+            venue_points = venue_amount = venue_used = 0
         else:
             logger.error('会場付与の集計を読めませんでした: %s', error_summary(e))
             raise _summary_unavailable() from None
@@ -1801,6 +1892,7 @@ def admin_points_summary(admin: AuthUser = Depends(require_admin)) -> dict:
         'expiring_30d': {'members': exp_members, 'points': exp_points},
         'venue_total_granted': venue_points,
         'venue_total_amount_yen': venue_amount,
+        'venue_total_used': venue_used,
         'negative_members': negative,
     }
 

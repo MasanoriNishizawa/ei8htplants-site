@@ -132,13 +132,14 @@ class TestSummary:
             accounts=[_acct(1, 100, _iso(timedelta(days=10))), _acct(2, 50, _iso(timedelta(days=200))),
                       _acct(3, 70, _iso(timedelta(days=-1))), _acct(4, 30, _iso(timedelta(days=29)))],
             negative=2,
-            venue=[{'id': 'a', 'points': 30, 'amount_yen': 3000}, {'id': 'b', 'points': 10, 'amount_yen': 1000}])
+            venue=[{'id': 'a', 'points': 30, 'amount_yen': 3000, 'used_points': 0},
+                   {'id': 'b', 'points': 7, 'amount_yen': 1000, 'used_points': 300}])
         resp = _admin_get(db)
         assert resp.status_code == 200
         assert resp.json() == {
             'members_with_balance': 3, 'total_balance': 180,
             'expiring_30d': {'members': 2, 'points': 130},
-            'venue_total_granted': 40, 'venue_total_amount_yen': 4000, 'negative_members': 2,
+            'venue_total_granted': 37, 'venue_total_amount_yen': 4000, 'venue_total_used': 300, 'negative_members': 2,
         }
 
     def test_個人情報を返さない(self):
@@ -167,6 +168,7 @@ class TestSummary:
             resp = _admin_get(_Db(venue_exc=err))
             assert resp.status_code == 200, code
             assert resp.json()['venue_total_granted'] == 0 and resp.json()['venue_total_amount_yen'] == 0
+            assert resp.json()['venue_total_used'] == 0
 
     def test_ページ送りで全件を集める(self):
         """1000 件を超える口座も、複数ページに分けて全部数えること。"""

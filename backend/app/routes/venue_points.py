@@ -1,11 +1,17 @@
-"""会場（イベント）で、管理者が会員の QR 会員証を読み取ってポイントを付与する API（段階 2-3。migrations/042_venue_points.sql）。
+"""会場（イベント）で、管理者が会員の QR 会員証を読み取ってポイントを使用・付与する API
+（段階 2-3。migrations/042_venue_points.sql・043_venue_use.sql）。
 
 流れ（スマホの管理画面）:
+  0. 会員が自分のスマホの会員証の画面で、使うポイント U（0 か 100 の倍数）を選んでから QR を出す
+     （POST /api/members/me/card-token の use_points。トークンに U が結びつく。使用つきは 120 秒で切れる）
   1. 管理者が会員の QR を読み取る → POST /api/admin/venue-points/resolve で確認用の表示を受け取る
-     （名前の頭 1 文字＋伏せ字・残高・トークンの残り秒数・その会員の直近 10 分の会場付与・今の付与率）
-  2. 会場での購入金額を入力 → POST /api/admin/venue-points/grant で付与（金額 × rate_bp / 10000 の切り捨て）
-  3. 間違えたら 24 時間以内に POST /api/admin/venue-points/{grant_id}/revoke で取り消す（理由必須）
-  4. GET /api/admin/venue-points で付与の一覧（新しい順・ページ送り）
+     （名前の頭 1 文字＋伏せ字・残高・トークンの残り秒数・トークンに結びついた使う量 use_points・
+     その会員の直近 10 分の会場での操作・今の付与率）
+  2. 会場での購入金額 A を入力 → POST /api/admin/venue-points/grant で使用と付与を 1 回で確定する
+     （DB 関数 point_venue_settle。付与 P = floor((A − U) × rate_bp / 10000)。U は画面がトークンから受け取った値をそのまま送る。
+     DB はトークンの use_points と違えば use_points_mismatch で断る）
+  3. 間違えたら 24 時間以内に POST /api/admin/venue-points/{grant_id}/revoke で取り消す（理由必須。使用の戻しと付与の取り消しを一緒に）
+  4. GET /api/admin/venue-points で一覧（新しい順・ページ送り）
 
 すべて管理者だけ（Depends(require_admin)）。操作した管理者は members._admin_actor_id で取り、DB 関数の p_actor_id に渡す。
 
@@ -21,10 +27,11 @@
   再送や同時の 2 本目をここで断ると、DB の冪等の確認（duplicate）に届かず、画面が「QR を読み直す」と案内して二重付与の
   入口になるため。DB は冪等の確認を先に行い、済んでいなければ token_invalid・member_unavailable で断る
   （トークンが無効なら付与は起きないので、許可リストの確認を飛ばしても安全）
-- 付与するポイントが 0 になる金額（amount_yen × rate_bp < 10000）は zero_points（400）で断る。台帳に何も残らないのに
-  会員の期限だけが延びるのを防ぐ（DB 関数でもトークンを消す前に断る）
+- 使用が 0 で、付与するポイントも 0 になる金額（(amount_yen − used_points) × rate_bp < 10000）は zero_points（400）で断る。
+  台帳に何も残らないのに会員の期限だけが延びるのを防ぐ（DB 関数でもトークンを消す前に断る）。使用があれば付与 0 でも確定してよい
+- 残高の判定は DB 関数が口座のロックの中で行う（確認の残高・画面の値は使わない）
 - 付与・取り消し・冪等・1 日の上限・トークンの使い捨ては DB 関数の中で 1 トランザクションで行う
-- 回数制限は管理者ごと（確認 1 分 30 回・付与 1 分 10 回・取り消し 1 分 10 回）。確認の失敗も数える
+- 回数制限は管理者ごと（確認 1 分 30 回・確定（使用と付与で共有）1 分 10 回・取り消し 1 分 10 回）。確認の失敗も数える
 """
 import hashlib
 import logging
@@ -64,6 +71,10 @@ VENUE_LIST_PAGE_SIZE = 20
 _MAX_PAGE = 1000
 # 画面が送る expected_points の上限（1 回の金額の上限 × 付与率の上限）
 _MAX_EXPECTED_POINTS = VENUE_MAX_AMOUNT_YEN * MAX_POINT_RATE_BP // 10000
+# 使うポイントの単位（100 の倍数だけ使える）。DB の venue_use_config の use_unit と同じ値にする（043）
+VENUE_USE_UNIT = 100
+# 1 回に使えるポイントの上限（使用は金額以下なので、金額の上限と同じ）
+_MAX_USED_POINTS = VENUE_MAX_AMOUNT_YEN
 # 会員証のトークンの形（secrets.token_urlsafe(32) の 43 文字の base64url）
 _TOKEN_RE = re.compile(r'^[A-Za-z0-9_-]{43}$')
 # 名前の伏せ字・名前が無いとき・退会済みのときの表示
@@ -71,7 +82,7 @@ _NAME_MASK = '＊＊'
 _NO_NAME = 'お名前未登録'
 _WITHDRAWN_NAME = '退会済みの会員'
 # 付与の一覧で読む列（members の名前は伏せ字にしてから返す）
-_LIST_SELECT = ('id, member_id, actor_id, event_id, amount_yen, rate_bp, points, created_at, '
+_LIST_SELECT = ('id, member_id, actor_id, event_id, amount_yen, used_points, rate_bp, points, created_at, '
                 'revoked_at, revoked_by, revoke_reason, members(name)')
 
 # 変数の内容: _GRANT_REJECTIONS: 確認・付与を断った理由 → (HTTP ステータス, 画面に出す文言)。
@@ -81,6 +92,7 @@ _GRANT_REJECTIONS = {
     'token_malformed': (400, '会員証の QR ではありません。会員証の画面の QR を読み取ってください。'),
     'invalid_input': (400, '入力が正しくありません。'),
     'over_limit': (400, f'1 回の金額は 1〜{VENUE_MAX_AMOUNT_YEN:,} 円で入力してください。'),
+    'use_exceeds_amount': (400, '使うポイントが購入金額を超えています。金額を確かめてください。'),
     'zero_points': (400, '付与するポイントが 0 になるため、付与できません（金額が少ないか、付与率が 0% です）。'),
     'event_not_found': (404, 'イベントが見つかりません。'),
     'member_unavailable': (404, '会員が見つかりません（退会済みの可能性があります）。'),
@@ -92,6 +104,8 @@ _GRANT_REJECTIONS = {
     'daily_limit': (409, f'本日の付与の合計が上限（{VENUE_DAILY_LIMIT_YEN:,} 円）を超えるため、付与できません。'),
     'rate_changed': (409, 'ポイントの付与率が変わりました。会員証を読み取り直して、ポイントを確かめてください。'),
     'operation_conflict': (409, '同じ操作がすでに別の内容で行われています。画面を読み込み直してから、もう一度お試しください。'),
+    'use_points_mismatch': (409, '会員が選んだ使用ポイントと一致しません。会員証を読み取り直してください。'),
+    'insufficient_balance': (409, 'ポイントの残高が足りません。会員に使うポイントを選び直してもらってください。'),
 }
 # 変数の内容: _REVOKE_REJECTIONS: 取り消しを断った理由 → (HTTP ステータス, 画面に出す文言)。
 _REVOKE_REJECTIONS = {
@@ -225,7 +239,10 @@ class VenueGrantBody(BaseModel):
     token: str = Field(strict=True, max_length=64)
     # 会場での購入金額（円。整数だけ。true・小数・文字列は 422）
     amount_yen: int = Field(strict=True, ge=1, le=VENUE_MAX_AMOUNT_YEN)
-    # 画面が確認に出したポイント（今の率で計算した値と違えば 409 rate_changed）
+    # 使うポイント（043。整数だけ・0 か 100 の倍数。省略は 0＝付与だけ。100 の倍数でない・範囲外は 422。
+    #   画面は確認（resolve）の use_points をそのまま送る。トークンの値と違えば DB が 409 use_points_mismatch で断る）
+    used_points: int = Field(0, strict=True, ge=0, le=_MAX_USED_POINTS, multiple_of=VENUE_USE_UNIT)
+    # 画面が確認に出した付与ポイント（floor((amount_yen − used_points) × 今の率 / 10000)。違えば 409 rate_changed）
     expected_points: int = Field(strict=True, ge=0, le=_MAX_EXPECTED_POINTS)
     # 操作の ID（画面が 1 回の付与の操作ごとに作る UUID。再送で二重に付与しない）
     operation_id: uuid.UUID
@@ -307,18 +324,19 @@ def _recent_item(item: Any) -> dict:
         item: point_venue_resolve の recent の要素
 
     Returns:
-        {'created_at', 'amount_yen', 'points', 'revoked'}
+        {'created_at', 'amount_yen', 'used_points'（使ったポイント。043）, 'points'（付与したポイント）, 'revoked'}
 
     Raises:
         ValueError: 形が違う
     """
-    # 1. 項目ごとに形を確かめる。
+    # 1. 項目ごとに形を確かめる（付与は使用があれば 0 もある。使用は 0 以上で金額以下）。
     if (not isinstance(item, dict) or _parse_timestamp(item.get('created_at')) is None
             or not _is_int(item.get('amount_yen'), 1, VENUE_MAX_AMOUNT_YEN)
+            or not _is_int(item.get('used_points'), 0, _MAX_USED_POINTS)
             or not _is_int(item.get('points'), 0, _MAX_EXPECTED_POINTS)
             or not isinstance(item.get('revoked'), bool)):
         raise ValueError('直近の会場付与の形が想定外です')
-    return {k: item[k] for k in ('created_at', 'amount_yen', 'points', 'revoked')}
+    return {k: item[k] for k in ('created_at', 'amount_yen', 'used_points', 'points', 'revoked')}
 
 
 def _resolve_or_reason(token_hash: str) -> tuple[Optional[dict], Optional[str]]:
@@ -332,7 +350,8 @@ def _resolve_or_reason(token_hash: str) -> tuple[Optional[dict], Optional[str]]:
 
     Returns:
         (情報, None) または (None, 理由)。
-        情報は {'user_id', 'display_name', 'email', 'email_confirmed', 'balance', 'ttl_seconds', 'enabled', 'rate_bp', 'recent'}
+        情報は {'user_id', 'display_name', 'email', 'email_confirmed', 'balance', 'ttl_seconds', 'enabled', 'rate_bp',
+        'use_points'（トークンに結びついた使う量。0 は付与だけ）, 'recent'}
         （user_id・email・email_confirmed はサーバーの中だけで使い、応答には入れない）。
         理由は 'token_invalid'（トークンが無い・期限切れ・使用済みで消えた）か 'member_unavailable'（会員が退会済み）
 
@@ -367,6 +386,8 @@ def _resolve_or_reason(token_hash: str) -> tuple[Optional[dict], Optional[str]]:
                 or not _is_int(data.get('ttl_seconds'), 0, 24 * 60 * 60)
                 or not isinstance(data.get('enabled'), bool)
                 or not _is_int(data.get('rate_bp'), 0, MAX_POINT_RATE_BP)
+                or not _is_int(data.get('use_points'), 0, MAX_POINT_BALANCE)
+                or data['use_points'] % VENUE_USE_UNIT != 0
                 or not isinstance(recent, list)):
             raise ValueError('point_venue_resolve の値が想定外です')
         items = [_recent_item(r) for r in recent]
@@ -376,7 +397,7 @@ def _resolve_or_reason(token_hash: str) -> tuple[Optional[dict], Optional[str]]:
     return {
         'user_id': user_id, 'display_name': _display_name(initial), 'email': email, 'email_confirmed': confirmed,
         'balance': data['balance'], 'ttl_seconds': data['ttl_seconds'], 'enabled': data['enabled'],
-        'rate_bp': data['rate_bp'], 'recent': items,
+        'rate_bp': data['rate_bp'], 'use_points': data['use_points'], 'recent': items,
     }, None
 
 
@@ -401,32 +422,44 @@ def _resolve(token_hash: str) -> dict:
     return resolved
 
 
-def _min_amount_yen(rate_bp: int) -> Optional[int]:
-    """付与するポイントが 1 以上になる最小の金額（円）を返す（画面の目安。最終の判定は DB 関数が行う）。
+def _min_amount_yen(rate_bp: int, use_points: int = 0) -> Optional[int]:
+    """確定できる最小の金額（円）を返す（画面の目安。最終の判定は DB 関数が行う）。
+
+    使用があるとき（use_points > 0）は、付与が 0 でも確定できるので、使用 ≤ 金額の条件から use_points が最小。
+    使用が無いときは、付与が 1 以上になる最小の金額 ceil(10000 / rate_bp)。
 
     Args:
         rate_bp: 付与率（1 = 0.01%）
+        use_points: トークンに結びついた使う量（0 は付与だけ）
 
     Returns:
-        ceil(10000 / rate_bp)。率が 0 ならどの金額でも 0 ポイントなので None
+        最小の金額。使用が無く率が 0 なら、どの金額でも 0 ポイントで確定できないので None
     """
-    # 1. 率が 0 なら付与できない。正なら切り上げの割り算（-(-a // b)）
+    # 1. 使用があれば、使用の量が最小の金額
+    if use_points > 0:
+        return use_points
+    # 2. 率が 0 なら付与できない。正なら切り上げの割り算（-(-a // b)）
     if rate_bp <= 0:
         return None
     return -(-_BP_DENOMINATOR // rate_bp)
 
 
-def _is_zero_points(amount_yen: int, rate_bp: int) -> bool:
-    """金額と付与率から、付与するポイントが 0 になるか（amount_yen × rate_bp < 10000）を返す。
+def _is_zero_points(amount_yen: int, used_points: int, rate_bp: int) -> bool:
+    """使用が 0 で、付与するポイントも 0 になるか（(amount_yen − used_points) × rate_bp < 10000）を返す。
+
+    使用があれば、付与が 0 でも使用だけで確定してよいので False。
 
     Args:
         amount_yen: 会場での購入金額（円）
+        used_points: 使うポイント
         rate_bp: 付与率（1 = 0.01%）
 
     Returns:
-        0 ポイントになるなら True
+        確定できない（使用も付与も 0）なら True
     """
-    # 1. floor(金額 × 率 / 10000) が 0 になる条件
+    # 1. 使用があれば確定できる。無ければ floor(金額 × 率 / 10000) が 0 になる条件
+    if used_points > 0:
+        return False
     return amount_yen * rate_bp < _BP_DENOMINATOR
 
 
@@ -464,13 +497,17 @@ def resolve_member_card(payload: Any = Body(...), admin: AuthUser = Depends(requ
     Returns:
         {'display_name': 名前の頭 1 文字＋伏せ字（名前が無ければ「お名前未登録」）, 'balance': 使える残高,
          'ttl_seconds': トークンの残り秒数, 'enabled': ポイント機能のスイッチ, 'rate_bp': 今の付与率,
+         'use_points': この QR に結びついた使う量（会員が選んだ値。0 は付与だけ。確定のときに used_points としてそのまま送る）,
          'max_amount_yen': 1 回の金額の上限,
-         'min_amount_yen': ポイントが 1 以上になる最小の金額（ceil(10000 / rate_bp)。率が 0 なら null）,
-         'grantable': 付与できるか,
-         'blocked_reason': 付与できない理由（'target_admin'・'self_grant'・'points_disabled'・'zero_points'（率が 0%）。
-                           付与できれば null）,
-         'blocked_message': その文言（付与できれば null）,
-         'recent': [{'created_at', 'amount_yen', 'points', 'revoked'}]（この会員への直近 10 分の会場付与。新しい順）}
+         'min_amount_yen': 確定できる最小の金額（使用があれば use_points。無ければ ceil(10000 / rate_bp)。
+                           使用が無く率が 0 なら null）,
+         'grantable': 確定できるか,
+         'blocked_reason': 確定できない理由（'target_admin'・'self_grant'・'points_disabled'・
+                           'zero_points'（使用が無く率が 0%）・'insufficient_balance'（使う量が今の残高より多い）。
+                           確定できれば null）,
+         'blocked_message': その文言（確定できれば null）,
+         'recent': [{'created_at', 'amount_yen', 'used_points', 'points', 'revoked'}]
+                   （この会員への直近 10 分の会場での操作。新しい順）}
 
     Raises:
         HTTPException(400): QR の形が違う（code=token_malformed）
@@ -487,12 +524,16 @@ def resolve_member_card(payload: Any = Body(...), admin: AuthUser = Depends(requ
     # 2. 本文とトークンの形を確かめ、ハッシュにして持ち主を読む
     body = _parse_body(VenueResolveBody, payload)
     resolved = _resolve(_token_hash(body.token))
-    # 3. 付与できない理由（自分自身・管理者・スイッチ OFF・率が 0% でどの金額でも 0 ポイント）を決める
+    # 3. 確定できない理由（自分自身・管理者・スイッチ OFF・使用が無く率が 0% でどの金額でも 0 ポイント・
+    #    使う量が今の残高より多い）を決める（画面の目安。最終の判定は確定のときに DB 関数が口座のロックの中で行う）
+    use_points = resolved['use_points']
     blocked = _target_block_reason(resolved, actor)
     if blocked is None and not resolved['enabled']:
         blocked = 'points_disabled'
-    if blocked is None and resolved['rate_bp'] <= 0:
+    if blocked is None and use_points == 0 and resolved['rate_bp'] <= 0:
         blocked = 'zero_points'
+    if blocked is None and use_points > resolved['balance']:
+        blocked = 'insufficient_balance'
     # 4. 確認用の項目だけを返す（ユーザー ID・メールは返さない）
     return {
         'display_name': resolved['display_name'],
@@ -500,8 +541,9 @@ def resolve_member_card(payload: Any = Body(...), admin: AuthUser = Depends(requ
         'ttl_seconds': resolved['ttl_seconds'],
         'enabled': resolved['enabled'],
         'rate_bp': resolved['rate_bp'],
+        'use_points': use_points,
         'max_amount_yen': VENUE_MAX_AMOUNT_YEN,
-        'min_amount_yen': _min_amount_yen(resolved['rate_bp']),
+        'min_amount_yen': _min_amount_yen(resolved['rate_bp'], use_points),
         'grantable': blocked is None,
         'blocked_reason': blocked,
         'blocked_message': _GRANT_REJECTIONS[blocked][1] if blocked else None,
@@ -511,39 +553,46 @@ def resolve_member_card(payload: Any = Body(...), admin: AuthUser = Depends(requ
 
 @router.post('/grant')
 def grant_venue_points(payload: Any = Body(...), admin: AuthUser = Depends(require_admin)) -> dict:
-    """会場での購入金額に応じて、会員にポイントを付与する（DB 関数 point_venue_grant。トークンはここで使い捨てにする）。
+    """会場での購入で、会員のポイントの使用と付与を 1 回で確定する（DB 関数 point_venue_settle。トークンはここで使い捨てにする）。
 
-    同じ operation_id の再送は、内容（トークン・金額・管理者）が同じなら何もせず result=duplicate を返す。
+    使用 U（used_points）は、会員が選んでトークンに結びつけた量（確認の use_points）と同じでなければ DB が断る。
+    付与 P = floor((amount_yen − U) × 今の率 / 10000)。U が 0 なら 042 の付与と同じ動き。
+    同じ operation_id の再送は、内容（トークン・金額・使用・管理者）が同じなら何もせず result=duplicate を返す
+    （金額・使用・付与は記録されている値）。
     1 回目の付与でトークンは消えるので、再送では前の確認が token_invalid になるが、その場合も DB の付与関数を呼び、
     DB の冪等の確認で duplicate を返す（済んでいなければ DB が 409 token_invalid を返す）。
     確認（resolve）から時間がたってトークンの期限が切れていれば 409 token_invalid になる。
 
     Args:
-        payload: 本文 {token, amount_yen, expected_points, operation_id, event_id?}
+        payload: 本文 {token, amount_yen, used_points?（省略は 0）, expected_points, operation_id, event_id?}
         admin: require_admin の結果（操作した管理者の ID を p_actor_id に渡す）
 
     Returns:
-        {'result': 'applied'（付与した）| 'duplicate'（同じ操作がすでに済んでいた）, 'points': 付与したポイント（1 以上）,
-         'balance': 付与のあとの残高（duplicate で会員が退会済みなら null）, 'grant_id': 付与の ID（取り消しに使う）,
+        {'result': 'applied'（確定した）| 'duplicate'（同じ操作がすでに済んでいた）,
+         'amount_yen': 購入金額, 'used_points': 使ったポイント, 'points': 付与したポイント（使用があれば 0 もある）,
+         'balance': 処理のあとの残高（duplicate で会員が退会済みなら null）, 'grant_id': 記録の ID（取り消しに使う）,
          'display_name': 名前の頭 1 文字＋伏せ字（duplicate で会員が退会済みなら「退会済みの会員」）}
 
     Raises:
         HTTPException(400): QR の形が違う（token_malformed）・入力の誤り（invalid_input・over_limit）・
-                            付与するポイントが 0 になる（zero_points）
+                            使用が金額を超える（use_exceeds_amount）・使用も付与も 0 になる（zero_points）
         HTTPException(401・403・503): require_admin と同じ
         HTTPException(404): イベントが無い（event_not_found）・会員が退会済み（member_unavailable）
         HTTPException(409): token_invalid・token_used・points_disabled・self_grant・target_admin・daily_limit・
-                            rate_changed・operation_conflict
-        HTTPException(422): 本文の形が違う（amount_yen が整数でない・範囲外、operation_id が UUID でない、知らない項目など）
+                            rate_changed・operation_conflict・use_points_mismatch・insufficient_balance
+        HTTPException(422): 本文の形が違う（amount_yen が整数でない・範囲外、used_points が 100 の倍数でない・負・範囲外、
+                            operation_id が UUID でない、知らない項目など）
         HTTPException(429): 回数制限（管理者ごとに 1 分 10 回）
         HTTPException(503): DB の障害・戻り値が想定外・管理者かどうかを確かめられない
     """
     # 1. 操作した管理者を確かめ、回数を数える
     actor = _admin_actor_id(admin)
     venue_grant_limiter.check(actor)
-    # 2. 本文とトークンの形を確かめる
+    # 2. 本文とトークンの形を確かめる。使用が金額を超えるものは DB を引かずに断る（DB 関数も同じく断る）
     body = _parse_body(VenueGrantBody, payload)
     token_hash = _token_hash(body.token)
+    if body.used_points > body.amount_yen:
+        raise _rejection(_GRANT_REJECTIONS, 'use_exceeds_amount', 'venue_grant')
     # 3. 対象を確かめ直す（DB の障害・想定外の応答は 503 で止める）
     resolved, missing = _resolve_or_reason(token_hash)
     if resolved is not None:
@@ -552,34 +601,38 @@ def grant_venue_points(payload: Any = Body(...), admin: AuthUser = Depends(requi
         blocked = _target_block_reason(resolved, actor)
         if blocked:
             raise _rejection(_GRANT_REJECTIONS, blocked, 'venue_grant')
-        # 3-2. 今の率で 0 ポイントになる金額は断る（スイッチ OFF のときは DB の points_disabled に任せる。
-        #      確認のあとに率が変わることもあるので、最終の判定は DB 関数が行う）
-        if resolved['enabled'] and _is_zero_points(body.amount_yen, resolved['rate_bp']):
+        # 3-2. 使用が 0 で、今の率で 0 ポイントになる金額は断る（スイッチ OFF のときは DB の points_disabled に任せる。
+        #      確認のあとに率が変わることもあるので、最終の判定は DB 関数が行う。use_points_mismatch・残高も DB が判定する）
+        if resolved['enabled'] and _is_zero_points(body.amount_yen, body.used_points, resolved['rate_bp']):
             raise _rejection(_GRANT_REJECTIONS, 'zero_points', 'venue_grant')
     # 3-3. トークンがもう無い（token_invalid）・会員が退会済み（member_unavailable）なら、ここでは断らずに DB へ進む。
     #      1 回目の付与が成功してトークンが消えたあとの再送・同時の 2 本目を、DB の冪等の確認で duplicate にするため。
     #      済んでいなければ DB が token_invalid・member_unavailable を返す（トークンが無効なので付与は起きない）
-    # 4. DB 関数で付与する（冪等・上限・率・トークンの使い捨て・台帳への追記は DB の中で 1 トランザクション）
+    # 4. DB 関数で使用と付与を確定する（冪等・上限・率・使う量の一致・残高・トークンの使い捨て・台帳への追記は
+    #    DB の中で 1 トランザクション）
     try:
-        result = admin_supabase.rpc('point_venue_grant', {
-            'p_token_hash': token_hash, 'p_amount_yen': body.amount_yen, 'p_expected_points': body.expected_points,
+        result = admin_supabase.rpc('point_venue_settle', {
+            'p_token_hash': token_hash, 'p_amount_yen': body.amount_yen, 'p_used_points': body.used_points,
+            'p_expected_points': body.expected_points,
             'p_event_id': str(body.event_id) if body.event_id else None, 'p_operation_id': str(body.operation_id),
             'p_actor_id': actor,
         }).execute().data
     except Exception as e:
-        logger.error('会場でのポイントの付与に失敗しました: %s', error_summary(e))
+        logger.error('会場でのポイントの確定に失敗しました: %s', error_summary(e))
         raise _venue_unavailable() from None
-    # 5. 戻り値を分ける（拒否は理由コードで、成功は結果・ポイント・残高・ID）
+    # 5. 戻り値を分ける（拒否は理由コードで、成功は結果・金額・使用・付与・残高・ID）
     if not isinstance(result, dict) or not isinstance(result.get('ok'), bool):
-        logger.error('point_venue_grant の戻り値の形が想定外です: %s', type(result).__name__)
+        logger.error('point_venue_settle の戻り値の形が想定外です: %s', type(result).__name__)
         raise _venue_unavailable()
     if not result['ok']:
-        raise _rejection(_GRANT_REJECTIONS, result.get('reason'), 'point_venue_grant')
+        raise _rejection(_GRANT_REJECTIONS, result.get('reason'), 'point_venue_settle')
     kind, points, balance, grant_id = result.get('result'), result.get('points'), result.get('balance'), result.get('grant_id')
+    amount, used = result.get('amount_yen'), result.get('used_points')
     if (kind not in ('applied', 'duplicate') or not _is_int(points, 0, _MAX_EXPECTED_POINTS)
+            or not _is_int(amount, 1, VENUE_MAX_AMOUNT_YEN) or not _is_int(used, 0, _MAX_USED_POINTS)
             or not (_is_int(balance, -MAX_POINT_BALANCE, MAX_POINT_BALANCE) or (balance is None and kind == 'duplicate'))
             or not isinstance(grant_id, str) or not is_uuid(grant_id)):
-        logger.error('point_venue_grant の成功の値が想定外です')
+        logger.error('point_venue_settle の成功の値が想定外です')
         raise _venue_unavailable()
     # 6. 表示名を決める（確認が成功していればその表示名。確認を飛ばしたときは DB の戻り値の name_initial から作る）
     if resolved is not None:
@@ -588,19 +641,21 @@ def grant_venue_points(payload: Any = Body(...), admin: AuthUser = Depends(requi
         if kind == 'applied':
             # 確認でトークンが無効だったのに付与できた（トークンは消えたら戻らないので、本来起きない）。
             # 付与はもう確定しているので応答は返すが、許可リストの確認を飛ばしているので調べられるよう記録する
-            logger.error('point_venue_grant: 確認では %s だったのに付与されました（grant_id=%s）', missing, grant_id)
+            logger.error('point_venue_settle: 確認では %s だったのに確定されました（grant_id=%s）', missing, grant_id)
         initial = result.get('name_initial')
         if kind == 'duplicate' and balance is None:
             display_name = _WITHDRAWN_NAME
         else:
             display_name = _display_name(initial if isinstance(initial, str) else None)
-    return {'result': kind, 'points': points, 'balance': balance, 'grant_id': grant_id, 'display_name': display_name}
+    return {'result': kind, 'amount_yen': amount, 'used_points': used, 'points': points, 'balance': balance,
+            'grant_id': grant_id, 'display_name': display_name}
 
 
 @router.post('/{grant_id}/revoke')
 def revoke_venue_points(grant_id: str, payload: Any = Body(None), admin: AuthUser = Depends(require_admin)) -> dict:
-    """会場での付与を取り消す（DB 関数 point_venue_revoke。付与から 24 時間以内・理由必須・管理者ならだれでも）。
+    """会場での確定を取り消す（DB 関数 point_venue_revoke。確定から 24 時間以内・理由必須・管理者ならだれでも）。
 
+    使用があった記録は、使用の戻し（venue_use_refund）と付与の取り消し（venue_revoke）を 1 トランザクションで行う（043）。
     取り消しで残高がマイナスになるのは認める（すでに使った分）。延ばした期限・最終購入日は戻さない。
 
     Args:
@@ -609,7 +664,8 @@ def revoke_venue_points(grant_id: str, payload: Any = Body(None), admin: AuthUse
         admin: require_admin の結果（取り消した管理者の ID を p_actor_id に渡す）
 
     Returns:
-        {'result': 'revoked'（取り消した）| 'duplicate'（すでに取り消し済み）, 'points_revoked': 取り消したポイント,
+        {'result': 'revoked'（取り消した）| 'duplicate'（すでに取り消し済み）, 'points_revoked': 取り消した付与,
+         'points_refunded': 戻した使用（043。使用が無ければ 0）,
          'balance': 取り消しのあとの残高（会員が退会済みなどで分からなければ null）}
 
     Raises:
@@ -651,11 +707,13 @@ def revoke_venue_points(grant_id: str, payload: Any = Body(None), admin: AuthUse
     if not result['ok']:
         raise _rejection(_REVOKE_REJECTIONS, result.get('reason'), 'point_venue_revoke')
     kind, revoked, balance = result.get('result'), result.get('points_revoked'), result.get('balance')
+    refunded = result.get('points_refunded')
     if (kind not in ('revoked', 'duplicate') or not _is_int(revoked, 0, _MAX_EXPECTED_POINTS)
+            or not _is_int(refunded, 0, _MAX_USED_POINTS)
             or not (balance is None or _is_int(balance, -MAX_POINT_BALANCE, MAX_POINT_BALANCE))):
         logger.error('point_venue_revoke の成功の値が想定外です')
         raise _venue_unavailable()
-    return {'result': kind, 'points_revoked': revoked, 'balance': balance}
+    return {'result': kind, 'points_revoked': revoked, 'points_refunded': refunded, 'balance': balance}
 
 
 def _list_item(row: dict, actor: str, now: datetime) -> dict:
@@ -667,7 +725,8 @@ def _list_item(row: dict, actor: str, now: datetime) -> dict:
         now: 今の時刻（取り消せるかの目安に使う）
 
     Returns:
-        {'id', 'display_name', 'member_withdrawn', 'amount_yen', 'rate_bp', 'points', 'actor_id', 'by_me', 'event_id',
+        {'id', 'display_name', 'member_withdrawn', 'amount_yen', 'used_points'（使ったポイント。043）, 'rate_bp',
+         'points'（付与したポイント）, 'actor_id', 'by_me', 'event_id',
          'created_at', 'revoked', 'revoked_at', 'revoked_by', 'revoke_reason', 'revocable'}
     """
     # 1. 会員の表示名（退会済みは member_id が NULL）
@@ -686,7 +745,7 @@ def _list_item(row: dict, actor: str, now: datetime) -> dict:
         'id': row.get('id'),
         'display_name': name,
         'member_withdrawn': withdrawn,
-        **{k: row.get(k) for k in ('amount_yen', 'rate_bp', 'points', 'actor_id')},
+        **{k: row.get(k) for k in ('amount_yen', 'used_points', 'rate_bp', 'points', 'actor_id')},
         'by_me': row.get('actor_id') == actor,
         'event_id': row.get('event_id'),
         'created_at': row.get('created_at'),

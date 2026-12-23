@@ -35,6 +35,8 @@ TOKEN_HASH = hashlib.sha256(TOKEN.encode('ascii')).hexdigest()
 # 変数の内容: MEMBER_EMAIL: 対象の会員のメール（応答・ログに出ないことを確かめる）。GRANT_ID: 付与の ID。
 MEMBER_EMAIL = 'venue-member@example.com'
 GRANT_ID = '99999999-0000-4000-8000-000000000009'
+# 変数の内容: _SETTLE_EXTRA: point_venue_settle の成功の戻り値に必ず入る、金額と使用の項目（043）。
+_SETTLE_EXTRA = {'amount_yen': 5000, 'used_points': 0}
 # 変数の内容: _BEARER: 会員のトークンを付けたヘッダー（値はダミー）。
 _BEARER = {'Authorization': 'Bearer member-token'}
 
@@ -56,8 +58,9 @@ def _resolved(**over) -> dict:
     """point_venue_resolve の「見つかった」の戻り値を作る。"""
     data = {
         'found': True, 'user_id': UID_A, 'name_initial': '山', 'email': MEMBER_EMAIL, 'email_confirmed': True,
-        'balance': 1200, 'ttl_seconds': 240, 'enabled': True, 'rate_bp': 100,
-        'recent': [{'created_at': '2026-12-23T01:00:00+00:00', 'amount_yen': 3000, 'points': 30, 'revoked': False}],
+        'balance': 1200, 'ttl_seconds': 240, 'enabled': True, 'rate_bp': 100, 'use_points': 0,
+        'recent': [{'created_at': '2026-12-23T01:00:00+00:00', 'amount_yen': 3000, 'used_points': 0, 'points': 30,
+                    'revoked': False}],
     }
     data.update(over)
     return data
@@ -68,7 +71,7 @@ def _db(resolve=None, grant=None, revoke=None, exc: dict | None = None) -> Magic
 
     Args:
         resolve: point_venue_resolve の戻り値（None なら _resolved()）
-        grant: point_venue_grant の戻り値
+        grant: point_venue_settle の戻り値
         revoke: point_venue_revoke の戻り値
         exc: {関数名: 例外} 呼んだときに投げる例外
 
@@ -77,7 +80,7 @@ def _db(resolve=None, grant=None, revoke=None, exc: dict | None = None) -> Magic
     """
     db = MagicMock()
     values = {'point_venue_resolve': resolve if resolve is not None else _resolved(),
-              'point_venue_grant': grant, 'point_venue_revoke': revoke}
+              'point_venue_settle': grant, 'point_venue_revoke': revoke}
 
     def rpc(name, _params):
         """DB 関数の呼び出しのモック。"""
@@ -173,9 +176,10 @@ class TestResolve:
         assert resp.status_code == 200
         body = resp.json()
         assert body == {
-            'display_name': '山＊＊', 'balance': 1200, 'ttl_seconds': 240, 'enabled': True, 'rate_bp': 100,
+            'display_name': '山＊＊', 'balance': 1200, 'ttl_seconds': 240, 'enabled': True, 'rate_bp': 100, 'use_points': 0,
             'max_amount_yen': 100000, 'min_amount_yen': 100, 'grantable': True, 'blocked_reason': None, 'blocked_message': None,
-            'recent': [{'created_at': '2026-12-23T01:00:00+00:00', 'amount_yen': 3000, 'points': 30, 'revoked': False}],
+            'recent': [{'created_at': '2026-12-23T01:00:00+00:00', 'amount_yen': 3000, 'used_points': 0, 'points': 30,
+                        'revoked': False}],
         }
         assert MEMBER_EMAIL not in resp.text and UID_A not in resp.text
         # DB 関数にはトークンではなく、サーバーで計算した SHA-256 を渡す
@@ -283,14 +287,15 @@ class TestGrant:
     def test_付与してDB関数にハッシュと管理者のIDを渡す(self):
         """成功なら結果・ポイント・残高・ID・表示名を返し、DB 関数にはハッシュ・金額・期待値・操作 ID・管理者の ID を渡す。"""
         _as_admin()
-        db = _db(grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 1250, 'grant_id': GRANT_ID})
+        db = _db(grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 1250, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         event = str(uuid.UUID(int=99))
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(event_id=event))
         assert resp.status_code == 200
-        assert resp.json() == {'result': 'applied', 'points': 50, 'balance': 1250, 'grant_id': GRANT_ID, 'display_name': '山＊＊'}
-        assert _rpc_names(db) == ['point_venue_resolve', 'point_venue_grant']
+        assert resp.json() == {'result': 'applied', 'amount_yen': 5000, 'used_points': 0, 'points': 50, 'balance': 1250,
+                               'grant_id': GRANT_ID, 'display_name': '山＊＊'}
+        assert _rpc_names(db) == ['point_venue_resolve', 'point_venue_settle']
         assert db.rpc.call_args_list[1].args[1] == {
-            'p_token_hash': TOKEN_HASH, 'p_amount_yen': 5000, 'p_expected_points': 50, 'p_event_id': event,
+            'p_token_hash': TOKEN_HASH, 'p_amount_yen': 5000, 'p_used_points': 0, 'p_expected_points': 50, 'p_event_id': event,
             'p_operation_id': str(uuid.UUID(int=7)), 'p_actor_id': ADMIN_ID,
         }
         assert MEMBER_EMAIL not in resp.text and UID_A not in resp.text
@@ -298,7 +303,7 @@ class TestGrant:
     def test_イベントなしと再送のduplicate(self):
         """event_id を省けば p_event_id は null。duplicate で会員が退会済みなら残高は null のまま返す。"""
         _as_admin()
-        db = _db(grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': None, 'grant_id': GRANT_ID})
+        db = _db(grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': None, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body())
         assert resp.status_code == 200 and resp.json()['result'] == 'duplicate' and resp.json()['balance'] is None
         assert db.rpc.call_args_list[1].args[1]['p_event_id'] is None
@@ -309,18 +314,18 @@ class TestGrant:
         ({}, UID_A, 'self_grant'),
     ])
     def test_管理者と許可リストの人と自分自身への付与はDB関数を呼ぶ前に断る(self, kwargs, actor, code):
-        """対象が admin_users・許可リスト（大文字小文字は無視）・自分自身なら 409 で、point_venue_grant を呼ばないこと。"""
+        """対象が admin_users・許可リスト（大文字小文字は無視）・自分自身なら 409 で、point_venue_settle を呼ばないこと。"""
         _as_admin(actor)
-        db = _db(grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 50, 'grant_id': GRANT_ID})
+        db = _db(grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 50, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(), **kwargs)
         assert resp.status_code == 409 and resp.json()['detail']['code'] == code
-        assert 'point_venue_grant' not in _rpc_names(db)
+        assert 'point_venue_settle' not in _rpc_names(db)
 
     def test_許可リストでもメール未確認の人は会員として扱う(self):
         """許可リストにあってもメール未確認なら管理者とはみなさない（require_admin と同じ条件）。"""
         _as_admin()
         db = _db(resolve=_resolved(email_confirmed=False),
-                 grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 50, 'grant_id': GRANT_ID})
+                 grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 50, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(), allowed=MEMBER_EMAIL)
         assert resp.status_code == 200
 
@@ -338,12 +343,12 @@ class TestGrant:
         assert resp.json()['detail']['code'] == reason and resp.json()['detail']['message']
 
     def test_確認との時間差で期限が切れていればDBの判定でtoken_invalid(self):
-        """付与の前の確認でトークンがもう無くても断らずに point_venue_grant を呼び、DB が token_invalid なら 409。"""
+        """付与の前の確認でトークンがもう無くても断らずに point_venue_settle を呼び、DB が token_invalid なら 409。"""
         _as_admin()
         db = _db(resolve={'found': False, 'reason': 'token_invalid'}, grant={'ok': False, 'reason': 'token_invalid'})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body())
         assert resp.status_code == 409 and resp.json()['detail']['code'] == 'token_invalid'
-        assert _rpc_names(db) == ['point_venue_resolve', 'point_venue_grant']
+        assert _rpc_names(db) == ['point_venue_resolve', 'point_venue_settle']
 
     @pytest.mark.parametrize('missing', ['token_invalid', 'member_unavailable'])
     def test_付与のあとトークンが消えた状態の再送はduplicate(self, missing):
@@ -353,15 +358,15 @@ class TestGrant:
         _as_admin()
         balance = None if missing == 'member_unavailable' else 1250
         db = _db(resolve={'found': False, 'reason': missing},
-                 grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': balance, 'grant_id': GRANT_ID,
+                 grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': balance, 'grant_id': GRANT_ID, **_SETTLE_EXTRA,
                         'name_initial': None if missing == 'member_unavailable' else '山'})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(),
                      admin_db=_admin_check_db(exc=RuntimeError('db')))
         assert resp.status_code == 200
         expected_name = '退会済みの会員' if missing == 'member_unavailable' else '山＊＊'
-        assert resp.json() == {'result': 'duplicate', 'points': 50, 'balance': balance, 'grant_id': GRANT_ID,
-                               'display_name': expected_name}
-        assert _rpc_names(db) == ['point_venue_resolve', 'point_venue_grant']
+        assert resp.json() == {'result': 'duplicate', 'amount_yen': 5000, 'used_points': 0, 'points': 50, 'balance': balance,
+                               'grant_id': GRANT_ID, 'display_name': expected_name}
+        assert _rpc_names(db) == ['point_venue_resolve', 'point_venue_settle']
         assert db.rpc.call_args_list[1].args[1]['p_operation_id'] == str(uuid.UUID(int=7))
 
     def test_トークンが消えた状態で別のoperation_idならtoken_invalid(self):
@@ -372,10 +377,10 @@ class TestGrant:
         assert resp.status_code == 409 and resp.json()['detail']['code'] == 'token_invalid'
 
     def test_確認を飛ばしたときのDB障害と想定外の応答は503(self):
-        """確認が token_invalid でも、point_venue_grant の障害・想定外の戻り値は 503（確認の障害の扱いは変えない）。"""
+        """確認が token_invalid でも、point_venue_settle の障害・想定外の戻り値は 503（確認の障害の扱いは変えない）。"""
         _as_admin()
         missing = {'found': False, 'reason': 'token_invalid'}
-        assert _call(_db(resolve=missing, exc={'point_venue_grant': RuntimeError('db')}), 'post',
+        assert _call(_db(resolve=missing, exc={'point_venue_settle': RuntimeError('db')}), 'post',
                      '/api/admin/venue-points/grant', json=_grant_body()).status_code == 503
         assert _call(_db(resolve=missing, grant=None), 'post', '/api/admin/venue-points/grant',
                      json=_grant_body()).status_code == 503
@@ -388,9 +393,9 @@ class TestGrant:
         """同じ要求が 2 本届き、1 本目の付与でトークンが消えたあとに 2 本目の確認が走っても、2 本目は duplicate。
         （直列にして確かめる: 1 本目は確認が成功→applied、2 本目は確認が token_invalid→DB が duplicate）"""
         _as_admin()
-        first = _db(grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 1250, 'grant_id': GRANT_ID})
+        first = _db(grant={'ok': True, 'result': 'applied', 'points': 50, 'balance': 1250, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         second = _db(resolve={'found': False, 'reason': 'token_invalid'},
-                     grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': 1250, 'grant_id': GRANT_ID,
+                     grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': 1250, 'grant_id': GRANT_ID, **_SETTLE_EXTRA,
                             'name_initial': '山'})
         r1 = _call(first, 'post', '/api/admin/venue-points/grant', json=_grant_body())
         r2 = _call(second, 'post', '/api/admin/venue-points/grant', json=_grant_body())
@@ -399,19 +404,19 @@ class TestGrant:
         assert r1.json()['grant_id'] == r2.json()['grant_id']
 
     def test_トークンが生きていれば管理者への付与は今までどおりDBを呼ぶ前に断る(self):
-        """確認が成功したとき（トークンが生きている）は、許可リストの管理者を point_venue_grant の前に断る。"""
+        """確認が成功したとき（トークンが生きている）は、許可リストの管理者を point_venue_settle の前に断る。"""
         _as_admin()
-        db = _db(grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': 50, 'grant_id': GRANT_ID})
+        db = _db(grant={'ok': True, 'result': 'duplicate', 'points': 50, 'balance': 50, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(), allowed=MEMBER_EMAIL)
         assert resp.status_code == 409 and resp.json()['detail']['code'] == 'target_admin'
         assert _rpc_names(db) == ['point_venue_resolve']
 
     @pytest.mark.parametrize('amount,rate_bp', [(99, 100), (1, 100), (66, 150), (9, 1000), (100000, 0)])
     def test_0ポイントになる金額はDBを呼ぶ前に400のzero_points(self, amount, rate_bp):
-        """金額 × 率が 10000 未満（付与が 0 ポイント）なら 400 zero_points で、point_venue_grant を呼ばない。"""
+        """金額 × 率が 10000 未満（付与が 0 ポイント）なら 400 zero_points で、point_venue_settle を呼ばない。"""
         _as_admin()
         db = _db(resolve=_resolved(rate_bp=rate_bp),
-                 grant={'ok': True, 'result': 'applied', 'points': 0, 'balance': 0, 'grant_id': GRANT_ID})
+                 grant={'ok': True, 'result': 'applied', 'points': 0, 'balance': 0, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(amount_yen=amount, expected_points=0))
         assert resp.status_code == 400 and resp.json()['detail']['code'] == 'zero_points'
         assert resp.json()['detail']['message']
@@ -420,7 +425,7 @@ class TestGrant:
     def test_ちょうど1ポイントになる金額は通りスイッチOFFの判定はDBに任せる(self):
         """100 円・1% はちょうど 1 ポイントで付与の関数を呼ぶ。スイッチ OFF なら 0 ポイントでも DB の points_disabled。"""
         _as_admin()
-        db = _db(grant={'ok': True, 'result': 'applied', 'points': 1, 'balance': 1201, 'grant_id': GRANT_ID})
+        db = _db(grant={'ok': True, 'result': 'applied', 'points': 1, 'balance': 1201, 'grant_id': GRANT_ID, **_SETTLE_EXTRA})
         resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(amount_yen=100, expected_points=1))
         assert resp.status_code == 200 and resp.json()['points'] == 1
         db = _db(resolve=_resolved(enabled=False), grant={'ok': False, 'reason': 'points_disabled'})
@@ -452,7 +457,7 @@ class TestGrant:
 
     @pytest.mark.parametrize('data', [
         None, {'ok': False, 'reason': 'new_reason'}, {'ok': True, 'result': 'applied'},
-        {'ok': True, 'result': 'applied', 'points': 50, 'balance': None, 'grant_id': GRANT_ID},
+        {'ok': True, 'result': 'applied', 'points': 50, 'balance': None, 'grant_id': GRANT_ID, **_SETTLE_EXTRA},
         {'ok': True, 'result': 'applied', 'points': 50, 'balance': 50, 'grant_id': 'x'},
     ])
     def test_想定外の戻り値は503(self, data):
@@ -468,7 +473,7 @@ class TestGrant:
             """PostgREST の例外の代わり（本文にトークンとメールを入れておく）。"""
             code = 'XX000'
 
-        db = _db(exc={'point_venue_grant': FakeApiError(f'{TOKEN} {TOKEN_HASH} {MEMBER_EMAIL}')})
+        db = _db(exc={'point_venue_settle': FakeApiError(f'{TOKEN} {TOKEN_HASH} {MEMBER_EMAIL}')})
         with caplog.at_level(logging.DEBUG):
             resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body())
         assert resp.status_code == 503
@@ -495,10 +500,10 @@ class TestRevoke:
     def test_取り消してDB関数に理由と管理者のIDを渡す(self):
         """成功なら結果・取り消したポイント・残高。理由は前後の空白を除いて渡す。"""
         _as_admin()
-        db = _db(revoke={'ok': True, 'result': 'revoked', 'points_revoked': 50, 'balance': -20})
+        db = _db(revoke={'ok': True, 'result': 'revoked', 'points_revoked': 50, 'points_refunded': 0, 'balance': -20})
         resp = _call(db, 'post', f'/api/admin/venue-points/{GRANT_ID}/revoke', json={'reason': '  金額の入力ミス '})
         assert resp.status_code == 200
-        assert resp.json() == {'result': 'revoked', 'points_revoked': 50, 'balance': -20}
+        assert resp.json() == {'result': 'revoked', 'points_revoked': 50, 'points_refunded': 0, 'balance': -20}
         db.rpc.assert_called_once_with('point_venue_revoke', {'p_grant_id': GRANT_ID, 'p_reason': '金額の入力ミス',
                                                               'p_actor_id': ADMIN_ID})
 
@@ -611,3 +616,144 @@ class TestList:
         """一覧の読み込みの障害は 503。"""
         _as_admin()
         assert _call(_list_db(exc=RuntimeError('db')), 'get', '/api/admin/venue-points').status_code == 503
+
+
+# ------------------------------------------------------------
+# 会場での使用（043）
+# ------------------------------------------------------------
+
+def _settled(**over) -> dict:
+    """point_venue_settle の成功の戻り値を作る（使用 300・金額 5000・付与 47）。"""
+    data = {'ok': True, 'result': 'applied', 'amount_yen': 5000, 'used_points': 300, 'points': 47, 'balance': 947,
+            'grant_id': GRANT_ID, 'name_initial': '山'}
+    data.update(over)
+    return data
+
+
+class TestVenueUse:
+    """使用つきの QR の確認・確定・取り消し・一覧（043）。"""
+
+    def test_確認はトークンの使う量を返し最小の金額は使う量(self):
+        """resolve の use_points はトークンの値。使用があれば min_amount_yen は use_points、直近の行に used_points が入る。"""
+        _as_admin()
+        recent = [{'created_at': '2026-12-23T01:00:00+00:00', 'amount_yen': 5000, 'used_points': 300, 'points': 47,
+                   'revoked': False}]
+        resp = _call(_db(resolve=_resolved(use_points=300, recent=recent)), 'post', '/api/admin/venue-points/resolve',
+                     json={'token': TOKEN})
+        body = resp.json()
+        assert resp.status_code == 200 and body['use_points'] == 300 and body['min_amount_yen'] == 300
+        assert body['grantable'] is True and body['recent'] == recent
+
+    def test_使う量が残高より多ければ確定できない印(self):
+        """use_points が今の残高より多ければ grantable=false・blocked_reason=insufficient_balance（最終の判定は DB）。"""
+        _as_admin()
+        resp = _call(_db(resolve=_resolved(use_points=1300, balance=1200)), 'post', '/api/admin/venue-points/resolve',
+                     json={'token': TOKEN})
+        assert resp.json()['grantable'] is False and resp.json()['blocked_reason'] == 'insufficient_balance'
+        assert resp.json()['blocked_message']
+
+    def test_率が0でも使う量があれば確定できる(self):
+        """rate_bp 0 でも use_points > 0 なら zero_points にしない（使用だけ確定できる）。"""
+        _as_admin()
+        resp = _call(_db(resolve=_resolved(rate_bp=0, use_points=200)), 'post', '/api/admin/venue-points/resolve',
+                     json={'token': TOKEN})
+        assert resp.json()['grantable'] is True and resp.json()['min_amount_yen'] == 200
+
+    @pytest.mark.parametrize('use', [None, 150, -100, '100'])
+    def test_確認の使う量が想定外なら503(self, use):
+        """resolve の use_points が無い・100 の倍数でない・負・文字列なら 503。"""
+        _as_admin()
+        data = _resolved()
+        if use is None:
+            del data['use_points']
+        else:
+            data['use_points'] = use
+        resp = _call(_db(resolve=data), 'post', '/api/admin/venue-points/resolve', json={'token': TOKEN})
+        assert resp.status_code == 503
+
+    def test_使用つきで確定しDB関数に使う量を渡す(self):
+        """used_points 300 を送ると p_used_points 300 で point_venue_settle を呼び、金額・使用・付与・残高を返す。"""
+        _as_admin()
+        db = _db(resolve=_resolved(use_points=300), grant=_settled())
+        resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(used_points=300, expected_points=47))
+        assert resp.status_code == 200
+        assert resp.json() == {'result': 'applied', 'amount_yen': 5000, 'used_points': 300, 'points': 47, 'balance': 947,
+                               'grant_id': GRANT_ID, 'display_name': '山＊＊'}
+        params = db.rpc.call_args_list[1].args[1]
+        assert params['p_used_points'] == 300 and params['p_expected_points'] == 47
+
+    def test_使う量を省けば0を渡す(self):
+        """used_points を省けば p_used_points は 0（付与だけ。042 と同じ動き）。"""
+        _as_admin()
+        db = _db(grant=_settled(used_points=0, points=50))
+        assert _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body()).status_code == 200
+        assert db.rpc.call_args_list[1].args[1]['p_used_points'] == 0
+
+    def test_全額ポイントは付与0でも通る(self):
+        """金額 300・使用 300（付与 0）は zero_points にせず DB を呼ぶ。率 0 で使用ありも同じ。"""
+        _as_admin()
+        db = _db(resolve=_resolved(use_points=300), grant=_settled(amount_yen=300, points=0, balance=900))
+        resp = _call(db, 'post', '/api/admin/venue-points/grant',
+                     json=_grant_body(amount_yen=300, used_points=300, expected_points=0))
+        assert resp.status_code == 200 and resp.json()['points'] == 0
+        db = _db(resolve=_resolved(rate_bp=0, use_points=200), grant=_settled(points=0, used_points=200))
+        resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(used_points=200, expected_points=0))
+        assert resp.status_code == 200
+
+    def test_使う量が金額を超えれば400でDBを呼ばない(self):
+        """used_points > amount_yen は 400 use_exceeds_amount で、確認も確定も呼ばない。"""
+        _as_admin()
+        db = _db()
+        resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(amount_yen=200, used_points=300,
+                                                                                 expected_points=0))
+        assert resp.status_code == 400 and resp.json()['detail']['code'] == 'use_exceeds_amount'
+        db.rpc.assert_not_called()
+
+    @pytest.mark.parametrize('used', [150, -100, True, '100', 100.0, 100100])
+    def test_使う量の形が違えば422でDBを呼ばない(self, used):
+        """used_points が 100 の倍数でない・負・整数でない・上限を超えるなら 422（入力の値は応答に入れない）。"""
+        _as_admin()
+        db = _db()
+        resp = _call(db, 'post', '/api/admin/venue-points/grant', json=_grant_body(used_points=used))
+        assert resp.status_code == 422 and TOKEN not in resp.text
+        db.rpc.assert_not_called()
+
+    @pytest.mark.parametrize('reason,status', [('use_points_mismatch', 409), ('insufficient_balance', 409),
+                                               ('use_exceeds_amount', 400)])
+    def test_使用の拒否の理由ごとのステータス(self, reason, status):
+        """DB の use_points_mismatch・insufficient_balance は 409、use_exceeds_amount は 400。"""
+        _as_admin()
+        resp = _call(_db(resolve=_resolved(use_points=300), grant={'ok': False, 'reason': reason}), 'post',
+                     '/api/admin/venue-points/grant', json=_grant_body(used_points=300, expected_points=47))
+        assert resp.status_code == status and resp.json()['detail']['code'] == reason and resp.json()['detail']['message']
+
+    @pytest.mark.parametrize('over', [{'used_points': None}, {'used_points': -100}, {'used_points': '300'},
+                                      {'amount_yen': None}, {'amount_yen': 0}])
+    def test_確定の戻り値の金額と使用が想定外なら503(self, over):
+        """point_venue_settle の成功の amount_yen・used_points が無い・形が違えば 503。"""
+        _as_admin()
+        resp = _call(_db(resolve=_resolved(use_points=300), grant=_settled(**over)), 'post',
+                     '/api/admin/venue-points/grant', json=_grant_body(used_points=300, expected_points=47))
+        assert resp.status_code == 503
+
+    def test_取り消しは戻した使用を返す(self):
+        """取り消しの応答に points_refunded（戻した使用）が入る。無い・負なら 503。"""
+        _as_admin()
+        db = _db(revoke={'ok': True, 'result': 'revoked', 'points_revoked': 47, 'points_refunded': 300, 'balance': 1000})
+        resp = _call(db, 'post', f'/api/admin/venue-points/{GRANT_ID}/revoke', json={'reason': '入力ミス'})
+        assert resp.json() == {'result': 'revoked', 'points_revoked': 47, 'points_refunded': 300, 'balance': 1000}
+        for bad in (None, -1, '300'):
+            data = {'ok': True, 'result': 'revoked', 'points_revoked': 47, 'points_refunded': bad, 'balance': 1000}
+            assert _call(_db(revoke=data), 'post', f'/api/admin/venue-points/{GRANT_ID}/revoke',
+                         json={'reason': '入力ミス'}).status_code == 503
+
+    def test_一覧の各行に使ったポイントが入る(self):
+        """一覧は used_points の列を読み、各行に返す。"""
+        _as_admin()
+        row = {'id': GRANT_ID, 'member_id': UID_A, 'actor_id': ADMIN_ID, 'event_id': None, 'amount_yen': 5000,
+               'used_points': 300, 'rate_bp': 100, 'points': 47, 'created_at': '2026-12-23T00:00:00+00:00',
+               'revoked_at': None, 'revoked_by': None, 'revoke_reason': None, 'members': {'name': '山'}}
+        db = _list_db([row])
+        resp = _call(db, 'get', '/api/admin/venue-points')
+        assert resp.json()['items'][0]['used_points'] == 300
+        assert 'used_points' in db.table.return_value.select.call_args.args[0]

@@ -444,39 +444,76 @@ class TestMyOrders:
 # ============================================================
 
 class TestCardToken:
-    """POST /api/members/me/card-token。"""
+    """POST /api/members/me/card-token（043 から DB 関数は member_issue_card_token_v2。使う量 use_points つき）。"""
 
-    def _rdb(self, data='2026-12-21T00:05:00+00:00'):
-        """member_issue_card_token の戻り値を決めたモックを作る。
+    def _rdb(self, data=None):
+        """member_issue_card_token_v2 の戻り値を決めたモックを作る。
 
         Args:
-            data: 関数の戻り値（有効期限の文字列・None など）
+            data: 関数の戻り値（省略時は付与だけの成功 {ok, expires_at, ttl_seconds: 300, use_points: 0}）
 
         Returns:
             モック
         """
         # 1. rpc().execute().data に戻り値を入れる。
         rdb = _route_db()
-        rdb.rpc.return_value.execute.return_value.data = data
+        rdb.rpc.return_value.execute.return_value.data = (
+            {'ok': True, 'expires_at': '2026-12-21T00:05:00+00:00', 'ttl_seconds': 300, 'use_points': 0}
+            if data is None else data)
         return rdb
 
     def test_発行の形_乱数だけを返しDBにはハッシュだけを渡す(self):
-        """43 文字の URL 安全な乱数・DB が決めた有効期限・300 秒を返し、DB 関数には本人の ID・乱数の SHA-256・300 だけを渡す
-        （乱数そのものは渡さない）こと。2 回発行すると別の乱数になること。"""
+        """43 文字の URL 安全な乱数・DB が決めた有効期限・300 秒・use_points 0 を返し、DB 関数には本人の ID・乱数の SHA-256・
+        300・使う量 0 だけを渡す（乱数そのものは渡さない）こと。2 回発行すると別の乱数になること。"""
         rdb = self._rdb()
         resp = _call('post', '/api/members/me/card-token', rdb=rdb)
         assert resp.status_code == 200
         body = resp.json()
-        assert set(body) == {'token', 'expires_at', 'ttl_seconds'}
+        assert set(body) == {'token', 'expires_at', 'ttl_seconds', 'use_points'}
         assert re.fullmatch(r'[A-Za-z0-9_-]{43}', body['token'])
-        assert body['expires_at'] == '2026-12-21T00:05:00+00:00' and body['ttl_seconds'] == 300
+        assert body['expires_at'] == '2026-12-21T00:05:00+00:00' and body['ttl_seconds'] == 300 and body['use_points'] == 0
         name, params = rdb.rpc.call_args.args
-        assert name == 'member_issue_card_token'
+        assert name == 'member_issue_card_token_v2'
         assert params == {'p_user_id': UID_A, 'p_token_hash': hashlib.sha256(body['token'].encode()).hexdigest(),
-                          'p_ttl_seconds': 300}
+                          'p_ttl_seconds': 300, 'p_use_points': 0}
         assert body['token'] not in str(params)
         again = _call('post', '/api/members/me/card-token', rdb=rdb).json()['token']
         assert again != body['token']
+
+    def test_使う量を結びつけると有効時間は120秒(self):
+        """本文 {use_points: 300} なら DB 関数に 300 と 120 秒を渡し、応答に use_points 300・ttl_seconds 120 を返す。"""
+        rdb = self._rdb({'ok': True, 'expires_at': '2026-12-21T00:02:00+00:00', 'ttl_seconds': 120, 'use_points': 300})
+        resp = _call('post', '/api/members/me/card-token', rdb=rdb, json={'use_points': 300})
+        assert resp.status_code == 200
+        assert resp.json()['use_points'] == 300 and resp.json()['ttl_seconds'] == 120
+        params = rdb.rpc.call_args.args[1]
+        assert params['p_use_points'] == 300 and params['p_ttl_seconds'] == 120
+
+    @pytest.mark.parametrize('body', [{}, {'use_points': 0}])
+    def test_空の本文と0は付与だけ(self, body):
+        """本文が空・use_points 0 なら付与だけ（300 秒・使う量 0）。"""
+        rdb = self._rdb()
+        resp = _call('post', '/api/members/me/card-token', rdb=rdb, json=body)
+        assert resp.status_code == 200 and resp.json()['use_points'] == 0
+        assert rdb.rpc.call_args.args[1]['p_use_points'] == 0 and rdb.rpc.call_args.args[1]['p_ttl_seconds'] == 300
+
+    @pytest.mark.parametrize('body', [{'use_points': 150}, {'use_points': -100}, {'use_points': True}, {'use_points': '100'},
+                                      {'use_points': 100.0}, {'use_points': None}, {'other': 1}, ['x'], 'abc'])
+    def test_使う量の形が違えば400でDBを呼ばない(self, body):
+        """100 の倍数でない・負・整数でない・知らない項目・辞書でない本文は 400 invalid_use_points で、DB 関数を呼ばない。"""
+        rdb = self._rdb()
+        resp = _call('post', '/api/members/me/card-token', rdb=rdb, json=body)
+        assert resp.status_code == 400 and resp.json()['detail']['code'] == 'invalid_use_points'
+        rdb.rpc.assert_not_called()
+
+    @pytest.mark.parametrize('reason,status', [('insufficient_balance', 409), ('points_disabled', 409),
+                                               ('invalid_use_points', 400), ('member_withdrawn', 403)])
+    def test_DB関数の拒否の理由ごとのステータス(self, reason, status):
+        """DB 関数が断った理由ごとに、決めたステータスと detail.code を返し、乱数を返さないこと。"""
+        resp = _call('post', '/api/members/me/card-token', rdb=self._rdb({'ok': False, 'reason': reason}),
+                     json={'use_points': 100})
+        assert resp.status_code == status and resp.json()['detail']['code'] == reason
+        assert 'token' not in resp.json()
 
     def test_会員ごとに1分6回までで7回目は429(self):
         """同じ会員は 6 回まで 200、7 回目は 429 で DB 関数を呼ばないこと。別の会員はまだ発行できること。"""
@@ -490,13 +527,17 @@ class TestCardToken:
         assert resp.status_code == 200
 
     def test_発行の時点で退会済みなら403(self):
-        """DB 関数が NULL を返した（認証のあとに退会された）なら 403（member_withdrawn）になること。"""
-        resp = _call('post', '/api/members/me/card-token', rdb=self._rdb(None))
+        """DB 関数が member_withdrawn を返した（認証のあとに退会された）なら 403（member_withdrawn）になること。"""
+        resp = _call('post', '/api/members/me/card-token', rdb=self._rdb({'ok': False, 'reason': 'member_withdrawn'}))
         assert resp.status_code == 403 and resp.json()['detail']['code'] == 'member_withdrawn'
 
-    @pytest.mark.parametrize('data', ['', 123, ['2026-12-21T00:05:00+00:00'], {'expires_at': 'x'}])
+    @pytest.mark.parametrize('data', ['', 123, ['2026-12-21T00:05:00+00:00'], {'expires_at': 'x'},
+                                      {'ok': False, 'reason': 'odd'},
+                                      {'ok': True, 'expires_at': '', 'ttl_seconds': 300, 'use_points': 0},
+                                      {'ok': True, 'expires_at': 'x', 'ttl_seconds': 300, 'use_points': 100},
+                                      {'ok': True, 'expires_at': 'x', 'ttl_seconds': 'a', 'use_points': 0}])
     def test_想定外の戻り値は503(self, data):
-        """DB 関数の戻り値が空文字・数値・リスト・辞書なら 503 で、乱数を返さないこと。"""
+        """戻り値が辞書でない・知らない理由・有効期限が空・使う量が送った値と違う・秒数が数でないなら 503 で、乱数を返さない。"""
         resp = _call('post', '/api/members/me/card-token', rdb=self._rdb(data))
         assert resp.status_code == 503 and 'token' not in resp.json()
 

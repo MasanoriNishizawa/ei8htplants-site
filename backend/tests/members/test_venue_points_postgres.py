@@ -777,7 +777,10 @@ class _ContainerRpc:
 @pytest.fixture
 def api_db():
     """API の関数の DB の呼び出しをこのコンテナに向け、許可リスト・admin_users の判定を「管理者ではない」にする。
-    （スレッドから呼ぶテストでも差し替えが競合しないよう、テスト全体で 1 回だけ差し替える）"""
+    （スレッドから呼ぶテストでも差し替えが競合しないよう、テスト全体で 1 回だけ差し替える）
+    今のサーバーは 043 の関数（point_venue_settle・resolve の use_points）を呼ぶので、先に 043 を流す
+    （何度流しても同じ結果。API を通すテストはこのファイルの最後にあるので、ほかのテストは 042 だけの状態で動く）。"""
+    sql((MIGRATIONS / '043_venue_use.sql').read_text(encoding='utf-8'))
     with patch.object(venue_points, 'admin_supabase', _ContainerRpc()), \
             patch.object(venue_points, '_is_admin_user_strict', lambda _user: False):
         yield
@@ -817,14 +820,16 @@ def test_APIで付与のあとトークンが消えた状態の再送はduplicat
     th = hashlib.sha256(token.encode('ascii')).hexdigest()
     assert not token_exists(th)
     again = _api_grant(token, 5000, op)
-    assert again == {'result': 'duplicate', 'points': 50, 'balance': 50, 'grant_id': first['grant_id'], 'display_name': '山＊＊'}
+    assert again == {'result': 'duplicate', 'amount_yen': 5000, 'used_points': 0, 'points': 50, 'balance': 50,
+                     'grant_id': first['grant_id'], 'display_name': '山＊＊'}
     assert _api_grant(token, 5000, str(uuid.uuid4())) == {'status': 409, 'code': 'token_invalid'}
     assert _api_grant(token, 6000, op) == {'status': 409, 'code': 'operation_conflict'}
     assert ledger_count(member, 'venue_grant') == 1 and balance(member) == 50
     # 退会したあとの再送も duplicate（会員が外れたので残高は null）
     assert val(f"SELECT public.member_withdraw('{member}');") == 'withdrawn'
-    assert _api_grant(token, 5000, op) == {'result': 'duplicate', 'points': 50, 'balance': None,
-                                           'grant_id': first['grant_id'], 'display_name': '退会済みの会員'}
+    assert _api_grant(token, 5000, op) == {'result': 'duplicate', 'amount_yen': 5000, 'used_points': 0, 'points': 50,
+                                           'balance': None, 'grant_id': first['grant_id'],
+                                           'display_name': '退会済みの会員'}
 
 
 def test_APIで同じ要求を2本続けて送ると2本目はduplicate(api_db):
