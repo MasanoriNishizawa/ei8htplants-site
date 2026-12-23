@@ -71,7 +71,7 @@ export default function HomeBrandShowcase() {
         </div>
         <div className="home-brands-intro">
           <p>{t('植物との向き合い方から生まれた、3つのブランド。それぞれの世界をご紹介します。', 'Three brands, each shaped by a different way of living with plants.')}</p>
-          <Link to="/official/brands" className="site-link">{t('すべてのブランド', 'All brands')} <span aria-hidden="true">→</span></Link>
+          <Link to="/official/brands" className="site-link">{t('すべてのブランド', 'All brands')}</Link>
         </div>
       </div>
 
@@ -192,7 +192,7 @@ export default function HomeBrandShowcase() {
                 color: '#ffffff', fontWeight: 400, fontFamily: SANS,
                 borderBottom: '1px solid rgba(255,255,255,0.7)', paddingBottom: 3,
               }}>
-                {t('ブランドサイトへ', 'Visit the brand')} <span aria-hidden="true">↗</span>
+                {t('ブランドサイトへ', 'Visit the brand')}
               </span>
             </div>
           </a>

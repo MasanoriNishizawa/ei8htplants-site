@@ -1,0 +1,439 @@
+/* 会員の画面（/member 以下）の見た目をまとめたファイル。
+   雑誌風・植物のギャラリーのような落ち着いた見た目にする。
+   書体と色は index.css の変数（--font-serif・--font-sans・--c-ink・--c-muted・--c-border・--c-green）を使う。
+   アイコン・SVG・絵文字は使わず、文字・色・罫線・余白と、軽い transition だけで見せる */
+
+/* ---- 1. ページの外枠 ---- */
+/* ページ全体の列: 中央寄せの最大幅 720px。左右の余白は狭い画面でも 20px 確保する */
+.member-page {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 56px 20px 96px;
+  box-sizing: border-box;
+  font-family: var(--font-sans);
+  color: var(--c-body);
+  /* 画面に入るときの軽いフェードイン（動きを減らす設定のときは下で止める） */
+  animation: member-fade-in 0.6s ease both;
+}
+/* 見出しの塊: 中央揃え。下に細い罫線を引いて中身と分ける */
+.member-head {
+  text-align: center;
+  margin-bottom: 40px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--c-border);
+}
+/* ページの見出し（h1）: 明朝体で字間を広げる */
+.member-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 5vw, 36px);
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  color: var(--c-ink);
+}
+/* 見出し下の挨拶（「お名前 様」）: 明朝体のやや大きめの文字 */
+.member-greeting {
+  margin: 14px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(17px, 3.4vw, 20px);
+  letter-spacing: 0.12em;
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+/* 見出し下の説明文 */
+.member-lead {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--c-muted);
+}
+
+/* ---- 2. 区画（セクション） ---- */
+/* 区画の外枠: 枠線なし・余白だけで区切る */
+.member-section {
+  margin: 0 0 48px;
+}
+/* 区画の見出しの行: 下に細い罫線 */
+.member-section-head {
+  margin: 0 0 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--c-border);
+}
+/* 区画の小見出し（h2）: 明朝体の大きめの文字 */
+.member-section-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  color: var(--c-ink);
+}
+
+/* ---- 3. 項目名と値の一覧（dl） ---- */
+/* 罫線つきの一覧: 項目名と値を 2 列に並べ、行の間に細い罫線を引く（狭い画面では縦に積む） */
+.member-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(104px, 160px) 1fr;
+}
+/* 項目名: 小さめの薄い文字。行の下に罫線 */
+.member-dl dt {
+  padding: 14px 16px 14px 0;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--c-muted);
+  border-bottom: 1px solid var(--c-border);
+}
+/* 値: 通常の文字。行の下に罫線。長い文字列は折り返す */
+.member-dl dd {
+  margin: 0;
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--c-ink);
+  border-bottom: 1px solid var(--c-border);
+  overflow-wrap: anywhere;
+}
+/* 金額の一覧で右揃えにする値 */
+.member-dl dd.member-dl-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* 補足の小さい文字（個口数・案内文など） */
+.member-note {
+  display: block;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--c-muted);
+}
+/* 狭い画面: 項目名を値の上に積む */
+@media (max-width: 520px) {
+  .member-dl { grid-template-columns: 1fr; }
+  .member-dl dt { padding: 12px 0 0; border-bottom: none; }
+  .member-dl dd { padding: 2px 0 12px; }
+}
+
+/* ---- 4. ポイントのカード ---- */
+/* ポイントのカード: 深い緑の地に白い文字。角は丸めない */
+.member-points-card {
+  background: var(--c-green);
+  color: #f8f7f3;
+  padding: 32px clamp(20px, 5vw, 40px);
+  margin-bottom: 8px;
+}
+/* カードの項目名（保有ポイント）: 小さい字間広めの文字 */
+.member-points-card dt {
+  font-family: var(--font-serif);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: rgba(248, 247, 243, 0.7);
+}
+/* カードの dl: 余白なしで縦に並べる */
+.member-points-card dl {
+  margin: 0;
+}
+/* 残高（dd）: 大きな明朝体の数字 */
+.member-points-balance {
+  margin: 6px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(44px, 11vw, 64px);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: lining-nums;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+/* 有効期限の行: 小さく添える。上に薄い罫線 */
+.member-points-card dl.member-points-expiry {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  margin: 24px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(248, 247, 243, 0.25);
+}
+/* 有効期限の項目名 */
+.member-points-expiry dt {
+  letter-spacing: 0.2em;
+}
+/* 有効期限の値 */
+.member-points-expiry dd {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: rgba(248, 247, 243, 0.92);
+}
+/* ポイントの案内（準備中・読み込み中・エラー）: 罫線で囲った静かな枠 */
+.member-quiet {
+  margin: 0;
+  padding: 20px 0;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--c-muted);
+  border-top: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+}
+
+/* ---- 5. ポイント履歴 ---- */
+/* 履歴の入れ物: カードの下に余白 */
+.member-history {
+  margin-top: 28px;
+}
+/* 履歴の見出し（h3）: 明朝体の小さい見出し */
+.member-history h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  color: var(--c-ink);
+}
+/* 履歴の表: 細い罫線だけの上品な一覧。数字は桁を揃える */
+.member-history table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* 履歴の表の見出しセル: 小さく薄い文字、上下に罫線 */
+.member-history th {
+  padding: 10px 8px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  color: var(--c-muted);
+  border-top: 1px solid var(--c-ink);
+  border-bottom: 1px solid var(--c-border);
+}
+/* 履歴の表のデータセル: 行の下に薄い罫線 */
+.member-history td {
+  padding: 12px 8px;
+  color: var(--c-ink);
+  border-bottom: 1px solid var(--c-border);
+}
+/* 履歴の読み込み中・エラー・空の文言 */
+.member-history-msg {
+  margin: 0;
+  padding: 14px 0;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+/* ---- 6. メニューのタイル ---- */
+/* タイルの格子: 3 列。幅が足りなければ 2 列、さらに狭ければ 1 列に落とす */
+.member-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+/* タイル 1 枚: 大きめのリンク。枠線と背景を、ホバー・フォーカスでゆっくり変える */
+.member-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 104px;
+  padding: 20px 18px;
+  box-sizing: border-box;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  color: var(--c-ink);
+  text-decoration: none;
+  transition: border-color 0.5s ease, background-color 0.5s ease, color 0.5s ease;
+}
+/* タイルのホバー・キーボードフォーカス: 枠を緑に、背景を薄い緑がかった色にする */
+.member-tile:hover,
+.member-tile:focus-visible {
+  border-color: var(--c-green);
+  background: #eef2ea;
+  outline: 2px solid var(--c-green);
+  outline-offset: 2px;
+}
+/* タイルの日本語の名前: 明朝体 */
+.member-tile-name {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+/* 2 列に落とす幅（タブレット・大きめのスマホ） */
+@media (max-width: 640px) {
+  .member-tiles { grid-template-columns: repeat(2, 1fr); }
+}
+/* 1 列に落とす幅 */
+@media (max-width: 380px) {
+  .member-tiles { grid-template-columns: 1fr; }
+  .member-tile { min-height: 96px; }
+}
+
+/* ---- 7. 文字のリンク・ボタン ---- */
+/* 控えめな文字リンク（退会・戻るリンク）: 小さい薄い文字、下線は細く */
+.member-quiet-link {
+  color: var(--c-muted);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--c-border);
+  transition: color 0.4s ease, text-decoration-color 0.4s ease;
+}
+.member-quiet-link:hover {
+  color: var(--c-ink);
+  text-decoration-color: var(--c-ink);
+}
+/* ページ下部の中央寄せの行（ログアウト・戻るリンク） */
+.member-foot {
+  text-align: center;
+  margin: 28px 0 0;
+}
+/* 副ボタン（ログアウト・前へ・次へ・もっと見る）: 細い枠だけ。ホバーで墨色に反転 */
+.member-btn-sub {
+  padding: 11px 28px;
+  background: transparent;
+  color: var(--c-ink);
+  border: 1px solid var(--c-border);
+  border-radius: 0;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+}
+.member-btn-sub:hover:not(:disabled) {
+  background: var(--c-ink);
+  color: #fff;
+  border-color: var(--c-ink);
+}
+.member-btn-sub:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---- 8. 購入履歴の一覧 ---- */
+/* 注文の一覧: 罫線だけの縦リスト */
+.member-orders {
+  list-style: none;
+  margin: 0 0 32px;
+  padding: 0;
+  border-top: 1px solid var(--c-ink);
+}
+/* 注文 1 件: 下に細い罫線 */
+.member-orders li {
+  border-bottom: 1px solid var(--c-border);
+}
+/* 注文のリンク: 行全体が押せる。ホバーで背景をゆっくり変える */
+.member-order-link {
+  display: block;
+  padding: 20px 8px;
+  color: var(--c-ink);
+  text-decoration: none;
+  transition: background-color 0.5s ease;
+}
+.member-order-link:hover,
+.member-order-link:focus-visible {
+  background: #eef2ea;
+  outline: 2px solid var(--c-green);
+  outline-offset: 2px;
+}
+/* 注文の 1 行（日時と状態・番号と合計）: 両端揃え */
+.member-order-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+/* 日時・状態の行: 小さく薄い文字 */
+.member-order-meta {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--c-muted);
+}
+/* 注文番号と合計の行: 番号は明朝体、金額は大きめの明朝体の数字 */
+.member-order-main {
+  margin: 6px 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+.member-order-total {
+  font-size: 20px;
+  font-variant-numeric: lining-nums;
+}
+/* 商品名・ポイントの行 */
+.member-order-sub {
+  display: block;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--c-body);
+}
+/* ページ送り */
+.member-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 24px;
+  font-family: var(--font-serif);
+  color: var(--c-muted);
+}
+
+/* ---- 9. 注文の明細 ---- */
+/* 商品の行: 左に商品名、右に金額。下に罫線 */
+.member-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--c-border);
+}
+.member-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  font-size: 15px;
+  border-bottom: 1px solid var(--c-border);
+}
+/* 合計の行: 値を大きな明朝体にする */
+.member-dl dd.member-dl-total {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  text-align: right;
+}
+
+/* ---- 10. 会員証 ---- */
+/* QR を載せる白い台紙: 中央寄せ、細い枠 */
+.member-card-sheet {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  padding: clamp(28px, 6vw, 48px) clamp(16px, 5vw, 40px);
+  margin-bottom: 24px;
+  text-align: center;
+}
+/* 会員証の名前: 明朝体 */
+.member-card-name {
+  margin: 0 0 20px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  letter-spacing: 0.14em;
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 11. 動きの設定 ---- */
+/* 軽いフェードインの定義 */
+@keyframes member-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+/* 動きを減らす設定のとき: フェードインも transition も止める */
+@media (prefers-reduced-motion: reduce) {
+  .member-page { animation: none; }
+  .member-tile,
+  .member-order-link,
+  .member-quiet-link,
+  .member-btn-sub {
+    transition: none;
+  }
+}

@@ -9,7 +9,6 @@ import { formatYen } from '../../lib/format'
 import { formatPointsDelta } from '../../lib/points/pointsLabels'
 import { formatJstDate } from '../../lib/localDate'
 import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
-import { memberPanelStyle, memberSecondaryButtonStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
 
 /**
  * URL のクエリから 1 以上のページ番号を読む
@@ -65,30 +64,29 @@ export default function MemberOrders() {
       )}
       {data && data.items.length > 0 && (
         // 注文の一覧（1 件ごとに日時・注文番号・状態・合計・商品名。押すと詳細へ）
-        <ul style={{ ...memberPanelStyle, listStyle: 'none', paddingTop: 8, paddingBottom: 8 }}>
+        <ul className="member-orders">
           {data.items.map((o) => (
-            <li key={o.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
-              <Link to={`${MEMBER_PATHS.orders}/${encodeURIComponent(o.id)}`} state={{ from: `${MEMBER_PATHS.orders}?page=${page}` }}
-                style={{ display: 'block', padding: '16px 4px', color: 'var(--c-ink)', textDecoration: 'none' }}>
+            <li key={o.id}>
+              <Link to={`${MEMBER_PATHS.orders}/${encodeURIComponent(o.id)}`} state={{ from: `${MEMBER_PATHS.orders}?page=${page}` }} className="member-order-link">
                 {/* 1 行目: 日時と状態 */}
-                <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, color: 'var(--c-muted)' }}>
+                <span className="member-order-row member-order-meta">
                   <span>{formatJstDate(o.created_at, true)}</span>
                   <span>{memberOrderStatusLabel(o.status, t)}</span>
                 </span>
                 {/* 2 行目: 注文番号と合計 */}
-                <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15, margin: '4px 0' }}>
+                <span className="member-order-row member-order-main">
                   <span>{t('注文番号', 'Order')} {o.order_no}</span>
-                  <span>{formatYen(o.total)}</span>
+                  <span className="member-order-total">{formatYen(o.total)}</span>
                 </span>
                 {/* ポイント行: 使ったポイントと付与されたポイント（0・null のときは出さない） */}
                 {((o.points_used ?? 0) > 0 || (o.points_awarded ?? 0) > 0) && (
-                  <span style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--c-body)', marginBottom: 4 }}>
+                  <span className="member-order-sub" style={{ display: 'flex', gap: 16, marginBottom: 4 }}>
                     {(o.points_used ?? 0) > 0 && <span>{t('ポイント利用', 'Points used')} {formatPointsDelta(-(o.points_used ?? 0))}</span>}
                     {(o.points_awarded ?? 0) > 0 && <span>{t('付与', 'Earned')} {formatPointsDelta(o.points_awarded ?? 0)}</span>}
                   </span>
                 )}
                 {/* 3 行目: 商品名（3 件まで） */}
-                <span style={{ display: 'block', fontSize: 13, color: 'var(--c-body)', lineHeight: 1.6 }}>
+                <span className="member-order-sub">
                   {o.items.slice(0, 3).map((i) => i.product_name).join(' / ')}{o.items.length > 3 ? t(` ほか${o.items.length - 3}点`, ` and ${o.items.length - 3} more`) : ''}
                 </span>
               </Link>
@@ -98,15 +96,15 @@ export default function MemberOrders() {
       )}
       {/* ページ送り（2 ページ以上あるときだけ） */}
       {data && pageCount > 1 && (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginBottom: 24 }}>
-          <button type="button" style={memberSecondaryButtonStyle} disabled={page <= 1} onClick={() => setSearchParams({ page: String(page - 1) })}>{t('前へ', 'Previous')}</button>
-          <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>{page} / {pageCount}</span>
-          <button type="button" style={memberSecondaryButtonStyle} disabled={page >= pageCount} onClick={() => setSearchParams({ page: String(page + 1) })}>{t('次へ', 'Next')}</button>
+        <div className="member-pager">
+          <button type="button" className="member-btn-sub" disabled={page <= 1} onClick={() => setSearchParams({ page: String(page - 1) })}>{t('前へ', 'Previous')}</button>
+          <span>{page} / {pageCount}</span>
+          <button type="button" className="member-btn-sub" disabled={page >= pageCount} onClick={() => setSearchParams({ page: String(page + 1) })}>{t('次へ', 'Next')}</button>
         </div>
       )}
       {/* マイページへ戻るリンク */}
-      <p style={{ textAlign: 'center' }}>
-        <Link to={MEMBER_PATHS.home} style={memberTextLinkStyle}>{t('マイページへ戻る', 'Back to my account')}</Link>
+      <p className="member-foot">
+        <Link to={MEMBER_PATHS.home} className="member-quiet-link">{t('マイページへ戻る', 'Back to my account')}</Link>
       </p>
     </MemberPage>
   )

@@ -11,7 +11,7 @@ const LINES = [
     subtitle: { ja: 'ビザールプランツ', en: 'Bizarre plants' },
     teaser: {
       ja: 'アガベ・塊根植物・灌木など、個性的な姿を持つビザールプランツを専門に扱います。初めての一株からコレクター向けまで、育てる楽しさをともに見つけていきます。',
-      en: 'We specialize in bizarre plants — agaves, caudiciform succulents, and more. From your very first plant to collector specimens, we help you discover the joy of growing.',
+      en: 'We specialize in bizarre plants — agaves, caudex, and more. From your very first plant to collector specimens, we help you discover the joy of growing.',
     },
     to: BRAND_SITE_URLS.ei8htplants,
   },
@@ -95,7 +95,7 @@ export default function Concept() {
                   <span style={{ display: 'block', fontSize: 13, letterSpacing: '0.06em', color: 'var(--c-muted)', marginBottom: 16 }}>{t(subtitle.ja, subtitle.en)}</span>
                   <p style={{ fontSize: 16, lineHeight: 1.8, color: 'var(--c-body)', margin: '0 0 20px' }}>{t(teaser.ja, teaser.en)}</p>
                   {/* ブランドサイトへの案内（下線リンクの見た目。カード全体がリンクなので、ここは文字だけ） */}
-                  <span style={{ fontSize: 14, letterSpacing: '0.06em', color: 'var(--c-ink)', borderBottom: '1px solid currentColor', paddingBottom: 3 }}>{t('ブランドサイトへ', 'Visit the brand')} <span aria-hidden="true">↗</span></span>
+                  <span style={{ fontSize: 14, letterSpacing: '0.06em', color: 'var(--c-ink)', borderBottom: '1px solid currentColor', paddingBottom: 3 }}>{t('ブランドサイトへ', 'Visit the brand')}</span>
                 </div>
               </a>
             ))}

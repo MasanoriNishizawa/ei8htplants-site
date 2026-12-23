@@ -40,15 +40,12 @@ export default function OurBrands() {
         description={t('植物との向き合い方から生まれた、ei8ht plantsの3つのブランドをご紹介します。', 'Discover three distinct brands shaped by different ways of living with plants.')}
       />
       {/* ブランド一覧への導入と、一覧セクションへのスクロール案内 */}
-      {/* 見出しは読める日本語・英語の 1 文にし、英語の小さなラベル・番号は付けない。右の円は飾り（読み上げない） */}
+      {/* 見出しは読める日本語・英語の 1 文にし、英語の小さなラベル・番号は付けない */}
       <section className="our-brands-hero">
         <div className="our-brands-hero-copy" data-reveal>
           <h1>{t('3つのブランド', 'Our three brands')}</h1>
           <p>{t('植物のかたちを集め、景色を仕立て、暮らしに迎える。植物とのさまざまな関係から生まれた3つのブランドです。', 'Collecting unusual forms, shaping living landscapes, and making room for plants at home. Three brands, each with its own way of seeing plants.')}</p>
-          <a href="#brand-collection" className="site-link">{t('ブランドを知る', 'Meet the brands')} <span aria-hidden="true">↓</span></a>
-        </div>
-        <div className="our-brands-hero-stamp" aria-hidden="true">
-          <i />
+          <a href="#brand-collection" className="site-link">{t('ブランドを知る', 'Meet the brands')}</a>
         </div>
       </section>
 
@@ -75,13 +72,12 @@ export default function OurBrands() {
               >
                 {image && <img decoding="async" className="our-brand-card-photo" src={image} alt="" loading="lazy" />}
                 <span className="our-brand-card-shade" aria-hidden="true" />
-                {!image && <span className="our-brand-card-orbit" aria-hidden="true" />}
                 <div className="our-brand-card-content">
                   <img loading="lazy" decoding="async" className="our-brand-logo" src={brand.logo} alt="" />
                   <p>{t(brand.descriptorJa, brand.descriptorEn)}</p>
                   <h3>{brand.name}</h3>
                   <span className="our-brand-description">{t(brand.descJa, brand.descEn)}</span>
-                  <span className="our-brand-visit">{t('ブランドサイトへ', 'Visit the brand')} <span aria-hidden="true">↗</span></span>
+                  <span className="our-brand-visit">{t('ブランドサイトへ', 'Visit the brand')}</span>
                 </div>
                 {/* 編集モードのときだけ、カードの上に枠を重ねる（リンクの中なので span の枠） */}
                 {slotKey && <PageImageSlotTarget slotKey={slotKey} empty={!image} insideLink />}

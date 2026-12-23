@@ -289,13 +289,13 @@ describe('HUE のページの動きと表示', () => {
     expect(jaText).toMatch(/陶器の鉢/)
   })
 
-  it('横に流す条件を満たすときだけ、場面を横に流す版（hue-scenes--flow）を使い、3 場面と進み具合の表示が出る', async () => {
+  it('横に流す条件を満たすときだけ、場面を横に流す版（hue-scenes--flow）を使い、3 場面が出て、進み具合の表示は出さない', async () => {
     installMatchMedia({ flow: true })
     const flowing = await renderPage(<Hue />)
     const section = flowing.container.querySelector('.hue-scenes--flow')
     expect(section).not.toBeNull()
     expect(section?.querySelectorAll('.hue-scene')).toHaveLength(3)
-    expect(section?.querySelector('.hue-scenes-counter')?.textContent).toBe('01 / 03')
+    expect(section?.querySelector('.hue-scenes-footer')).toBeNull()
     flowing.unmount()
     // 条件を満たさないとき・matchMedia が無いときは縦に並べる
     installMatchMedia({ flow: false })

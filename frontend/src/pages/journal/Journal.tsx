@@ -164,7 +164,7 @@ export default function Journal() {
                         </p>
                       )}
                       <span style={{ fontFamily: SANS, fontSize: 12, color: '#1c1c1c', letterSpacing: '3px', textTransform: 'uppercase', borderBottom: '1px solid #1c1c1c', paddingBottom: 3 }}>
-                        Read Article →
+                        Read Article
                       </span>
                     </div>
                   </div>
@@ -218,7 +218,7 @@ export default function Journal() {
                           </p>
                         )}
                         <span style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '2px', textTransform: 'uppercase' }}>
-                          Read →
+                          Read
                         </span>
                       </Link>
                     </article>

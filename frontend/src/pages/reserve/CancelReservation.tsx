@@ -77,7 +77,6 @@ export default function CancelReservation() {
       <div style={{ maxWidth: 480, margin: '0 auto', padding: '60px 20px 80px' }}>
         {/* ページの見出し */}
         <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-          <p style={{ fontSize: 12, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 14px' }}>Habitat Oides</p>
           <h1 style={{ fontSize: 'clamp(22px, 5vw, 32px)', fontWeight: 200, letterSpacing: '0.1em', textTransform: 'uppercase', margin: 0, color: 'var(--c-ink)' }}>
             {t('予約キャンセル', 'Cancel Reservation')}
           </h1>

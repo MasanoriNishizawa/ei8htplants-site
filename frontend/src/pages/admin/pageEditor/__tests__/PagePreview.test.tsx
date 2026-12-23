@@ -192,6 +192,7 @@ describe('PagePreview（ページ画像の編集のプレビュー）', () => {
 
   it.each([
     ['ei8htplants/about', 'ei8htplants', 'about', 'editable-slot-ei8ht-about-hero'],
+    ['ei8htplants/plants', 'ei8htplants', 'plants', 'editable-slot-ei8ht-plant-01'],
     ['habitat-oides/workshop', 'habitat-oides', 'workshop', 'editable-slot-habitat-workshop-main'],
     ['hue/choose', 'hue', 'choose', 'editable-slot-hue-color-03'],
     // 公式サイトのトップ（Home）は events など別の api と matchMedia を使うので、ここでは扱わない（PageImagePublicPages.test.tsx で確かめる）

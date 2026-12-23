@@ -25,7 +25,7 @@ export default function HomeShopSection({ products }: HomeShopSectionProps) {
           {t('ショップの新着', 'New in the shop')}
         </h2>
         <Link to="/official/shop" className="site-link">
-          {t('すべての商品', 'View all')} <span aria-hidden="true">→</span>
+          {t('すべての商品', 'View all')}
         </Link>
       </div>
       {/* 商品カードの並び（画面に入るとふわっと表示する） */}

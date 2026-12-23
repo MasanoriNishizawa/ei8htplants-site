@@ -2,6 +2,7 @@
 // 公開サイトのお問い合わせ画面（pages/Contact.tsx）と同じ書体・余白・色に合わせる。アイコン・飾りの SVG は使わない
 import type { ReactNode } from 'react'
 import PageMeta from '../PageMeta'
+import './member.css'
 
 /** MemberPage の引数 */
 interface MemberPageProps {
@@ -9,26 +10,29 @@ interface MemberPageProps {
   title: string
   /** 見出しの下の説明（任意） */
   lead?: ReactNode
+  /** 見出しの下に明朝体で出す挨拶（任意。お名前 様 など。空なら出さない） */
+  greeting?: string
   /** 中身 */
   children: ReactNode
 }
 
 /**
  * 会員の画面の外枠（見出し・説明・中身）。検索エンジンに登録しないよう noindex を付ける
- * @param props - 見出し・説明・中身
+ * @param props - 見出し・説明・挨拶・中身
  * @returns 画面の外枠
  */
-export function MemberPage({ title, lead, children }: MemberPageProps) {
+export function MemberPage({ title, lead, greeting, children }: MemberPageProps) {
   return (
     <>
       <PageMeta title={title} description={title} />
       <meta name="robots" content="noindex" />
-      {/* 中央寄せの 640px の列（お問い合わせ画面と同じ幅と余白） */}
-      <div style={{ width: '100%', maxWidth: 640, margin: '0 auto', padding: '48px 20px 80px', boxSizing: 'border-box' }}>
-        {/* 見出しと説明。下に細い線を引いて中身と分ける */}
-        <div style={{ textAlign: 'center', marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid var(--c-border)' }}>
-          <h1 style={{ fontSize: 'clamp(24px, 4.5vw, 34px)', fontWeight: 400, letterSpacing: '0.06em', margin: lead ? '0 0 12px' : 0, color: 'var(--c-ink)' }}>{title}</h1>
-          {lead && <p style={{ fontSize: 15, color: 'var(--c-muted)', lineHeight: 1.8, margin: 0 }}>{lead}</p>}
+      {/* 中央寄せの列（余白・フェードインは member.css の .member-page） */}
+      <div className="member-page">
+        {/* 見出しの塊: 見出し・挨拶・説明（下に罫線） */}
+        <div className="member-head">
+          <h1 className="member-title">{title}</h1>
+          {greeting && <p className="member-greeting">{greeting}</p>}
+          {lead && <p className="member-lead">{lead}</p>}
         </div>
         {children}
       </div>
@@ -52,12 +56,12 @@ interface MemberMessageProps {
 export function MemberMessage({ kind, children }: MemberMessageProps) {
   /** 種類ごとの色（赤: エラー / 緑: 完了などのお知らせ / 灰: 案内） */
   const colors = kind === 'error'
-    ? { background: '#fdf0ee', border: '1px solid #f5c6c0', color: '#c0392b' }
+    ? { background: '#fbf1ef', border: '1px solid #ecc5bf', color: '#a8332a' }
     : kind === 'info'
-      ? { background: '#e8f5e9', border: '1px solid #a5d6a7', color: '#2e7d32' }
-      : { background: '#fff', border: '1px solid var(--c-border)', color: 'var(--c-body)' }
+      ? { background: '#eef2ea', border: '1px solid #c5d2bd', color: 'var(--c-green)' }
+      : { background: 'transparent', border: '1px solid var(--c-border)', color: 'var(--c-body)' }
   return (
-    <div role={kind === 'error' ? 'alert' : 'status'} style={{ ...colors, padding: '14px 18px', borderRadius: 4, fontSize: 14, lineHeight: 1.8, marginBottom: 20 }}>
+    <div role={kind === 'error' ? 'alert' : 'status'} style={{ ...colors, padding: '14px 18px', borderRadius: 0, fontSize: 14, lineHeight: 1.8, marginBottom: 20 }}>
       {children}
     </div>
   )

@@ -203,9 +203,6 @@ export default function JournalArticle() {
         {/* 関連商品 */}
         {linkedProducts.length > 0 && (
           <div style={{ borderTop: '1px solid var(--c-border)', marginTop: 64, paddingTop: 56 }}>
-            <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '4px', textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 6px' }}>
-              Shop
-            </p>
             <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.2vw, 26px)', fontWeight: 300, color: 'var(--c-ink)', margin: '0 0 36px' }}>
               {t('記事で紹介した商品', 'Featured Products')}
             </h2>

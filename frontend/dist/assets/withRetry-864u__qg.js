@@ -1,0 +1,1 @@
+async function f(w,e){var a;let r=0;for(;;)try{return await w()}catch(t){const c=(a=e.recover)==null?void 0:a.call(e,t);if(c)return c;if(!e.isTransient(t)||r>=e.delaysMs.length)throw t;await new Promise(y=>setTimeout(y,e.delaysMs[r])),r+=1}}export{f as w};

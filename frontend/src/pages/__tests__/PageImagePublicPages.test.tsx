@@ -3,6 +3,7 @@
  *
  * 対象のページと枠:
  * - ei8ht plants の About（Ei8htPlantsAbout.tsx）: ei8ht-about-hero・ei8ht-wordmark
+ * - ei8ht plants の植物ページ（Ei8htPlantsPlants.tsx）: ei8ht-plant-01〜04（種類ごとの写真。localSrc は無し）
  * - Habitat Oides の Workshop（HabitatOidesWorkshop.tsx）: habitat-workshop-main
  * - HUE の読みもの（HueEditorialPage.tsx）: about / choose / living の見出しの写真と記事の写真
  * - 公式サイトのトップ（Home.tsx）: official-hero
@@ -24,6 +25,7 @@ import { api } from '../../lib/api/api'
 import { TEXT_LOGO } from '../../lib/brand/brands'
 import { BRAND_SHOWCASES } from '../../lib/brand/brandShowcase'
 import { PageImageEditContext, type PageImageEditValue } from '../../lib/pageImages/pageImageEdit'
+import Ei8htPlantsPlants from '../brands/ei8htplants/Ei8htPlantsPlants'
 import Ei8htPlantsAbout from '../brands/ei8htplants/Ei8htPlantsAbout'
 import HabitatOidesWorkshop from '../brands/habitat-oides/HabitatOidesWorkshop'
 import HueEditorialPage from '../brands/hue/HueEditorialPage'
@@ -189,6 +191,53 @@ describe('Ei8htPlantsAbout（ei8ht plants の About）の画像', () => {
     stubList({ 'ei8ht-about-hero': '/saved-about.jpg' })
     await renderPage(<Ei8htPlantsAbout />, editValue({ draftUrls: { 'ei8ht-about-hero': '' } }))
     expect(screen.getByRole('img', { name: HERO_ALT })).toHaveAttribute('src', HERO_LOCAL)
+  })
+})
+
+/* ---- ei8ht plants の植物ページ ---- */
+
+describe('Ei8htPlantsPlants（ei8ht plants の植物ページ）の種類ごとの写真', () => {
+  /** 種類ごとの記事（article.ep-plant-line）を、並び順で返す */
+  const articles = () => Array.from(document.querySelectorAll('article.ep-plant-line'))
+
+  it('写真が未保存なら、お客様の画面では写真の枠を出さず、文章だけの 1 列にする', async () => {
+    await renderPage(<Ei8htPlantsPlants />)
+    expect(articles()).toHaveLength(4)
+    expect(document.querySelector('.ep-plant-line-photo')).toBeNull()
+    expect(document.querySelector('.ep-plant-line--photo')).toBeNull()
+    expect(document.querySelector('[data-page-edit-target]')).toBeNull()
+  })
+
+  it('保存した URL がある種類だけ、写真と文章の 2 列（ep-plant-line--photo）になる。prefix=ei8ht- で一括取得する', async () => {
+    stubList({ 'ei8ht-plant-01': '/saved-agave.jpg', 'ei8ht-plant-03': '/saved-shrub.jpg' })
+    await renderPage(<Ei8htPlantsPlants />)
+    expect(listMock()).toHaveBeenCalledWith('ei8ht-')
+    const items = articles()
+    expect(items.map((el) => el.classList.contains('ep-plant-line--photo'))).toEqual([true, false, true, false])
+    expect(items[0].querySelector('img')).toHaveAttribute('src', '/saved-agave.jpg')
+    expect(items[2].querySelector('img')).toHaveAttribute('src', '/saved-shrub.jpg')
+    expect(items[1].querySelector('img')).toBeNull()
+  })
+
+  it('一括取得に失敗しても止まらず、文章だけで表示を続ける', async () => {
+    listMock().mockRejectedValue(new Error('network'))
+    await renderPage(<Ei8htPlantsPlants />)
+    expect(articles()).toHaveLength(4)
+    expect(document.querySelector('.ep-plant-line-photo')).toBeNull()
+  })
+
+  it('編集モードでは、写真が無い種類にも平らな空の枠と編集の枠が 4 つ出て、草稿の URL を出し、クリックで枠を選べる', async () => {
+    const onSelectSlot = vi.fn()
+    await renderPage(<Ei8htPlantsPlants />, editValue({ onSelectSlot, draftUrls: { 'ei8ht-plant-02': '/draft-caudex.jpg' } }))
+    // 1. 4 つの種類すべてに写真の枠が出る（写真が無い枠は data-empty）
+    expect(document.querySelectorAll('.ep-plant-line-photo')).toHaveLength(4)
+    expect(document.querySelectorAll('.ep-plant-line-photo[data-empty="true"]')).toHaveLength(3)
+    // 2. 草稿の URL が出る
+    expect(articles()[1].querySelector('img')).toHaveAttribute('src', '/draft-caudex.jpg')
+    // 3. 枠のボタンの名前に種類名が入り、クリックでキーが渡る
+    expect(screen.getByRole('button', { name: '植物の種類の写真（アガベ）を変更' })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('editable-slot-ei8ht-plant-04'))
+    expect(onSelectSlot).toHaveBeenCalledWith('ei8ht-plant-04')
   })
 })
 
@@ -446,7 +495,7 @@ describe('OurBrands（公式サイトの Our Brands）のカードの写真', ()
   it('official-brand-hue も hue-color-01 も未保存なら、HUE のカードは写真を出さない', async () => {
     await renderPage(<OurBrands />)
     expect(photoSrc(cards()[2])).toBeNull()
-    expect(cards()[2].querySelector('.our-brand-card-orbit')).not.toBeNull()
+    expect(cards()[2].querySelector('.our-brand-card-orbit')).toBeNull()
   })
 
   it('保存した URL（official-brand-*）があれば3枚ともそちらを優先し、HUE は hue-color-01 より official-brand-hue を出す', async () => {

@@ -108,11 +108,15 @@ describe('MSW のサイト画像（一括取得・habitat-・ei8ht-・official- 
     expect(list.filter(({ url }) => url).map(({ key }) => key)).toEqual(['habitat-hero-01', 'habitat-object-01'])
   })
 
-  it('prefix=ei8ht- は3件（ei8ht-about-hero を含む）をキーの昇順ですべて空の URL で返す', async () => {
+  it('prefix=ei8ht- は7件（ei8ht-about-hero・ei8ht-plant-01〜04 を含む）をキーの昇順ですべて空の URL で返す', async () => {
     const { body } = await call('/api/site-assets?prefix=ei8ht-')
     expect(body).toEqual([
       { key: 'ei8ht-about-hero', url: '' },
       { key: 'ei8ht-hero', url: '' },
+      { key: 'ei8ht-plant-01', url: '' },
+      { key: 'ei8ht-plant-02', url: '' },
+      { key: 'ei8ht-plant-03', url: '' },
+      { key: 'ei8ht-plant-04', url: '' },
       { key: 'ei8ht-wordmark', url: '' },
     ])
   })

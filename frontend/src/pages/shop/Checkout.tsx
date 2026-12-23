@@ -1615,7 +1615,6 @@ export default function Checkout() {
         {/* ヘッダー */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
           <div style={{ maxWidth: 960, margin: '0 auto', padding: '32px 24px' }}>
-            <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: 'var(--c-muted)', margin: '0 0 8px', textTransform: 'uppercase' }}>ei8ht plants</p>
             <h1 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.06em' }}>{t('ご注文手続き', 'Checkout')}</h1>
           </div>
         </div>

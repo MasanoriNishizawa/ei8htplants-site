@@ -1,6 +1,6 @@
-import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { m, useMotionValueEvent, type MotionValue, useScroll, useSpring, useTransform } from 'motion/react'
+import { m, type MotionValue, useScroll, useSpring, useTransform } from 'motion/react'
 import PageMeta from '../../../components/PageMeta'
 import { useT } from '../../../lib/lang/lang'
 import { BRAND } from '../../../lib/brand/brands'
@@ -30,8 +30,6 @@ const orderStyle = (index: number) => ({ '--hue-order': index }) as CSSPropertie
 
 /** 場面 1 つぶんのデータ */
 interface HueScene {
-  /** 小さなラベル（窓辺など） */
-  label: string
   /** 見出し（改行を含む） */
   title: ReactNode
   /** 本文 */
@@ -44,7 +42,7 @@ interface HueScene {
 
 /**
  * 最初の画面の大きな写真。表示時に clip-path で窓のように開き、スクロールに合わせてごくゆっくり拡大しながら上へずれる。
- * 写真が未登録のときは、釉薬のような色面（CSS の data-empty）だけを同じように開く。
+ * 写真が未登録のときは、お客様の画面では枠ごと出さず、編集モードでは平らな色の枠だけを出す（CSS の data-empty）。
  * スクロールの測定は動かすときだけ行う（still のときは HeroPhotoStill を使う）。
  * @param props.heroRef - 最初の画面の要素（スクロールの進み具合の基準）
  * @param props.src - 写真の URL（空なら写真なし）
@@ -86,21 +84,18 @@ function HeroPhotoStill({ src, alt }: { src: string; alt: string }) {
 }
 
 /**
- * 場面 1 つ（左に番号・ラベル・見出し・本文、右に写真）。縦に並べるときも横に流すときも同じ中身を使う。
- * 写真は直前の文（ラベル・見出し・本文）が説明しているので、読み上げを重ねない飾りとして alt を空にする。
+ * 場面 1 つ（左に見出し・本文、右に写真）。縦に並べるときも横に流すときも同じ中身を使う。
+ * 写真は直前の文（見出し・本文）が説明しているので、読み上げを重ねない飾りとして alt を空にする。
  * @param props.scene - 場面のデータ
- * @param props.index - 場面の番号（0 始まり）
  * @param props.still - 動きを止めるか
  * @param props.flow - 横に流しているか（true のとき写真は列の進み具合に合わせて横へゆるくずれる）
  * @param props.shift - 横に流すときの、写真の横のずれ
  * @returns 場面の article
  */
-function SceneItem({ scene, index, still, flow, shift }: { scene: HueScene; index: number; still: boolean; flow: boolean; shift?: MotionValue<string> }) {
+function SceneItem({ scene, still, flow, shift }: { scene: HueScene; still: boolean; flow: boolean; shift?: MotionValue<string> }) {
   return (
     <article className="hue-scene">
       <Reveal still={still} className="hue-scene-copy">
-        <p className="hue-scene-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</p>
-        <p className="hue-scene-label">{scene.label}</p>
         <h3>{scene.title}</h3>
         <p className="hue-scene-body">{scene.body}</p>
       </Reveal>
@@ -117,18 +112,15 @@ function SceneItem({ scene, index, still, flow, shift }: { scene: HueScene; inde
 
 /**
  * 場面を横に流す版。縦のスクロールの量を、列の横の位置に置き換える（useScroll・useTransform）。
- * 区画の高さは画面 3 つぶん。そのあいだ枠を画面に貼り付け（sticky）、列を左へ送る。進み具合の線と番号も出す。
+ * 区画の高さは画面 3 つぶん。そのあいだ枠を画面に貼り付け（sticky）、列を左へ送る。
  * 幅 900px 以上かつ高さ 640px 以上で、動きを止めないときだけ使う。
  * @param props.scenes - 3 つの場面
  * @param props.ariaLabel - 区画の読み上げ名
- * @param props.cue - 「スクロールして見る」の案内文
  * @returns 場面の区画
  */
-function ScenesFlow({ scenes, ariaLabel, cue }: { scenes: HueScene[]; ariaLabel: string; cue: string }) {
+function ScenesFlow({ scenes, ariaLabel }: { scenes: HueScene[]; ariaLabel: string }) {
   // 区画の要素（スクロールの進み具合の基準。貼り付けている間 0 → 1 になる）
   const sectionRef = useRef<HTMLElement>(null)
-  // 今見えている場面の番号（0 始まり。右下の「01 / 03」に使う）
-  const [current, setCurrent] = useState(0)
   // 区画の進み具合（0〜1）
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] })
   // 進み具合をなめらかに追いかける値
@@ -137,22 +129,13 @@ function ScenesFlow({ scenes, ariaLabel, cue }: { scenes: HueScene[]; ariaLabel:
   const x = useTransform(smooth, [0, 1], ['0%', '-66.6667%'])
   // 写真の横のずれ（列が動くのと逆向きに少しずらして、奥行きを出す）
   const shift = useTransform(smooth, [0, 1], ['6%', '-6%'])
-  // 進み具合の線の長さ
-  const progressScale = useTransform(smooth, [0, 1], [0, 1])
-  // 進み具合から、今の場面の番号を更新する
-  useMotionValueEvent(scrollYProgress, 'change', (value) => setCurrent(Math.min(scenes.length - 1, Math.round(value * (scenes.length - 1)))))
 
   return (
     <section className="hue-scenes hue-scenes--flow" aria-label={ariaLabel} ref={sectionRef}>
       <div className="hue-scenes-pin">
         <m.div className="hue-scenes-track" style={{ x }}>
-          {scenes.map((scene, index) => <SceneItem key={scene.slotKey} scene={scene} index={index} still={false} flow shift={shift} />)}
+          {scenes.map((scene) => <SceneItem key={scene.slotKey} scene={scene} still={false} flow shift={shift} />)}
         </m.div>
-        <div className="hue-scenes-footer" aria-hidden="true">
-          <span className="hue-scenes-counter">{String(current + 1).padStart(2, '0')} / {String(scenes.length).padStart(2, '0')}</span>
-          <span className="hue-scenes-progress"><m.span style={{ scaleX: progressScale }} /></span>
-          <span className="hue-scenes-cue">{cue} <span>→</span></span>
-        </div>
       </div>
     </section>
   )
@@ -183,22 +166,19 @@ export default function Hue() {
   const heroRef = useRef<HTMLElement>(null)
 
   // 一鉢ができるまでの 3 段（植物を選ぶ → 陶器の鉢に仕立てる → 暮らしに届ける）
-  const craftSteps: { key: string; label: string; title: string; body: string }[] = [
+  const craftSteps: { key: string; title: string; body: string }[] = [
     {
       key: 'plant',
-      label: t('植物', 'PLANT'),
       title: t('育てやすい植物を選ぶ', 'Choose plants that are easy to grow'),
       body: t('ビザールプランツも含め、暮らしに迎えやすい植物を選びます。', 'Including bizarre plants, we choose plants that are easy to welcome into everyday life.'),
     },
     {
       key: 'pot',
-      label: t('鉢', 'POT'),
       title: t('陶器の鉢に仕立てる', 'Set it in a ceramic pot'),
       body: t('植物に合わせて陶器の鉢を選び、植え込んで一鉢に仕立てます。', 'We pair each plant with a ceramic pot and plant it, so the two become one piece.'),
     },
     {
       key: 'life',
-      label: t('暮らし', 'LIFE'),
       title: t('そのまま暮らしに', 'Ready for your everyday life'),
       body: t('植物と鉢の組み合わせを、そのまま棚や窓辺、テーブルに迎えられる状態でお届けします。', 'Plant and pot arrive together, ready to place on a shelf, by a window, or on a table.'),
     },
@@ -207,7 +187,6 @@ export default function Hue() {
   // 窓辺・棚・テーブルの 3 つの暮らしの場面（写真は 01・03・05 を使い、枠は 2 つ目以降の枠にする）
   const scenes: HueScene[] = [
     {
-      label: t('窓辺', 'BY THE WINDOW'),
       title: t(<>窓辺に、<br />一鉢を。</>, <>A plant<br />by the window.</>),
       body: t(
         'いつもの窓辺に一鉢あるだけで、部屋の空気が少しやわらぎます。光の移ろいとともに、植物の見え方も変わっていきます。',
@@ -217,7 +196,6 @@ export default function Hue() {
       slotKey: hueSlotKey(0),
     },
     {
-      label: t('棚', 'ON A SHELF'),
       title: t(<>棚の上に、<br />小さな景色を。</>, <>A small scene<br />on a shelf.</>),
       body: t(
         '本や器と並べて、棚に一鉢。陶器の鉢のやわらかな質感が、身の回りのものと並んで暮らしの景色になります。',
@@ -227,7 +205,6 @@ export default function Hue() {
       slotKey: hueSlotKey(2),
     },
     {
-      label: t('テーブル', 'ON THE TABLE'),
       title: t(<>テーブルで、<br />育つ時間を眺める。</>, <>Watch it grow<br />on your table.</>),
       body: t(
         '食卓や机の上に置けば、新しい葉に気づく日が、暮らしの小さな楽しみになります。植物のペースで、ゆっくりと。',
@@ -240,14 +217,13 @@ export default function Hue() {
 
   // 下に並べる、HUE の読みものページへの案内（写真は 02・04・06 を使い、枠は 2 つ目以降の枠にする）
   const readingLinks = [
-    { href: '/about', label: t('HUEについて', 'ABOUT HUE'), title: t('植物と暮らす、HUEのこと。', 'A life with plants, in the HUE way.'), image: paletteImages[1], slotKey: hueSlotKey(1) },
-    { href: '/choose', label: t('一鉢の選び方', 'CHOOSING A PLANT'), title: t('好き、から始める一鉢選び。', 'Start with what you love.'), image: paletteImages[3], slotKey: hueSlotKey(3) },
-    { href: '/living', label: t('植物のある部屋', 'PLANTS AT HOME'), title: t('一鉢から、植物のある部屋に。', 'One plant, and a room with plants.'), image: paletteImages[5], slotKey: hueSlotKey(5) },
+    { href: '/about', title: t('植物と暮らす、HUEのこと。', 'A life with plants, in the HUE way.'), image: paletteImages[1], slotKey: hueSlotKey(1) },
+    { href: '/choose', title: t('好き、から始める一鉢選び。', 'Start with what you love.'), image: paletteImages[3], slotKey: hueSlotKey(3) },
+    { href: '/living', title: t('一鉢から、植物のある部屋に。', 'One plant, and a room with plants.'), image: paletteImages[5], slotKey: hueSlotKey(5) },
   ]
 
-  // 場面の区画の読み上げ名と、横に流すときの案内文
+  // 場面の区画の読み上げ名
   const scenesLabel = t('窓辺・棚・テーブルの3つの場面', 'Three scenes: window, shelf, and table')
-  const scrollCue = t('スクロールして見る', 'SCROLL TO EXPLORE')
   // 場面を横に流すか（横に流せる画面で、動きを止めないとき）
   const flow = flowQuery && !still
   // 最初の画面の写真の代替テキスト
@@ -255,8 +231,9 @@ export default function Hue() {
 
   return (
     <HueMotionProvider>
-      {/* 編集モード・動きを減らす設定では hue-calm-still を付け、hover で位置が動く指定も止める */}
-      <div className={`hue-home hue-calm${still ? ' hue-calm-still' : ''}`}>
+      {/* 編集モード・動きを減らす設定では hue-calm-still を付け、hover で位置が動く指定も止める。
+          編集モードでないとき（お客様が見るとき）は hue-calm-public を付け、写真が無い枠を出さない（hueMotion.css） */}
+      <div className={`hue-home hue-calm${still ? ' hue-calm-still' : ''}${editMode ? '' : ' hue-calm-public'}`}>
         <PageMeta
           title="HUE by ei8ht plants"
           description={t('HUE は、植物を陶器の鉢に仕立てて、暮らしに植物を添えるお手伝いをするラインです。', 'Plants set in ceramic pots, ready to bring into your everyday life. HUE by ei8ht plants.')}
@@ -267,7 +244,6 @@ export default function Hue() {
         <section className="hue-intro" aria-labelledby="hue-title" ref={heroRef}>
           {/* hue-hero-copy は画面の確認テスト（e2e の見出しの折り返し）が探すクラスなので残す */}
           <div className="hue-hero-copy hue-intro-copy">
-            <Reveal still={still} delay={0.1}><p className="hue-intro-overline">{t('暮らしに植物を添える', 'A PLANT FOR EVERYDAY LIFE')}</p></Reveal>
             <h1 id="hue-title" className="hue-intro-title">
               <RiseLines still={still} lines={[t('植物と、', 'Live with'), t('暮らす。', 'plants.')]} emphasisIndex={1} delay={0.25} />
             </h1>
@@ -277,7 +253,7 @@ export default function Hue() {
                 '植物を、陶器の鉢に仕立てて。届いたらそのまま暮らしに迎えられる一鉢で、植物のある毎日のお手伝いをします。',
                 'Plants set in ceramic pots. Each one is ready to welcome into your home, as a small help for living with plants.',
               )}</p>
-              <a className="hue-intro-link" href="#point-of-view">{t('HUEの考え方', 'Discover HUE')} <span aria-hidden="true">↓</span></a>
+              <a className="hue-intro-link" href="#point-of-view">{t('HUEの考え方', 'Discover HUE')}</a>
             </Reveal>
           </div>
           <figure className="hue-intro-figure">
@@ -286,13 +262,11 @@ export default function Hue() {
               {still ? <HeroPhotoStill src={paletteImages[0]} alt={heroAlt} /> : <HeroPhotoMoving heroRef={heroRef} src={paletteImages[0]} alt={heroAlt} />}
               <PageImageSlotTarget slotKey={hueSlotKey(0)} empty={!paletteImages[0]} secondary className="page-edit-target--center" />
             </div>
-            <figcaption className="hue-intro-caption"><span>HUE by ei8ht plants</span><span>{t('植物 / 鉢 / 暮らし', 'PLANT / POT / LIFE')}</span></figcaption>
           </figure>
         </section>
 
         {/* HUE の考え方と、一鉢ができるまでの 3 段 */}
         <section id="point-of-view" className="hue-thought" aria-labelledby="hue-thought-title">
-          <Reveal still={still}><p className="hue-quiet-label">{t('植物と暮らす', 'OUR POINT OF VIEW')}</p></Reveal>
           <div className="hue-thought-grid">
             <h2 id="hue-thought-title">
               <RiseLines still={still} inView lines={t(['一鉢の植物が、', '暮らしの景色になる。'], ['One potted plant can become', 'part of how you live.'])} emphasisIndex={1} />
@@ -316,8 +290,6 @@ export default function Hue() {
                   ? <span className="hue-craft-rule" aria-hidden="true" />
                   : <m.span className="hue-craft-rule" aria-hidden="true" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, amount: 0.8 }} transition={{ duration: 1.4, ease: HUE_EASE, delay: index * 0.15 }} />}
                 <Reveal still={still} delay={0.15 + index * 0.15}>
-                  <p className="hue-craft-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</p>
-                  <p className="hue-craft-label">{step.label}</p>
                   <h3>{step.title}</h3>
                   <p className="hue-craft-body">{step.body}</p>
                 </Reveal>
@@ -328,7 +300,6 @@ export default function Hue() {
 
         {/* 6 枚の写真の並び */}
         <section className="hue-living" aria-labelledby="hue-living-title">
-          <Reveal still={still}><p className="hue-quiet-label">{t('一鉢のある暮らし', 'PLANTS / POTS / HOME')}</p></Reveal>
           <h2 id="hue-living-title" className="hue-living-title">
             <RiseLines still={still} inView lines={[t('一鉢から、暮らしに植物を。', 'Start your life with plants, one pot at a time.')]} />
           </h2>
@@ -346,7 +317,6 @@ export default function Hue() {
                   {/* 編集モードのときだけ、写真の上に枠を重ねる（この並びの枠が本体） */}
                   <PageImageSlotTarget slotKey={hueSlotKey(index)} empty={!url} className="page-edit-target--center" />
                 </div>
-                <span className="hue-shelf-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               </Reveal>
             ))}
           </div>
@@ -354,16 +324,15 @@ export default function Hue() {
 
         {/* 暮らしの 3 つの場面。横に流せる画面では、画面に貼り付けて縦のスクロールに合わせて横へ流し、そうでなければ縦に並べる */}
         {flow ? (
-          <ScenesFlow scenes={scenes} ariaLabel={scenesLabel} cue={scrollCue} />
+          <ScenesFlow scenes={scenes} ariaLabel={scenesLabel} />
         ) : (
           <section className="hue-scenes" aria-label={scenesLabel}>
-            {scenes.map((scene, index) => <SceneItem key={scene.slotKey} scene={scene} index={index} still={still} flow={false} />)}
+            {scenes.map((scene) => <SceneItem key={scene.slotKey} scene={scene} still={still} flow={false} />)}
           </section>
         )}
 
         {/* HUE の読みものページへの案内カード */}
         <section className="hue-guide" aria-labelledby="hue-guide-title">
-          <Reveal still={still}><p className="hue-quiet-label">{t('HUEを知る', 'EXPLORE HUE')}</p></Reveal>
           <div className="hue-guide-heading">
             <h2 id="hue-guide-title">
               <RiseLines still={still} inView lines={t(['植物と暮らすヒントを、', 'もう少し。'], ['A little more about', 'living with plants.'])} emphasisIndex={1} />
@@ -374,15 +343,13 @@ export default function Hue() {
             {readingLinks.map((item, index) => (
               <Reveal still={still} className="hue-guide-cell" key={item.href} delay={index * 0.14} rise={40}>
                 <Link className="hue-guide-card" to={item.href}>
-                  {/* 写真の枠（写真が無いときは釉薬のような面だけを見せる） */}
+                  {/* 写真の枠（写真が無いときは、お客様の画面では出さない。編集モードでは平らな色の枠） */}
                   <span className="hue-guide-image" data-empty={item.image ? undefined : 'true'}>
                     <MaskPhoto still={still} src={item.image} alt="" delay={index * 0.14} />
                     {/* 編集モードのときだけ、同じ写真の 2 つ目の枠を重ねる（リンクの中なので span の枠） */}
                     <PageImageSlotTarget slotKey={item.slotKey} empty={!item.image} secondary className="page-edit-target--center" />
                   </span>
-                  <p className="hue-guide-label">{item.label}</p>
                   <h3 className="hue-guide-title">{item.title}</h3>
-                  <span className="hue-guide-arrow" aria-hidden="true">→</span>
                 </Link>
               </Reveal>
             ))}
@@ -393,10 +360,9 @@ export default function Hue() {
         <section className="hue-closing">
           <Reveal still={still}>
             <img loading="lazy" decoding="async" src={BRAND.hue.logo} alt="HUE by ei8ht plants" />
-            <p className="hue-closing-overline">{t('暮らしに、植物をひとつ。', 'A PLANT FOR YOUR DAYS')}</p>
             <h2>{t('植物と暮らす日々を。', 'Live with plants, every day.')}</h2>
             <p>{t('HUE の植物や日々の風景は Instagram でご覧いただけます。', 'Find HUE plants and everyday scenes on Instagram.')}</p>
-            <a href={BRAND.hue.instagramUrl} target="_blank" rel="noreferrer">{BRAND.hue.instagramHandle} <span aria-hidden="true">↗</span></a>
+            <a href={BRAND.hue.instagramUrl} target="_blank" rel="noreferrer">{BRAND.hue.instagramHandle}</a>
           </Reveal>
         </section>
       </div>

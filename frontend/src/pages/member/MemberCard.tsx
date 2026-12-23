@@ -9,7 +9,7 @@ import { POINT_UNIT, floorToPointUnit } from '../../lib/points/pointsLabels'
 import { VENUE_MAX_AMOUNT_YEN } from '../../lib/venuePoints/venuePoints'
 import { useMemberArea } from './MemberArea'
 import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
-import { memberInputStyle, memberLabelStyle, memberPanelStyle, memberSecondaryButtonStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
+import { memberInputStyle, memberLabelStyle, memberSecondaryButtonStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
 
 /** 付与のみの会員証の QR を作り直す間隔（4 分。トークンの有効期限 5 分より前に新しくする） */
 const CARD_REFRESH_MS = 4 * 60 * 1000
@@ -442,9 +442,9 @@ export default function MemberCard() {
       )}
       {errorMsg && stage !== 'withdrawn' && <MemberMessage kind="error">{errorMsg}</MemberMessage>}
       {stage !== 'withdrawn' && (
-        <section style={{ ...memberPanelStyle, textAlign: 'center' }}>
+        <section className="member-card-sheet">
           {/* 会員のお名前（QR の中身には入れない） */}
-          <p style={{ fontSize: 16, color: 'var(--c-ink)', margin: '0 0 16px', letterSpacing: '0.04em' }}>{profile.name || profile.email || ''}</p>
+          <p className="member-card-name">{profile.name || profile.email || ''}</p>
           {/* 使うポイントの選択（ポイント機能が ON のときだけ。既定は使わない＝付与のみ） */}
           {showUseSelect && cardPoints && (
             <div style={{ textAlign: 'left', maxWidth: QR_SIZE + 60, margin: '0 auto 16px' }}>

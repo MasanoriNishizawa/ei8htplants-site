@@ -266,7 +266,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
               to={`/official/events/${event.slug ?? event.id}`}
               className="site-link"
             >
-              {t('詳細を見る', 'View Details')} <span aria-hidden="true">→</span>
+              {t('詳細を見る', 'View Details')}
             </Link>
           </div>
         )}

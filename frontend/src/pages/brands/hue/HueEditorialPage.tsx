@@ -28,9 +28,9 @@ const PAGE_COPY = {
     ],
     sectionTitle: ['HUEが大切にしていること', 'WHAT MATTERS TO HUE'],
     entries: [
-      { label: ['植物', 'PLANTS'], title: ['暮らしに添える植物を選ぶ', 'Choose plants for everyday life'], body: ['ビザールプランツも含め、育てやすく、毎日の暮らしに添えやすい植物を選びます。', 'Including bizarre plants, we choose plants that are easy to grow and easy to live with every day.'], image: 0 },
-      { label: ['鉢', 'POT'], title: ['陶器の鉢に仕立てる', 'Set it in a ceramic pot'], body: ['植物に合わせて陶器の鉢を選び、植え込んで一鉢に仕立てます。植物と鉢の組み合わせを楽しめます。', 'We pair each plant with a ceramic pot and plant it, so plant and pot come together as one piece.'], image: 2 },
-      { label: ['暮らし', 'LIFE'], title: ['そのまま暮らしに迎える', 'Welcome it as it is'], body: ['届いたらそのまま、いつもの暮らしに取り込める状態の一鉢です。家具や部屋との相性も、ゆっくり楽しめます。', 'Each piece is ready to fit into your life as it arrives. Enjoy how it sits with your furniture and room.'], image: 4 },
+      { title: ['暮らしに添える植物を選ぶ', 'Choose plants for everyday life'], body: ['ビザールプランツも含め、育てやすく、毎日の暮らしに添えやすい植物を選びます。', 'Including bizarre plants, we choose plants that are easy to grow and easy to live with every day.'], image: 0 },
+      { title: ['陶器の鉢に仕立てる', 'Set it in a ceramic pot'], body: ['植物に合わせて陶器の鉢を選び、植え込んで一鉢に仕立てます。植物と鉢の組み合わせを楽しめます。', 'We pair each plant with a ceramic pot and plant it, so plant and pot come together as one piece.'], image: 2 },
+      { title: ['そのまま暮らしに迎える', 'Welcome it as it is'], body: ['届いたらそのまま、いつもの暮らしに取り込める状態の一鉢です。家具や部屋との相性も、ゆっくり楽しめます。', 'Each piece is ready to fit into your life as it arrives. Enjoy how it sits with your furniture and room.'], image: 4 },
     ],
   },
   choose: {
@@ -42,9 +42,9 @@ const PAGE_COPY = {
     ],
     sectionTitle: ['選ぶときの3つの視点', 'THREE WAYS TO LOOK'],
     entries: [
-      { label: ['植物', 'PLANT'], title: ['気になる植物を見つける', 'Find a plant you like'], body: ['暮らしに迎えやすい植物の中から、心に留まったものを。ビザールプランツのような個性のある植物も、一鉢の楽しみのひとつです。', 'Among plants that are easy to welcome into daily life, start with one that caught your eye. Distinctive ones, like bizarre plants, are part of the fun too.'], image: 0 },
-      { label: ['鉢', 'POT'], title: ['鉢との組み合わせで選ぶ', 'Choose by the pairing'], body: ['植物と陶器の鉢を一緒に眺めて、鉢の質感や佇まいとの組み合わせから、惹かれる一鉢を探します。', 'Look at the plant and the ceramic pot together, and find the pairing of plant and pot texture that draws you in.'], image: 2 },
-      { label: ['飾る場所', 'YOUR SPACE'], title: ['置きたい場所を思い浮かべる', 'Picture its place'], body: ['窓辺や棚の上など、迎えたい場所を思い浮かべると、大きさや鉢のイメージも見えてきます。', 'Picture a windowsill, a shelf, or another place you have in mind. It can help you imagine scale and pot style.'], image: 4 },
+      { title: ['気になる植物を見つける', 'Find a plant you like'], body: ['暮らしに迎えやすい植物の中から、心に留まったものを。ビザールプランツのような個性のある植物も、一鉢の楽しみのひとつです。', 'Among plants that are easy to welcome into daily life, start with one that caught your eye. Distinctive ones, like bizarre plants, are part of the fun too.'], image: 0 },
+      { title: ['鉢との組み合わせで選ぶ', 'Choose by the pairing'], body: ['植物と陶器の鉢を一緒に眺めて、鉢の質感や佇まいとの組み合わせから、惹かれる一鉢を探します。', 'Look at the plant and the ceramic pot together, and find the pairing of plant and pot texture that draws you in.'], image: 2 },
+      { title: ['置きたい場所を思い浮かべる', 'Picture its place'], body: ['窓辺や棚の上など、迎えたい場所を思い浮かべると、大きさや鉢のイメージも見えてきます。', 'Picture a windowsill, a shelf, or another place you have in mind. It can help you imagine scale and pot style.'], image: 4 },
     ],
   },
   living: {
@@ -56,9 +56,9 @@ const PAGE_COPY = {
     ],
     sectionTitle: ['部屋になじませるヒント', 'A FEW IDEAS FOR YOUR SPACE'],
     entries: [
-      { label: ['光', 'LIGHT'], title: ['光の入る場所を眺める', 'Notice where light falls'], body: ['朝と夕方で変わる光の位置を眺めてみる。植物の姿が一日の中で違って見える場所を探します。', 'Watch how light moves through the room. Find a place where the plant’s presence changes through the day.'], image: 1 },
-      { label: ['高さ', 'HEIGHT'], title: ['目線に変化をつくる', 'Change the view'], body: ['床や棚、テーブルの上。置く高さが変わると、植物の見え方や部屋の印象も変わります。', 'Floor, shelf, or tabletop: changing the height shifts how you see the plant and the room around it.'], image: 3 },
-      { label: ['組み合わせ', 'TOGETHER'], title: ['鉢や家具と並べてみる', 'Bring pieces together'], body: ['陶器の鉢の質感を、家具や身の回りのものと合わせてみる。植物と鉢の組み合わせが、部屋に自然となじむ場所を見つけます。', 'Set the texture of the ceramic pot beside your furniture and the things around you. Find a place where the pairing of plant and pot feels at home.'], image: 5 },
+      { title: ['光の入る場所を眺める', 'Notice where light falls'], body: ['朝と夕方で変わる光の位置を眺めてみる。植物の姿が一日の中で違って見える場所を探します。', 'Watch how light moves through the room. Find a place where the plant’s presence changes through the day.'], image: 1 },
+      { title: ['目線に変化をつくる', 'Change the view'], body: ['床や棚、テーブルの上。置く高さが変わると、植物の見え方や部屋の印象も変わります。', 'Floor, shelf, or tabletop: changing the height shifts how you see the plant and the room around it.'], image: 3 },
+      { title: ['鉢や家具と並べてみる', 'Bring pieces together'], body: ['陶器の鉢の質感を、家具や身の回りのものと合わせてみる。植物と鉢の組み合わせが、部屋に自然となじむ場所を見つけます。', 'Set the texture of the ceramic pot beside your furniture and the things around you. Find a place where the pairing of plant and pot feels at home.'], image: 5 },
     ],
   },
 } as const
@@ -85,7 +85,7 @@ const hueSlotKey = (index: number) => HUE_PAGE_SLOTS[index]?.key ?? `hue-color-$
  * 指定された HUE の読みものページ（HUEについて・一鉢の選び方・植物のある部屋）を表示する。
  * 構成: 1. 見出し（行ごとに下から現れる）・紹介文と、窓のように開いて現れる写真 2. 3 つの話（写真と文）
  * 3. トップと次のページへの移動 4. Instagram への案内。
- * 絵・線画・アイコンは使わない。写真の無い枠は釉薬のような面の色と質感だけを見せる。
+ * 絵・線画・アイコンは使わない。写真の無い枠は、お客様の画面では出さない（編集モードでは平らな色の枠）。
  * 動き（Motion。hueReveal.tsx）: 画面に入った要素がゆっくり浮かび上がり、写真は clip-path の窓が開いてゆるい視差が付く。
  * OS の「動きを減らす」設定・管理画面のプレビューの編集モード・IntersectionObserver の無い環境では、動きを止めて最初から全部見せる。
  * 編集モードでは写真の上に枠（PageImageSlotTarget）を重ねる。見出しの写真と同じ写真を話でも使うとき（choose の 03・living の 04）は、
@@ -114,7 +114,7 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
   return (
     // 動きを止めるときは hue-calm-still を付け、hover で位置が動く指定も止める
     <HueMotionProvider>
-    <div key={page} className={`hue-editorial-page hue-calm hue-page${still ? ' hue-calm-still' : ''}`}>
+    <div key={page} className={`hue-editorial-page hue-calm hue-page${still ? ' hue-calm-still' : ''}${editMode ? '' : ' hue-calm-public'}`}>
       <PageMeta
         title={`${t(content.title[0], content.title[1])} | HUE by ei8ht plants`}
         description={t(content.intro[0], content.intro[1])}
@@ -123,42 +123,38 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
       {/* ページの見出し・紹介文と、窓のようなアーチの枠に入れた写真 */}
       <header className="hue-page-hero">
         <div className="hue-page-copy">
-          <Reveal still={still} delay={0.1}><p className="hue-page-overline">HUE by ei8ht plants</p></Reveal>
           {/* 見出しは行ごとに下から現れる（2 行目は土の色の強調） */}
           <h1 className="hue-page-title"><RiseLines still={still} lines={t(content.headline[0], content.headline[1]).split('\n')} emphasisIndex={1} delay={0.2} /></h1>
           <Reveal still={still} delay={0.7}>
             <p className="hue-page-intro">{t(content.intro[0], content.intro[1])}</p>
-            <a className="hue-page-link" href="#hue-subpage-content">{t('ページを読む', 'EXPLORE')} <span aria-hidden="true">↓</span></a>
+            <a className="hue-page-link" href="#hue-subpage-content">{t('ページを読む', 'EXPLORE')}</a>
           </Reveal>
         </div>
         <figure className="hue-page-figure">
           <div className="hue-page-frame" data-empty={heroImage ? undefined : 'true'}>
-            {/* 写真は窓のように開いて現れる。写真が無いときは釉薬のような面（hueMotion.css の data-empty）だけを見せる */}
+            {/* 写真は窓のように開いて現れる。写真が無いときは、お客様の画面では枠ごと出さない（hueMotion.css の data-empty・hue-calm-public） */}
             <MaskPhoto still={still} src={heroImage} alt={t('HUE by ei8ht plants の一鉢', 'A potted plant from HUE by ei8ht plants')} lazy={false} delay={0.15} />
             {/* 編集モードのときだけ、写真の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
             <PageImageSlotTarget slotKey={hueSlotKey(heroIndex)} empty={!heroImage} className="page-edit-target--center" />
           </div>
-          <figcaption>{t('植物 / 鉢 / 暮らし', 'PLANT / POT / LIFE')}</figcaption>
         </figure>
       </header>
 
       {/* ページ種別ごとの 3 つの話 */}
-      <section className="hue-page-notes" id="hue-subpage-content" aria-labelledby="hue-page-notes-title">
-        <Reveal still={still}><p className="hue-quiet-label" id="hue-page-notes-title">{t(content.sectionTitle[0], content.sectionTitle[1])}</p></Reveal>
+      <section className="hue-page-notes" id="hue-subpage-content" aria-label={t(content.sectionTitle[0], content.sectionTitle[1])}>
         <div className="hue-page-note-list">
-          {content.entries.map((entry, entryIndex) => (
-            <article className="hue-page-note" key={entry.label[0]}>
+          {content.entries.map((entry) => (
+            <article className="hue-page-note" key={entry.title[0]}>
               <figure className="hue-page-note-image">
                 <span className="hue-page-note-frame" data-empty={images[entry.image] ? undefined : 'true'}>
                   {/* 写真は直後の見出し・本文が説明しているので、見出しと同じ文を読み上げないよう飾りとして alt を空にする。
-                      写真が無いときは釉薬のような面だけを見せる */}
+                      写真が無いときは、お客様の画面では出さない */}
                   <MaskPhoto still={still} src={images[entry.image]} alt="" />
                   {/* 編集モードのときだけ、写真の上に枠を重ねる。見出しの写真と同じなら 2 つ目以降の枠にする */}
                   <PageImageSlotTarget slotKey={hueSlotKey(entry.image)} empty={!images[entry.image]} secondary={entry.image === heroIndex} className="page-edit-target--center" />
                 </span>
               </figure>
               <Reveal still={still} className="hue-page-note-copy" delay={0.1}>
-                <p className="hue-page-note-label"><span aria-hidden="true">{String(entryIndex + 1).padStart(2, '0')}</span>{t(entry.label[0], entry.label[1])}</p>
                 <h2>{t(entry.title[0], entry.title[1])}</h2>
                 <p>{t(entry.body[0], entry.body[1])}</p>
               </Reveal>
@@ -169,14 +165,14 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
 
       {/* HUE トップと次の読みものページへの移動 */}
       <nav className="hue-page-next" aria-label={t('次のページ', 'Next page')}>
-        <Link to="/">{t('HUE トップへ戻る', 'BACK TO HUE HOME')} <span aria-hidden="true">↗</span></Link>
-        <Link to={next.href}><small>{t('次に読む', 'NEXT')}</small>{t(next.ja, next.en)} <span aria-hidden="true">→</span></Link>
+        <Link to="/">{t('HUE トップへ戻る', 'BACK TO HUE HOME')}</Link>
+        <Link to={next.href}>{t('次に読む：', 'Next: ')}{t(next.ja, next.en)}</Link>
       </nav>
       {/* Instagram への案内 */}
       <section className="hue-page-follow">
         <img loading="lazy" decoding="async" src={BRAND.hue.logo} alt="HUE by ei8ht plants" />
         <p>{t('植物と暮らす日々の風景を、Instagramで。', 'Find HUE plants and everyday scenes on Instagram.')}</p>
-        <a href={BRAND.hue.instagramUrl} target="_blank" rel="noreferrer">{BRAND.hue.instagramHandle} <span aria-hidden="true">↗</span></a>
+        <a href={BRAND.hue.instagramUrl} target="_blank" rel="noreferrer">{BRAND.hue.instagramHandle}</a>
       </section>
     </div>
     </HueMotionProvider>

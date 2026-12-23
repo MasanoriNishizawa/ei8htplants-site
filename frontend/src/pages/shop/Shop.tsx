@@ -164,7 +164,7 @@ export default function Shop() {
                     </h2>
                     {/* 記事の一覧への下線リンク（index.css の .site-link） */}
                     <Link to="/official/journal" className="site-link">
-                      {t('記事一覧', 'All articles')} <span aria-hidden="true">→</span>
+                      {t('記事一覧', 'All articles')}
                     </Link>
                   </div>
 

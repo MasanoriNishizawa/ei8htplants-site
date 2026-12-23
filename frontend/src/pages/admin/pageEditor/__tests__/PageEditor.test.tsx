@@ -163,7 +163,7 @@ describe('PageEditor（ページ画像の編集）', () => {
     expect(post).toHaveBeenLastCalledWith({
       type: 'page-editor:state',
       brand: 'ei8htplants', page: 'home',
-      draftUrls: { 'ei8ht-hero': '/saved-hero.jpg', 'ei8ht-wordmark': '', 'ei8ht-about-hero': '' },
+      draftUrls: { 'ei8ht-hero': '/saved-hero.jpg', 'ei8ht-wordmark': '', 'ei8ht-about-hero': '', 'ei8ht-plant-01': '', 'ei8ht-plant-02': '', 'ei8ht-plant-03': '', 'ei8ht-plant-04': '' },
       selectedKey: null,
       reveal: false,
     }, window.location.origin)
@@ -182,7 +182,7 @@ describe('PageEditor（ページ画像の編集）', () => {
     expect(within(screen.getByTestId('page-editor-slot-ei8ht-wordmark')).getByText('変更あり')).toBeInTheDocument()
     expect(screen.getByTestId('page-editor-save')).toBeEnabled()
     expect(post).toHaveBeenLastCalledWith(expect.objectContaining({
-      draftUrls: { 'ei8ht-hero': '/saved-hero.jpg', 'ei8ht-wordmark': '/uploaded.png', 'ei8ht-about-hero': '' },
+      draftUrls: { 'ei8ht-hero': '/saved-hero.jpg', 'ei8ht-wordmark': '/uploaded.png', 'ei8ht-about-hero': '', 'ei8ht-plant-01': '', 'ei8ht-plant-02': '', 'ei8ht-plant-03': '', 'ei8ht-plant-04': '' },
     }), window.location.origin)
   })
 
@@ -366,7 +366,7 @@ describe('PageEditor のブランド × ページ', () => {
   })
 
   it.each([
-    ['ei8htplants', ['home', 'about']],
+    ['ei8htplants', ['home', 'about', 'plants']],
     ['habitat-oides', ['home', 'workshop']],
     ['hue', ['home', 'about', 'choose', 'living']],
     ['official', ['home', 'brands']],
@@ -377,14 +377,16 @@ describe('PageEditor のブランド × ページ', () => {
     expect(frame()).toHaveAttribute('src', `/admin/page-preview/${brand}/home`)
   })
 
-  it('ei8ht plants の選択欄に植物のライン（plants）は出さない', async () => {
-    await renderEditor('/admin/page-editor/ei8htplants')
-    expect([...pageSelect().options].map((option) => option.value)).not.toContain('plants')
+  it('ei8ht plants の選択欄に植物のページ（plants）が出て、開くと種類ごとの 4 枠が並ぶ', async () => {
+    await renderEditor('/admin/page-editor/ei8htplants/plants')
+    expect(pageSelect().value).toBe('plants')
+    expect(frame()).toHaveAttribute('src', '/admin/page-preview/ei8htplants/plants')
+    expect(slotKeys()).toEqual(['ei8ht-plant-01', 'ei8ht-plant-02', 'ei8ht-plant-03', 'ei8ht-plant-04'])
   })
 
   it.each([
     ['/admin/page-editor/hue/unknown', '/admin/page-editor/hue', 'hue'],
-    ['/admin/page-editor/ei8htplants/plants', '/admin/page-editor/ei8htplants', 'ei8htplants'],
+    ['/admin/page-editor/ei8htplants/unknown', '/admin/page-editor/ei8htplants', 'ei8htplants'],
     ['/admin/page-editor/official/workshop', '/admin/page-editor/official', 'official'],
   ])('正しくないページ %s を開くと、そのブランドの home（%s）に移る', async (path, to, brand) => {
     await renderEditor(path)

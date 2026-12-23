@@ -303,7 +303,6 @@ body {
 .ep-home-hero { min-height: min(760px, calc(100svh - 64px)); display: grid; grid-template-columns: .94fr 1.06fr; background: var(--c-bg); }
 .ep-home-visual { position: relative; min-height: 620px; margin: 0; overflow: hidden; background: #dce2d9; }
 .ep-home-visual img { display: block; width: 100%; height: 100%; min-height: inherit; object-fit: cover; object-position: 56% center; }
-.ep-home-visual figcaption { position: absolute; right: 22px; bottom: 20px; color: white; font-size: var(--brand-type-caption); letter-spacing: .2em; text-shadow: 0 1px 8px #252b2380; }
 .ep-home-copy { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 64px clamp(42px, 7vw, 108px) 52px clamp(38px, 6vw, 92px); }
 .ep-home-wordmark { display: block; width: clamp(112px, 13vw, 180px); height: auto; max-height: 48px; object-fit: contain; object-position: left center; margin-bottom: 22px; }
 .ep-home-copy h1 { margin: 0; color: #292c25; font-size: var(--brand-type-display); line-height: 1.22; letter-spacing: .015em; text-wrap: balance; }
@@ -318,13 +317,6 @@ body {
 .ep-home-intro h2, .ep-home-store h2 { margin: 0; font-size: var(--brand-type-title); line-height: 1.35; text-wrap: pretty; }
 .ep-home-intro-grid > div > p, .ep-home-store-action > p { margin: 0; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
 .ep-home-intro-grid .ep-editorial-link { margin-top: 18px; }
-/* 取り扱う植物の一覧（ul）: 4 種類を横に並べ、上に細い線を引く。番号は付けない */
-.ep-home-lines { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin: 72px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--c-border); }
-/* 一覧の各項目: 線との間に余白を取る */
-.ep-home-lines li { padding-top: 18px; }
-/* 各項目のリンク（植物のページの説明へ移る）: 墨色の文字に細い下線 */
-.ep-home-lines a { color: var(--c-ink); font-size: var(--brand-type-body); letter-spacing: .04em; text-decoration: none; border-bottom: 1px solid var(--c-border); padding-bottom: 2px; }
-.ep-home-lines a:hover { border-bottom-color: currentColor; }
 .ep-home-store { position: relative; display: grid; grid-template-columns: 1fr .72fr; gap: 60px; align-items: center; overflow: hidden; padding: 96px max(7vw, calc((100vw - 1240px) / 2)); background: #30392d; color: #f5f3eb; }
 .ep-home-store h2 { position: relative; z-index: 1; }
 .ep-home-store h2 em { color: #c1c9ae; }
@@ -332,7 +324,6 @@ body {
 .ep-home-store-action > p { color: #d4d7ce; }
 .ep-home-store-action .ep-home-primary { margin-top: 24px; background: #f0efe8; color: #30392d; }
 .ep-home-store-action .ep-home-primary:hover { background: #fff; }
-.ep-home-store-mark { position: absolute; right: 7%; bottom: -150px; width: min(38vw, 460px); aspect-ratio: 1; border: 1px solid #ffffff12; border-radius: 50%; box-shadow: 0 0 0 38px #ffffff08, 0 0 0 76px #ffffff05; }
 /* ブランド紹介・About ページのヒーロー、本文、写真、下部リンクの2列構成 */
 .ep-editorial-hero { min-height: min(720px, calc(100svh - 64px)); display: grid; grid-template-columns: 0.95fr 1.05fr; align-items: center; gap: clamp(44px, 8vw, 130px); padding: 90px max(7vw, calc((100vw - 1240px) / 2)); }
 .ep-editorial-hero-copy { max-width: 590px; }
@@ -346,34 +337,26 @@ body {
 .ep-editorial-endcap a { display: inline-flex; align-items: center; gap: 34px; padding: 10px 0; margin-top: 32px; border-bottom: 1px solid #9b9c8f; color: #35392f; font-size: var(--brand-type-navigation); letter-spacing: .12em; text-decoration: none; }
 .ep-about-image { position: relative; width: 100%; height: clamp(360px, 45vw, 570px); overflow: hidden; background: #d5dfd8; }
 .ep-about-image img { width: 100%; height: 100%; object-fit: cover; }
-.ep-about-image span { position: absolute; bottom: 18px; left: 20px; color: white; font-size: var(--brand-type-meta); letter-spacing: .18em; text-shadow: 0 1px 8px #3338; }
 .ep-about-principles { padding: 100px max(7vw, calc((100vw - 1120px) / 2)) 120px; background: var(--c-bg); border-top: 1px solid var(--c-border); }
 .ep-about-principles-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12vw; align-items: start; }
 .ep-about-principles h2 { margin: 0; font-size: var(--brand-type-title); line-height: 1.28; }
 .ep-about-principles-grid > div p { margin: 0 0 24px; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
 .ep-about-principles-grid img { width: 150px; height: auto; margin-top: 18px; opacity: .85; }
 .ep-editorial-endcap { padding: 85px 24px 105px; text-align: center; background: var(--c-bg); border-top: 1px solid var(--c-border); }
-.ep-editorial-endcap > span { color: var(--c-muted); font-size: var(--brand-type-meta); letter-spacing: .18em; }
 .ep-editorial-endcap h2 { margin: 15px 0 0; font-size: var(--brand-type-title); line-height: 1.35; }
 .ep-editorial-endcap a { margin-top: 22px; }
-/* Plants ページの品種インデックスと、交互に配置する植物紹介行 */
+/* Plants ページの導入と、植物紹介行 */
 .ep-plants-intro { padding: 105px max(7vw, calc((100vw - 1120px) / 2)) 72px; background: var(--c-bg); }
 .ep-plants-intro .ep-editorial-lead { max-width: 660px; }
-.ep-plants-index { display: flex; flex-wrap: wrap; gap: 12px 30px; margin-top: 45px; }
-.ep-plants-index a { color: #676b5f; font-size: var(--brand-type-navigation); letter-spacing: .1em; text-decoration: none; }
-.ep-plants-index span { margin-left: 8px; }
 .ep-plant-lines { padding: 25px max(7vw, calc((100vw - 1120px) / 2)) 80px; }
-.ep-plant-line { min-height: 330px; display: grid; grid-template-columns: .8fr 1.2fr; gap: clamp(44px, 10vw, 150px); align-items: center; padding: 54px 0; border-bottom: 1px solid #d8d8ce; scroll-margin-top: 84px; }
-.ep-plant-line:nth-child(even) { grid-template-columns: 1.2fr .8fr; }
-.ep-plant-line:nth-child(even) .ep-plant-line-art { order: 2; }
-.ep-plant-line-art { position: relative; height: 250px; display: grid; place-items: center; overflow: hidden; background: #e5e6dc; color: #8a927d; }
-.ep-plant-line-art > span { position: relative; z-index: 1; font: var(--brand-type-display-large)/.8 'Cormorant Garamond', serif; opacity: .62; }
-.ep-plant-line-art i,
-.ep-plant-line-art b { position: absolute; display: block; width: 190px; height: 190px; border: 1px solid #9ca28f66; border-radius: 50%; }
-.ep-plant-line-art b { width: 130px; height: 130px; transform: translate(34px, 25px); }
-.ep-plant-line--2 .ep-plant-line-art { background: #e7e0d7; color: #9c816e; }
-.ep-plant-line--3 .ep-plant-line-art { background: #dfe5df; color: #718478; }
-.ep-plant-line--4 .ep-plant-line-art { background: #e7e5d8; color: #96936f; }
+.ep-plant-line { padding: 54px 0; border-bottom: 1px solid #d8d8ce; scroll-margin-top: 84px; }
+/* 写真のある種類: 写真（縦横比 4:5）と文章の 2 列。偶数番目は左右を入れ替える */
+.ep-plant-line--photo { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(36px, 8vw, 120px); align-items: center; }
+.ep-plant-line--photo:nth-child(even) { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
+.ep-plant-line--photo:nth-child(even) .ep-plant-line-photo { order: 2; }
+/* 種類の写真の枠: 縦横比 4:5 で、写真は枠いっぱいに切り抜く。写真が無い枠（編集モードだけ出る）は平らな色の面 */
+.ep-plant-line-photo { position: relative; margin: 0; aspect-ratio: 4 / 5; overflow: hidden; background: var(--c-surface); }
+.ep-plant-line-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ep-plant-line-copy h2 { display: flex; align-items: baseline; gap: 18px; margin: 0 0 16px; font-size: var(--brand-type-title); }
 .ep-plant-line-copy h2 em { color: var(--c-muted); font-style: normal; font: 400 var(--brand-type-body)/1.5 'Noto Sans JP', sans-serif; letter-spacing: .08em; }
 .ep-plant-line-copy > p:last-child { max-width: 540px; margin: 0; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
@@ -383,7 +366,6 @@ body {
   .ep-home-hero { min-height: 0; grid-template-columns: 1fr; }
   .ep-home-visual { min-height: 0; height: clamp(280px, 72vw, 430px); }
   .ep-home-visual img { min-height: 0; }
-  .ep-home-visual figcaption { right: 14px; bottom: 14px; }
   .ep-home-copy { padding: 40px 24px 34px; }
   .ep-home-wordmark { width: 126px; max-height: 38px; margin-bottom: 17px; }
   .ep-home-copy h1 { font-size: var(--brand-type-display); line-height: 1.2; }
@@ -392,10 +374,7 @@ body {
   .ep-home-intro { padding: 66px 24px 52px; }
   .ep-home-intro-grid { grid-template-columns: 1fr; gap: 22px; margin-top: 18px; }
   .ep-home-intro h2, .ep-home-store h2 { font-size: var(--brand-type-title); }
-  .ep-home-lines { grid-template-columns: repeat(2, 1fr); gap: 4px 16px; margin-top: 42px; }
-  .ep-home-lines li { padding-top: 14px; }
   .ep-home-store { grid-template-columns: 1fr; gap: 26px; padding: 68px 24px 76px; }
-  .ep-home-store-mark { right: -12px; bottom: -70px; width: 220px; box-shadow: 0 0 0 24px #ffffff08, 0 0 0 48px #ffffff05; }
   .ep-editorial-hero { min-height: auto; grid-template-columns: 1fr; gap: 44px; padding: 64px 24px 54px; }
   .ep-editorial-hero h1, .ep-plants-intro h1 { font-size: var(--brand-type-display); }
   .ep-editorial-lead { margin-top: 22px; font-size: var(--brand-type-body-small); }
@@ -405,11 +384,11 @@ body {
   .ep-about-principles h2 { font-size: var(--brand-type-title); }
   .ep-editorial-endcap { padding: 65px 24px 76px; }
   .ep-plants-intro { padding: 68px 24px 48px; }
-  .ep-plants-index { gap: 10px 18px; margin-top: 32px; }
   .ep-plant-lines { padding: 10px 24px 45px; }
-  .ep-plant-line, .ep-plant-line:nth-child(even) { min-height: 0; grid-template-columns: 1fr; gap: 25px; padding: 32px 0; }
-  .ep-plant-line:nth-child(even) .ep-plant-line-art { order: 0; }
-  .ep-plant-line-art { height: 220px; }
+  .ep-plant-line { padding: 32px 0; }
+  /* スマホ: 写真を上・文章を下の 1 列にする（偶数番目の入れ替えも戻す） */
+  .ep-plant-line--photo, .ep-plant-line--photo:nth-child(even) { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .ep-plant-line--photo:nth-child(even) .ep-plant-line-photo { order: 0; }
   .ep-plant-line-copy h2 { font-size: var(--brand-type-title); }
 }
 
@@ -748,15 +727,11 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
 .home-brands-section .brand-strip-item:nth-child(3) > div:last-child { filter: drop-shadow(0 1px 8px rgba(0,0,0,.35)); }
 .home-action { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr .8fr; align-items: center; gap: 8vw; min-height: 540px; padding: 88px 10vw; overflow: hidden; color: #f1efe5; background: #283528; }
 /* OUR BRANDS ページの導入、ブランドカード、各カード内の写真・説明・遷移リンク */
-.our-brands-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .65fr); align-items: center; gap: 6vw; min-height: min(560px, calc(100svh - 64px)); padding: 80px 10vw 94px; overflow: hidden; background: var(--c-bg); }
+.our-brands-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-height: min(560px, calc(100svh - 64px)); padding: 80px 10vw 94px; overflow: hidden; background: var(--c-bg); }
 .our-brands-hero-copy { position: relative; z-index: 1; max-width: 730px; }
 .our-brands-hero h1 { margin: 0; color: var(--c-ink); font: 400 var(--brand-type-display)/1.2 var(--font-serif); letter-spacing: .02em; }
 .our-brands-hero-copy > p { max-width: 510px; margin: 32px 0 0; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
 .our-brands-hero-copy .site-link { margin-top: 24px; }
-.our-brands-hero-stamp { position: relative; display: grid; place-items: center; width: min(34vw, 430px); aspect-ratio: 1; justify-self: center; border: 1px solid rgba(94,108,85,.3); border-radius: 50%; color: #7d8975; }
-.our-brands-hero-stamp::before, .our-brands-hero-stamp::after { position: absolute; inset: 10%; border: 1px solid rgba(94,108,85,.22); border-radius: 50%; content: ''; }
-.our-brands-hero-stamp::after { inset: 22%; border-style: dashed; }
-.our-brands-hero-stamp i { position: absolute; width: 25%; height: 36%; border-radius: 100% 0 100% 0; transform: rotate(38deg); background: linear-gradient(130deg,#536b53,#a7bda1); }
 .our-brands-collection { padding: 94px clamp(20px, 6vw, 84px) 110px; background: var(--c-bg); border-top: 1px solid var(--c-border); }
 .our-brands-section-heading { max-width: 1320px; margin: 0 auto 42px; }
 .our-brands-section-heading h2 { margin: 0; color: var(--c-ink); font: 400 var(--brand-type-title)/1.25 var(--font-serif); }
@@ -766,9 +741,6 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
 .our-brand-card:hover .our-brand-card-photo { transform: scale(1.045); }
 .our-brand-card-shade { position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, rgba(13,18,14,.84) 0%, rgba(13,18,14,.28) 57%, rgba(13,18,14,.05) 100%); }
 .our-brand-card--3 .our-brand-card-shade { background: linear-gradient(0deg, rgba(25,27,24,.74), rgba(25,27,24,.06) 86%); }
-.our-brand-card-orbit { position: absolute; z-index: -1; top: 7%; right: -14%; width: 95%; aspect-ratio: 1; border: 1px solid rgba(255,255,255,.38); border-radius: 50%; }
-.our-brand-card-orbit::before, .our-brand-card-orbit::after { position: absolute; inset: 12%; border: 1px solid rgba(255,255,255,.28); border-radius: 50%; content: ''; }
-.our-brand-card-orbit::after { inset: 25%; border-style: dashed; }
 .our-brand-card-content { position: relative; z-index: 1; width: 100%; }
 .our-brand-logo { display: block; width: auto; max-width: min(90%, 220px); height: 43px; margin-bottom: 24px; object-fit: contain; object-position: left center; filter: brightness(0) invert(1); }
 .our-brand-card-content > p { margin: 0 0 10px; color: rgba(255,255,255,.9); font-size: var(--brand-type-label); letter-spacing: .08em; }
@@ -829,7 +801,6 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
   .our-brands-hero { display: block; min-height: 0; padding: 72px 24px 84px; }
   .our-brands-hero h1 { position: relative; z-index: 1; font-size: var(--brand-type-display); line-height: 1.2; }
   .our-brands-hero-copy > p { position: relative; z-index: 1; max-width: 340px; margin-top: 24px; }
-  .our-brands-hero-stamp { position: absolute; top: 24px; right: -90px; width: 64vw; opacity: .55; }
   .our-brands-collection { padding: 70px 20px 78px; }
   .our-brands-section-heading { margin-bottom: 28px; }
   .our-brands-section-heading h2 { font-size: var(--brand-type-title); }
@@ -1217,43 +1188,30 @@ textarea,
 .habitat-hero-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 54%; }
 .habitat-hero-overlay { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12, 26, 38, .82), rgba(16, 29, 38, .42) 54%, rgba(16, 29, 38, .08)), linear-gradient(0deg, rgba(12, 26, 38, .28), transparent 40%); }
 .habitat-hero-copy { z-index: 1; position: relative; width: min(780px, 78vw); margin: 0 auto 0 10vw; padding: 100px 0 120px; }
-.habitat-eyebrow, .habitat-small-label, .habitat-section-kicker { font: 400 var(--brand-type-label)/1.5 'M PLUS 1 Code', monospace; letter-spacing: .08em; text-transform: uppercase; }
-.habitat-eyebrow { color: #dfc7a1; margin: 0 0 32px; }
-.habitat-eyebrow span { padding: 0 10px; color: #a87952; }
 .habitat-hero h1 { max-width: 860px; margin: 0; font-family: 'Noto Sans JP', sans-serif; font-size: var(--brand-type-display); font-weight: 400; line-height: 1.28; letter-spacing: .015em; }
 .habitat-hero-jp { margin: 28px 0 0; color: #eee4d5; font-size: var(--brand-type-body-small); letter-spacing: .13em; }
 .habitat-hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 38px; }
-.habitat-button { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-width: 188px; padding: 14px 18px; text-decoration: none; text-transform: uppercase; font-size: var(--brand-type-navigation); letter-spacing: .13em; transition: transform .2s, background .2s; }
+.habitat-button { display: inline-flex; align-items: center; justify-content: center; gap: 32px; min-width: 188px; padding: 14px 18px; text-decoration: none; text-transform: uppercase; font-size: var(--brand-type-navigation); letter-spacing: .13em; transition: transform .2s, background .2s; }
 .habitat-button:hover { transform: translateY(-2px); }
 .habitat-button--light { color: #172532; background: #f3e8d5; }
 .habitat-button--outline { color: #fffaf1; border: 1px solid rgba(255,255,255,.65); }
 .habitat-button--navy { color: #fffaf1; background: #172532; margin-top: 20px; }
-/* 右端の縦書きの小さな文字: 右下のスライダーの操作（habitatMotion.css の .habitat-hero-controls）と重ならないよう、その上に置く */
-.habitat-hero-side-label { position: absolute; z-index: 1; right: 5vw; bottom: 96px; color: #e6d7bd; font-size: var(--brand-type-caption); letter-spacing: .15em; writing-mode: vertical-rl; }
 .habitat-world { max-width: 1320px; margin: 0 auto; padding: 116px 6vw 110px; }
-.habitat-section-kicker { display: flex; align-items: center; width: max-content; max-width: 100%; gap: 14px; color: #8c6b50; padding: 0; border: 0; }
-.habitat-section-kicker span:first-child { display: grid; width: 38px; height: 38px; place-items: center; flex: 0 0 auto; border: 1px solid #b8784d; border-radius: 50%; color: #b8784d; font: 400 var(--brand-type-meta)/1 'M PLUS 1 Code', monospace; letter-spacing: 0; }
 .habitat-world-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); grid-template-rows: auto 1fr; gap: 24px 7vw; align-items: start; padding: 54px 0 70px; }
 .habitat-world-grid .habitat-world-image { grid-column: 1; grid-row: 1 / span 2; height: clamp(440px, 46vw, 660px); }
 .habitat-world-heading { grid-column: 2; grid-row: 1; align-self: end; }
 .habitat-world-copy { grid-column: 2; grid-row: 2; align-self: start; padding-top: 0; max-width: 520px; }
-.habitat-small-label { color: #a16e49; margin: 0 0 18px; }
 .habitat-world-heading h2, .habitat-collaboration h2 { margin: 0; font: 400 var(--brand-type-title)/1.28 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
 .habitat-world-heading h2 em, .habitat-collaboration h2 em { color: #9a6847; font-weight: 500; font-style: normal; }
-.habitat-world-jp, .habitat-workshop-jp { font-size: var(--brand-type-label); letter-spacing: .2em; line-height: 2; }
-.habitat-world-copy p, .habitat-workshop-copy > p:not(.habitat-small-label):not(.habitat-workshop-jp), .habitat-collaboration-grid > div > p:not(.habitat-small-label) { color: #58615f; font-size: var(--brand-type-body); line-height: 2; }
+.habitat-world-jp, .habitat-workshop-jp { margin: 18px 0 0; font-size: var(--brand-type-label); letter-spacing: .2em; line-height: 2; }
+.habitat-world-copy p, .habitat-workshop-copy > p:not(.habitat-workshop-jp), .habitat-collaboration-grid > div > p { color: #58615f; font-size: var(--brand-type-body); line-height: 2; }
 .habitat-world-image { margin: 0; position: relative; overflow: hidden; background: #172532; }
-.habitat-world-image::after { position: absolute; inset: 45% 0 0; background: linear-gradient(0deg, rgba(15, 29, 39, .68), transparent); content: ''; pointer-events: none; }
 .habitat-world-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.habitat-world-image figcaption { position: absolute; z-index: 1; right: 18px; bottom: 18px; left: 18px; display: flex; justify-content: space-between; gap: 12px; color: #f3f0e8; font: 400 var(--brand-type-meta)/1.5 'M PLUS 1 Code', monospace; letter-spacing: .04em; }
 .habitat-text-link { display: inline-flex; gap: 24px; color: #172532; border-bottom: 1px solid #a99a86; padding: 7px 0; margin-top: 16px; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .13em; text-transform: uppercase; }
 .habitat-elements { padding: 90px 8vw 106px; color: #f3f0e8; background: #172532; }
-.habitat-section-kicker--light { color: #c9b89c; }
-.habitat-section-kicker--light span:first-child { border-color: #d09a6e; color: #d09a6e; }
 .habitat-elements > h2 { max-width: 1280px; margin: 58px auto 54px; font: 400 var(--brand-type-title)/1.3 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
 .habitat-elements-grid { max-width: 1280px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3vw; margin: 0 auto; }
 .habitat-elements-grid article { border-top: 1px solid rgba(230, 215, 189, .42); padding-top: 20px; }
-.habitat-elements-grid article > span { color: #c78c60; font-size: var(--brand-type-caption); letter-spacing: .16em; }
 .habitat-elements-grid h3 { margin: 34px 0 16px; font-size: var(--brand-type-label); font-weight: 400; letter-spacing: .2em; }
 .habitat-elements-grid p { max-width: 320px; color: #c8c5bc; font-size: var(--brand-type-body); line-height: 2; }
 .habitat-workshop { position: relative; min-height: 560px; display: grid; grid-template-columns: 1fr 1fr; background: #e3d9c7; }
@@ -1261,12 +1219,11 @@ textarea,
 .habitat-workshop-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .habitat-workshop-copy { align-self: center; max-width: 760px; padding: 80px 9vw 90px 7vw; }
 .habitat-workshop-copy h2 { margin: 0; color: #172532; font: 400 var(--brand-type-title)/1.3 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
-.habitat-workshop-copy > p:not(.habitat-small-label):not(.habitat-workshop-jp) { max-width: 470px; }
-.habitat-workshop-index { position: absolute; right: 5vw; bottom: 22px; color: #745f49; font-size: var(--brand-type-caption); letter-spacing: .17em; }
+.habitat-workshop-copy > p:not(.habitat-workshop-jp) { max-width: 470px; }
 .habitat-collaboration { color: #f3f0e8; background: #263d4a; padding: 86px 8vw 100px; }
 .habitat-collaboration-grid { max-width: 1280px; margin: 60px auto 0; display: grid; grid-template-columns: 1fr minmax(240px, .65fr); align-items: center; gap: 8vw; }
 .habitat-collaboration h2 em { color: #d09a6e; }
-.habitat-collaboration-grid > div > p:not(.habitat-small-label) { color: #d6d2c7; max-width: 460px; }
+.habitat-collaboration-grid > div > p { color: #d6d2c7; max-width: 460px; }
 .habitat-text-link--light { color: #f3f0e8; border-color: #9a8068; }
 .habitat-collaboration-grid video { width: 100%; max-height: 570px; object-fit: cover; background: #101b21; }
 .habitat-follow { text-align: center; padding: 92px 20px; color: #172532; background: #e9e2d5; }
@@ -1408,13 +1365,11 @@ textarea,
   .habitat-hero-copy { width: auto; margin: 0; padding: 80px 24px 80px; }
   .habitat-hero h1 { font-size: var(--brand-type-display); line-height: 1.3; }
   .habitat-hero-jp { font-size: var(--brand-type-body); line-height: 1.9; }
-  .habitat-hero-side-label { display: none; }
   .habitat-world { padding: 74px 24px; }
   .habitat-world-grid, .habitat-collaboration-grid { grid-template-columns: 1fr; grid-template-rows: auto; gap: 28px; padding: 34px 0 46px; }
   .habitat-world-grid .habitat-world-image { grid-column: 1; grid-row: auto; height: min(112vw, 440px); }
   .habitat-world-heading, .habitat-world-copy { grid-column: 1; grid-row: auto; }
   .habitat-world-copy { padding-top: 0; }
-  .habitat-world-image figcaption { flex-direction: column; }
   .habitat-elements, .habitat-collaboration { padding: 68px 24px 76px; }
   .habitat-elements-grid { grid-template-columns: 1fr; gap: 24px; }
   .habitat-elements-grid h3 { margin: 18px 0 10px; }

@@ -23,6 +23,7 @@ import '../../../components/pageImageSlotTarget.css'
 // 公開ページの部品。公開サイトと同じものを、開いたときに別ファイルとして読み込む
 const Ei8htPlants = lazy(() => import('../../brands/ei8htplants/Ei8htPlants'))
 const Ei8htPlantsAbout = lazy(() => import('../../brands/ei8htplants/Ei8htPlantsAbout'))
+const Ei8htPlantsPlants = lazy(() => import('../../brands/ei8htplants/Ei8htPlantsPlants'))
 const HabitatOides = lazy(() => import('../../brands/habitat-oides/HabitatOides'))
 const HabitatOidesWorkshop = lazy(() => import('../../brands/habitat-oides/HabitatOidesWorkshop'))
 const Hue = lazy(() => import('../../brands/hue/Hue'))
@@ -71,6 +72,7 @@ function renderPage(brand: PageImageBrand, pageId: string): ReactNode {
   if (brand === 'ei8htplants') {
     if (pageId === 'home') return <Ei8htPlants />
     if (pageId === 'about') return <Ei8htPlantsAbout />
+    if (pageId === 'plants') return <Ei8htPlantsPlants />
   }
   // 2. Habitat Oides: トップ・Workshop
   if (brand === 'habitat-oides') {

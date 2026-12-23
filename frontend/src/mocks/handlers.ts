@@ -131,7 +131,7 @@ const habitatMotionImages: Record<string, string> = Object.fromEntries(
 )
 
 /**
- * ei8ht plants の各ページの画像（ei8ht-hero・ei8ht-wordmark・ei8ht-about-hero）の URL。キー → URL
+ * ei8ht plants の各ページの画像（ei8ht-hero・ei8ht-wordmark・ei8ht-about-hero・ei8ht-plant-01〜04）の URL。キー → URL
  * 初期値はすべて ''（未設定。公開ページはプロジェクト内の画像を出す）。HUE と同じくブラウザのメモリだけに持つ
  */
 const ei8htPageImages: Record<string, string> = Object.fromEntries(PAGE_IMAGE_BRANDS.ei8htplants.slots.map(({ key }) => [key, '']))
@@ -155,7 +155,7 @@ function mockSiteAssetUrl(key: string): string | undefined {
   if (key in hueExtraImages) return hueExtraImages[key]
   // 2. Habitat Oides の14枠はキーの辞書から読む
   if (key in habitatMotionImages) return habitatMotionImages[key]
-  // 3. ei8ht plants の3枠もキーの辞書から読む
+  // 3. ei8ht plants の7枠もキーの辞書から読む
   if (key in ei8htPageImages) return ei8htPageImages[key]
   // 3-2. 公式サイトの4枠もキーの辞書から読む
   if (key in officialPageImages) return officialPageImages[key]
@@ -1372,7 +1372,7 @@ export const handlers = [
   http.get('/api/site-assets', ({ request }) => {
     // キーの頭の文字列（例: 'habitat-'）
     const prefix = new URL(request.url).searchParams.get('prefix') ?? ''
-    // モックで扱う全キー（HUE の6枠と hue-color-study + Habitat Oides の14枠 + ei8ht plants の3枠 + 公式サイトの4枠）
+    // モックで扱う全キー（HUE の6枠と hue-color-study + Habitat Oides の14枠 + ei8ht plants の7枠 + 公式サイトの4枠）
     const allKeys = [
       ...Array.from({ length: 6 }, (_, index) => `hue-color-${String(index + 1).padStart(2, '0')}`),
       ...Object.keys(hueExtraImages),
@@ -1386,7 +1386,7 @@ export const handlers = [
     return HttpResponse.json(keys.map((key) => ({ key, url: mockSiteAssetUrl(key) ?? '' })))
   }),
 
-  // サイト画像の1件取得（HUE の6枚の写真・Habitat Oides の14枠・ei8ht plants の3枠・公式サイトの4枠）
+  // サイト画像の1件取得（HUE の6枚の写真・Habitat Oides の14枠・ei8ht plants の7枠・公式サイトの4枠）
   http.get('/api/site-assets/:key', ({ params }) => {
     // 保存済み URL（モックにないキーなら undefined）
     const url = mockSiteAssetUrl(String(params.key))

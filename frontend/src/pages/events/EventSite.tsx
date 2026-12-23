@@ -243,7 +243,6 @@ export default function EventSite() {
             {/* コンセプト */}
             {pc.concept && (
               <div style={{ marginBottom: 24, padding: '24px 20px', background: '#ffffff', borderRadius: 4, border: '1px solid var(--c-border)' }}>
-                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 14 }}>Concept</div>
                 <p style={{ fontSize: 15, lineHeight: 2.2, color: 'var(--c-body)', margin: 0, whiteSpace: 'pre-line' }}>{pc.concept}</p>
               </div>
             )}
@@ -251,7 +250,7 @@ export default function EventSite() {
             {/* 会場・地図（住所があるときだけ。Google マップを埋め込む） */}
             {address && (
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 12, paddingBottom: 10, borderBottom: '1px solid var(--c-border)' }}>Venue</div>
+                <h2 style={{ fontSize: 16, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', letterSpacing: '0.04em' }}>{t('会場', 'Venue')}</h2>
                 <p style={{ fontSize: 13, color: 'var(--c-body)', margin: '0 0 4px' }}>{address}</p>
                 {pc.venue?.access && (
                   <p style={{ fontSize: 13, color: 'var(--c-muted)', margin: '0 0 12px' }}>{pc.venue.access}</p>
@@ -270,9 +269,9 @@ export default function EventSite() {
             )}
 
             {/* ワークショップ（終了・アーカイブならお礼の文、予約制なら予約ページへのリンク） */}
-            {event.has_workshop && (
+            {event.has_workshop && (wsDatesLabel || isArchived || event.is_past || event.ws_requires_reservation) && (
               <div style={{ background: '#f2f2f7', border: '1px solid #c0c0d2', padding: '16px 20px', marginBottom: 24, borderRadius: 4 }}>
-                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 10 }}>Workshop</div>
+                <h2 style={{ fontSize: 16, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', letterSpacing: '0.04em' }}>{t('ワークショップ', 'Workshop')}</h2>
                 {/* 一部の日だけ実施するときは実施日を出す（終了・アーカイブでも記録として残す） */}
                 {wsDatesLabel && (
                   <p style={{ fontSize: 14, color: 'var(--c-body)', margin: '0 0 10px', lineHeight: 1.7 }}>
@@ -295,7 +294,7 @@ export default function EventSite() {
             {/* ラインナップ */}
             {pc.lineup && pc.lineup.length > 0 && (
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid var(--c-border)' }}>Lineup</div>
+                <h2 style={{ fontSize: 16, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', letterSpacing: '0.04em' }}>{t('出店者', 'Lineup')}</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
                   {pc.lineup.map((item, i) => (
                     <div key={i} style={{ background: '#f5f5f8', borderRadius: 4, overflow: 'hidden', border: '1px solid var(--c-border)' }}>
@@ -315,7 +314,7 @@ export default function EventSite() {
             {/* ゲスト・出展者 */}
             {pc.guests && pc.guests.length > 0 && (
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 12, letterSpacing: 3, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid var(--c-border)' }}>Guests</div>
+                <h2 style={{ fontSize: 16, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', letterSpacing: '0.04em' }}>{t('ゲスト', 'Guests')}</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 16 }}>
                   {pc.guests.map((guest, i) => (
                     <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', background: '#f5f5f8', borderRadius: 4, padding: '16px 12px', border: '1px solid var(--c-border)' }}>

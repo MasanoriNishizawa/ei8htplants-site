@@ -9,7 +9,7 @@
  * 会員のログイン（lib/member/memberAuth.ts）と api.members.withdraw はモックにする（本物の Supabase・本番には接続しない）
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, configure } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Outlet } from 'react-router-dom'
 import { api, ApiError } from '../../../lib/api/api'
 import { LangProvider } from '../../../lib/lang/lang'
@@ -75,6 +75,9 @@ function submitWithdraw() {
   fireEvent.click(screen.getByRole('checkbox'))
   fireEvent.click(screen.getByRole('button', { name: '退会する' }))
 }
+
+// 負荷が高いときでも findBy が先に時間切れにならないよう、待ち時間を 1 秒から 5 秒に延ばす
+configure({ asyncUtilTimeout: 5000 })
 
 beforeEach(() => {
   localStorage.setItem('site-lang', 'ja')

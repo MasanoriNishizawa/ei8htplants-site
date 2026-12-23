@@ -101,9 +101,6 @@ export default function OrderComplete() {
       <div style={{ background: '#faf9f7', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 24px' }}>
         <div style={{ maxWidth: 520, width: '100%', textAlign: 'center' }}>
 
-          <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: 'var(--c-muted)', margin: '0 0 16px', textTransform: 'uppercase' }}>
-            Order Confirmed
-          </p>
           <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 4vw, 32px)', fontWeight: 300, letterSpacing: '0.06em', margin: '0 0 28px', color: '#1c1c1c', lineHeight: 1.4 }}>
             {customerName
               ? t(`${customerName} 様、ご注文ありがとうございます`, `Thank you for your order, ${customerName}`)

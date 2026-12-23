@@ -26,22 +26,15 @@ interface HabitatHeroSliderProps {
 }
 
 /**
- * 番号を2桁の文字にする（1 → '01'）。
- * @param value - 1 始まりの番号
- * @returns 2桁にそろえた番号
- */
-const pad2 = (value: number) => String(value).padStart(2, '0')
-
-/**
  * 一番上の全画面の画像を、フェードで切り替えるスライダー（参考サイトの MV）。
  * 1. 画像を重ねて置き、表示中の1枚だけ opacity を 1 にする（切り替えは CSS の 400ms ease）
  * 2. 2枚以上あり、動きを減らす設定でなければ 3000ms ごとに次の画像へ進む（最後の次は最初へ戻る）
  * 3. マウスがヒーローの上にある間と、キーボードのフォーカスがヒーローの中にある間は、自動の切り替えを止める
- * 4. 2枚以上あるときだけ、右下に「Prev 01 / 05 Next」を出す（スマホでは矢印を隠して番号だけ）
+ * 4. 2枚以上あるときだけ、右下に「Prev Next」の前後のボタンを出す（番号は出さない）
  * 5. 0枚のときは大きさを保った空の枠を出す
  * 管理画面「ページ画像の編集」のプレビュー（編集モード）では、次のようにする。
  * - 呼び出し側が画像のない枠も含めた全枠を渡し、画像のない枠は空の枠を出す
- * - 自動では切り替えない（reduced も true で渡される）。前後のボタンはスマホ幅でも出す
+ * - 自動では切り替えない（reduced も true で渡される）。前後のボタンを出す
  * - 編集画面で一番上の画像の枠を選んだら、そのスライドを表示する
  * - 表示中のスライドの枠に PageImageSlotTarget を重ねる
  * ヒーローの文言・ボタンは呼び出し側（HabitatOides）で上に重ねる。
@@ -188,7 +181,7 @@ export default function HabitatHeroSlider({ slides, reduced, emptySlotKey }: Hab
       {editMode && slides[current] && (
         <PageImageSlotTarget slotKey={slides[current].key} empty={!slides[current].src} />
       )}
-      {/* 右下の操作部分。2枚以上あるときだけ出す。編集モードでは押せるよう data-page-edit-allow を付け、スマホ幅でも矢印を出す */}
+      {/* 右下の操作部分。2枚以上あるときだけ出す。編集モードでは押せるよう data-page-edit-allow を付ける */}
       {count > 1 && (
         <div
           className={`habitat-hero-controls${editMode ? ' habitat-hero-controls--edit' : ''}`}
@@ -197,8 +190,9 @@ export default function HabitatHeroSlider({ slides, reduced, emptySlotKey }: Hab
         >
           {/* 前後のボタン: 音声入力で見えている文字のまま押せるよう、読み上げ名（aria-label）にも見えている文字「Prev」「Next」を含める */}
           <button type="button" className="habitat-hero-arrow" onClick={() => move(-1)} aria-label={t('前の写真（Prev）', 'Prev (previous photo)')}>Prev</button>
-          <span className="habitat-hero-counter" data-testid="habitat-hero-counter" aria-live={playing ? 'off' : 'polite'}>
-            {pad2(current + 1)} <span aria-hidden="true">/</span> {pad2(count)}
+          {/* 画面には出さない読み上げ用の通知（「写真 2 / 5」）。自動で切り替わっている間は通知しない（aria-live=off） */}
+          <span className="habitat-visually-hidden" data-testid="habitat-hero-status" role="status" aria-live={playing ? 'off' : 'polite'}>
+            {t(`写真 ${current + 1} / ${count}`, `Photo ${current + 1} of ${count}`)}
           </span>
           <button type="button" className="habitat-hero-arrow" onClick={() => move(1)} aria-label={t('次の写真（Next）', 'Next (next photo)')}>Next</button>
         </div>

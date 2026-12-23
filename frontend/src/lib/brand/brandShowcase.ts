@@ -8,7 +8,7 @@ export const BRAND_SHOWCASES = [
     name: BRAND.ei8htPlants.name,
     shortName: BRAND.ei8htPlants.shortName,
     descJa: 'アガベや塊根植物など、個性的なフォルムを持つビザールプランツ。',
-    descEn: 'Bizarre plants with distinctive forms, from agaves to caudiciforms.',
+    descEn: 'Bizarre plants with distinctive forms, from agaves to caudex.',
     bg: '#2d4a27',
     img: '/img/ei8htPlants/ei8htplants_hero.jpg',
     logo: BRAND.ei8htPlants.logo,

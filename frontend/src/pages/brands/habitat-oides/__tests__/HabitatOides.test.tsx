@@ -3,7 +3,7 @@
  *
  * 確かめること:
  * 1. スプラッシュ: sessionStorage `habitat-oides-splash-shown` でタブごとに1回だけ出す
- * 2. 一番上の画像: 2枚以上で番号と前後のボタンを出し、3秒ごとに切り替わる。0〜1枚なら番号を出さず自動で切り替えない
+ * 2. 一番上の画像: 2枚以上で前後のボタンを出し、3秒ごとに切り替わる。0〜1枚なら自動で切り替えない
  * 3. 右下のサイン: 管理画面の保存値は使わず、常にプロジェクト内の HABITAT_SIGN_SRC を出す。読み込みに失敗（onError）したら何も出さない。編集モードでも枠を付けない
  * 4. 画像の出方（overlay・brightness）と縦書き見出し
  * 5. パララックスのオブジェクト: 画像のない枠は habitat-placeholder-<key> を出す
@@ -67,8 +67,19 @@ async function renderPage(edit?: PageImageEditValue) {
   return result
 }
 
-/** 表示中のスライドの番号表示（例: '01 / 03'） */
-const counterText = () => (screen.getByTestId('habitat-hero-counter').textContent ?? '').replace(/\s+/g, ' ').trim()
+/**
+ * 表示中のスライドの位置を「表示中の番号 / 全体の枚数」の文字にして返す（例: '01 / 03'）。
+ * 画面には番号を出さないので、各スライドの data-active から数える。
+ * @returns 2桁にそろえた「番号 / 枚数」の文字
+ */
+const counterText = () => {
+  // 全スライドの要素（habitat-hero-slide-キー の testid を持つもの）
+  const slides = Array.from(document.querySelectorAll('[data-testid^="habitat-hero-slide-"]'))
+  // 表示中のスライドの番号（0 始まり）
+  const active = slides.findIndex((el) => el.getAttribute('data-active') === 'true')
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(active + 1)} / ${pad(slides.length)}`
+}
 
 describe('HabitatOides トップページ', () => {
   beforeEach(() => {
@@ -137,7 +148,7 @@ describe('HabitatOides トップページ', () => {
       window.sessionStorage.setItem(HABITAT_SPLASH_STORAGE_KEY, '1')
     })
 
-    it('保存した画像がないと localSrc の hero-01 だけの1枚になり、番号を出さず自動で切り替えない', async () => {
+    it('保存した画像がないと localSrc の hero-01 だけの1枚になり、自動で切り替えない', async () => {
       await renderPage()
       const slides = screen.getByTestId('habitat-hero-slides')
       expect(slides).toHaveAttribute('data-autoplay', 'false')
@@ -152,7 +163,7 @@ describe('HabitatOides トップページ', () => {
       expect(screen.getByTestId('habitat-hero-slide-habitat-hero-01')).toHaveAttribute('src', '/remote-hero.jpg')
     })
 
-    it('3枚あると「01 / 03」と前後のボタンが出て、自動の切り替えが有効になる', async () => {
+    it('3枚あると前後のボタンが出て、自動の切り替えが有効になる', async () => {
       listMock().mockResolvedValue([
         { key: 'habitat-hero-02', url: '/h2.jpg' },
         { key: 'habitat-hero-04', url: '/h4.jpg' },

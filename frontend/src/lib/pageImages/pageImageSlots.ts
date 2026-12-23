@@ -5,8 +5,7 @@
  * 定義は「ブランド → ページ → 枠」の形にしている。同じ枠（キー）を複数のページで使うことがある
  * （ei8ht plants の文字ロゴ・HUE の6枚の写真・公式サイトのブランド紹介の写真）。
  *
- * - ei8ht plants   : トップ（ei8ht-hero・ei8ht-wordmark）・About（ei8ht-about-hero・ei8ht-wordmark）
- *                    植物のライン（/plants）は差し替えられる画像がないので、ページの一覧に入れない
+ * - ei8ht plants   : トップ（ei8ht-hero・ei8ht-wordmark）・About（ei8ht-about-hero・ei8ht-wordmark）・植物のページ（ei8ht-plant-01〜04）
  * - Habitat Oides  : トップ（habitatMotionSlots.ts の11枠 + habitat-world・habitat-workshop-photo）・Workshop（habitat-workshop-main）
  *                    右下のサインと、Collaborations（データベースのコラボ記事の写真）は対象外
  * - HUE            : トップ（01〜06）・About（01・02・03・05）・Choose（01・03・05）・Living（02・04・06）
@@ -23,6 +22,7 @@
  */
 import { TEXT_LOGO } from '../brand/brands'
 import { BRAND_SHOWCASES } from '../brand/brandShowcase'
+import { EI8HT_PLANT_LINES } from '../brand/ei8htPlantLines'
 import { HABITAT_MOTION_PREFIX, HABITAT_MOTION_SLOTS } from './habitatMotionSlots'
 
 /** 画像を差し替えられるブランド（管理画面の URL の :brand に使う文字列。official は会社の公式サイト /official 以下） */
@@ -103,6 +103,18 @@ const EI8HT_ABOUT_SLOTS: readonly PageImageSlot[] = [
   // 文字ロゴはトップページと同じ枠（ei8ht-wordmark）を使う
   EI8HT_PAGE_SLOTS[1],
 ]
+
+/**
+ * ei8ht plants の植物ページ（frontend/src/pages/brands/ei8htplants/Ei8htPlantsPlants.tsx）の、種類ごとの写真の枠。
+ * キーは 'ei8ht-plant-01'〜'ei8ht-plant-04'（lib/brand/ei8htPlantLines.ts の並びと同じ。01 アガベ・02 塊根植物・03 灌木・樹木・04 多肉植物）。
+ * localSrc は無し（null）。写真が無い種類は、お客様の画面では枠を出さず、文章だけを出す。
+ */
+export const EI8HT_PLANT_SLOTS: readonly PageImageSlot[] = EI8HT_PLANT_LINES.map((line, index) => ({
+  key: `ei8ht-plant-${String(index + 1).padStart(2, '0')}`,
+  label: `植物の種類の写真（${line.nameJa}）`,
+  note: '縦長 4:5（1200×1500px 程度。JPEG / WebP）。種類の説明の横（スマホでは上）に、枠いっぱいに切り抜いて表示します。登録しない種類は、文章だけを出します。',
+  localSrc: null,
+}))
 
 /* ---- Habitat Oides ---- */
 
@@ -214,6 +226,7 @@ export const PAGE_IMAGE_BRANDS: Readonly<Record<PageImageBrand, PageImageBrandCo
     pages: [
       { id: 'home', label: 'トップページ', path: '/ei8htplants', slots: EI8HT_PAGE_SLOTS },
       { id: 'about', label: 'About', path: '/ei8htplants/about', slots: EI8HT_ABOUT_SLOTS },
+      { id: 'plants', label: '植物のページ', path: '/ei8htplants/plants', slots: EI8HT_PLANT_SLOTS },
     ],
   }),
   'habitat-oides': brandConfig({

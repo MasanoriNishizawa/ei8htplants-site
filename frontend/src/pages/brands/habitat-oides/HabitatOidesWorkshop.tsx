@@ -38,11 +38,11 @@ export default function HabitatOidesWorkshop() {
     { bg: '#4a72b8', title: t('管理・メンテナンス', 'Care & Maintenance'), text: t('制作後の水やり・換気・光管理など、長く楽しむためのポイントを伝授します。', 'Learn the key points for long-term enjoyment: watering, ventilation, and light management after creation.') },
   ]
 
-  // 「Flow」に並べる当日の流れ（num: 番号、title: 見出し、text: 説明）
+  // 「Flow」に並べる当日の流れ（title: 見出し、text: 説明。番号は付けない）
   const FLOW = [
-    { num: '01', title: t('植物・素材の説明', 'Plants & Materials Overview'), text: t('使用する植物や素材について、生態・特性・取り扱い方を丁寧に解説します。', 'We carefully explain the ecology, characteristics, and handling of the plants and materials used.') },
-    { num: '02', title: t('制作タイム', 'Creation Time'), text: t('一人ひとりオリジナルのレイアウトを制作します。スタッフがサポートします。', 'Each participant creates their own original layout, with staff support throughout.') },
-    { num: '03', title: t('管理方法のレクチャー & お持ち帰り', 'Care Lecture & Take-Home'), text: t('完成後、アフターケアについてご説明します。制作物はそのままお持ち帰りいただけます。', 'After completion, we explain aftercare. You take your creation home with you.') },
+    { title: t('植物・素材の説明', 'Plants & Materials Overview'), text: t('使用する植物や素材について、生態・特性・取り扱い方を丁寧に解説します。', 'We carefully explain the ecology, characteristics, and handling of the plants and materials used.') },
+    { title: t('制作タイム', 'Creation Time'), text: t('一人ひとりオリジナルのレイアウトを制作します。スタッフがサポートします。', 'Each participant creates their own original layout, with staff support throughout.') },
+    { title: t('管理方法のレクチャー & お持ち帰り', 'Care Lecture & Take-Home'), text: t('完成後、アフターケアについてご説明します。制作物はそのままお持ち帰りいただけます。', 'After completion, we explain aftercare. You take your creation home with you.') },
   ]
 
 
@@ -68,7 +68,6 @@ export default function HabitatOidesWorkshop() {
         <Link to={siteForHost(window.location.hostname).key === 'habitat-oides' ? '/' : '/habitatoides'} style={{ position: 'absolute', top: 28, left: 28, fontSize: 'var(--brand-type-body)', letterSpacing: 1, textTransform: 'uppercase', color: '#9aaedd', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, zIndex: 1 }}>
           ← Habitat Oides
         </Link>
-        <p style={{ fontSize: 'var(--brand-type-label)', letterSpacing: 4, textTransform: 'uppercase', color: '#d8b8ca', marginBottom: 24, position: 'relative' }}>Habitat Oides</p>
         <h1 style={{ fontSize: 'var(--brand-type-display)', fontWeight: 200, letterSpacing: '0.15em', color: '#f0f2ff', lineHeight: 1, textTransform: 'uppercase', margin: 0, position: 'relative' }}>
           {t('ワークショップ', 'WORKSHOP')}
         </h1>
@@ -141,9 +140,8 @@ export default function HabitatOidesWorkshop() {
         <div style={{ padding: '72px 20px', maxWidth: 1280, margin: '0 auto' }}>
           <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-label)', letterSpacing: 4, textTransform: 'uppercase', color: 'var(--c-muted)', fontWeight: 400, margin: '0 0 48px', paddingBottom: 16, borderBottom: '1px solid #dddde8' }}>{t('当日の流れ', 'Flow')}</h2>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {FLOW.map(({ num, title, text }) => (
-              <div key={num} style={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: 24, padding: '28px 0', borderBottom: '1px solid #dddde8', alignItems: 'start' }}>
-                <div style={{ fontSize: 'var(--brand-type-heading)', fontWeight: 200, color: '#ddd', lineHeight: 1, letterSpacing: '-0.02em', paddingTop: 2 }}>{num}</div>
+            {FLOW.map(({ title, text }) => (
+              <div key={title} style={{ padding: '28px 0', borderBottom: '1px solid #dddde8' }}>
                 <div>
                   <h3 style={{ fontSize: 'var(--brand-type-body)', fontWeight: 500, letterSpacing: '0.04em', color: 'var(--c-ink)', margin: '0 0 8px' }}>{title}</h3>
                   <p style={{ fontSize: 'var(--brand-type-body)', color: 'var(--c-body)', lineHeight: 1.9, margin: 0 }}>{text}</p>
@@ -190,7 +188,7 @@ export default function HabitatOidesWorkshop() {
           to={siteForHost(window.location.hostname).key === 'habitat-oides' ? 'https://ei8htplants.com/official/events' : '/official/events'}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 'var(--brand-type-body)', letterSpacing: '1.5px', textTransform: 'uppercase', color: '#f0f2ff', textDecoration: 'none', border: '1px solid #5572cc', padding: '16px 36px', borderRadius: 2 }}
         >
-          {t('開催イベントを見る', 'View all events')} →
+          {t('開催イベントを見る', 'View all events')}
         </Link>
       </section>
     </>

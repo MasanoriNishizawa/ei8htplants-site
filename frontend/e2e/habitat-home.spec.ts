@@ -151,10 +151,10 @@ test.describe('Habitat Oides のトップページの動き', () => {
     })
     const controls = page.getByTestId('habitat-hero-controls')
     await expect(controls).toBeVisible()
-    await expect(page.getByTestId('habitat-hero-counter')).toHaveText(/01\s*\/\s*02/)
+    await expect(page.getByTestId('habitat-hero-slide-habitat-hero-01')).toHaveAttribute('data-active', 'true')
     // 2. マウスがヒーローにかからない位置で、3秒たつと 02 に進む
     await page.mouse.move(0, 0)
-    await expect(page.getByTestId('habitat-hero-counter')).toHaveText(/02\s*\/\s*02/, { timeout: 6000 })
+    await expect(page.getByTestId('habitat-hero-slide-habitat-hero-02')).toHaveAttribute('data-active', 'true', { timeout: 6000 })
     // 3. PC 幅とスマホ幅で、操作部分とサインがチャットボタンより上にある
     for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
       await page.setViewportSize(size)

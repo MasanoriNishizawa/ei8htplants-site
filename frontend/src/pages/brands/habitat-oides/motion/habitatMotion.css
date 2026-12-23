@@ -68,14 +68,14 @@
 .habitat-hero-slide.is-active { opacity: 1; }
 /* 動きを減らす設定のとき: フェードせずに切り替える */
 .habitat-hero-slides--static .habitat-hero-slide { transition: none; }
-/* 右下の操作部分「Prev 01 / 05 Next」: 文言と右下のサイン（z-index 40）より手前に重ね、横に並べる */
+/* 右下の操作部分「Prev Next」: 文言と右下のサイン（z-index 40）より手前に重ね、横に並べる */
 .habitat-hero-controls { position: absolute; z-index: 45; right: 5vw; bottom: 24px; display: flex; align-items: center; gap: 14px; color: #e6d7bd; font: 400 var(--brand-type-caption)/1 'M PLUS 1 Code', monospace; letter-spacing: .15em; }
+/* 読み上げ専用の文字（画面には出さない）: 1px の領域に切り詰め、見えない位置に置く */
+.habitat-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* 前後のボタン: 枠や背景をなくし、文字だけのボタンにする（押しやすいよう上下に余白を取る） */
 .habitat-hero-arrow { padding: 10px 4px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: uppercase; cursor: pointer; transition: opacity .2s; }
 .habitat-hero-arrow:hover { opacity: .64; }
 .habitat-hero-arrow:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
-/* 番号「01 / 05」: 数字の幅をそろえる */
-.habitat-hero-counter { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ======== 3. 右下に固定するサイン ======== */
 
@@ -110,8 +110,10 @@
 
 /* ======== 5. 画像がまだない枠（placeholder） ======== */
 
-/* 薄い枠: 文字は出さず、点線の枠だけを薄く出す（色は置き場所の文字色に合わせる） */
-.habitat-placeholder { box-sizing: border-box; border: 1px dashed currentColor; opacity: .22; }
+/* 画像がまだない枠（HabitatPlaceholder）: 大きさだけ保った透明な空き。お客様の画面では何も見せない */
+.habitat-placeholder { box-sizing: border-box; }
+/* 管理画面の編集モードのときだけ、写真を入れる場所が分かるよう薄い点線の枠を出す */
+.habitat-placeholder--edit { border: 1px dashed currentColor; opacity: .22; }
 /* 画像の枠いっぱい: 縦横比は置き場所ごとの CSS 変数で決める */
 .habitat-placeholder--fill { width: 100%; aspect-ratio: var(--habitat-object-ratio, 4 / 3); }
 /* 一番上の画像が1枚もないとき: ヒーローの背景いっぱいに出す */
@@ -164,9 +166,8 @@
 
 /* ======== 8. スマホ表示（767px 以下） ======== */
 @media (max-width: 767px) {
-  /* スライダーの操作: 矢印を隠して番号だけを右下に出す */
+  /* スライダーの操作: 右下の余白を狭める */
   .habitat-hero-controls { right: 24px; bottom: 24px; }
-  .habitat-hero-arrow { display: none; }
   /* サイン: 右から 7.2%、幅 52.6% */
   .habitat-brand-sign { right: 7.2%; width: 52.6%; }
   /* 世界観のセクション: 縦書き見出しを本文の後ろ（右端）に薄く重ね、本文の幅を確保する */
@@ -196,21 +197,15 @@
    （fixed・right 24px・bottom 28px・高さ 48px なので上端は下から 76px）を出す。
    ブランドドメイン（.brand-site-habitat-oides の .brand-site-main の中）にはチャットボタンがないので、ここは .site-main の中だけに効かせる。
    セレクターを2つ重ねて、上の PC・スマホの指定（クラス1つ）より優先させるので、スマホでも同じ位置になる */
-/* スライダーの操作「Prev 01 / 05 Next」: チャットボタンの上端（76px）より上の 96px に上げる */
+/* スライダーの操作「Prev Next」: チャットボタンの上端（76px）より上の 96px に上げる */
 .site-main .habitat-hero-controls { bottom: 96px; }
 /* 右下に固定するサイン: 同じくチャットボタンより上の 96px に上げる */
 .site-main .habitat-brand-sign { bottom: 96px; }
-/* 右端の縦書きの小さな文字（index.css）: 上げた操作（96px＋高さ約 34px）と重ならないよう、さらに上の 150px に置く */
-.site-main .habitat-hero-side-label { bottom: 150px; }
 
 /* ======== 9. 管理画面「ページ画像の編集」のプレビュー（編集モード）だけで使う見た目 ======== */
 
 /* 浮かぶオブジェクト: 中央に貼りつく見出しが、後ろのオブジェクト（01〜03）のクリックを邪魔しないようにする */
 .habitat-floating--edit .habitat-floating-heading { pointer-events: none; }
-/* スライダーの操作: 編集モードではスマホ幅でも前後のボタンを出し、空の枠も含めた5枠を行き来できるようにする */
-@media (max-width: 767px) {
-  .habitat-hero-controls--edit .habitat-hero-arrow { display: inline-block; }
-}
 
 /* ======== 10. 動きを減らす設定 ======== */
 @media (prefers-reduced-motion: reduce) {

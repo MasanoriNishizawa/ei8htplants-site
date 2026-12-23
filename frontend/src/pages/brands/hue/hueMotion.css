@@ -2,7 +2,7 @@
  * HUE のページ（トップ Hue.tsx・読みもの HueEditorialPage.tsx）の見た目。
  *
  * - テーマ: 雑誌のような編集的なレイアウト。主役は写真・大きな文字・余白・罫線・色面。
- *   絵・線画・アイコン・ピクトグラムは使わない（文字の矢印だけ使う）。写真の無い枠は、釉薬のような色面だけを見せる
+ *   絵・線画・アイコン・ピクトグラム・飾りの矢印・飾りの番号・小さなラベルは使わない。写真の無い枠は、お客様の画面では出さず、編集モードでだけ平らな壁の色の面を見せる
  * - 色: 生成りと土の色。文字は濃い茶（背景とのコントラスト 4.5:1 以上）
  * - 動き: Motion（hueReveal.tsx・Hue.tsx）が付ける。この CSS は、動きの対象の置き場所と大きさ、
  *   動きを止めるときの hover の扱いだけを決める。落ち着いた動きにそろえ、1 つの動きは 0.8〜1.8 秒
@@ -32,8 +32,6 @@
   --hue-k-clay-deep: #7a5c45;
   /* 区切り線の色 */
   --hue-k-line: #dcd1c2;
-  /* 釉薬の面（写真が無い枠の色面）: 左上から光が当たった、生成りから土の色へのやわらかいグラデーション */
-  --hue-k-glaze: radial-gradient(ellipse at 34% 26%, #fbf7f0 0 14%, #ece1d1 42%, #d6c3aa 78%, #c4a98b 100%);
   /* 見出し・大きな数字の書体 */
   --hue-k-serif: 'Cormorant Garamond', 'Noto Serif JP', serif;
   /* 固定ヘッダーの高さ（貼り付けや移動先の余白に使う） */
@@ -58,27 +56,27 @@
 .hue-mask img, .hue-mask-zoom img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* 写真が無いときの枠（data-empty="true"。最初の画面・棚・場面・案内カード・読みものの写真）:
-   アイコンや絵は置かず、釉薬のような面だけを窓に敷く。左上にやわらかい光のたまり（白の楕円のぼかし）を重ねる */
-.hue-calm [data-empty="true"] > .hue-mask {
-  background:
-    radial-gradient(ellipse 34% 24% at 30% 24%, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 100%),
-    var(--hue-k-glaze);
-}
+   編集モードでは、写真を入れる場所が分かるよう、飾りのない平らな壁の色だけを敷く（光のたまりやグラデーションは使わない） */
+.hue-calm [data-empty="true"] > .hue-mask { background: var(--hue-k-wall); }
 
-/* ---- 共通: 小さな見出し ---- */
+/* お客様が見るとき（hue-calm-public。編集モードでないとき）は、写真が無い枠そのものを出さない。
+   四角い色の面だけが残って「何かの物体」に見えるのを防ぐ。写真を登録すると、そのまま枠ごと現れる */
+.hue-calm-public .hue-intro-figure:has(> .hue-intro-photo[data-empty="true"]),
+.hue-calm-public .hue-scene-visual:has(> .hue-scene-frame[data-empty="true"]),
+.hue-calm-public .hue-shelf-item:has(.hue-shelf-photo[data-empty="true"]),
+.hue-calm-public .hue-guide-image[data-empty="true"],
+.hue-calm-public .hue-page-figure:has(> .hue-page-frame[data-empty="true"]),
+.hue-calm-public .hue-page-note-image:has(> .hue-page-note-frame[data-empty="true"]) { display: none; }
 
-/* 区切りの小さな見出し（.hue-quiet-label）: 短い土色の線のあとに、控えめな文字を置く */
-.hue-quiet-label {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  max-width: 1280px;
-  margin: 0 auto;
-  color: var(--hue-k-muted);
-  font-size: var(--brand-type-label);
-  letter-spacing: .18em;
-}
-.hue-quiet-label::before { content: ''; width: 28px; height: 1px; background: var(--hue-k-clay); }
+/* 写真の枠を隠したときは、親の 2 列を 1 列にして、片側が空かないようにする（文字の列は各要素の max-width のまま、左にそろえる）。
+   読みものの話は、偶数番目の列の入れ替え（.hue-page-note:nth-child(even)）より優先されるよう、同じ条件を重ねる */
+.hue-calm-public .hue-intro:has(> .hue-intro-figure > .hue-intro-photo[data-empty="true"]),
+.hue-calm-public .hue-page-hero:has(> .hue-page-figure > .hue-page-frame[data-empty="true"]),
+.hue-calm-public .hue-scene:has(> .hue-scene-visual > .hue-scene-frame[data-empty="true"]),
+.hue-calm-public .hue-page-note:has(> .hue-page-note-image > .hue-page-note-frame[data-empty="true"]),
+.hue-calm-public .hue-page-note:nth-child(even):has(> .hue-page-note-image > .hue-page-note-frame[data-empty="true"]) { grid-template-columns: minmax(0, 1fr); }
+/* 1 列になった読みものの話: 文の列を先頭に置く（偶数番目の入れ替えの指定を打ち消す） */
+.hue-calm-public .hue-page-note:has(> .hue-page-note-image > .hue-page-note-frame[data-empty="true"]) > .hue-page-note-copy { grid-column: 1; grid-row: 1; }
 
 /* ---- トップ: 最初の画面（.hue-intro） ---- */
 
@@ -96,8 +94,6 @@
 }
 /* ことばの列: 文字を背景の文字より手前にし、縦は中央にそろえる */
 .hue-intro-copy { position: relative; z-index: 2; align-self: center; max-width: 560px; padding-bottom: 24px; }
-/* 見出しの上の小さな一言 */
-.hue-intro-overline { margin: 0; color: var(--hue-k-muted); font-size: var(--brand-type-label); letter-spacing: .2em; }
 /* 見出し（植物と、暮らす。）: 細い明朝を大きく。index.css の .hue-hero-copy h1 より強く当たるよう 2 つのクラスで指定する */
 .hue-intro .hue-intro-title {
   margin: 28px 0 0;
@@ -122,14 +118,11 @@
   letter-spacing: .14em;
   text-decoration: none;
 }
-.hue-intro-link span { display: inline-block; transition: transform .8s cubic-bezier(.22, 1, .36, 1); }
 
-/* 大きな写真の置き場所: 写真の枠と、その下の小さな説明を縦に並べる */
+/* 大きな写真の置き場所 */
 .hue-intro-figure { position: relative; z-index: 1; width: 100%; margin: 0; }
 /* 写真の枠: 縦長。高さは画面に収まる範囲（最大 780px）。窓の開く動き・視差は中の .hue-mask が受ける */
 .hue-intro-photo { position: relative; width: 100%; height: min(calc(100svh - var(--hue-k-header) - 130px), 780px); min-height: 420px; overflow: hidden; }
-/* 写真の下の説明: 左に名前・右に 3 語、細い線の上に置く */
-.hue-intro-caption { display: flex; justify-content: space-between; gap: 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hue-k-line); color: var(--hue-k-muted); font-size: var(--brand-type-caption); letter-spacing: .14em; }
 
 /* ---- トップ: 考え方と、一鉢ができるまで（.hue-thought） ---- */
 
@@ -142,12 +135,10 @@
 .hue-thought-text p { margin: 0 0 18px; color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 2; }
 /* 一鉢ができるまでの 3 段: 横に 3 つ並べる */
 .hue-craft { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; max-width: 1280px; margin: 96px auto 0; padding: 0; list-style: none; }
-/* 各段: 上に罫線（画面に入ると左から右へ引かれる）。線の下に番号・ラベル・見出し・本文 */
+/* 各段: 上に罫線（画面に入ると左から右へ引かれる）。線の下に見出し・本文 */
 .hue-craft-step { position: relative; padding-top: 28px; }
 .hue-craft-rule { position: absolute; top: 0; right: 0; left: 0; display: block; height: 1px; background: var(--hue-k-clay); transform-origin: left center; }
-/* 段の番号: 細い明朝の大きな数字（飾り） */
-.hue-craft-number { margin: 0 0 14px; color: var(--hue-k-clay-deep); font: 300 clamp(36px, 4vw, 52px)/1 var(--hue-k-serif); }
-.hue-craft-label { margin: 0 0 8px; color: var(--hue-k-muted); font-size: var(--brand-type-caption); letter-spacing: .18em; }
+
 .hue-craft-step h3 { margin: 0 0 12px; font: 400 var(--brand-type-emphasis)/1.6 'Noto Serif JP', serif; }
 .hue-craft-body { margin: 0; color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 1.9; }
 
@@ -161,7 +152,7 @@
 /* 写真の並び（.hue-shelf。要素には index.css の .hue-photo-grid も付いていて、PC 6 列・スマホ 3 列はそちらで決まる）:
    雑誌の見開きのように、写真を上にそろえて段違いに置く */
 .hue-living .hue-shelf { align-items: start; gap: 56px 22px; margin: 0 auto; }
-/* 1 区画（写真と、その下の番号）。偶数番目を下へずらし、並びに高低のリズムをつくる */
+/* 1 区画（写真）。偶数番目を下へずらし、並びに高低のリズムをつくる */
 .hue-shelf-item { position: relative; }
 .hue-shelf-item:nth-child(even) { margin-top: 48px; }
 /* 写真の窓（要素には index.css の .hue-photo-shape も付いていて、丸い形・傾きはそちらで決まるので、ここで直角・まっすぐに上書きする）:
@@ -173,9 +164,6 @@
   transform: none;
   background: transparent;
 }
-/* 写真の下の番号（飾り） */
-.hue-shelf-index { display: block; margin-top: 12px; color: var(--hue-k-muted); font: 300 var(--brand-type-body-small)/1 var(--hue-k-serif); letter-spacing: .2em; }
-
 /* ---- トップ: 窓辺・棚・テーブルの 3 つの場面（.hue-scenes） ---- */
 
 /* 場面の区画: ふだんは縦に並べる。壁の色の地 */
@@ -191,9 +179,7 @@
 }
 .hue-scene:last-child { border-bottom: 0; }
 .hue-scene-copy { max-width: 620px; }
-/* 場面の番号: 細い明朝の大きな数字（飾り） */
-.hue-scene-number { margin: 0 0 22px; color: #cdbda8; font: 300 clamp(64px, 9vw, 132px)/.9 var(--hue-k-serif); letter-spacing: -.02em; }
-.hue-scene-label { margin: 0 0 22px; color: var(--hue-k-muted); font-size: var(--brand-type-label); letter-spacing: .18em; }
+
 .hue-scene-copy h3 { margin: 0 0 22px; font: 300 clamp(28px, 3.3vw, 46px)/1.35 var(--hue-k-serif); letter-spacing: -.01em; text-wrap: pretty; }
 .hue-scene-body { max-width: 520px; margin: 0; color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 2; }
 /* 場面の写真の置き場所 */
@@ -211,13 +197,6 @@
 .hue-scenes--flow .hue-scene { flex: 0 0 33.3333%; box-sizing: border-box; height: 100%; padding: 2vw 9vw 10vh; border-bottom: 0; }
 /* 写真の枠: 貼り付けた枠に収まるよう、高さ（画面の高さの 58% まで・最大 560px）で大きさを決める */
 .hue-scenes--flow .hue-scene-frame { width: auto; height: min(58svh, 560px); }
-/* 場面の下の帯: 枠の下端に、今の番号・進み具合の線・案内を出す */
-.hue-scenes-footer { position: absolute; right: 9vw; bottom: 26px; left: 9vw; display: flex; align-items: center; gap: 20px; color: var(--hue-k-muted); }
-.hue-scenes-counter, .hue-scenes-cue { flex: 0 0 auto; font-size: var(--brand-type-caption); letter-spacing: .13em; }
-.hue-scenes-progress { flex: 1; height: 1px; overflow: hidden; background: var(--hue-k-line); }
-/* 進み具合の線: 左から右へ伸びる（長さは Motion が scaleX で付ける） */
-.hue-scenes-progress > span { display: block; width: 100%; height: 100%; background: var(--hue-k-clay); transform-origin: left center; }
-.hue-scenes-cue span { margin-left: 8px; }
 
 /* ---- トップ: 読みものへの案内（.hue-guide） ---- */
 
@@ -234,10 +213,8 @@
 .hue-guide-card { position: relative; display: block; padding-bottom: 8px; color: var(--hue-k-ink); text-decoration: none; }
 /* カードの写真の枠: 縦長の長方形。窓の開く動きは中の .hue-mask が受ける */
 .hue-guide-image { position: relative; display: block; aspect-ratio: 4 / 5; margin: 0 0 22px; overflow: hidden; }
-.hue-guide-label { margin: 0 0 10px; color: var(--hue-k-muted); font-size: var(--brand-type-caption); letter-spacing: .16em; }
-.hue-guide-title { max-width: calc(100% - 40px); margin: 0; font: 300 var(--brand-type-subheading)/1.5 'Noto Serif JP', serif; }
-/* カードの矢印（文字の →）: 右下に置く。hover でわずかに右へ動くのは、動きを許可しているときだけ（ファイル末尾） */
-.hue-guide-arrow { position: absolute; right: 0; bottom: 10px; color: var(--hue-k-clay-deep); font-size: var(--brand-type-icon); transition: transform .8s cubic-bezier(.22, 1, .36, 1); }
+
+.hue-guide-title { margin: 0; font: 300 var(--brand-type-subheading)/1.5 'Noto Serif JP', serif; }
 
 /* ---- トップ: Instagram への案内（.hue-closing） ---- */
 
@@ -245,9 +222,9 @@
 .hue-closing { padding: 104px 20px 112px; text-align: center; color: var(--hue-k-ink); background: #ebe2d5; }
 /* ロゴ: 共通の指定で img がブロック表示になるため、左右の余白を自動にして中央に置く */
 .hue-closing img { display: block; width: 88px; height: 88px; object-fit: contain; margin: 0 auto 18px; }
-.hue-closing-overline { margin: 0 0 18px; color: var(--hue-k-muted); font-size: var(--brand-type-label); letter-spacing: .2em; }
+
 .hue-closing h2 { margin: 0; font: 300 var(--brand-type-title)/1.3 var(--hue-k-serif); }
-.hue-closing p:not(.hue-closing-overline) { color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 1.9; }
+.hue-closing p { color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 1.9; }
 /* Instagram のリンク: 細い枠のボタン（高さ 44px 以上） */
 .hue-closing a {
   display: inline-flex;
@@ -278,7 +255,6 @@
   background: linear-gradient(180deg, var(--hue-k-kinari) 0%, #f2eadf 100%);
 }
 .hue-page-copy { max-width: 620px; }
-.hue-page-overline { margin: 0; color: var(--hue-k-muted); font-size: var(--brand-type-label); letter-spacing: .2em; }
 /* 見出し: 行ごとの帯を縦に並べ、2 行目を土の色にする */
 .hue-page-title { margin: 36px 0 28px; color: var(--hue-k-ink); font: 300 clamp(40px, 5.6vw, 84px)/1.2 var(--hue-k-serif); letter-spacing: -.01em; }
 .hue-page-intro { max-width: 520px; margin: 0; color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 2; }
@@ -295,10 +271,9 @@
   letter-spacing: .14em;
   text-decoration: none;
 }
-/* 見出しの写真: 写真と小さな説明を縦に並べる */
+/* 見出しの写真 */
 .hue-page-figure { margin: 0; }
 .hue-page-frame { position: relative; width: 100%; max-width: 500px; margin-left: auto; aspect-ratio: 4 / 5; overflow: hidden; }
-.hue-page-figure figcaption { max-width: 500px; margin: 12px 0 0 auto; padding-top: 10px; border-top: 1px solid var(--hue-k-line); color: var(--hue-k-muted); font-size: var(--brand-type-caption); letter-spacing: .14em; }
 
 /* 3 つの話の区画: 壁の色の地。見出しのリンクで飛んだとき、固定ヘッダーに隠れないよう上に余白をとる */
 .hue-page-notes { padding: 104px 9vw 120px; background: var(--hue-k-wall); scroll-margin-top: var(--hue-k-header); }
@@ -312,20 +287,13 @@
 .hue-page-note-image { position: relative; width: min(100%, 460px); margin: 0 auto; }
 .hue-page-note-frame { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; }
 .hue-page-note-copy { max-width: 530px; }
-/* 話のラベル: 先頭に小さな番号（飾り）を置く */
-.hue-page-note-label { margin: 0 0 18px; color: var(--hue-k-muted); font-size: var(--brand-type-label); letter-spacing: .18em; }
-.hue-page-note-label span { margin-right: 14px; color: var(--hue-k-clay-deep); font: 300 var(--brand-type-emphasis)/1 var(--hue-k-serif); }
+
 .hue-page-note-copy h2 { margin: 0 0 18px; font: 300 var(--brand-type-heading)/1.4 'Noto Serif JP', serif; }
 .hue-page-note-copy > p:last-child { margin: 0; color: var(--hue-k-body); font-size: var(--brand-type-body); line-height: 2; }
 
 /* トップと次のページへの移動: 左右に並べる（タップしやすいよう高さ 44px 以上） */
 .hue-page-next { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 32px 9vw; background: var(--hue-k-kinari); }
 .hue-page-next a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--hue-k-body); font-size: var(--brand-type-navigation); letter-spacing: .12em; text-decoration: none; }
-/* 次に読むページ: 小さな「次に読む」と、ページ名・矢印 */
-.hue-page-next a:last-child { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; text-align: right; font-size: var(--brand-type-emphasis); }
-.hue-page-next a:last-child small { grid-column: 1; color: var(--hue-k-muted); font-size: var(--brand-type-caption); }
-/* 次に読むページの矢印: hover でわずかに右へ動くのは、動きを許可しているときだけ（ファイル末尾） */
-.hue-page-next a:last-child span { grid-column: 2; grid-row: 1 / 3; color: var(--hue-k-clay-deep); font-size: var(--brand-type-subheading); transition: transform .8s cubic-bezier(.22, 1, .36, 1); }
 /* Instagram への案内: ロゴ・一文・リンクを横に並べる */
 .hue-page-follow { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 14px 24px; padding: 32px 24px; color: var(--hue-k-body); background: #ebe2d5; }
 .hue-page-follow img { width: 42px; height: 42px; object-fit: contain; }
@@ -349,8 +317,6 @@
   .hue-scene-visual { grid-row: 1; }
   .hue-scene-copy { grid-row: 2; }
   .hue-scene-frame { width: min(100%, 420px); }
-  .hue-scene-number { font-size: 56px; }
-  .hue-scene-label { margin-bottom: 12px; font-size: var(--brand-type-caption); }
   .hue-scene-copy h3 { margin-bottom: 12px; }
   /* 案内カードの 3 列は、段違いをやめて 1 列にする */
   .hue-guide-grid { grid-template-columns: minmax(0, 1fr); gap: 44px; }
@@ -403,13 +369,4 @@
   .hue-calm:not(.hue-calm-still) .hue-guide-image .hue-mask { transition: transform 1.4s cubic-bezier(.22, 1, .36, 1); }
   .hue-calm:not(.hue-calm-still) .hue-guide-card:hover .hue-mask,
   .hue-calm:not(.hue-calm-still) .hue-guide-card:focus-visible .hue-mask { transform: scale(1.04); }
-  /* 「HUEの考え方」のリンクの矢印: わずかに下がる */
-  .hue-calm:not(.hue-calm-still) .hue-intro-link:hover span,
-  .hue-calm:not(.hue-calm-still) .hue-intro-link:focus-visible span { transform: translateY(3px); }
-  /* 案内カードの矢印: 4px 右へ */
-  .hue-calm:not(.hue-calm-still) .hue-guide-card:hover .hue-guide-arrow,
-  .hue-calm:not(.hue-calm-still) .hue-guide-card:focus-visible .hue-guide-arrow { transform: translateX(4px); }
-  /* 次に読むページの矢印: 4px 右へ */
-  .hue-calm:not(.hue-calm-still) .hue-page-next a:last-child:hover span,
-  .hue-calm:not(.hue-calm-still) .hue-page-next a:last-child:focus-visible span { transform: translateX(4px); }
 }

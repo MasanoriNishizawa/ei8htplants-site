@@ -48,7 +48,7 @@
   margin: 0 0 26px;
 }
 
-/* 写真の枠（.ep-home-visual・.ep-about-image・植物のページの図）に、標本の台紙のような細い内枠を重ねる。
+/* 写真の枠（.ep-home-visual・.ep-about-image）に、標本の台紙のような細い内枠を重ねる。
    ::before が上下の線、::after が左右の線。線は枠の内側 14px に引き、写真の操作（編集の枠）を邪魔しない */
 .e8p-framed::before,
 .e8p-framed::after {
@@ -70,11 +70,6 @@
   border-right: 1px solid var(--e8p-frame);
   transform-origin: center top;
 }
-/* 植物のページの図（色の下地の台紙）: 内枠を白ではなく、図の文字色に近い薄い墨の灰にする */
-.e8p-page .e8p-plate {
-  --e8p-frame: rgba(120, 128, 108, .38);
-}
-
 /* 植物のページの説明（標本ラベル）: 見出しの上に、ラベルの上端のような細い罫線を引く */
 .e8p-label {
   position: relative;
@@ -88,42 +83,6 @@
   left: 0;
   width: 100%;
   max-width: 540px;
-  height: 1px;
-  background: var(--e8p-rule);
-  transform-origin: left center;
-}
-
-/* 植物の種類の目次（/ei8htplants/plants）: 上下に細い罫線を引いた、図鑑の索引のような 1 行にする */
-.e8p-page .e8p-index {
-  gap: 0 30px;
-  border-top: 1px solid var(--c-border);
-  border-bottom: 1px solid var(--c-border);
-}
-/* 目次の各リンク: 押しやすいよう高さ 44px 以上を取り、文字は上下中央に置く */
-.e8p-page .e8p-index a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 6px 0;
-  transition: color .2s;
-}
-/* 目次のリンク: マウスを乗せた・キーボードで選んだときは墨色にして反応を示す */
-.e8p-page .e8p-index a:hover,
-.e8p-page .e8p-index a:focus-visible {
-  color: var(--c-ink);
-}
-
-/* トップの植物の種類の一覧: 各項目の上端に、区切りの墨の灰の罫線を重ねる（一覧全体の薄い線の上に、項目ごとの線を引く） */
-.e8p-page .e8p-ruled > li {
-  position: relative;
-}
-/* 項目ごとの罫線: 項目の幅いっぱいに 1px。一覧の上端の線（index.css の border-top）にぴったり重ねる */
-.e8p-page .e8p-ruled > li::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 0;
-  right: 0;
   height: 1px;
   background: var(--e8p-rule);
   transform-origin: left center;
@@ -165,10 +124,6 @@
     width: auto;
     height: 1px;
     transform-origin: left center;
-  }
-  /* 植物の種類の目次: 2 列目以降に折り返すので、横のすき間を詰める */
-  .e8p-page .e8p-index {
-    gap: 0 20px;
   }
 }
 
@@ -220,28 +175,21 @@
   html[data-reveal-ready] .e8p-page [data-reveal].e8p-framed:not([data-revealed])::after {
     scale: 1 0;
   }
-  /* 罫線（ロゴの下・締めの見出しの上・ラベルの上端・一覧の区切り・2 列の区切り）: 0.7 秒で伸ばす */
+  /* 罫線（ロゴの下・締めの見出しの上・ラベルの上端・2 列の区切り）: 0.7 秒で伸ばす */
   html[data-reveal-ready] .e8p-page .e8p-rule,
   html[data-reveal-ready] .e8p-page .e8p-label::before,
-  html[data-reveal-ready] .e8p-page .e8p-ruled > li::before,
   html[data-reveal-ready] .e8p-page .e8p-divided::before {
     transition: scale .7s var(--e8p-ease);
   }
   /* 横の罫線: 画面に入る前は幅 0 にしておく */
   html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-rule,
-  html[data-reveal-ready] .e8p-page [data-reveal].e8p-label:not([data-revealed])::before,
-  html[data-reveal-ready] .e8p-page [data-reveal].e8p-ruled:not([data-revealed]) > li::before {
+  html[data-reveal-ready] .e8p-page [data-reveal].e8p-label:not([data-revealed])::before {
     scale: 0 1;
   }
   /* 2 列の区切りの縦の罫線: 画面に入る前は高さ 0 にしておく */
   html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-divided::before {
     scale: 1 0;
   }
-  /* 一覧の区切りの罫線: 左の項目から順に 0.08 秒ずつ遅らせて引く（4 項目で最大 0.24 秒） */
-  html[data-reveal-ready] .e8p-page .e8p-ruled > li:nth-child(2)::before { transition-delay: .08s; }
-  html[data-reveal-ready] .e8p-page .e8p-ruled > li:nth-child(3)::before { transition-delay: .16s; }
-  html[data-reveal-ready] .e8p-page .e8p-ruled > li:nth-child(4)::before { transition-delay: .24s; }
-
   /* ---- 4. 見出しの文字が控えめに現れる ---- */
   /* 見出し（.e8p-title）: 0.8 秒で、上から下へ切り抜きを広げながら、0.25em 下から元の位置へ戻す */
   html[data-reveal-ready] .e8p-page .e8p-title {
@@ -272,28 +220,8 @@
   html[data-reveal-ready] .e8p-page .e8p-d1 { transition-delay: .09s; }
   html[data-reveal-ready] .e8p-page .e8p-d2 { transition-delay: .18s; }
   html[data-reveal-ready] .e8p-page .e8p-d3 { transition-delay: .27s; }
-  /* ---- 5. 植物のページの図（標本の台紙）: 円と文字が静かに現れる ---- */
-  /* 図の中の 2 つの円: 0.8 秒で、少し小さく透明な状態から元へ戻す（index.css の transform の位置ずらしとは別の scale を使う） */
-  html[data-reveal-ready] .e8p-page .e8p-plate > i,
-  html[data-reveal-ready] .e8p-page .e8p-plate > b {
-    transition: opacity .8s var(--e8p-ease) .15s, scale .8s var(--e8p-ease) .15s;
-  }
-  /* 図の中の 1 文字: 0.8 秒で、透明から index.css の薄さ（.62）へ戻す（円より少し遅らせる） */
-  html[data-reveal-ready] .e8p-page .e8p-plate > span {
-    transition: opacity .8s var(--e8p-ease) .3s;
-  }
-  /* 画面に入る前の円: 透明にし、92% の大きさにしておく */
-  html[data-reveal-ready] .e8p-page .e8p-plate[data-reveal]:not([data-revealed]) > i,
-  html[data-reveal-ready] .e8p-page .e8p-plate[data-reveal]:not([data-revealed]) > b {
-    opacity: 0;
-    scale: .92;
-  }
-  /* 画面に入る前の 1 文字: 透明にしておく */
-  html[data-reveal-ready] .e8p-page .e8p-plate[data-reveal]:not([data-revealed]) > span {
-    opacity: 0;
-  }
 
-  /* ---- 6. スクロールに合わせた微かな視差（写真） ----
+  /* ---- 5. スクロールに合わせた微かな視差（写真） ----
      useE8pParallax が、動きを減らす設定でないときだけ data-e8p-parallax を付け、
      スクロールの位置に合わせて --e8p-shift（-14px〜14px）を書き換える。
      写真を 8% 大きくして、ずらしても枠の端に下地が見えないようにする（枠の大きさは変えない） */

@@ -130,7 +130,7 @@ export default function Home() {
           {/* 導線: 塗りの角ボタン（ブランド）と下線リンク（ショップ）の 2 種類 */}
           <div className="home-hero-actions">
             <Link to="/official/brands" className="site-btn">{t('ブランドを見る', 'Our brands')}</Link>
-            <Link to="/official/shop" className="site-link">{t('ショップへ', 'Visit the shop')} <span aria-hidden="true">→</span></Link>
+            <Link to="/official/shop" className="site-link">{t('ショップへ', 'Visit the shop')}</Link>
           </div>
         </div>
       </section>
@@ -148,7 +148,7 @@ export default function Home() {
                 {t('次のイベント', 'Next event')}
               </h2>
               <Link to="/official/events" className="site-link">
-                {t('イベント一覧', 'All events')} <span aria-hidden="true">→</span>
+                {t('イベント一覧', 'All events')}
               </Link>
             </div>
             <div data-reveal>
@@ -176,7 +176,7 @@ export default function Home() {
                 {t('ジャーナル', 'Journal')}
               </h2>
               <Link to="/official/journal" className="site-link">
-                {t('記事一覧', 'All articles')} <span aria-hidden="true">→</span>
+                {t('記事一覧', 'All articles')}
               </Link>
             </div>
             <div className="home-journal-grid" data-reveal>

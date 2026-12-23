@@ -39,11 +39,11 @@ describe('PAGE_IMAGE_BRANDS', () => {
     expect(PAGE_IMAGE_BRAND_ORDER).toEqual(['ei8htplants', 'habitat-oides', 'hue', 'official'])
   })
 
-  it('ブランドごとの prefix と枠の数が ei8ht- 3件・habitat- 14件・hue-color- 6件・official- 4件になる', () => {
+  it('ブランドごとの prefix と枠の数が ei8ht- 7件・habitat- 14件・hue-color- 6件・official- 4件になる', () => {
     expect(PAGE_IMAGE_BRANDS.official.prefix).toBe('official-')
     expect(PAGE_IMAGE_BRANDS.official.slots).toHaveLength(4)
     expect(PAGE_IMAGE_BRANDS.ei8htplants.prefix).toBe('ei8ht-')
-    expect(PAGE_IMAGE_BRANDS.ei8htplants.slots).toHaveLength(3)
+    expect(PAGE_IMAGE_BRANDS.ei8htplants.slots).toHaveLength(7)
     expect(PAGE_IMAGE_BRANDS['habitat-oides'].prefix).toBe('habitat-')
     expect(PAGE_IMAGE_BRANDS['habitat-oides'].slots).toHaveLength(14)
     expect(PAGE_IMAGE_BRANDS.hue.prefix).toBe('hue-color-')
@@ -135,7 +135,7 @@ describe('isPageEditorMessage', () => {
 /** ページ定義と共有画像の範囲を検証する。 */
 describe('ページごとの画像の定義', () => {
   it('固定画像のあるページだけが選択できる', () => {
-    expect(PAGE_IMAGE_BRANDS.ei8htplants.pages.map(({ id }) => id)).toEqual(['home', 'about'])
+    expect(PAGE_IMAGE_BRANDS.ei8htplants.pages.map(({ id }) => id)).toEqual(['home', 'about', 'plants'])
     expect(PAGE_IMAGE_BRANDS['habitat-oides'].pages.map(({ id }) => id)).toEqual(['home', 'workshop'])
     expect(PAGE_IMAGE_BRANDS.hue.pages.map(({ id }) => id)).toEqual(['home', 'about', 'choose', 'living'])
     expect(PAGE_IMAGE_BRANDS.official.pages.map(({ path }) => path)).toEqual(['/', '/official/brands'])
@@ -192,6 +192,16 @@ describe('公式サイトと新しいページの枠', () => {
     expect(findPageImagePage('official', 'brands')?.slots.map(({ key }) => key)).toEqual([...OFFICIAL_BRAND_SLOT_KEYS])
   })
 
+  it('ei8ht plants の植物のページは ei8ht-plant-01〜04 の 4 枠で、localSrc は無く、ラベルに種類名が入る', () => {
+    const slots = findPageImagePage('ei8htplants', 'plants')?.slots ?? []
+    expect(slots.map(({ key }) => key)).toEqual(['ei8ht-plant-01', 'ei8ht-plant-02', 'ei8ht-plant-03', 'ei8ht-plant-04'])
+    expect(slots.map(({ label }) => label)).toEqual([
+      '植物の種類の写真（アガベ）', '植物の種類の写真（塊根植物）', '植物の種類の写真（灌木・樹木）', '植物の種類の写真（多肉植物）',
+    ])
+    slots.forEach((slot) => expect(slot.localSrc).toBeNull())
+    expect(findPageImagePage('ei8htplants', 'plants')?.path).toBe('/ei8htplants/plants')
+  })
+
   it('ei8ht plants の About はメインの写真（ei8ht-about-hero）とトップと共通の文字ロゴを使う', () => {
     expect(findPageImagePage('ei8htplants', 'about')?.slots.map(({ key }) => key)).toEqual(['ei8ht-about-hero', 'ei8ht-wordmark'])
     expect(EI8HT_ABOUT_HERO_SLOT.localSrc).toBe('/img/ei8htPlants/ei8htplants_hero.jpg')
@@ -206,12 +216,12 @@ describe('公式サイトと新しいページの枠', () => {
     }
   })
 
-  it('ページと枠の数は ei8htplants（home 2・about 2）・habitat-oides（home 13・workshop 1）・hue（6・4・3・3）・official（home 4・brands 3）になる', () => {
+  it('ページと枠の数は ei8htplants（home 2・about 2・plants 4）・habitat-oides（home 13・workshop 1）・hue（6・4・3・3）・official（home 4・brands 3）になる', () => {
     const counts = Object.fromEntries(Object.values(PAGE_IMAGE_BRANDS).map((brand) => [
       brand.brand, brand.pages.map(({ id, slots }) => `${id}:${slots.length}`),
     ]))
     expect(counts).toEqual({
-      ei8htplants: ['home:2', 'about:2'],
+      ei8htplants: ['home:2', 'about:2', 'plants:4'],
       'habitat-oides': ['home:13', 'workshop:1'],
       hue: ['home:6', 'about:4', 'choose:3', 'living:3'],
       official: ['home:4', 'brands:3'],

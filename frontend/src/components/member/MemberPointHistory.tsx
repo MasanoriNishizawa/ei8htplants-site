@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type MemberPointHistoryItem } from '../../lib/api/api'
 import { useT } from '../../lib/lang/lang'
 import { formatPointsDate, formatPointsDelta, formatPoints, pointKindLabel } from '../../lib/points/pointsLabels'
-import { memberSecondaryButtonStyle } from './memberStyles'
+import './member.css'
 
 /** MemberPointHistory に親から渡す値 */
 interface MemberPointHistoryProps {
@@ -63,30 +63,31 @@ export default function MemberPointHistory({ userId, accessToken }: MemberPointH
   }
 
   return (
-    <div style={{ marginTop: 20 }}>
-      <h3 style={{ fontSize: 14, fontWeight: 500, margin: '0 0 8px', color: 'var(--c-ink)' }}>{t('ポイント履歴', 'Points history')}</h3>
-      {!state && !error && <p role="status" style={{ fontSize: 14 }}>{t('読み込み中...', 'Loading...')}</p>}
-      {error && <p role="alert" style={{ fontSize: 14, color: '#c0392b' }}>{t('ポイント履歴を読み込めませんでした。', 'Could not load the points history.')}</p>}
-      {state && state.items.length === 0 && <p style={{ fontSize: 14, color: 'var(--c-muted)' }}>{t('まだ履歴はありません。', 'No history yet.')}</p>}
+    // 履歴の入れ物（見た目は member.css の .member-history）
+    <div className="member-history">
+      <h3>{t('ポイント履歴', 'Points history')}</h3>
+      {!state && !error && <p role="status" className="member-history-msg">{t('読み込み中...', 'Loading...')}</p>}
+      {error && <p role="alert" className="member-history-msg" style={{ color: '#a8332a' }}>{t('ポイント履歴を読み込めませんでした。', 'Could not load the points history.')}</p>}
+      {state && state.items.length === 0 && <p className="member-history-msg">{t('まだ履歴はありません。', 'No history yet.')}</p>}
       {state && state.items.length > 0 && (
-        // 履歴の表（日付・種類・増減・増減後の残高）
+        // 履歴の表（日付・種類・増減・増減後の残高）。細い罫線の一覧
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <table>
             <thead>
-              <tr style={{ textAlign: 'left', color: 'var(--c-muted)', borderBottom: '1px solid #f0f0f0' }}>
-                <th style={{ padding: '6px 8px', fontWeight: 400, whiteSpace: 'nowrap' }}>{t('日付', 'Date')}</th>
-                <th style={{ padding: '6px 8px', fontWeight: 400 }}>{t('内容', 'Type')}</th>
-                <th style={{ padding: '6px 8px', fontWeight: 400, textAlign: 'right', whiteSpace: 'nowrap' }}>{t('増減', 'Change')}</th>
-                <th style={{ padding: '6px 8px', fontWeight: 400, textAlign: 'right', whiteSpace: 'nowrap' }}>{t('残高', 'Balance')}</th>
+              <tr style={{ textAlign: 'left' }}>
+                <th style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{t('日付', 'Date')}</th>
+                <th style={{ textAlign: 'left' }}>{t('内容', 'Type')}</th>
+                <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{t('増減', 'Change')}</th>
+                <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{t('残高', 'Balance')}</th>
               </tr>
             </thead>
             <tbody>
               {state.items.map((it, i) => (
-                <tr key={`${it.created_at}-${i}`} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                  <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{formatPointsDate(it.created_at)}</td>
-                  <td style={{ padding: '8px' }}>{pointKindLabel(it.kind, t)}</td>
-                  <td style={{ padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' }}>{formatPointsDelta(it.delta)}</td>
-                  <td style={{ padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' }}>{formatPoints(it.balance_after)}</td>
+                <tr key={`${it.created_at}-${i}`}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{formatPointsDate(it.created_at)}</td>
+                  <td>{pointKindLabel(it.kind, t)}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{formatPointsDelta(it.delta)}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{formatPoints(it.balance_after)}</td>
                 </tr>
               ))}
             </tbody>
@@ -95,8 +96,8 @@ export default function MemberPointHistory({ userId, accessToken }: MemberPointH
       )}
       {/* 次のページがあるときだけ「もっと見る」 */}
       {state?.hasMore && (
-        <p style={{ textAlign: 'center', margin: '16px 0 0' }}>
-          <button type="button" disabled={loadingMore} style={memberSecondaryButtonStyle} onClick={() => { void loadMore() }}>
+        <p style={{ textAlign: 'center', margin: '20px 0 0' }}>
+          <button type="button" disabled={loadingMore} className="member-btn-sub" onClick={() => { void loadMore() }}>
             {loadingMore ? t('読み込み中...', 'Loading...') : t('もっと見る', 'Show more')}
           </button>
         </p>
