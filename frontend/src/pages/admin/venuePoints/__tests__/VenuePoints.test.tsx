@@ -7,6 +7,8 @@
  * - トークンが URL・localStorage・コンソールに出ないこと
  * - 5 分で読み取った情報を消す、完了後 10 秒で名前と残高を消す
  * - 付与の一覧と取り消し
+ * - ポイントの使用つきの QR: 使用ポイントの表示・内訳（P = floor((A − U) × 率)）・使用が金額や残高を超えるときの確定不可・
+ *   付与 0 でも確定できること・grant の本文（used_points・expected_points）・完了の文・使用に関わるエラー・一覧の「使用あり」と取り消し
  * カメラの読み取りの部品（QrCameraScanner）は、読み取りのボタンに置き換える。API は本番に接続しないようモックにする
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -32,12 +34,12 @@ vi.mock('../../../../lib/api/api', async (importActual) => {
 const TOKEN = 'T'.repeat(43)
 /** 既定の確認の応答（付与率 1%・付与できる・直近の付与なし） */
 const RESOLVED: VenueResolveResult = {
-  display_name: '山＊＊', balance: 500, ttl_seconds: 240, enabled: true, rate_bp: 100, min_amount_yen: 100, max_amount_yen: 100000,
+  display_name: '山＊＊', balance: 500, ttl_seconds: 240, use_points: 0, enabled: true, rate_bp: 100, min_amount_yen: 100, max_amount_yen: 100000,
   grantable: true, blocked_reason: null, blocked_message: null, recent: [],
 }
 /** 一覧の 1 件 */
 const ITEM: VenueGrantListItem = {
-  id: 'g-1', display_name: '山＊＊', member_withdrawn: false, amount_yen: 3000, rate_bp: 100, points: 30, actor_id: 'a1', by_me: true,
+  id: 'g-1', display_name: '山＊＊', member_withdrawn: false, amount_yen: 3000, rate_bp: 100, points: 30, used_points: 0, actor_id: 'a1', by_me: true,
   event_id: null, created_at: '2026-12-23T05:00:00Z', revoked: false, revoked_at: null, revoked_by: null, revoke_reason: null, revocable: true,
 }
 
@@ -46,7 +48,7 @@ let confirmSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
   vi.mocked(api.venuePoints.resolve).mockReset().mockResolvedValue(RESOLVED)
-  vi.mocked(api.venuePoints.grant).mockReset().mockResolvedValue({ result: 'applied', points: 30, balance: 530, grant_id: 'g-1', display_name: '山＊＊' })
+  vi.mocked(api.venuePoints.grant).mockReset().mockResolvedValue({ result: 'applied', points: 30, used_points: 0, balance: 530, grant_id: 'g-1', display_name: '山＊＊' })
   vi.mocked(api.venuePoints.revoke).mockReset().mockResolvedValue({ result: 'revoked', points_revoked: 30, balance: 500 })
   vi.mocked(api.venuePoints.list).mockReset().mockResolvedValue({ items: [], page: 1, page_size: 20, has_more: false })
   confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -170,7 +172,7 @@ describe('確認の表示', () => {
   })
 
   it('付与の結果の balance が null（退会済みの会員の duplicate）でも、残高なしで完了を表示する', async () => {
-    vi.mocked(api.venuePoints.grant).mockResolvedValue({ result: 'duplicate', points: 30, balance: null, grant_id: 'g-1', display_name: '山＊＊' })
+    vi.mocked(api.venuePoints.grant).mockResolvedValue({ result: 'duplicate', points: 30, used_points: 0, balance: null, grant_id: 'g-1', display_name: '山＊＊' })
     await scanToReady()
     await enterAndGrant('3000')
     expect(await screen.findByText('この操作はすでに処理済みでした。30 ポイントを付与しました')).toBeInTheDocument()
@@ -353,5 +355,151 @@ describe('付与の一覧と取り消し', () => {
     fireEvent.click(screen.getByRole('button', { name: '取り消しを確定する' }))
     const alert = await screen.findByText('付与から 24 時間を過ぎたため取り消せません。会員詳細の手動調整を使ってください。')
     expect(within(alert.closest('li') as HTMLElement).getByRole('button', { name: '取り消しを確定する' })).toBeInTheDocument()
+  })
+})
+
+describe('ポイントの使用つきの QR', () => {
+  /** 200 ポイント使用の QR の確認の応答（残高 500） */
+  const USE200: VenueResolveResult = { ...RESOLVED, use_points: 200 }
+
+  it('使用なしの QR は「使用なし（付与のみ）」を大きく出し、grant に used_points: 0 を送る', async () => {
+    await scanToReady()
+    expect(screen.getByTestId('venue-use-banner')).toHaveTextContent('使用なし（付与のみ）')
+    await enterAndGrant('3000')
+    await screen.findByText('30 ポイントを付与しました（残高 530）')
+    expect(api.venuePoints.grant).toHaveBeenCalledWith(expect.objectContaining({ used_points: 0, expected_points: 30 }))
+  })
+
+  it('使用ありは使用ポイント・使えるかを出し、内訳（購入金額・使用・お支払い・付与）を計算して、使用と付与を送る', async () => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue(USE200)
+    vi.mocked(api.venuePoints.grant).mockResolvedValue({ result: 'applied', points: 28, used_points: 200, balance: 328, grant_id: 'g-1', display_name: '山＊＊' })
+    await scanToReady()
+    expect(screen.getByTestId('venue-use-banner')).toHaveTextContent('この QR は 200 ポイント使用')
+    expect(screen.getByText('使用できます')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '3000' } })
+    const breakdown = within(screen.getByLabelText('内訳'))
+    expect(breakdown.getByText('3,000 円')).toBeInTheDocument()
+    expect(breakdown.getByText('− 200 ポイント')).toBeInTheDocument()
+    expect(breakdown.getByText('2,800 円')).toBeInTheDocument()
+    expect(breakdown.getByText('28 ポイント')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'ポイントを使用・付与する' }))
+    const text = String(confirmSpy.mock.calls[0][0])
+    expect(text).toContain('使用ポイント: 200 ポイント')
+    expect(text).toContain('お客様のお支払い: 2,800 円')
+    expect(text).toContain('付与するポイント: 28 ポイント')
+    expect(await screen.findByText('200 ポイントを使用し、28 ポイントを付与しました（残高 328）')).toBeInTheDocument()
+    expect(api.venuePoints.grant).toHaveBeenCalledWith(expect.objectContaining({ token: TOKEN, amount_yen: 3000, used_points: 200, expected_points: 28 }))
+  })
+
+  it('購入金額が使用ポイントより少ないと「使用ポイントが購入金額を超えています」を出して確定できない', async () => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue(USE200)
+    await scanToReady()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '150' } })
+    expect(screen.getByText('使用ポイントが購入金額を超えています')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ポイントを使用・付与する' })).toBeDisabled()
+  })
+
+  it('使用ありで付与が 0 でも確定できる（付与 0 を明示し、最小金額の案内は出さない）', async () => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue(USE200)
+    vi.mocked(api.venuePoints.grant).mockResolvedValue({ result: 'applied', points: 0, used_points: 200, balance: 300, grant_id: 'g-1', display_name: '山＊＊' })
+    await scanToReady()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '250' } })
+    expect(screen.getByText('付与ポイントは 0 です（使用のみ行います）')).toBeInTheDocument()
+    expect(screen.queryByText(/この金額では付与ポイントが 0 になります/)).not.toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'ポイントを使用・付与する' })
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(await screen.findByText('200 ポイントを使用し、0 ポイントを付与しました（残高 300）')).toBeInTheDocument()
+    expect(api.venuePoints.grant).toHaveBeenCalledWith(expect.objectContaining({ amount_yen: 250, used_points: 200, expected_points: 0 }))
+  })
+
+  it('残高が使用ポイントより少なければ「残高が足りません」を出して確定できない', async () => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue({ ...USE200, balance: 100 })
+    await scanToReady()
+    expect(screen.getByText('残高が足りません')).toBeInTheDocument()
+    expect(screen.getByText('残高が足りません。お客様に QR を出し直してもらってください。')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '3000' } })
+    expect(screen.getByRole('button', { name: 'ポイントを使用・付与する' })).toBeDisabled()
+  })
+
+  it.each([
+    ['use_points_mismatch', 'お客様の QR の使用ポイントと一致しません。お客様に QR を出し直してもらってください。'],
+    ['insufficient_balance', '残高が足りません。お客様に QR を出し直してもらってください。'],
+  ])('%s は案内を出して読み取り前に戻る', async (code, message) => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue(USE200)
+    vi.mocked(api.venuePoints.grant).mockRejectedValue(new ApiError(409, '409', { code, message: 'x' }))
+    await scanToReady()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '3000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ポイントを使用・付与する' }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/購入金額/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'QR を読み取る' })).toBeInTheDocument()
+  })
+
+  it('use_exceeds_amount は入力に戻る', async () => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue(USE200)
+    vi.mocked(api.venuePoints.grant).mockRejectedValue(new ApiError(400, '400', { code: 'use_exceeds_amount', message: 'x' }))
+    await scanToReady()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '3000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ポイントを使用・付与する' }))
+    expect(await screen.findByText(/使用ポイントが購入金額を超えています。購入金額を確かめてください/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/購入金額/)).toBeInTheDocument()
+  })
+
+  it('duplicate の完了は、記録された使用・付与の値で出す', async () => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue(USE200)
+    vi.mocked(api.venuePoints.grant).mockResolvedValue({ result: 'duplicate', points: 25, used_points: 200, balance: 325, grant_id: 'g-1', display_name: '山＊＊' })
+    await scanToReady()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '3000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ポイントを使用・付与する' }))
+    expect(await screen.findByText('この操作はすでに処理済みでした。200 ポイントを使用し、25 ポイントを付与しました（残高 325）')).toBeInTheDocument()
+  })
+
+  it('結果が分からないときの再送でも、同じ used_points・expected_points を送る', async () => {
+    vi.mocked(api.venuePoints.resolve).mockResolvedValue(USE200)
+    vi.mocked(api.venuePoints.grant).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({ result: 'applied', points: 28, used_points: 200, balance: 328, grant_id: 'g-1', display_name: '山＊＊' })
+    await scanToReady()
+    fireEvent.change(screen.getByLabelText(/購入金額/), { target: { value: '3000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ポイントを使用・付与する' }))
+    fireEvent.click(await screen.findByRole('button', { name: '同じ内容で再送する' }))
+    await screen.findByText(/200 ポイントを使用し/)
+    const [first, second] = vi.mocked(api.venuePoints.grant).mock.calls.map((c) => c[0])
+    expect(second).toEqual(first)
+    expect(second.used_points).toBe(200)
+  })
+})
+
+describe('一覧の使用ポイント', () => {
+  it('使用を含む行は「使用あり」と使用ポイントを出し、使用なしの行には出さない', async () => {
+    vi.mocked(api.venuePoints.list).mockResolvedValue({ items: [{ ...ITEM, id: 'g-u', used_points: 200, points: 28 }, { ...ITEM, id: 'g-n', amount_yen: 800, points: 8 }], page: 1, page_size: 20, has_more: false })
+    render(<VenuePoints />)
+    expect(await screen.findByText(/3,000 円（使用 200 ポイント） → 28 ポイント/)).toBeInTheDocument()
+    expect(screen.getAllByText('使用あり')).toHaveLength(1)
+    expect(screen.getByText(/800 円 → 8 ポイント/)).toBeInTheDocument()
+    expect(screen.queryByText(/800 円（使用/)).not.toBeInTheDocument()
+  })
+
+  it('使用を含む付与の取り消しは、確認ダイアログに「使用 200 ポイントも戻ります」を出し、成功の文に戻した使用ポイントを出す', async () => {
+    vi.mocked(api.venuePoints.list).mockResolvedValue({ items: [{ ...ITEM, used_points: 200, points: 28 }], page: 1, page_size: 20, has_more: false })
+    vi.mocked(api.venuePoints.revoke).mockResolvedValue({ result: 'revoked', points_revoked: 28, points_refunded: 200, balance: 500 })
+    render(<VenuePoints />)
+    await screen.findByText(/使用 200 ポイント/)
+    fireEvent.click(screen.getByRole('button', { name: '取り消す' }))
+    fireEvent.change(screen.getByLabelText(/取り消しの理由/), { target: { value: '金額の入力ミス' } })
+    fireEvent.click(screen.getByRole('button', { name: '取り消しを確定する' }))
+    expect(String(confirmSpy.mock.calls[0][0])).toContain('使用 200 ポイントも戻ります。')
+    expect(await screen.findByText('28 ポイントを取り消し、使用 200 ポイントを戻しました（残高 500）。')).toBeInTheDocument()
+  })
+
+  it('使用なしの付与の取り消しは、確認ダイアログに使用の文を出さない', async () => {
+    vi.mocked(api.venuePoints.list).mockResolvedValue({ items: [ITEM], page: 1, page_size: 20, has_more: false })
+    render(<VenuePoints />)
+    await screen.findByText(/3,000 円 → 30 ポイント/)
+    fireEvent.click(screen.getByRole('button', { name: '取り消す' }))
+    fireEvent.change(screen.getByLabelText(/取り消しの理由/), { target: { value: '間違い' } })
+    fireEvent.click(screen.getByRole('button', { name: '取り消しを確定する' }))
+    expect(String(confirmSpy.mock.calls[0][0])).not.toContain('も戻ります')
+    expect(await screen.findByText('30 ポイントを取り消しました（残高 500）。')).toBeInTheDocument()
   })
 })

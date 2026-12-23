@@ -1,7 +1,7 @@
 import type {
   AdminMemberDeletionRetryResult, AdminMemberDeletions, AdminMemberDetail, AdminMemberList, AdminMemberSearchBody,
   MemberPoints, MemberPointHistory, AdminMemberPoints, AdminPointHistory, AdminPointAdjustBody, AdminPointAdjustResult,
-  PointSettings, AdminPointsSummary, PointSettingsUpdate, PointSettingsUpdateResult, MemberCardToken, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
+  PointSettings, AdminPointsSummary, PointSettingsUpdate, PointSettingsUpdateResult, MemberCardToken, MemberCardTokenBody, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
 } from '../apiTypes'
 
 /**
@@ -68,10 +68,17 @@ export function createMembersApi(memberRequest: MemberJsonRequest) {
      */
     order: (orderId: string) => memberRequest<MemberOrderDetail>(`/members/me/orders/${encodeURIComponent(orderId)}`),
     /**
-     * 会員証 QR の一時トークンを発行する（有効期限 5 分。1 分 6 回まで。退会済みは 403 member_withdrawn）
-     * @returns トークンと有効期限
+     * 会員証 QR の一時トークンを発行する（付与のみは有効期限 5 分、ポイントの使用つきは 2 分。1 分 6 回まで。
+     * 退会済みは 403 member_withdrawn。使うポイントが正しくなければ 400 invalid_use_points、
+     * 残高が足りなければ 409 insufficient_balance、ポイント機能が停止中なら 409 points_disabled）
+     * @param usePoints - 会場で使うポイント（0 なら付与のみ。100 の倍数。省略は 0）
+     * @returns トークン・有効期限・結びついた使用ポイント
      */
-    issueCardToken: () => memberRequest<MemberCardToken>('/members/me/card-token', { method: 'POST' }),
+    issueCardToken: (usePoints = 0) => {
+      /** 送る本文（使うポイントを QR に結びつける） */
+      const body: MemberCardTokenBody = { use_points: usePoints }
+      return memberRequest<MemberCardToken>('/members/me/card-token', { method: 'POST', body: JSON.stringify(body) })
+    },
     /**
      * 退会する。直前にパスワードでログインし直した新しいトークンを渡す（古いトークンでは 403 reauth_required）
      * @param freshAccessToken - ログインし直したセッションのアクセストークン

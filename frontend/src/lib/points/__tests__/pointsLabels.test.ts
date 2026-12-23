@@ -1,6 +1,6 @@
 /**
  * pointsLabels.ts（ポイント画面の共通の言葉・表記）のテスト
- * - pointKindLabel: 7 つの kind の表示名・知らない kind はそのまま返す
+ * - pointKindLabel: 各 kind（会場での使用・使用の戻しを含む）の表示名・知らない kind はそのまま返す
  * - floorToPointUnit: 100 単位への切り下げ（負・非数は 0）
  * - formatPoints / formatPointsDelta: 3 桁区切りと符号
  */
@@ -23,6 +23,8 @@ describe('pointKindLabel', () => {
     ['adjust', '調整'],
     ['venue_grant', '会場での付与'],
     ['venue_revoke', '会場での付与の取り消し'],
+    ['venue_use', '会場でのポイント使用'],
+    ['venue_use_refund', '会場でのポイント使用の戻し'],
   ])('kind=%s は「%s」と表示する', (kind, label) => {
     expect(pointKindLabel(kind, ja)).toBe(label)
   })
@@ -31,6 +33,8 @@ describe('pointKindLabel', () => {
     expect(pointKindLabel('grant', en)).toBe('Earned')
     expect(pointKindLabel('venue_grant', en)).toBe('Earned at the venue')
     expect(pointKindLabel('venue_revoke', en)).toBe('Venue points revoked')
+    expect(pointKindLabel('venue_use', en)).toBe('Used at the venue')
+    expect(pointKindLabel('venue_use_refund', en)).toBe('Venue use returned')
   })
 
   it('知らない kind は落とさず、そのまま返す', () => {

@@ -25,7 +25,6 @@ export const adminPageLoaders = {
   Orders: () => import('../orders/Orders'),
   Members: () => import('../members/Members'),
   MemberDetail: () => import('../members/MemberDetail'),
-  PointSettings: () => import('../points/PointSettings'),
   VenuePoints: () => import('../venuePoints/VenuePoints'),
   ShippingRates: () => import('../shipping/ShippingRates'),
   Articles: () => import('../articles/Articles'),

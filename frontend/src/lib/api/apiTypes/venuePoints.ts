@@ -9,6 +9,8 @@ export interface VenueRecentGrant {
   created_at: string
   /** 購入金額（円） */
   amount_yen: number
+  /** 使ったポイント（0 なら使用なし。古い応答では無いことがある） */
+  used_points?: number
   /** 付与したポイント */
   points: number
   /** 取り消し済みか */
@@ -23,6 +25,8 @@ export interface VenueResolveResult {
   balance: number
   /** トークンの残り秒数 */
   ttl_seconds: number
+  /** この QR に結びついた、会員が選んだ使用ポイント（0 なら付与のみ。管理者は変えられない） */
+  use_points: number
   /** ポイント機能が ON か */
   enabled: boolean
   /** 付与率（100 = 1%） */
@@ -41,13 +45,15 @@ export interface VenueResolveResult {
   recent: VenueRecentGrant[]
 }
 
-/** 付与の本文（POST /admin/venue-points/grant） */
+/** 付与（と使用）の本文（POST /admin/venue-points/grant） */
 export interface VenueGrantBody {
   /** QR から読み取ったトークン */
   token: string
   /** 購入金額（円。1〜100000 の整数） */
   amount_yen: number
-  /** 画面が見せたポイント（floor(amount_yen × rate_bp / 10000)） */
+  /** QR に結びついた使用ポイント（確認の応答の use_points をそのまま送る。サーバーが QR の値と照らし合わせる） */
+  used_points: number
+  /** 画面が見せた付与ポイント（floor((amount_yen − used_points) × rate_bp / 10000)） */
   expected_points: number
   /** 付与の操作ごとの UUID（再送では同じ値） */
   operation_id: string
@@ -61,7 +67,9 @@ export interface VenueGrantResult {
   result: 'applied' | 'duplicate'
   /** 付与したポイント */
   points: number
-  /** 付与後の残高（duplicate で会員が退会済みのときは null） */
+  /** 使ったポイント（duplicate のときは記録された値） */
+  used_points: number
+  /** 使用と付与のあとの残高（duplicate で会員が退会済みのときは null） */
   balance: number | null
   /** 付与の記録の ID */
   grant_id: string
@@ -77,6 +85,8 @@ export interface VenueRevokeResult {
   result: 'revoked' | 'duplicate'
   /** 取り消したポイント */
   points_revoked: number
+  /** 会員に戻した使用ポイント（使用を含む付与のとき。古い応答では無いことがある） */
+  points_refunded?: number
   /** 取り消し後の残高（取得できないときは null） */
   balance: number | null
 }
@@ -95,6 +105,8 @@ export interface VenueGrantListItem {
   rate_bp: number
   /** 付与したポイント */
   points: number
+  /** 使ったポイント（0 なら使用なし） */
+  used_points: number
   /** 操作した管理者のユーザー ID */
   actor_id: string | null
   /** 自分の操作か */

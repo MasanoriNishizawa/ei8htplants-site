@@ -106,6 +106,7 @@ export type {
   MemberOrderList,
   MemberOrderDetail,
   MemberCardToken,
+  MemberCardTokenBody,
   MemberWithdrawResult,
   MemberErrorDetail,
   AdminMemberListItem,

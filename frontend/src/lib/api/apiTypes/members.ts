@@ -131,8 +131,16 @@ export interface MemberCardToken {
   token: string
   /** 有効期限（ISO 形式・UTC） */
   expires_at: string
-  /** 有効期限までの秒数（300） */
+  /** 有効期限までの秒数（付与のみは 300、ポイントの使用つきは 120） */
   ttl_seconds: number
+  /** この QR に結びついた、会場で使うポイント（0 なら付与のみ。100 の倍数） */
+  use_points: number
+}
+
+/** 会員証の一時トークンの発行の本文（POST /members/me/card-token） */
+export interface MemberCardTokenBody {
+  /** 会場で使うポイント（0 なら付与のみ。100 の倍数・残高以下。省略は 0） */
+  use_points: number
 }
 
 /** 退会の応答（POST /members/me/withdraw） */
@@ -261,8 +269,8 @@ export interface MemberPoints {
   enabled: boolean
 }
 
-/** ポイント履歴の種類（kind）。DB と API が実際に返す 7 つ（hold=ご利用の確保・release=確保の取り消し・grant=付与・revoke=付与の取り消し・refund=ご利用分の返却・expire=有効期限切れ・adjust=調整・venue_grant=会場での付与・venue_revoke=会場での付与の取り消し） */
-export type PointKind = 'hold' | 'release' | 'grant' | 'revoke' | 'refund' | 'expire' | 'adjust' | 'venue_grant' | 'venue_revoke'
+/** ポイント履歴の種類（kind）。DB と API が実際に返す 7 つ（hold=ご利用の確保・release=確保の取り消し・grant=付与・revoke=付与の取り消し・refund=ご利用分の返却・expire=有効期限切れ・adjust=調整・venue_grant=会場での付与・venue_revoke=会場での付与の取り消し・venue_use=会場でのポイント使用・venue_use_refund=会場でのポイント使用の戻し） */
+export type PointKind = 'hold' | 'release' | 'grant' | 'revoke' | 'refund' | 'expire' | 'adjust' | 'venue_grant' | 'venue_revoke' | 'venue_use' | 'venue_use_refund'
 
 /** 会員本人のポイント履歴の 1 件（理由・操作した管理者は含まれない） */
 export interface MemberPointHistoryItem {
@@ -393,6 +401,8 @@ export interface AdminPointsSummary {
   venue_total_granted: number
   /** 会場での付与の購入金額の合計（円） */
   venue_total_amount_yen: number
+  /** 会場で使われたポイントの合計（pt。取り消して戻した分は除く） */
+  venue_total_used: number
   /** 残高がマイナスの会員数 */
   negative_members: number
 }

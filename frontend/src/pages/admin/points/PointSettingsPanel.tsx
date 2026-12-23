@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type PointSettings as PointSettingsData, type AdminPointsSummary } from '../../../lib/api/api'
+import { api, ApiError, type PointSettings as PointSettingsData, type AdminPointsSummary } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { pointsAdminErrorMessage } from '../shared/pointsErrors'
 import { ORDER_ERROR_BOX_STYLE } from '../orders/orderPresentation'
@@ -15,6 +15,43 @@ const sectionTitleStyle: React.CSSProperties = { fontSize: 15, fontWeight: 500, 
 /** ボタン */
 const buttonStyle: React.CSSProperties = { padding: '8px 20px', border: '1px solid #dddde8', background: '#fff', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }
 
+/**
+ * 読み込みを自動でやり直すときの待ち時間（ミリ秒）。配列の長さがやり直しの回数（2 回）。
+ * サーバーの一時的な不調（503 など）を、画面を開いた直後に見せないための値（会員情報の自動やり直しと同じ考え方）
+ */
+const LOAD_RETRY_DELAYS_MS = [400, 1200]
+
+/**
+ * 一時的な失敗か（サーバーエラー 5xx と、応答の無い通信エラー）。4xx はやり直しても変わらないので false
+ * @param err - 投げられたエラー
+ * @returns やり直す価値があれば true
+ */
+function isTransientError(err: unknown): boolean {
+  return err instanceof ApiError ? err.status >= 500 : true
+}
+
+/**
+ * 読み込み関数を、一時的な失敗なら待って最大 2 回までやり直して実行する
+ * 1. 実行して成功すれば結果を返す
+ * 2. 一時的な失敗なら、待ち時間を置いてやり直す
+ * 3. 4xx・回数を使い切ったときは、そのまま投げる
+ * @param fn - 読み込みの関数
+ * @returns 読み込んだ結果
+ */
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  // やり直した回数
+  let attempt = 0
+  for (;;) {
+    try {
+      return await fn()
+    } catch (err) {
+      if (!isTransientError(err) || attempt >= LOAD_RETRY_DELAYS_MS.length) throw err
+      await new Promise<void>((resolve) => setTimeout(resolve, LOAD_RETRY_DELAYS_MS[attempt]))
+      attempt += 1
+    }
+  }
+}
+
 /** 概要の表の行（左が項目名、右が値） */
 const summaryRowStyle: React.CSSProperties = { borderBottom: '1px solid #f0f0f5' }
 
@@ -23,9 +60,11 @@ const summaryRowStyle: React.CSSProperties = { borderBottom: '1px solid #f0f0f5'
  * 1. 開いたときに概要を読む
  * 2. 失敗したら「読み込めませんでした」と再試行ボタンを出す
  * 3. 残高がマイナスの会員が 1 人以上なら注意の色で出す（0 人のときも行は出す）
+ * 4. 一時的な失敗は自動で最大 2 回やり直す。親が reloadSignal を増やしたら読み直す（設定の再試行と一緒に直すため）
+ * @param props.reloadSignal - 増えるたびに概要を読み直す数
  * @returns 概要の枠
  */
-function PointsSummaryPanel() {
+function PointsSummaryPanel({ reloadSignal }: { reloadSignal: number }) {
   // 読み込んだ概要（読み込み中・失敗は null）
   const [summary, setSummary] = useState<AdminPointsSummary | null>(null)
   // 読み込みに失敗したか
@@ -38,14 +77,14 @@ function PointsSummaryPanel() {
   const loadSummary = async () => {
     setFailed(false)
     try {
-      setSummary(await api.adminPoints.getSummary())
+      setSummary(await withRetry(() => api.adminPoints.getSummary()))
     } catch {
       setFailed(true)
     }
   }
 
-  // 1. 開いたときに読む
-  useEffect(() => { void loadSummary() }, [])
+  // 1. 開いたときと、親から読み直しの合図が来たときに読む
+  useEffect(() => { void loadSummary() }, [reloadSignal])
 
   /** 項目名のセル */
   const th: React.CSSProperties = { padding: '8px 12px', fontWeight: 400, textAlign: 'left', color: 'var(--c-muted)', whiteSpace: 'nowrap' }
@@ -69,6 +108,8 @@ function PointsSummaryPanel() {
             <tr style={summaryRowStyle}><th scope="row" style={th}>発行済みの残高の合計</th><td style={td}>{summary.total_balance.toLocaleString('ja-JP')} pt</td></tr>
             <tr style={summaryRowStyle}><th scope="row" style={th}>30 日以内に期限が切れる</th><td style={td}>{summary.expiring_30d.members.toLocaleString('ja-JP')} 人・{summary.expiring_30d.points.toLocaleString('ja-JP')} pt</td></tr>
             <tr style={summaryRowStyle}><th scope="row" style={th}>会場での付与の合計</th><td style={td}>{summary.venue_total_granted.toLocaleString('ja-JP')} pt（購入金額 ¥{summary.venue_total_amount_yen.toLocaleString('ja-JP')}）</td></tr>
+            {/* 会場で使われたポイントの合計（古い応答で無いときは 0 として出す） */}
+            <tr style={summaryRowStyle}><th scope="row" style={th}>会場での使用の合計</th><td style={td}>{(summary.venue_total_used ?? 0).toLocaleString('ja-JP')} pt</td></tr>
             <tr><th scope="row" style={th}>残高がマイナスの会員</th><td data-testid="negative-members" style={{ ...td, color: summary.negative_members > 0 ? '#c0392b' : undefined, fontWeight: summary.negative_members > 0 ? 500 : undefined }}>{summary.negative_members.toLocaleString('ja-JP')} 人</td></tr>
           </tbody>
         </table>
@@ -78,13 +119,14 @@ function PointsSummaryPanel() {
 }
 
 /**
- * 管理画面のポイント設定（/admin/points）。付与率（% で入力）・スイッチ（ON/OFF）・変更履歴を扱う。
+ * ポイントの設定と概要の中身（会員ページ /admin/members の折りたたみの欄に置く部品）。付与率（% で入力）・スイッチ（ON/OFF）・変更履歴・概要を扱う。
+ * 親が開いたときだけ描画するので、開いたときに初めて読み込む（会員一覧の表示を遅くしない）。
  * 1. 開いたときに設定を読む
  * 2. 付与率を保存する（PUT に rate_bp だけを送る）
  * 3. スイッチを切り替える（OFF にするとき、確保したままの件数が 0 でなければ警告を出して確認する。PUT に enabled だけを送る）
- * @returns ポイント設定の画面
+ * @returns ポイントの設定と概要の中身
  */
-export default function PointSettings() {
+export default function PointSettingsPanel() {
   // 読み込んだ設定（読み込み中・失敗は null）
   const [data, setData] = useState<PointSettingsData | null>(null)
   // 読み込みの失敗の文言
@@ -96,15 +138,17 @@ export default function PointSettings() {
   // 操作の結果の文言（成功は message、失敗は error）
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  // 概要の枠への読み直しの合図（設定の再試行のたびに 1 増やす）
+  const [summaryReload, setSummaryReload] = useState(0)
 
   /**
-   * 設定を読み込んで画面に反映する
+   * 設定を読み込んで画面に反映する（一時的な失敗は自動で最大 2 回やり直す）
    * @returns 読み込みが終わる Promise
    */
   const load = async () => {
     try {
       /** 読み込んだ設定 */
-      const r = await api.adminPoints.getSettings()
+      const r = await withRetry(() => api.adminPoints.getSettings())
       setData(r)
       setRateInput(String(r.rate_bp / 100))
       setLoadError('')
@@ -115,6 +159,15 @@ export default function PointSettings() {
 
   // 1. 開いたときに読む
   useEffect(() => { void load() }, [])
+
+  /**
+   * 設定のエラー帯の「再試行」。設定を読み直し、概要の枠にも読み直しの合図を送る（1 ボタンで両方直る）
+   * @returns 読み込みが終わる Promise
+   */
+  const retryAll = async () => {
+    setSummaryReload((n) => n + 1)
+    await load()
+  }
 
   /** 入力した % を rate_bp にした値（0〜1000 の整数のとき。そうでなければ null） */
   const rateBp: number | null = (() => {
@@ -165,13 +218,17 @@ export default function PointSettings() {
 
   return (
     <div>
-      <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 28, fontWeight: 300, margin: '0 0 24px' }}>ポイント設定</h2>
-      {loadError && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{loadError}</p>}
+      {loadError && (
+        <p role="alert" style={ORDER_ERROR_BOX_STYLE}>
+          {loadError}{' '}
+          <button type="button" onClick={() => { void retryAll() }} style={buttonStyle}>再試行</button>
+        </p>
+      )}
       {!data && !loadError && <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p>}
       {error && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{error}</p>}
       {message && <p role="status" style={{ fontSize: 13, color: '#155724', background: '#d4edda', padding: '8px 14px', margin: '0 0 16px' }}>{message}</p>}
       {/* ポイントの概要（設定の読み込みとは別に動く） */}
-      <PointsSummaryPanel />
+      <PointsSummaryPanel reloadSignal={summaryReload} />
       {data && (
         <>
           {/* スイッチ */}

@@ -4,6 +4,7 @@ import { api, type AdminMemberList } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { formatJstDate } from '../../../lib/localDate'
 import { ORDER_ERROR_BOX_STYLE, ORDER_INPUT_STYLE } from '../orders/orderPresentation'
+import PointSettingsPanel from '../points/PointSettingsPanel'
 
 /** 表の見出しのセル（注文管理の表と同じ見た目） */
 const thStyle: React.CSSProperties = { padding: '10px 14px', fontWeight: 500, color: 'var(--c-body)', whiteSpace: 'nowrap' }
@@ -37,6 +38,7 @@ function listStateOf(state: unknown): { q: string; page: number } {
  * 管理画面の会員一覧（/admin/members）。メール・氏名・フリガナで検索し、20 件ずつページ送りする。
  * 検索語はアクセスログに残さないよう POST /admin/members/search の本文で送る。画面の URL にも入れず（再読み込みでサーバーのログに残るため）、
  * 画面の履歴の state に置く（会員詳細からブラウザの戻る・「一覧へ戻る」で、同じ検索結果に戻れる）。
+ * 上部に「ポイントの設定と概要」の折りたたみの欄を置く（既定は閉じる。開いたときだけ読み込む。?points=open で開いた状態になる）。
  * 一覧の上に「退会の削除待ち N 件」と再試行のボタンを小さく出す（0 件なら出さない）
  * @returns 会員一覧の画面
  */
@@ -58,6 +60,9 @@ export default function AdminMembers() {
   // 再試行の送信中か・結果の文言
   const [retrying, setRetrying] = useState(false)
   const [retryMsg, setRetryMsg] = useState('')
+
+  // 「ポイントの設定と概要」の欄が開いているか（既定は閉じる。昔の /admin/points からは ?points=open で開いた状態で来る）
+  const [pointsOpen, setPointsOpen] = useState(() => new URLSearchParams(location.search).get('points') === 'open')
 
   // ブラウザの戻る・進むで検索条件が変わったら、検索欄の入力値もそろえる
   useEffect(() => { setInput(q) }, [q])
@@ -134,6 +139,27 @@ export default function AdminMembers() {
   return (
     <div>
       <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 28, fontWeight: 300, margin: '0 0 24px' }}>会員</h2>
+
+      {/* ポイントの設定と概要（見出しのクリックで開閉。閉じている間は中身を描画しないので、開くまで API を呼ばない） */}
+      <section style={{ border: '1px solid #dddde8', background: '#fafaff', margin: '0 0 20px' }}>
+        {/* 開閉の見出し（ボタン全体が押せる。aria-expanded で開閉の状態を伝える） */}
+        <button
+          type="button"
+          aria-expanded={pointsOpen}
+          aria-controls="points-panel"
+          onClick={() => setPointsOpen((v) => !v)}
+          style={{ width: '100%', textAlign: 'left', padding: '12px 18px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 500, color: 'var(--c-ink)', display: 'flex', justifyContent: 'space-between' }}
+        >
+          <span>ポイントの設定と概要</span>
+          <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--c-muted)' }}>{pointsOpen ? '閉じる' : '開く'}</span>
+        </button>
+        {/* 開いているときだけ中身を出す（開いた瞬間に設定と概要を読み込む） */}
+        {pointsOpen && (
+          <div id="points-panel" style={{ padding: '4px 18px 0' }}>
+            <PointSettingsPanel />
+          </div>
+        )}
+      </section>
 
       {/* 退会の削除待ち（0 件・読めないときは出さない）。小さな注意の帯と再試行のボタン */}
       {pending !== null && pending > 0 && (

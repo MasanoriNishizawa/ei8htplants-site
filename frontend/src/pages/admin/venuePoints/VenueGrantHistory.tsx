@@ -9,6 +9,8 @@ const mutedStyle: React.CSSProperties = { fontSize: 12, color: 'var(--c-muted)' 
 const buttonStyle: React.CSSProperties = { minHeight: 44, padding: '0 20px', border: '1px solid var(--c-border)', background: '#fff', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }
 /** エラーの枠 */
 const errorStyle: React.CSSProperties = { fontSize: 13, color: '#721c24', background: '#f8d7da', padding: '8px 14px', margin: '0 0 12px' }
+/** 使用を含む行の文字ラベル（「使用あり」。枠線つきの小さな文字。アイコンは使わない） */
+const useLabelStyle: React.CSSProperties = { display: 'inline-block', fontSize: 12, border: '1px solid var(--c-blue)', color: 'var(--c-blue)', padding: '0 6px', marginRight: 8, lineHeight: 1.6 }
 
 /** VenueGrantHistory が受け取る値 */
 interface VenueGrantHistoryProps {
@@ -30,6 +32,7 @@ function formatTime(iso: string): string {
  * 1. 開いたとき・refreshKey が変わったときに 1 ページ目を読む。「もっと見る」で次のページを足す
  * 2. 取り消せる行（revocable）の「取り消す」を押すと理由の入力欄が開く（1〜200 文字・個人情報を書かない注意つき）
  * 3. 確認ダイアログのあと revoke を呼び、成功したら一覧を読み直す。24 時間を過ぎていたら手動調整を案内する
+ * 使用を含む行（used_points > 0）は「使用あり」の文字ラベルと使用ポイントを出し、取り消すと使用分も会員に戻ることを確認ダイアログで知らせる
  * @param props.refreshKey - 読み直しの合図
  * @returns 付与の一覧
  */
@@ -83,20 +86,39 @@ export default function VenueGrantHistory({ refreshKey }: VenueGrantHistoryProps
   useEffect(() => { setRevokingId(null); void loadPage(1) }, [refreshKey, loadPage])
 
   /**
-   * 取り消しを実行する（確認ダイアログのあと revoke を呼ぶ）
+   * 取り消しを実行する
+   * 1. 理由を確かめる 2. 確認ダイアログ（使用を含む付与なら「使用 ◯◯ポイントも戻ります」を足す）
+   * 3. revoke を呼び、取り消したポイントと戻した使用ポイント（points_refunded があるときだけ）を知らせて、一覧を読み直す
    * @param item - 取り消す付与
    * @returns 終わったら解決する Promise
    */
   const revoke = async (item: VenueGrantListItem) => {
+    // 1. 理由
     /** 前後の空白を除いた理由 */
     const trimmed = reason.trim()
     if (trimmed.length < 1 || trimmed.length > 200) return
-    if (!window.confirm(`${item.display_name} さんの付与（${item.amount_yen.toLocaleString('ja-JP')} 円・${item.points.toLocaleString('ja-JP')} ポイント）を取り消します。\n理由: ${trimmed}\nよろしいですか？`)) return
+    // 2. 確認ダイアログ
+    /** この付与で使われたポイント */
+    const used = item.used_points ?? 0
+    /** 確認ダイアログの文 */
+    const lines = [`${item.display_name} さんの付与（${item.amount_yen.toLocaleString('ja-JP')} 円・${item.points.toLocaleString('ja-JP')} ポイント）を取り消します。`]
+    if (used > 0) lines.push(`使用 ${used.toLocaleString('ja-JP')} ポイントも戻ります。`)
+    lines.push(`理由: ${trimmed}`, 'よろしいですか？')
+    if (!window.confirm(lines.join('\n'))) return
+    // 3. 取り消し
     setRevokeBusy(true); setNotice(''); setRevokeError('')
     try {
       /** 取り消しの結果 */
       const r = await api.venuePoints.revoke(item.id, trimmed)
-      setNotice(r.result === 'duplicate' ? 'すでに取り消し済みでした。' : `${r.points_revoked.toLocaleString('ja-JP')} ポイントを取り消しました${r.balance != null ? `（残高 ${r.balance.toLocaleString('ja-JP')}）` : ''}。`)
+      /** 戻した使用ポイント（応答に無ければ 0 として出さない） */
+      const refunded = r.points_refunded ?? 0
+      /** 残高の表示（取得できないときは出さない） */
+      const balanceText = r.balance != null ? `（残高 ${r.balance.toLocaleString('ja-JP')}）` : ''
+      setNotice(r.result === 'duplicate'
+        ? 'すでに取り消し済みでした。'
+        : refunded > 0
+          ? `${r.points_revoked.toLocaleString('ja-JP')} ポイントを取り消し、使用 ${refunded.toLocaleString('ja-JP')} ポイントを戻しました${balanceText}。`
+          : `${r.points_revoked.toLocaleString('ja-JP')} ポイントを取り消しました${balanceText}。`)
       setRevokingId(null); setReason('')
       await loadPage(1)
     } catch (e) {
@@ -114,8 +136,16 @@ export default function VenueGrantHistory({ refreshKey }: VenueGrantHistoryProps
         {items.map((it) => (
           <li key={it.id} style={{ background: '#fff', border: '1px solid var(--c-border)', padding: '12px 14px', margin: '0 0 8px', opacity: it.revoked ? 0.7 : 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontSize: 14 }}>
-              <span>{it.member_withdrawn ? '退会済みの会員' : it.display_name}</span>
-              <span>{it.amount_yen.toLocaleString('ja-JP')} 円 → {it.points.toLocaleString('ja-JP')} ポイント</span>
+              <span>
+                {/* 使用を含む行の文字ラベル */}
+                {(it.used_points ?? 0) > 0 && <span style={useLabelStyle}>使用あり</span>}
+                {it.member_withdrawn ? '退会済みの会員' : it.display_name}
+              </span>
+              <span>
+                {it.amount_yen.toLocaleString('ja-JP')} 円
+                {(it.used_points ?? 0) > 0 ? `（使用 ${it.used_points.toLocaleString('ja-JP')} ポイント）` : ''}
+                {' → '}{it.points.toLocaleString('ja-JP')} ポイント
+              </span>
             </div>
             <div style={{ ...mutedStyle, marginTop: 4 }}>
               {formatTime(it.created_at)} ・ 操作: {it.by_me ? '自分' : '他の管理者'}

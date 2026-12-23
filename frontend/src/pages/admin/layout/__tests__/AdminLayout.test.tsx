@@ -10,7 +10,7 @@
  * 3. 「分析」リンクは管理画面内の現在地にならない（ダッシュボードを開いていても選択中の見た目にならない）
  * 4. 既存のメニュー（ダッシュボード・イベントなど）は管理画面内のリンクのまま（別タブで開かない）
  * 5. 未ログインのときはメニュー自体が出ない（分析リンクも出ない）
- * 6. サイドメニューに「ポイント」リンクがあり、/admin/points へ行く（管理画面内のリンクで、別タブで開かない）
+ * 6. サイドメニューに独立した「ポイント」は無い（会員ページの折りたたみに移した）
  *
  * Supabase のクライアントはモックにして、本番の認証サーバーには接続しない。
  */
@@ -227,20 +227,18 @@ describe('AdminLayout の「ページ画像の編集」メニューとプレビ�
   })
 })
 
-describe('AdminLayout のサイドメニュー「ポイント」リンク', () => {
-  it('「ポイント」は /admin/points への管理画面内のリンクで、別タブでは開かない。サイドメニューに 1 つだけある', async () => {
+describe('AdminLayout のサイドメニュー「ポイント」', () => {
+  it('独立した「ポイント」は無い（会員ページの折りたたみに移した）。/admin/points へのリンクも出ない', async () => {
     sessionHolder.session = { user: { email: 'admin@example.com' } }
     renderLayout()
     const links = await sidebarLinks()
-    const points = links.filter((a) => a.textContent === 'ポイント')
-    expect(points).toHaveLength(1)
-    expect(points[0]).toHaveAttribute('href', '/admin/points')
-    expect(points[0]).not.toHaveAttribute('target')
+    expect(links.filter((a) => a.textContent === 'ポイント')).toHaveLength(0)
+    expect(links.filter((a) => a.getAttribute('href') === '/admin/points')).toHaveLength(0)
   })
 })
 
 describe('AdminLayout のサイドメニュー「会場ポイント」リンク', () => {
-  it('「会場ポイント」は /admin/venue-points への管理画面内のリンクで、「ポイント」の次に 1 つだけある', async () => {
+  it('「会場ポイント」は /admin/venue-points への管理画面内のリンクで、「会員」の次に 1 つだけある', async () => {
     sessionHolder.session = { user: { email: 'admin@example.com' } }
     renderLayout()
     const links = await sidebarLinks()
@@ -249,6 +247,6 @@ describe('AdminLayout のサイドメニュー「会場ポイント」リンク'
     expect(venue[0]).toHaveAttribute('href', '/admin/venue-points')
     expect(venue[0]).not.toHaveAttribute('target')
     const labels = links.map((a) => a.textContent)
-    expect(labels.indexOf('会場ポイント')).toBe(labels.indexOf('ポイント') + 1)
+    expect(labels.indexOf('会場ポイント')).toBe(labels.indexOf('会員') + 1)
   })
 })

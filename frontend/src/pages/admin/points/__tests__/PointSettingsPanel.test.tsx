@@ -1,16 +1,17 @@
 /**
- * 管理画面のポイント設定（pages/admin/points/PointSettings.tsx）のテスト
+ * 管理画面のポイント設定（pages/admin/points/PointSettingsPanel.tsx）のテスト
  * - 設定（スイッチ・付与率・確保したままの件数・変更履歴）を表示する。読み込みの失敗
  * - 付与率は % で入力し、rate_bp（100 = 1%）に直して PUT に rate_bp だけを送る。0〜10 の範囲・小数第 2 位まで・半角
  * - 現在と同じ値は保存できない。確認ダイアログで「いいえ」なら送らない
  * - スイッチは enabled だけを送る。OFF にするとき held_count が 0 でなければ警告つきの確認を出す
  * - 更新の失敗（409 などの code の文言）と、OFF の警告の表示
+ * - ポイントの概要（会場での付与の合計・会場での使用の合計・マイナスの会員）
  * api.adminPoints はモックにして本番には接続しない
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { api, ApiError, type PointSettings as PointSettingsData } from '../../../../lib/api/api'
-import PointSettings from '../PointSettings'
+import PointSettingsPanel from '../PointSettingsPanel'
 
 // ポイント設定の API だけを置き換える（ApiError などはそのまま使う）
 vi.mock('../../../../lib/api/api', async (importActual) => {
@@ -27,7 +28,7 @@ const SETTINGS: PointSettingsData = {
 /** 既定の概要 */
 const SUMMARY = {
   members_with_balance: 12, total_balance: 3400, expiring_30d: { members: 2, points: 150 },
-  venue_total_granted: 500, venue_total_amount_yen: 50000, negative_members: 0,
+  venue_total_granted: 500, venue_total_amount_yen: 50000, venue_total_used: 1200, negative_members: 0,
 }
 
 /** window.confirm のスパイ（既定は「はい」） */
@@ -46,7 +47,7 @@ afterEach(() => { confirmSpy.mockRestore() })
  * @returns なし
  */
 async function openSettings() {
-  render(<PointSettings />)
+  render(<PointSettingsPanel />)
   await screen.findByText('ポイント機能のスイッチ')
 }
 
@@ -74,8 +75,8 @@ describe('ポイント設定の表示', () => {
   })
 
   it('読み込みに失敗したらエラーを出す', async () => {
-    vi.mocked(api.adminPoints.getSettings).mockRejectedValue(new ApiError(500, '500', null))
-    render(<PointSettings />)
+    vi.mocked(api.adminPoints.getSettings).mockRejectedValue(new ApiError(403, '403', null))
+    render(<PointSettingsPanel />)
     expect(await screen.findByRole('alert')).toHaveTextContent('ポイント設定の読み込みに失敗しました')
   })
 })
@@ -193,6 +194,12 @@ describe('ポイントの概要', () => {
     expect(screen.getByTestId('negative-members')).toHaveTextContent('0 人')
   })
 
+  it('会場での使用の合計（venue_total_used）の行を出す', async () => {
+    await openSettings()
+    const header = await screen.findByRole('rowheader', { name: '会場での使用の合計' })
+    expect(within(header.closest('tr') as HTMLElement).getByText('1,200 pt')).toBeInTheDocument()
+  })
+
   it('マイナスの会員がいれば注意の色で出す', async () => {
     vi.mocked(api.adminPoints.getSummary).mockResolvedValue({ ...SUMMARY, negative_members: 3 })
     await openSettings()
@@ -201,12 +208,71 @@ describe('ポイントの概要', () => {
   })
 
   it('読み込みに失敗しても設定は動き、再試行で読み直せる', async () => {
-    vi.mocked(api.adminPoints.getSummary).mockRejectedValueOnce(new Error('x'))
+    vi.mocked(api.adminPoints.getSummary).mockRejectedValueOnce(new ApiError(403, '403', null))
     await openSettings()
     expect(await screen.findByText(/読み込めませんでした。/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'OFF にする' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '再試行' }))
     expect(await screen.findByText('3,400 pt')).toBeInTheDocument()
     expect(api.adminPoints.getSummary).toHaveBeenCalledTimes(2)
+  })
+})
+
+/**
+ * fake timers を進め、React の更新を反映させる
+ * @param ms - 進める時間（ミリ秒）
+ * @returns 反映が終わる Promise
+ */
+async function tick(ms: number) {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+}
+
+describe('読み込みの自動やり直しと再試行', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('一時的な失敗（503）は自動でやり直して成功し、エラーを出さない', async () => {
+    vi.mocked(api.adminPoints.getSettings).mockRejectedValueOnce(new ApiError(503, '503', null)).mockResolvedValue(SETTINGS)
+    render(<PointSettingsPanel />)
+    await tick(400)
+    await tick(0)
+    expect(screen.getByText('ポイント機能のスイッチ')).toBeInTheDocument()
+    expect(api.adminPoints.getSettings).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(/読み込みに失敗しました/)).not.toBeInTheDocument()
+  })
+
+  it('通信エラーも自動でやり直す（概要も同じ）', async () => {
+    vi.mocked(api.adminPoints.getSummary).mockRejectedValueOnce(new TypeError('network')).mockResolvedValue(SUMMARY)
+    render(<PointSettingsPanel />)
+    await tick(400)
+    await tick(0)
+    expect(screen.getByText('3,400 pt')).toBeInTheDocument()
+    expect(api.adminPoints.getSummary).toHaveBeenCalledTimes(2)
+  })
+
+  it('やり直しても失敗なら再試行ボタンを出し、押して成功するとエラー帯が消える。概要も読み直す', async () => {
+    vi.mocked(api.adminPoints.getSettings).mockRejectedValueOnce(new ApiError(503, '503', null)).mockRejectedValueOnce(new ApiError(503, '503', null))
+      .mockRejectedValueOnce(new ApiError(503, '503', null)).mockResolvedValue(SETTINGS)
+    vi.mocked(api.adminPoints.getSummary).mockRejectedValueOnce(new ApiError(503, '503', null)).mockRejectedValueOnce(new ApiError(503, '503', null))
+      .mockRejectedValueOnce(new ApiError(503, '503', null)).mockResolvedValue(SUMMARY)
+    render(<PointSettingsPanel />)
+    await tick(400 + 1200)
+    await tick(0)
+    expect(api.adminPoints.getSettings).toHaveBeenCalledTimes(3)
+    const banner = screen.getByText(/ポイント設定の読み込みに失敗しました/).closest('p') as HTMLElement
+    await act(async () => { fireEvent.click(within(banner).getByRole('button', { name: '再試行' })) })
+    await tick(2000)
+    expect(screen.getByText('ポイント機能のスイッチ')).toBeInTheDocument()
+    expect(screen.queryByText(/読み込みに失敗しました/)).not.toBeInTheDocument()
+    expect(screen.getByText('3,400 pt')).toBeInTheDocument()
+  })
+
+  it('4xx はやり直さない', async () => {
+    vi.mocked(api.adminPoints.getSettings).mockRejectedValue(new ApiError(403, '403', null))
+    render(<PointSettingsPanel />)
+    await tick(3000)
+    await tick(0)
+    expect(api.adminPoints.getSettings).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/ポイント設定の読み込みに失敗しました/)).toBeInTheDocument()
   })
 })

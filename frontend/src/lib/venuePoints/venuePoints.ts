@@ -33,6 +33,38 @@ export function venuePointsFor(amountYen: number, rateBp: number): number {
   return Math.floor((amountYen * rateBp) / 10000)
 }
 
+/** 購入金額と使用ポイントから出した、会場での内訳 */
+export interface VenueBreakdown {
+  /** 購入金額（円） */
+  amountYen: number
+  /** 使用ポイント（QR に結びついた値。1 ポイント = 1 円） */
+  usedPoints: number
+  /** お客様のお支払い（購入金額 − 使用ポイント。使用が金額を超えるときは 0） */
+  payYen: number
+  /** 付与ポイント（floor(お支払い × rate_bp / 10000)。使用が金額を超えるときは 0） */
+  points: number
+  /** 使用ポイントが購入金額を超えているか（このときは確定できない） */
+  exceeds: boolean
+}
+
+/**
+ * 購入金額・使用ポイント・付与率から内訳を出す（backend と同じ P = floor((A − U) × rate_bp / 10000)）
+ * 1. 使用が金額を超えていれば、お支払い・付与を 0 にして exceeds を立てる
+ * 2. 超えていなければ、お支払い（A − U）から付与ポイントを計算する
+ * @param amountYen - 購入金額（円）
+ * @param usedPoints - 使用ポイント
+ * @param rateBp - 付与率（100 = 1%）
+ * @returns 内訳
+ */
+export function venueBreakdown(amountYen: number, usedPoints: number, rateBp: number): VenueBreakdown {
+  // 1. 使用が金額を超えている
+  if (usedPoints > amountYen) return { amountYen, usedPoints, payYen: 0, points: 0, exceeds: true }
+  // 2. お支払いと付与
+  /** お客様のお支払い（円） */
+  const payYen = amountYen - usedPoints
+  return { amountYen, usedPoints, payYen, points: venuePointsFor(payYen, rateBp), exceeds: false }
+}
+
 /** エラーを受けたあとの画面の動き（rescan=読み取り直し / reresolve=確認をやり直す / stay=そのまま入力に戻る / unknown=結果が分からない・再送できる） */
 export type VenueErrorAction = 'rescan' | 'reresolve' | 'stay' | 'unknown'
 
@@ -62,6 +94,9 @@ const GRANT_ERRORS: Record<string, [string, VenueErrorAction]> = {
   target_admin: ['管理者のアカウントにはポイントを付与できません。', 'rescan'],
   event_not_found: ['イベントが見つかりません。', 'stay'],
   operation_conflict: ['同じ操作がすでに別の内容で行われています。画面を読み込み直してから、もう一度お試しください。', 'rescan'],
+  use_points_mismatch: ['お客様の QR の使用ポイントと一致しません。お客様に QR を出し直してもらってください。', 'rescan'],
+  insufficient_balance: ['残高が足りません。お客様に QR を出し直してもらってください。', 'rescan'],
+  use_exceeds_amount: ['使用ポイントが購入金額を超えています。購入金額を確かめてください。', 'stay'],
 }
 
 /** 理由コード → 案内の文（取り消しの API が返すもの） */

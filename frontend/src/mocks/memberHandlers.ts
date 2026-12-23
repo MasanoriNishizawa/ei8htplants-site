@@ -127,7 +127,7 @@ interface MockPointEntry {
   id: number
   /** 会員のユーザー ID */
   userId: string
-  /** 種類（hold・release・grant・revoke・refund・expire・adjust・venue_grant・venue_revoke） */
+  /** 種類（hold・release・grant・revoke・refund・expire・adjust・venue_grant・venue_revoke・venue_use・venue_use_refund） */
   kind: string
   /** 増減 */
   delta: number
@@ -160,6 +160,8 @@ interface MockVenueGrant {
   rateBp: number
   /** 付与したポイント */
   points: number
+  /** 使ったポイント（0 なら使用なし） */
+  usedPoints: number
   /** 日時 */
   createdAt: string
   /** 取り消し済みか */
@@ -170,11 +172,24 @@ interface MockVenueGrant {
 /** モックの会場での付与（古い順に追加。返すときは新しい順） */
 let venueGrants: MockVenueGrant[] = []
 /** 会場の付与の operation_id → 結果（同じ ID の再送は duplicate にするため） */
-const venueOperations = new Map<string, { grantId: string; points: number; balance: number }>()
+const venueOperations = new Map<string, { grantId: string; points: number; usedPoints: number; balance: number }>()
 /** 付与に使い終わったトークン（再び使うと token_used） */
 const venueUsedTokens = new Set<string>()
 /** モックの会場の確認で見せる会員の残高 */
 let venueBalance = 1200
+/** 会員証のトークン → 会員が選んだ使用ポイント（発行のときに結びつけ、会場の確認・付与で読む） */
+const cardTokenUses = new Map<string, number>()
+/** 会員証の発行を経ていない、テスト用のトークンで使う使用ポイント（先頭が 'u' のトークンは 200 ポイント使用として扱う） */
+const DEMO_USE_POINTS = 200
+
+/**
+ * トークンに結びついた使用ポイントを返す（発行で結びつけた値。無ければ、先頭 'u' のテスト用トークンは 200、それ以外は 0）
+ * @param token - 会員証のトークン
+ * @returns 使用ポイント
+ */
+function cardTokenUseOf(token: string): number {
+  return cardTokenUses.get(token) ?? (token.startsWith('u') ? DEMO_USE_POINTS : 0)
+}
 /** 会員証のトークンの形（43 文字の base64url） */
 const VENUE_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/
 
@@ -195,6 +210,7 @@ export function resetPointMockData(): void {
   venueOperations.clear()
   venueUsedTokens.clear()
   venueBalance = 1200
+  cardTokenUses.clear()
 }
 
 /**
@@ -629,7 +645,7 @@ export const memberHandlers = [
   // 管理画面: ポイントの概要（固定の値。個人情報は含まない）
   http.get('/api/admin/points/summary', () => HttpResponse.json({
     members_with_balance: 12, total_balance: 3400, expiring_30d: { members: 2, points: 150 },
-    venue_total_granted: 500, venue_total_amount_yen: 50000, negative_members: 0,
+    venue_total_granted: 500, venue_total_amount_yen: 50000, venue_total_used: venueGrants.filter((g) => !g.revoked).reduce((sum, g) => sum + g.usedPoints, 0), negative_members: 0,
   })),
 
   // 管理画面: ポイント設定の更新（rate_bp 0〜1000・enabled の少なくとも 1 つ）
@@ -730,17 +746,30 @@ export const memberHandlers = [
     return o ? HttpResponse.json(o.detail) : memberError(404, 'order_not_found', '注文が見つかりません。')
   }),
 
-  // 会員証のトークンの発行（有効期限 5 分。退会済みは 403 member_withdrawn）
-  http.post('/api/members/me/card-token', ({ request }) => {
+  // 会員証のトークンの発行（本文 {use_points}。付与のみは有効期限 5 分・使用つきは 2 分。退会済みは 403 member_withdrawn）
+  http.post('/api/members/me/card-token', async ({ request }) => {
     /** 確認の結果 */
     const r = authMember(request)
     if (r instanceof Response) return r
+    /** 送られた内容（本文が無ければ使用 0） */
+    const body = (await request.json().catch(() => ({}))) as { use_points?: unknown }
+    /** 使うポイント */
+    const use = body.use_points ?? 0
+    // 1. 100 の倍数の 0 以上の整数だけ
+    if (typeof use !== 'number' || !Number.isInteger(use) || use < 0 || use % 100 !== 0) return memberError(400, 'invalid_use_points', '使うポイントが正しくありません。')
+    // 2. 使うときは、ポイント機能が ON で残高が足りること
+    if (use > 0 && !pointSettings.enabled) return memberError(409, 'points_disabled', 'ポイントは現在使えません。')
+    if (use > (pointBalances.get(r.member.userId) ?? 0)) return memberError(409, 'insufficient_balance', 'ポイントの残高が足りません。')
     /** 乱数のトークン（モック。32 バイト相当の文字列） */
     const bytes = new Uint8Array(32)
     crypto.getRandomValues(bytes)
     /** QR に入れる文字列 */
     const token = base64url(String.fromCharCode(...bytes))
-    return HttpResponse.json({ token, expires_at: new Date(Date.now() + 300_000).toISOString(), ttl_seconds: 300 })
+    // 3. 使うポイントをトークンに結びつける
+    cardTokenUses.set(token, use)
+    /** 有効期限までの秒数 */
+    const ttl = use > 0 ? 120 : 300
+    return HttpResponse.json({ token, expires_at: new Date(Date.now() + ttl * 1000).toISOString(), ttl_seconds: ttl, use_points: use })
   }),
 
   // 退会（パスワードでログインしてから 5 分以内のトークンだけ受け付ける）
@@ -795,7 +824,7 @@ export const memberHandlers = [
     return HttpResponse.json({ processed, done: processed, failed: 0, skipped: 0, remaining: 0 })
   }),
 
-  // 管理画面（会場ポイント）: 会員証の QR の確認。43 文字の base64url ならデモ会員として扱う（先頭が 'a' のトークンは管理者として付与不可、'z' は期限切れ）
+  // 管理画面（会場ポイント）: 会員証の QR の確認。43 文字の base64url ならデモ会員として扱う（先頭が 'a' のトークンは管理者として付与不可、'z' は期限切れ、'u' は 200 ポイント使用）
   http.post('/api/admin/venue-points/resolve', async ({ request }) => {
     /** 送られた内容 */
     const body = (await request.json()) as { token?: string }
@@ -806,35 +835,41 @@ export const memberHandlers = [
     /** 直近 10 分の付与 */
     const cutoff = Date.now() - 10 * 60 * 1000
     return HttpResponse.json({
-      display_name: '山＊＊', balance: venueBalance, ttl_seconds: 240, enabled: pointSettings.enabled, rate_bp: pointSettings.rate_bp,
+      display_name: '山＊＊', balance: venueBalance, ttl_seconds: 240, use_points: cardTokenUseOf(body.token), enabled: pointSettings.enabled, rate_bp: pointSettings.rate_bp,
       min_amount_yen: pointSettings.rate_bp > 0 ? Math.ceil(10000 / pointSettings.rate_bp) : null, max_amount_yen: 100000, grantable: pointSettings.enabled && !isAdmin,
       blocked_reason: !pointSettings.enabled ? 'points_disabled' : isAdmin ? 'target_admin' : null,
       blocked_message: !pointSettings.enabled ? 'ポイント機能が停止中のため、付与できません。' : isAdmin ? '管理者のアカウントにはポイントを付与できません。' : null,
-      recent: venueGrants.filter((g) => Date.parse(g.createdAt) >= cutoff).map((g) => ({ created_at: g.createdAt, amount_yen: g.amountYen, points: g.points, revoked: g.revoked })),
+      recent: venueGrants.filter((g) => Date.parse(g.createdAt) >= cutoff).map((g) => ({ created_at: g.createdAt, amount_yen: g.amountYen, used_points: g.usedPoints, points: g.points, revoked: g.revoked })),
     })
   }),
 
-  // 管理画面（会場ポイント）: 付与（同じ operation_id の再送は duplicate。使い終わったトークンは token_used）
+  // 管理画面（会場ポイント）: 使用と付与（同じ operation_id の再送は duplicate。使い終わったトークンは token_used。
+  // 使用ポイントが QR に結びついた値と違えば use_points_mismatch、残高が足りなければ insufficient_balance、金額を超えれば use_exceeds_amount）
   http.post('/api/admin/venue-points/grant', async ({ request }) => {
     /** 送られた内容 */
-    const body = (await request.json()) as { token?: string; amount_yen?: number; expected_points?: number; operation_id?: string }
+    const body = (await request.json()) as { token?: string; amount_yen?: number; used_points?: number; expected_points?: number; operation_id?: string }
     if (typeof body.token !== 'string' || !VENUE_TOKEN_RE.test(body.token)) return memberError(400, 'token_malformed', '会員証の QR ではありません。')
     if (!Number.isInteger(body.amount_yen) || (body.amount_yen as number) < 1 || (body.amount_yen as number) > 100000 || !body.operation_id) return memberError(400, 'invalid_input', '入力が正しくありません。')
     /** 同じ操作 ID の前回の結果 */
     const prev = venueOperations.get(body.operation_id)
-    if (prev) return HttpResponse.json({ result: 'duplicate', points: prev.points, balance: prev.balance, grant_id: prev.grantId, display_name: '山＊＊' })
+    if (prev) return HttpResponse.json({ result: 'duplicate', points: prev.points, used_points: prev.usedPoints, balance: prev.balance, grant_id: prev.grantId, display_name: '山＊＊' })
     if (venueUsedTokens.has(body.token)) return memberError(409, 'token_used', 'この会員証の QR はすでに使われました。')
     if (!pointSettings.enabled) return memberError(409, 'points_disabled', 'ポイント機能が停止中です。')
-    /** 今の付与率で計算したポイント */
-    const points = Math.floor(((body.amount_yen as number) * pointSettings.rate_bp) / 10000)
+    /** QR に結びついた使用ポイント */
+    const used = cardTokenUseOf(body.token)
+    if ((body.used_points ?? 0) !== used) return memberError(409, 'use_points_mismatch', '使用ポイントが QR と一致しません。')
+    if (used > venueBalance) return memberError(409, 'insufficient_balance', 'ポイントの残高が足りません。')
+    if (used > (body.amount_yen as number)) return memberError(400, 'use_exceeds_amount', '使用ポイントが購入金額を超えています。')
+    /** 今の付与率で計算したポイント（使用分を引いた支払いに対して） */
+    const points = Math.floor((((body.amount_yen as number) - used) * pointSettings.rate_bp) / 10000)
     if (body.expected_points !== points) return memberError(409, 'rate_changed', 'ポイントの付与率が変わりました。')
     venueUsedTokens.add(body.token)
-    venueBalance += points
+    venueBalance += points - used
     /** 付与の記録 */
-    const grant: MockVenueGrant = { id: `00000000-0000-4000-8000-${String(venueGrants.length + 1).padStart(12, '0')}`, amountYen: body.amount_yen as number, rateBp: pointSettings.rate_bp, points, createdAt: nowIso(), revoked: false, revokeReason: null }
+    const grant: MockVenueGrant = { id: `00000000-0000-4000-8000-${String(venueGrants.length + 1).padStart(12, '0')}`, amountYen: body.amount_yen as number, rateBp: pointSettings.rate_bp, points, usedPoints: used, createdAt: nowIso(), revoked: false, revokeReason: null }
     venueGrants.push(grant)
-    venueOperations.set(body.operation_id, { grantId: grant.id, points, balance: venueBalance })
-    return HttpResponse.json({ result: 'applied', points, balance: venueBalance, grant_id: grant.id, display_name: '山＊＊' })
+    venueOperations.set(body.operation_id, { grantId: grant.id, points, usedPoints: used, balance: venueBalance })
+    return HttpResponse.json({ result: 'applied', points, used_points: used, balance: venueBalance, grant_id: grant.id, display_name: '山＊＊' })
   }),
 
   // 管理画面（会場ポイント）: 付与の取り消し（理由は 1〜200 文字）
@@ -845,9 +880,10 @@ export const memberHandlers = [
     /** 送られた内容 */
     const body = (await request.json()) as { reason?: string }
     if (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 200) return memberError(400, 'invalid_reason', '理由が正しくありません。')
-    if (grant.revoked) return HttpResponse.json({ result: 'duplicate', points_revoked: grant.points, balance: venueBalance })
-    grant.revoked = true; grant.revokeReason = body.reason.trim(); venueBalance = Math.max(0, venueBalance - grant.points)
-    return HttpResponse.json({ result: 'revoked', points_revoked: grant.points, balance: venueBalance })
+    if (grant.revoked) return HttpResponse.json({ result: 'duplicate', points_revoked: grant.points, points_refunded: grant.usedPoints, balance: venueBalance })
+    // 付与を引き、使用分は会員に戻す
+    grant.revoked = true; grant.revokeReason = body.reason.trim(); venueBalance = Math.max(0, venueBalance - grant.points + grant.usedPoints)
+    return HttpResponse.json({ result: 'revoked', points_revoked: grant.points, points_refunded: grant.usedPoints, balance: venueBalance })
   }),
 
   // 管理画面（会場ポイント）: 付与の一覧（新しい順・20 件ずつ）
@@ -860,7 +896,7 @@ export const memberHandlers = [
     const rows = sorted.slice((page - 1) * 20, page * 20)
     return HttpResponse.json({
       items: rows.map((g) => ({
-        id: g.id, display_name: '山＊＊', member_withdrawn: false, amount_yen: g.amountYen, rate_bp: g.rateBp, points: g.points, actor_id: 'mock-admin', by_me: true,
+        id: g.id, display_name: '山＊＊', member_withdrawn: false, amount_yen: g.amountYen, rate_bp: g.rateBp, points: g.points, used_points: g.usedPoints, actor_id: 'mock-admin', by_me: true,
         event_id: null, created_at: g.createdAt, revoked: g.revoked, revoked_at: g.revoked ? g.createdAt : null, revoked_by: g.revoked ? 'mock-admin' : null,
         revoke_reason: g.revokeReason, revocable: !g.revoked,
       })),

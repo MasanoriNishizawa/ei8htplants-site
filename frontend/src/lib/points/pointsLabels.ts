@@ -50,7 +50,8 @@ export function formatPointsDate(iso: string): string {
  * 履歴の種類（kind）を、会員に見せる言葉にする。知らない種類は落とさず、そのまま返す
  * - hold=ご利用、release=ご利用の取り消し、grant=付与、revoke=付与の取り消し、
  *   refund=ご利用分の返却、expire=有効期限切れ、adjust=調整、
- *   venue_grant=会場での付与、venue_revoke=会場での付与の取り消し
+ *   venue_grant=会場での付与、venue_revoke=会場での付与の取り消し、
+ *   venue_use=会場でのポイント使用、venue_use_refund=会場でのポイント使用の戻し（付与の取り消しで使用分を戻したとき）
  * @param kind - 履歴の種類
  * @param t - 翻訳関数
  * @returns 表示用の言葉
@@ -66,6 +67,8 @@ export function pointKindLabel(kind: PointKind | string, t: Translate): string {
     case 'adjust': return t('調整', 'Adjustment')
     case 'venue_grant': return t('会場での付与', 'Earned at the venue')
     case 'venue_revoke': return t('会場での付与の取り消し', 'Venue points revoked')
+    case 'venue_use': return t('会場でのポイント使用', 'Used at the venue')
+    case 'venue_use_refund': return t('会場でのポイント使用の戻し', 'Venue use returned')
     default: return kind
   }
 }

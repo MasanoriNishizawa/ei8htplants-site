@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../../../mocks/node'
 import AdminMembers from '../Members'
@@ -63,6 +63,7 @@ function renderAdmin(path = '/admin/members') {
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/members/:userId" element={<AdminMemberDetail />} />
         <Route path="/admin/orders" element={<p>注文管理の画面</p>} />
+        <Route path="/admin/points" element={<Navigate to="/admin/members?points=open" replace />} />
       </Routes>
       <LocationProbe />
     </MemoryRouter>,
@@ -132,6 +133,34 @@ describe('会員一覧', () => {
     server.use(http.post('/api/admin/members/search', () => HttpResponse.json({ detail: 'err' }, { status: 500 })))
     renderAdmin()
     expect(await screen.findByRole('alert')).toHaveTextContent('会員の読み込みに失敗しました')
+  })
+})
+
+describe('ポイントの設定と概要の折りたたみ', () => {
+  it('既定は閉じていて、開くまでポイントの API を呼ばない。見出しで開閉できる', async () => {
+    renderAdmin()
+    await screen.findByText('demo@member.test')
+    /** 見出しのボタン */
+    const toggle = screen.getByRole('button', { name: /ポイントの設定と概要/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('付与率（%）')).not.toBeInTheDocument()
+    expect(callsTo('/api/admin/points')).toHaveLength(0)
+    // 開くと設定が読み込まれる
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByLabelText('付与率（%）')).toBeInTheDocument()
+    expect(callsTo('/api/admin/points/settings').length).toBeGreaterThan(0)
+    // もう一度押すと閉じる
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('付与率（%）')).not.toBeInTheDocument()
+  })
+
+  it('/admin/points は /admin/members?points=open へ移り、ポイントの欄が開いた状態で出る', async () => {
+    renderAdmin('/admin/points')
+    expect(await screen.findByLabelText('付与率（%）')).toBeInTheDocument()
+    expect(screen.getByTestId('loc')).toHaveTextContent('/admin/members?points=open')
+    expect(screen.getByRole('button', { name: /ポイントの設定と概要/ })).toHaveAttribute('aria-expanded', 'true')
   })
 })
 
