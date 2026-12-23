@@ -2001,19 +2001,29 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 ### POST /api/members/me/card-token
 
-会員証の QR に入れる一時のトークンを発行する。32 バイトの乱数（URL で安全な文字列）を作り、その SHA-256 だけを DB に保存する（乱数そのものは保存しない）。有効期限は 5 分。複数の端末で同時に表示できる（発行のたびに前のものを消さない）。
+会員証の QR に入れる一時のトークンを発行する。32 バイトの乱数（URL で安全な文字列）を作り、その SHA-256 だけを DB に保存する（乱数そのものは保存しない）。有効期限は、付与だけの QR は 5 分、**ポイントを使う QR（`use_points` が 1 以上）は 2 分**。複数の端末で同時に表示できる（付与だけのトークンは、発行のたびに前のものを消さない）。**使う量に関わらず（0 の発行でも）、発行のたびに、同じ会員の古い「使用つき」のトークンは消える**（別の端末で付与だけの QR を出すと、最初の端末の使用つき QR は使えなくなる。付与だけのトークンは消えない。2026-12-23 追加。DB 関数 `member_issue_card_token_v2`。043）。
 
-**認証**: 会員／**リクエスト**: なし
+**認証**: 会員／**リクエスト**: 本文は任意（2026-12-23 追加）
 
-**レスポンス `200`**: `{"token": "QR に入れる乱数", "expires_at": "有効期限（DB が決めた時刻）", "ttl_seconds": 300}`
+```json
+{ "use_points": 300 }
+```
+
+| 項目 | 内容 |
+|---|---|
+| `use_points` | 会場で使うポイント。整数だけ（`true`・小数・文字は不可）。0（または本文なし）は付与だけ。1 以上は 100 の倍数。知らない項目も不可。会員が選んだ量が、トークンに結びつく（QR の中身には入れない） |
+
+**レスポンス `200`**: `{"token": "QR に入れる乱数", "expires_at": "有効期限（DB が決めた時刻）", "ttl_seconds": 300 または 120, "use_points": 結びつけた使う量（0 は付与だけ）}`
 
 | ステータス | 意味 |
 |---|---|
+| `400` | `use_points` の形が違う・100 の倍数でない・負（`code: invalid_use_points`。入力の値は応答に入れない） |
 | `403` | 発行の時点で退会済みだった（`code: member_withdrawn`） |
+| `409` | 使う量が残高より多い（`code: insufficient_balance`）・ポイント機能が停止中（`code: points_disabled`）。最終の判定は会場での確定のときにも行う |
 | `429` | 会員ごとに 1 分 6 回を超えた |
 | `503` | DB の障害 |
 
-読み取る側の API（管理者用）は、2026-12-23 に追加した（下の「会場でのポイントの API」の `resolve`・`grant`）。
+読み取る側の API（管理者用）は、2026-12-23 に追加した（下の「会場でのポイントの API」の `resolve`・`grant`）。使用つきの QR は、管理者が使う量を変えられない（送られた使用がトークンの量と違えば `409 use_points_mismatch`）。
 
 ### POST /api/members/me/withdraw
 
@@ -2173,7 +2183,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 #### GET /api/admin/points/summary（管理者。2026-12-23 追加）
 
-管理画面「ポイント」の上の「ポイントの概要」の枠が読む。個人情報（名前・メール・ID）は返さない。回数制限は管理者ごとに 1 分 12 回（`429`。全件を読むので重いため）。
+管理画面の会員ページの折りたたみ欄「ポイントの設定と概要」（開いたとき）の「ポイントの概要」の枠が読む（2026-12-23 に、独立の「ポイント」ページから移った）。個人情報（名前・メール・ID）は返さない。回数制限は管理者ごとに 1 分 12 回（`429`。全件を読むので重いため）。
 
 **レスポンス `200`**
 
@@ -2181,7 +2191,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 {
   "members_with_balance": 120, "total_balance": 48200,
   "expiring_30d": { "members": 8, "points": 1500 },
-  "venue_total_granted": 3200, "venue_total_amount_yen": 320000,
+  "venue_total_granted": 3200, "venue_total_amount_yen": 320000, "venue_total_used": 1500,
   "negative_members": 1
 }
 ```
@@ -2192,15 +2202,16 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 | `total_balance` | その会員たちの残高の合計 |
 | `expiring_30d` | そのうち、30 日以内に期限が切れる会員の人数（`members`）とポイントの合計（`points`） |
 | `venue_total_granted`・`venue_total_amount_yen` | 会場での付与のポイントの合計と購入金額の合計（取り消した分は含めない） |
+| `venue_total_used` | 会場で使われたポイントの合計（取り消した分は含めない。2026-12-23 追加。043） |
 | `negative_members` | 残高がマイナスの会員の人数（期限切れの判定はしない） |
 
 - 期限が切れた口座（期限が無い・読めない・今以前）の残高は、残高に入れない（会員の画面の残高と同じく 0 とみなす）。
-- 会場付与の表（042）がまだ本番に無いときは、会場付与の 2 項目を 0 にして返す（それ以外の失敗は `503`）。
+- 会場付与の表（042）がまだ本番に無いときは、会場付与の 3 項目を 0 にして返す（それ以外の失敗は `503`。043 の列 `used_points` が無いのにサーバーだけ先に出すと、会場分の集計が失敗して `503` になるので、043 を先に流す）。
 - 口座は 1000 件ずつ最大 100 ページ（10 万件）まで読む。上限を超える・DB の障害は `503`（`detail.code` は `summary_unavailable`。会員 API の `member_unavailable` と取り違えないよう、概要だけ専用のコードにしている）。
 
 ### 会場でのポイントの API（2026-12-23 追加。段階 2-3）
 
-会場（イベント）で、管理者が会員の QR 会員証をカメラで読み取り、購入金額に応じてポイントを付与する API。ルーターは `backend/app/routes/venue_points.py`（`/api/admin/venue-points`）。使う DB 関数は `042_venue_points.sql`（本番では未実行。社長が流す）。画面は [PG-A30 会場ポイント](../01_BD/pages/admin/30_VenuePoints.md)。
+会場（イベント）で、管理者が会員の QR 会員証をカメラで読み取り、購入金額に応じてポイントを付与する API。会員が会員証で「使うポイント」を選んでいたときは、**1 回の確定で使用と付与を同時に行う**（2026-12-23 追加。043）。ルーターは `backend/app/routes/venue_points.py`（`/api/admin/venue-points`）。使う DB 関数は `042_venue_points.sql` と `043_venue_use.sql`（042 は 2026-12-23 に本番で実行済み。043 は未実行で、社長が流す。041・042 を流し直したら 043 も流し直す）。画面は [PG-A30 会場ポイント](../01_BD/pages/admin/30_VenuePoints.md)。
 
 #### 共通のルール
 
@@ -2208,9 +2219,9 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 - **QR のトークン**は、必ずリクエストの**本文**で送る（URL・クエリには載せない。アクセスログに残さないため）。サーバーが SHA-256 にして DB 関数へ渡す。トークン・ハッシュ・メールは、ログ・エラーの文・応答に出さない。
 - 応答に会員のメール・電話・住所・ユーザー ID は入れない。名前は「頭 1 文字＋＊＊」（例: `山＊＊`）だけ。名前が未登録なら「お名前未登録」。
 - **エラーの形**: 4xx・5xx は `detail` が `{"code": 英字の理由, "message": 管理者に見せる日本語}`。ただし確認・付与の本文の形の誤り（`422`）は FastAPI の配列の形 `[{"loc", "msg", "type"}]` で、**入力の値は含めない**（トークンが応答に出ないようにするため。知らない項目を送ると `422`）。回数制限（`429`）は共通の文言。
-- **回数制限**（キーは IP ではなく管理者のユーザー ID。会場のスマホ回線が共有されるため）: 確認 `resolve` は 1 分 30 回（失敗も数える。トークンの総当たりを遅くする）、付与 `grant` は 1 分 10 回、取り消し `revoke` は 1 分 10 回。超えると `429`。
-- **決まり**: 1 回の金額は 1〜100,000 円。管理者 1 人が 1 日（日本時間）に付与できる合計は 300,000 円まで（取り消した分は数えない）。付与するポイントは「金額 × 付与率（`rate_bp`）÷ 10000」の切り捨て（0 になることもある）。スイッチ（ポイント機能の ON／OFF）が OFF なら付与しない。取り消しは付与から 24 時間以内・理由必須。付与の対象が管理者（管理者の表 `admin_users` の人と、メールの許可リスト `ADMIN_ALLOWED_EMAILS` で通る人）・自分自身なら付与しない（許可リストは DB から見えないので、サーバーが確かめる。確かめられなければ `503` で通さない）。
-- 付与でトークンは**使い捨て**になる（`resolve` は消費しない）。付与を断る理由の確認は、トークンを消す前に行うので、断られたときに会員が QR を出し直す必要はない（`token_used` を除く）。
+- **回数制限**（キーは IP ではなく管理者のユーザー ID。会場のスマホ回線が共有されるため）: 確認 `resolve` は 1 分 30 回（失敗も数える。トークンの総当たりを遅くする）、確定 `grant`（使用と付与で共有）は 1 分 10 回、取り消し `revoke` は 1 分 10 回。超えると `429`。
+- **決まり**: 1 回の金額は 1〜100,000 円。管理者 1 人が 1 日（日本時間）に付与できる合計は 300,000 円まで（取り消した分は数えない）。付与するポイントは「（金額 − 使用ポイント）× 付与率（`rate_bp`）÷ 10000」の切り捨て（0 になることもある。使用ポイントは 100 の倍数・残高以下・金額以下。使用が 0 のときは「金額 × 付与率」）。スイッチ（ポイント機能の ON／OFF）が OFF なら付与しない。取り消しは付与から 24 時間以内・理由必須。付与の対象が管理者（管理者の表 `admin_users` の人と、メールの許可リスト `ADMIN_ALLOWED_EMAILS` で通る人）・自分自身なら付与しない（許可リストは DB から見えないので、サーバーが確かめる。確かめられなければ `503` で通さない）。
+- 確定でトークンは**使い捨て**になる（`resolve` は消費しない）。付与を断る理由の確認は、トークンを消す前に行うので、断られたときに会員が QR を出し直す必要はない（`token_used` を除く）。
 
 #### POST /api/admin/venue-points/resolve（会員証の確認）
 
@@ -2224,21 +2235,22 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 ```json
 {
-  "display_name": "山＊＊", "balance": 320, "ttl_seconds": 240,
+  "display_name": "山＊＊", "balance": 320, "ttl_seconds": 240, "use_points": 300,
   "enabled": true, "rate_bp": 100, "max_amount_yen": 100000, "min_amount_yen": 100,
   "grantable": true, "blocked_reason": null, "blocked_message": null,
-  "recent": [ { "created_at": "...", "amount_yen": 3000, "points": 30, "revoked": false } ]
+  "recent": [ { "created_at": "...", "amount_yen": 3000, "used_points": 300, "points": 27, "revoked": false } ]
 }
 ```
 
 | 項目 | 内容 |
 |---|---|
 | `balance` | 会員が使える残高（期限切れで残高が正なら 0。マイナスはそのまま） |
-| `ttl_seconds` | トークンの残り秒数（会員証の QR は発行から 5 分有効） |
+| `ttl_seconds` | トークンの残り秒数（会員証の QR は、付与だけは発行から 5 分、使用つきは 2 分有効） |
+| `use_points` | この QR に結びついた使うポイント（会員が選んだ値。0 は付与だけ。確定のときに `used_points` としてそのまま送る。2026-12-23 追加） |
 | `enabled`・`rate_bp` | いまのポイント機能のスイッチと付与率 |
-| `max_amount_yen`・`min_amount_yen` | 1 回の金額の上限と、ポイントが 1 以上になる最小の金額（10000 ÷ 付与率の切り上げ。付与率が 0 なら `null`）。画面の目安で、最終の判定は付与のときに DB が行う |
-| `grantable` | 付与できるか。できなければ `blocked_reason`（`target_admin`・`self_grant`・`points_disabled`・`zero_points`＝付与率が 0% でどの金額でも 0 ポイント）と、その文言 `blocked_message` が入る（付与できるときは `null`） |
-| `recent` | この会員への直近 10 分の会場付与（新しい順。二重付与に気づくため） |
+| `max_amount_yen`・`min_amount_yen` | 1 回の金額の上限と、確定できる最小の金額（使用があれば使用ポイントの量。使用がなければ 10000 ÷ 付与率の切り上げで、付与率が 0 なら `null`）。画面の目安で、最終の判定は付与のときに DB が行う |
+| `grantable` | 確定できるか。できなければ `blocked_reason`（`target_admin`・`self_grant`・`points_disabled`・`zero_points`＝使用が無く付与率が 0% でどの金額でも 0 ポイント・`insufficient_balance`＝使う量が今の残高より多い）と、その文言 `blocked_message` が入る（付与できるときは `null`） |
+| `recent` | この会員への直近 10 分の会場での操作（新しい順。二重付与に気づくため。各行に使ったポイント `used_points` を持つ） |
 
 | ステータス | `detail.code` | 意味 |
 |---|---|---|
@@ -2249,31 +2261,32 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 | `429` | — | 回数制限 |
 | `401`・`403`・`503` | `venue_unavailable` など | 認証の失敗（共通）・DB の障害・応答が想定外・管理者かどうかを確かめられない |
 
-#### POST /api/admin/venue-points/grant（付与）
+#### POST /api/admin/venue-points/grant（使用と付与の確定）
 
 ```json
-{ "token": "...", "amount_yen": 3000, "expected_points": 30, "operation_id": "uuid", "event_id": "uuid（任意）" }
+{ "token": "...", "amount_yen": 3000, "used_points": 300, "expected_points": 27, "operation_id": "uuid", "event_id": "uuid（任意）" }
 ```
 
 | 項目 | 内容 |
 |---|---|
 | `token` | QR の文字列 |
 | `amount_yen` | 購入金額（円）。整数だけ。1〜100,000（小数・文字・`true` は `422`） |
-| `expected_points` | 画面が確認に出したポイント。いまの率で計算した値と違えば `409 rate_changed`（確認のあとで率が変わったとき、知らないまま付与しない） |
+| `used_points` | 使うポイント（2026-12-23 追加）。整数だけ・省略は 0（付与だけ）・0 か 100 の倍数（違えば `422`）。**確認の `use_points` をそのまま送る**。会員が選んでトークンに結びついた値と違えば `409 use_points_mismatch`。残高が足りなければ `409 insufficient_balance`。購入金額を超えれば `400 use_exceeds_amount` |
+| `expected_points` | 画面が確認に出した付与ポイント（（金額 − 使用）× 率の切り捨て）。いまの率で計算した値と違えば `409 rate_changed`（確認のあとで率が変わったとき、知らないまま付与しない） |
 | `operation_id` | 画面が 1 回の付与の操作ごとに作る UUID。同じ値で、トークン・金額・管理者が同じ再送は、二重に付与せず `duplicate` を返す。同じ値で内容が違えば `409 operation_conflict` |
 | `event_id` | イベントの ID（任意）。あれば存在を確かめる（無ければ `404 event_not_found`） |
 | 知らない項目 | `422` |
 
-**レスポンス `200`**: `{"result": "applied" または "duplicate", "points": 付与したポイント（1 以上）, "balance": 付与後の残高, "grant_id": 付与の記録の ID, "display_name": "山＊＊"}`。確認を飛ばして DB へ進んだ再送（トークンが消えたあと）では、DB の戻り値の `name_initial`（名前の頭 1 文字）から `display_name` を作る。`duplicate`（同じ操作がすでに済んでいた）で会員が退会済みなら `balance` は `null`、`display_name` は「退会済みの会員」。`grant_id` は取り消しに使う。
+**レスポンス `200`**: `{"result": "applied" または "duplicate", "amount_yen": 購入金額, "used_points": 使ったポイント（0 もある）, "points": 付与したポイント（使用がなければ 1 以上。使用があれば 0 もある）, "balance": 使用と付与のあとの残高, "grant_id": 付与の記録の ID, "display_name": "山＊＊"}`。確認を飛ばして DB へ進んだ再送（トークンが消えたあと）では、DB の戻り値の `name_initial`（名前の頭 1 文字）から `display_name` を作る。`duplicate`（同じ操作がすでに済んでいた）のときは、記録されている金額・使用・付与を返す。会員が退会済みなら `balance` は `null`、`display_name` は「退会済みの会員」。`grant_id` は取り消しに使う。
 
-処理の順番（1 回の DB 関数の中で、1 つのトランザクション）: 入力の確認 → 同じ操作の ID の確認（冪等）→ イベントの確認 → スイッチと率の確認 → トークンの持ち主 → 会員が有効か → 自分自身・管理者でないか → 管理者 1 人の 1 日の上限 → 付与するポイントが 0 でないか（0 なら `zero_points`）→ 率が変わっていないか → **ここまで通ってから**トークンを消す（使い捨て。同時に同じトークンが来たときは、あとの方が `token_used`）→ 口座の最終購入日・有効期限を延ばす（購入と同じく、今から 1 年）→ 台帳に追記（`venue_grant`）→ 監査の表に 1 行。付与するポイントは必ず 1 以上（0 ポイントの付与は記録しない）。
+処理の順番（1 回の DB 関数の中で、1 つのトランザクション）: 入力の確認 → 同じ操作の ID の確認（冪等）→ イベントの確認 → スイッチと率の確認 → トークンの持ち主 → 会員が有効か → 自分自身・管理者でないか → 管理者 1 人の 1 日の上限 → 付与するポイントが 0 でないか（使用が 0 のときだけ。0 なら `zero_points`）→ 率が変わっていないか → 使う量がトークンの量と同じか（違えば `use_points_mismatch`）→ 残高が使う量以上か（口座のロックの中で確かめる。足りなければ `insufficient_balance`）→ **ここまで通ってから**トークンを消す（使い捨て。同時に同じトークンが来たときは、あとの方が `token_used`）→ （使用があるとき）台帳に使用（−U。`venue_use`）を先に追記 → 口座の最終購入日・有効期限を延ばす（購入と同じく、今から 1 年）→ 台帳に付与（+P。`venue_grant`）を追記 → 監査の表に 1 行。付与するポイントは必ず 1 以上（0 ポイントの付与は記録しない）。
 
 | ステータス | `detail.code` | 意味 |
 |---|---|---|
 | `400` | `token_malformed` | QR の形が違う |
 | `400` | `invalid_input` | DB が入力を拒んだ（NULL がある・金額が 1 未満など） |
 | `400` | `over_limit` | 1 回の金額が上限（100,000 円）を超えた |
-| `400` | `zero_points` | 付与するポイントが 0 になる金額（金額 × 付与率 < 10000）。台帳に何も残らないのに会員の有効期限だけが延びるのを防ぐための拒否で、QR は消費されない。ポイント機能が OFF のときは、これではなく `points_disabled` を返す |
+| `400` | `zero_points` | **使用が 0 で**、付与するポイントも 0 になる金額（（金額 − 使用）× 付与率 < 10000）。使用があれば、付与が 0 でも確定できるのでこの拒否は出ない。台帳に何も残らないのに会員の有効期限だけが延びるのを防ぐための拒否で、QR は消費されない。ポイント機能が OFF のときは、これではなく `points_disabled` を返す |
 | `404` | `event_not_found` | `event_id` のイベントが無い |
 | `404` | `member_unavailable` | 会員が退会済み |
 | `409` | `token_invalid` | トークンが無い・期限切れ |
@@ -2283,6 +2296,9 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 | `409` | `target_admin` | 対象が管理者のアカウント |
 | `409` | `daily_limit` | 管理者 1 人の今日の合計が 300,000 円を超える |
 | `409` | `rate_changed` | 付与率が変わった（画面は確認をやり直す） |
+| `409` | `use_points_mismatch` | 送られた使用ポイントが、会員が選んだ（QR に結びついた）量と違う（2026-12-23 追加。会員に QR を出し直してもらう） |
+| `409` | `insufficient_balance` | 残高が使うポイントに足りない（2026-12-23 追加） |
+| `400` | `use_exceeds_amount` | 使用ポイントが購入金額を超える（2026-12-23 追加。DB を引かずにサーバーも断る） |
 | `409` | `operation_conflict` | 同じ `operation_id` で別の内容が送られた（トークンが消えたあとの再送でも、内容が同じなら `200` の `duplicate`。`operation_id` が別なら `token_invalid`） |
 | `422` | （配列） | 本文の形が違う（金額が整数でない・範囲外、`operation_id` が UUID でない、知らない項目など） |
 | `429` | — | 回数制限 |
@@ -2300,8 +2316,9 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 `reason` は前後の空白を除いて 1〜200 文字（本文が無い・空・200 文字超え・文字列でない・知らない項目は `422`。この API の `422` は、入力の値（理由の文字）を返さない `{"code": "invalid_reason", "message": "理由を 1〜200 文字で入力してください。"}`（DB が理由の長さで断る 400 と同じコードにして、画面の案内をそのまま使えるようにしている） の形）。監査の表に残る（会員の画面には出さない）。**個人情報を書かない**よう、画面で注意を出す。
 
-**レスポンス `200`**: `{"result": "revoked" または "duplicate", "points_revoked": 取り消したポイント, "balance": 取り消し後の残高（分からなければ null）}`。`duplicate` はすでに取り消し済み（何も変えない。`points_revoked` は 0）。
+**レスポンス `200`**: `{"result": "revoked" または "duplicate", "points_revoked": 取り消した付与ポイント, "points_refunded": 戻した使用ポイント（使用が無ければ 0。2026-12-23 追加）, "balance": 取り消し後の残高（分からなければ null）}`。`duplicate` はすでに取り消し済み（何も変えない。`points_revoked` は 0）。
 
+- 使用があった記録は、使用の戻し（`venue_use_refund`）と付与の取り消し（`venue_revoke`）を 1 回の処理で一緒に行う（2026-12-23 追加）。
 - 取り消しで残高がマイナスになるのは認める（すでに使った分）。付与で延ばした有効期限・最終購入日は戻さない。
 - 期限が切れた口座は、取り消しを先に行ってから失効させる。
 
@@ -2326,7 +2343,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 |---|---|
 | `id` | 付与の記録の ID（取り消しに使う） |
 | `display_name`・`member_withdrawn` | 名前（頭 1 文字＋＊＊）。退会済みなら「退会済みの会員」で `member_withdrawn` が `true` |
-| `amount_yen`・`rate_bp`・`points` | 購入金額・付与に使った率・付与したポイント |
+| `amount_yen`・`used_points`・`rate_bp`・`points` | 購入金額・使ったポイント（2026-12-23 追加。0 もある）・付与に使った率・付与したポイント |
 | `actor_id`・`by_me` | 付与した管理者の ID と、自分の付与か |
 | `event_id`・`created_at` | イベント（任意）・付与した日時 |
 | `revoked`・`revoked_at`・`revoked_by`・`revoke_reason` | 取り消しの有無・日時・取り消した管理者・理由 |
@@ -2906,7 +2923,7 @@ api.members.me()                         → GET    /api/members/me  (会員)
 api.members.update(body, accessToken?)   → PATCH  /api/members/me  (会員)  ← body に expected_updated_at が必須
 api.members.orders(page)                 → GET    /api/members/me/orders?page=  (会員)
 api.members.order(id)                    → GET    /api/members/me/orders/{id}  (会員)
-api.members.issueCardToken()                  → POST   /api/members/me/card-token  (会員)
+api.members.issueCardToken(usePoints)         → POST   /api/members/me/card-token  (会員)
 api.adminPoints.getSummary()              → GET    /api/admin/points/summary  (auth)  ← 2026-12-23 追加。ポイント設定の画面の「ポイントの概要」
 api.venuePoints.resolve(token)           → POST   /api/admin/venue-points/resolve  (auth)  ← 2026-12-23 追加。トークンは本文で送る
 api.venuePoints.grant(body)              → POST   /api/admin/venue-points/grant  (auth)
@@ -2981,4 +2998,4 @@ api.uploadVideo(file)                    → POST   /api/upload/video  (auth)  �
 
 2026-10-21 から、`getAccessToken()` は Supabase のプログラム（`lib/supabase.ts`）を呼ばれたときに初めて読み込む（`await import('./supabase')`）。公開ページだけを見る人が読み込まないようにして、最初の表示を速くするため。
 
-*最終更新: 2026-12-23（会場でのポイントの API 4 本・GET /api/admin/points/summary を追加。購入履歴の points_used・points_awarded、履歴の種類 venue_grant・venue_revoke を追記）／2026-12-23（ポイント: POST /api/orders の points_to_use・expected_*・応答・409 の code、POST /api/orders/{id}/cancel、PATCH の cancelled が 400、会員・管理者のポイント API、設定 API、GET /api/points/status を追加。「ポイント残高の読み取り（準備中）」を置き換え）／2026-12-21（会員の API（/api/members）・管理者の会員の API（/api/admin/members）と、POST /api/orders の Authorization の扱いを追加）／2026-12-20（管理情報の取得・保存・ダッシュボード用 API に搬入・搬出の終了時刻 carry_in_end_time・carry_out_end_time を追加し、保存時の終了時刻の確認を追記）／2026-12-18（広報: 商標・注記の最終修正。注記を除いたあとのハッシュタグ検査・記事の読み直し・見えない文字だけの本文の拒否・文中の揺れた注記の整理・下書き化のタグ全体の検査を追記）／2026-12-17（広報: Codex 再々指摘対応（編集の 409・422 の順番・make-article の 422 の理由））／2026-12-17（広報: Codex 指摘対応。本文に直接書いたハッシュタグ・商標の権利の説明の自作の禁止、編集・下書き化での注記の補完、X の URL の数え方を追記）／2026-12-17（広報: 商標の注記の自動付与・記事だけ作る・記事の指示文・再試行前の待ちを追記）／2026-12-17（広報 /api/pr/* と POST /api/cron/pr-daily を追加）／2026-12-17（管理者の確認 API の 401・503 の説明を細かい分け方に合わせた）／2026-12-17（管理者の判定（名簿 admin_users・許可リスト・401/403/503）に作り直し、GET /api/admin/me と api.admin.me を追加）／2026-12-15（フロント API 一覧に api.orders.recover を追加。共通ステータス表に price_changed・recover_unavailable・no_pending_order を追加。4-0 を 6-0 として位置を明確化）／2026-12-15（POST /api/orders の 429（在庫確保時の追い越し）・recover の競合の読み直しと snapshot の扱い）／2026-12-15（POST /api/orders/recover: Square 注文 ID の無い試行の先確定・旧形式の注文の照会・charged で取り消し済みの 404。POST /api/orders: 注文作成前の状態確認）／2026-12-15（POST /api/orders/recover を追加。POST /api/orders に expected_subtotal・409 price_changed を追加）／2026-12-15（PUT /api/shipping/rates の同時保存の扱いを更新）／2026-12-15（PUT /api/products の stock 省略時の扱い・expected_shipping_fee の上限 10 億円の根拠）／2026-12-15（発送サイズ別送料 API と注文の送料計算を更新）／2026-12-14（PUT /shipping/rates に 401・403 を追記）／2026-12-14（送料 API（GET・PUT /api/shipping/rates）を追加。注文に expected_shipping_fee・409・503・合計 0 円の 400 を追記）／2026-12-14（POST /api/orders: 3 回目の修正に合わせた。attempt_advance・保存は在庫が確保中のときだけ・明細の無い既存注文）／2026-12-14（POST /api/orders: 2 回目の修正に合わせた。返金の確認・返却失敗の扱い・注文 ID の無い試行の決着）／2026-12-14（POST /api/orders: 作り直しに合わせた。購入内容の控え・在庫の DB 関数・GetPayment での確認・指紋からメールを外した）／2026-12-14（POST /api/orders: checkout_attempts による途中経過の記録と、409・429・500・502 の追加）／2026-12-14（POST /api/orders: 既存の注文の明細の確認と、checkout_id が無いときの保存）／2026-12-14（POST /api/orders に checkout_id（二重請求の防止）を追加）／2026-12-14（POST /api/orders の確定失敗の判定を 4xx 基準にし、先行する不明な試行のあとの扱いを追記）／2026-12-14（POST /api/orders の再送の条件・4xx/5xx・結果不明のメールを更新）／2026-12-14（POST /api/orders に Square の再送と注文の取り消しを追記）／2026-12-14（POST /api/orders に Square の注文作成の手順と 502 の条件を追記）／2026-12-13（GET /api/products/{product_id} に、ログイン付きの呼び出しとプレビューの注記を追記。api.products.get の第 2 引数を追記）／2026-12-11（予約者宛ての確認メールから備考を外した）／2026-12-11（セキュリティ修正の追従: 許可リストの 0 件、URL のホスト名、Webhook の鍵・時刻、依存パッケージの版）／2026-12-11（403 の追加、管理者が入れる URL の形（422）、ログインの許可リスト、Webhook の署名確認（401））／2026-12-11（イベントの公開／非公開 `is_published`・管理情報の `booth_size`・応募一覧の API `/api/event-applications` を追加）／2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
+*最終更新: 2026-12-23（会場でのポイントの使用: card-token の use_points・resolve/grant/revoke/一覧の使用の項目・概要の venue_total_used・新しい理由コード）／2026-12-23（会場でのポイントの API 4 本・GET /api/admin/points/summary を追加。購入履歴の points_used・points_awarded、履歴の種類 venue_grant・venue_revoke を追記）／2026-12-23（ポイント: POST /api/orders の points_to_use・expected_*・応答・409 の code、POST /api/orders/{id}/cancel、PATCH の cancelled が 400、会員・管理者のポイント API、設定 API、GET /api/points/status を追加。「ポイント残高の読み取り（準備中）」を置き換え）／2026-12-21（会員の API（/api/members）・管理者の会員の API（/api/admin/members）と、POST /api/orders の Authorization の扱いを追加）／2026-12-20（管理情報の取得・保存・ダッシュボード用 API に搬入・搬出の終了時刻 carry_in_end_time・carry_out_end_time を追加し、保存時の終了時刻の確認を追記）／2026-12-18（広報: 商標・注記の最終修正。注記を除いたあとのハッシュタグ検査・記事の読み直し・見えない文字だけの本文の拒否・文中の揺れた注記の整理・下書き化のタグ全体の検査を追記）／2026-12-17（広報: Codex 再々指摘対応（編集の 409・422 の順番・make-article の 422 の理由））／2026-12-17（広報: Codex 指摘対応。本文に直接書いたハッシュタグ・商標の権利の説明の自作の禁止、編集・下書き化での注記の補完、X の URL の数え方を追記）／2026-12-17（広報: 商標の注記の自動付与・記事だけ作る・記事の指示文・再試行前の待ちを追記）／2026-12-17（広報 /api/pr/* と POST /api/cron/pr-daily を追加）／2026-12-17（管理者の確認 API の 401・503 の説明を細かい分け方に合わせた）／2026-12-17（管理者の判定（名簿 admin_users・許可リスト・401/403/503）に作り直し、GET /api/admin/me と api.admin.me を追加）／2026-12-15（フロント API 一覧に api.orders.recover を追加。共通ステータス表に price_changed・recover_unavailable・no_pending_order を追加。4-0 を 6-0 として位置を明確化）／2026-12-15（POST /api/orders の 429（在庫確保時の追い越し）・recover の競合の読み直しと snapshot の扱い）／2026-12-15（POST /api/orders/recover: Square 注文 ID の無い試行の先確定・旧形式の注文の照会・charged で取り消し済みの 404。POST /api/orders: 注文作成前の状態確認）／2026-12-15（POST /api/orders/recover を追加。POST /api/orders に expected_subtotal・409 price_changed を追加）／2026-12-15（PUT /api/shipping/rates の同時保存の扱いを更新）／2026-12-15（PUT /api/products の stock 省略時の扱い・expected_shipping_fee の上限 10 億円の根拠）／2026-12-15（発送サイズ別送料 API と注文の送料計算を更新）／2026-12-14（PUT /shipping/rates に 401・403 を追記）／2026-12-14（送料 API（GET・PUT /api/shipping/rates）を追加。注文に expected_shipping_fee・409・503・合計 0 円の 400 を追記）／2026-12-14（POST /api/orders: 3 回目の修正に合わせた。attempt_advance・保存は在庫が確保中のときだけ・明細の無い既存注文）／2026-12-14（POST /api/orders: 2 回目の修正に合わせた。返金の確認・返却失敗の扱い・注文 ID の無い試行の決着）／2026-12-14（POST /api/orders: 作り直しに合わせた。購入内容の控え・在庫の DB 関数・GetPayment での確認・指紋からメールを外した）／2026-12-14（POST /api/orders: checkout_attempts による途中経過の記録と、409・429・500・502 の追加）／2026-12-14（POST /api/orders: 既存の注文の明細の確認と、checkout_id が無いときの保存）／2026-12-14（POST /api/orders に checkout_id（二重請求の防止）を追加）／2026-12-14（POST /api/orders の確定失敗の判定を 4xx 基準にし、先行する不明な試行のあとの扱いを追記）／2026-12-14（POST /api/orders の再送の条件・4xx/5xx・結果不明のメールを更新）／2026-12-14（POST /api/orders に Square の再送と注文の取り消しを追記）／2026-12-14（POST /api/orders に Square の注文作成の手順と 502 の条件を追記）／2026-12-13（GET /api/products/{product_id} に、ログイン付きの呼び出しとプレビューの注記を追記。api.products.get の第 2 引数を追記）／2026-12-11（予約者宛ての確認メールから備考を外した）／2026-12-11（セキュリティ修正の追従: 許可リストの 0 件、URL のホスト名、Webhook の鍵・時刻、依存パッケージの版）／2026-12-11（403 の追加、管理者が入れる URL の形（422）、ログインの許可リスト、Webhook の署名確認（401））／2026-12-11（イベントの公開／非公開 `is_published`・管理情報の `booth_size`・応募一覧の API `/api/event-applications` を追加）／2026-12-09（商品に「表示するブランド」を追加: `GET /api/products?brand=`、`POST`・`PUT` の `brands`）／2026-12-07（再入荷通知の再登録・確認 API の条件・確認メールの送信枠を更新）／2026-12-06（Cron（前日リマインド・週次サマリー）と再入荷通知の登録 API を追加。予約の受付メールの .ics 添付、在庫更新時の再入荷メールを追記）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（official-hero の説明の URL を `/` に直した）／2026-12-06（GET /sitemap.xml: ei8htplants.com の固定ページを新しい URL に直した。`/`（公式ホーム）・`/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants` を載せ、旧 `/about`・`/plants`・`/official` は外した。旧 URL は `/` と `/ei8htplants/...` へ 301 で転送される）／2026-11-16（当日参加は画面でも満席を止めないことに直した）／2026-11-16（PATCH のキャンセル以外への変更の説明の食い違いを直した、POST /api/reserve の preferred_time の説明と処理の 2-2 の表示を直した、409 の行に改行の印を足した）／2026-11-13（4回目の修正: PATCH のキャンセル以外への変更は必ず reinstate_reservation を通すことと 409、予約の 400「時間枠を選んでください」が出る場合、当日参加の is_walkin を追加）／2026-11-13（PUT /api/events は必ず DB の関数を通すこと・ws_dates を省いたら今の値を残すこと・sessions を省いたときの 422、409 の起きる場合と time_label の null、PATCH の戻しの関数 reinstate_reservation と新しい 400、予約が日程の保存と重なったときの 400、画像の保存の制限を追加）／2026-11-13（POST・PUT /api/events の sessions で本体と時間枠を1回で保存すること、409 の本文（detail・conflicts）、PUT /sessions も同じ関数で保存すること、予約と当日参加は preferred_date・preferred_time を必ず保存すること、DB のトリガーの例外が 400 になること、画像はトランザクションの外で保存することを追加）／2026-11-13（ワークショップの実施日: イベントの ws_dates とその確かめ方（422）、時間枠の session_date と突き合わせ方・確かめ方（422）、GET sessions?date= の絞り込み、POST /api/reserve の新しい 400 と枠0件の日の受け付け、当日参加の参加日の確かめ方を追加）／2026-11-05（Site Assets: 使えるキーを28個にし、キーの表に Habitat Oides のページの写真・公式サイトの行を足した。一括取得の件数と並び、`official-` の行を追加）／2026-11-02（Site Assets: 使えるキーから `habitat-sign` を外し Habitat Oides を11個にした。`habitat-sign` の GET・PUT が 404 になること、一括取得 `prefix=habitat-` が11件になることを反映）／2026-11-02（Site Assets（サイト画像）の章を追加: 使えるキー（Habitat Oides の12個・ei8ht plants の2個を追加）、一括取得 GET /api/site-assets?prefix=、PUT の url の確かめ方と 422、キャッシュしないこと。APIクライアントの対応表に api.siteAssets を追加）／2026-10-26（Host別robots.txt・sitemap.xmlの返却を追加）／2026-10-25（Price Calc Entries に mode（生産・仕入れ）を追加）／2026-10-25（Price Calc Entries の cost に生産の卸価格を追記。生産か仕入れかは保存しない）／2026-10-23（Price Calc Entries に目標原価率を保存しないことを追記）／2026-10-23（Price Calc Entries の brand に hue を追加、例の販売価格を新しい計算に合わせた）／2026-10-23（429・502 の説明、入力の上限の実際の値、注文の決済の失敗ごとの応答、予約の 400 の4種と 429、状態の変更の 404・409、キャンセルの応答とキャンセル ID の形、商品・記事の更新の 404 を追記）／2026-10-23（ID の形が違うとき・存在しないときの応答、回数制限の送り元 IP、サーバーの文言を変えるときの注意を追加。当日参加・注文の ID の扱い）／2026-10-22（アップロードの中身の確認・拡張子・バケットの確認を追記）／2026-10-22（Products・Shipping・Orders・Articles・Pot Artists・Price Calc Entries・Media Appearances・Chat Q&A・Chat Logs・Docs と、POST /api/reserve/walkin・POST /api/reserve/webhook/resend を追加。2026-10-22 からの変更（ログインが必要になる API・キャンセルの応答・入力の上限）を追記。お問い合わせのメール未設定時の動きを直した）*
