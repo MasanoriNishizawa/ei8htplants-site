@@ -50,8 +50,12 @@ HABITAT_PAGE_KEYS_SORTED = ['habitat-workshop-main', 'habitat-workshop-photo', '
 #   動きのある画像11個のあとに、ページの写真3個が続く。
 HABITAT_KEYS_SORTED = HABITAT_MOTION_KEYS_SORTED + HABITAT_PAGE_KEYS_SORTED
 
-# 変数の内容: EI8HT_KEYS_SORTED: 一括取得で返るはずの ei8ht plants の各ページのキー3個（キー名の昇順）。
-EI8HT_KEYS_SORTED = ['ei8ht-about-hero', 'ei8ht-hero', 'ei8ht-wordmark']
+# 変数の内容: EI8HT_KEYS_SORTED: 一括取得で返るはずの ei8ht plants の各ページのキー7個（キー名の昇順）。
+EI8HT_KEYS_SORTED = [
+    'ei8ht-about-hero', 'ei8ht-hero',
+    'ei8ht-plant-01', 'ei8ht-plant-02', 'ei8ht-plant-03', 'ei8ht-plant-04',
+    'ei8ht-wordmark',
+]
 
 # 変数の内容: OFFICIAL_KEYS_SORTED: 一括取得で返るはずの公式サイト（/official 以下）のキー4個（キー名の昇順）。
 OFFICIAL_KEYS_SORTED = [
@@ -152,15 +156,25 @@ class TestHabitatKeys:
 class TestEi8htPageKeys:
     """ei8ht plants の各ページのキーの許可一覧を確認する。"""
 
-    def test_ei8htの3キーが許可一覧に入る(self):
-        """ei8ht-hero・ei8ht-wordmark・ei8ht-about-hero が定数と許可一覧に入っていること。"""
-        # 1. ei8ht 系の定数が仕様どおりの3個であることを確認する。
+    def test_ei8htの7キーが許可一覧に入る(self):
+        """ei8ht-hero・wordmark・about-hero・plant-01〜04 が定数と許可一覧に入っていること。"""
+        # 1. ei8ht 系の定数が仕様どおりの7個であることを確認する。
         assert sorted(EI8HT_PAGE_KEYS) == EI8HT_KEYS_SORTED
         # 2. 許可一覧に ei8ht 系が含まれ、既存の habitat 系・hue 系も残っていることを確認する。
         assert EI8HT_PAGE_KEYS <= EDITABLE_KEYS
         assert HABITAT_MOTION_KEYS <= EDITABLE_KEYS
         assert HABITAT_PAGE_KEYS <= EDITABLE_KEYS
         assert HUE_COLOR_KEYS <= EDITABLE_KEYS
+
+    def test_植物の種類ごとの写真キー4個が許可一覧に入る(self):
+        """ei8ht-plant-01〜04 が定数と許可一覧に入り、05 などは入らないこと。"""
+        # 1. 01〜04 が定数と許可一覧に入ることを確認する。
+        for index in range(1, 5):
+            assert f'ei8ht-plant-{index:02d}' in EI8HT_PAGE_KEYS
+            assert f'ei8ht-plant-{index:02d}' in EDITABLE_KEYS
+        # 2. 範囲外のキーは許可されないことを確認する。
+        assert 'ei8ht-plant-00' not in EDITABLE_KEYS
+        assert 'ei8ht-plant-05' not in EDITABLE_KEYS
 
 
 class TestOfficialPageKeys:
@@ -179,14 +193,14 @@ class TestOfficialPageKeys:
         assert HABITAT_PAGE_KEYS <= EDITABLE_KEYS
         assert HUE_COLOR_KEYS <= EDITABLE_KEYS
 
-    def test_許可一覧は全部で28キー(self):
-        """許可一覧が hue 7・habitat 14・ei8ht 3・official 4 の合計28キーで、余分なキーがないこと。"""
+    def test_許可一覧は全部で32キー(self):
+        """許可一覧が hue 7・habitat 14・ei8ht 7・official 4 の合計32キーで、余分なキーがないこと。"""
         # 1. 各集合の件数と、許可一覧の合計件数を確認する。
         assert len(HUE_COLOR_KEYS) == 7
         assert len(HABITAT_MOTION_KEYS) + len(HABITAT_PAGE_KEYS) == 14
-        assert len(EI8HT_PAGE_KEYS) == 3
+        assert len(EI8HT_PAGE_KEYS) == 7
         assert len(OFFICIAL_PAGE_KEYS) == 4
-        assert len(EDITABLE_KEYS) == 28
+        assert len(EDITABLE_KEYS) == 32
 
 
 class TestGetSiteAsset:
@@ -463,8 +477,8 @@ class TestListSiteAssets:
         assert resp.headers['Cache-Control'] == 'no-store'
         assert resp.headers['CDN-Cache-Control'] == 'no-store'
 
-    def test_ei8htのprefixで3件が昇順に返りDBにない行は空URLになる(self):
-        """prefix=ei8ht- で ei8ht-about-hero・ei8ht-hero・ei8ht-wordmark の3件だけを昇順で返すこと。"""
+    def test_ei8htのprefixで7件が昇順に返りDBにない行は空URLになる(self):
+        """prefix=ei8ht- で ei8ht- の7件（plant-01〜04 を含む）だけを昇順で返すこと。"""
         # 1. DB には ei8ht-wordmark の行だけがある状態にする。
         mock_sb = _make_in_mock([
             {'key': 'ei8ht-wordmark', 'url': 'https://example.com/wordmark.png'},
@@ -472,7 +486,7 @@ class TestListSiteAssets:
         with patch('app.routes.site_assets.supabase', mock_sb):
             resp = TestClient(app).get('/api/site-assets', params={'prefix': 'ei8ht-'})
 
-        # 2. 3件がキー名の昇順で返ることを確認する。
+        # 2. 7件がキー名の昇順で返ることを確認する。
         assert resp.status_code == 200
         # 変数の内容: body: 一括取得の応答本文（key と url の辞書の一覧）。
         body = resp.json()
@@ -484,8 +498,9 @@ class TestListSiteAssets:
         assert url_by_key['ei8ht-wordmark'] == 'https://example.com/wordmark.png'
         assert url_by_key['ei8ht-hero'] == ''
         assert url_by_key['ei8ht-about-hero'] == ''
+        assert url_by_key['ei8ht-plant-01'] == ''
 
-        # 4. DB の読み取りは in_ を使った1回のクエリで、対象3キーを渡していることを確認する。
+        # 4. DB の読み取りは in_ を使った1回のクエリで、対象7キーを渡していることを確認する。
         mock_sb.table.assert_called_once_with('site_assets')
         mock_sb.table.return_value.select.return_value.in_.assert_called_once_with(
             'key', EI8HT_KEYS_SORTED

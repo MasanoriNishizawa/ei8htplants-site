@@ -39,13 +39,18 @@ HABITAT_MOTION_KEYS = (
 #   HABITAT_MOTION_KEYS の11件と合わせて14件がキー名の昇順で返る。
 HABITAT_PAGE_KEYS = {'habitat-world', 'habitat-workshop-photo', 'habitat-workshop-main'}
 
-# 変数の内容: EI8HT_PAGE_KEYS: ei8ht plants の各ページの画像のキー集合（3個）。
+# 変数の内容: EI8HT_PAGE_KEYS: ei8ht plants の各ページの画像のキー集合（7個）。
 #   - 'ei8ht-hero': トップページの一番上に出す画像
 #   - 'ei8ht-wordmark': トップページに出す文字ロゴの画像
 #   - 'ei8ht-about-hero': About ページの一番上に出すメインの写真
+#   - 'ei8ht-plant-01'〜'ei8ht-plant-04': Plants ページの、植物の種類ごとの写真
+#     （01 アガベ・02 塊根植物・03 灌木・樹木・04 多肉植物。frontend の lib/brand/ei8htPlantLines.ts の並び順と同じ）
 #   トップページ以外のキーも入るため、以前の名前 EI8HT_HOME_KEYS から付け直した。
-#   prefix 'ei8ht-' の一括取得で、この3件をキー名の昇順でまとめて取得できる。
-EI8HT_PAGE_KEYS = {'ei8ht-hero', 'ei8ht-wordmark', 'ei8ht-about-hero'}
+#   prefix 'ei8ht-' の一括取得で、この7件をキー名の昇順でまとめて取得できる。
+EI8HT_PAGE_KEYS = (
+    {'ei8ht-hero', 'ei8ht-wordmark', 'ei8ht-about-hero'}
+    | {f'ei8ht-plant-{index:02d}' for index in range(1, 5)}
+)
 
 # 変数の内容: OFFICIAL_PAGE_KEYS: /official 以下の公式サイトのページの画像のキー集合（4個）。
 #   - 'official-hero': 公式サイト Home の一番上に出すメインの写真
