@@ -225,7 +225,6 @@ if os.path.isdir(DIST):
             # 変数の内容: headers: HTTP 応答に付けるヘッダー。
             headers = {'Cache-Control': 'no-store, no-cache, must-revalidate'} if host in seo.BRAND_DOMAINS else None
             return HTMLResponse(page_html, headers=headers)
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             # 5. 失敗しても SPA は表示できるよう、元の index.html を返す
             # 例外の文字列には利用者の入力（パス）が入りうるので、型名とコードだけを出す

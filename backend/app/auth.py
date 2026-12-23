@@ -40,7 +40,9 @@ from typing import Any, Optional, TypedDict
 
 from fastapi import Header, HTTPException
 
+from .config import BEARER_PREFIX, MEMBERS_TABLE
 from .db import admin_supabase, supabase
+from .utils.errors import coded_error as _member_error
 
 # Supabase Auth の SDK（supabase==2.16.0 では gotrue パッケージ）の例外の型。
 # 版によってパッケージ名が supabase_auth に変わるため両方を試す。どちらも読めないときは、
@@ -64,9 +66,6 @@ except ImportError:  # pragma: no cover - 版の違いへの備え
             """SDK の例外の型が読めないときの代わり。"""
 
 logger = logging.getLogger(__name__)
-
-# Authorization ヘッダーの先頭に付く文字列
-_BEARER_PREFIX = 'Bearer '
 
 # 管理者のユーザー ID を入れる DB 表の名前（migrations/036_admin_users.sql で作る）
 _ADMIN_USERS_TABLE = 'admin_users'
@@ -375,10 +374,10 @@ def _verify_bearer(authorization: str) -> AuthUser:
         検証済みのユーザー情報（id・email・email_confirmed）
     """
     # 1. 形を確かめる
-    if not authorization.startswith(_BEARER_PREFIX):
+    if not authorization.startswith(BEARER_PREFIX):
         raise HTTPException(status_code=401, detail='Unauthorized')
     # 変数の内容: token: 認証に使うトークン（前後の空白は除く）。
-    token = authorization.removeprefix(_BEARER_PREFIX).strip()
+    token = authorization.removeprefix(BEARER_PREFIX).strip()
     # 2. トークンが空（'Bearer ' だけ・空白だけ）なら、Supabase を呼ばずに 401
     if not token:
         raise HTTPException(status_code=401, detail='Unauthorized')
@@ -513,24 +512,6 @@ def optional_member(authorization: Optional[str] = Header(None)) -> Optional[Aut
 # ============================================================
 # 会員（購入者）用の依存関数（段階 2-1。migrations/038_members.sql）
 # ============================================================
-
-# 会員の情報を入れる DB 表の名前（migrations/038_members.sql で作る）
-_MEMBERS_TABLE = 'members'
-
-
-def _member_error(status: int, code: str, message: str) -> HTTPException:
-    """会員 API の 4xx を、フロントが見分けられる {code, message} の形で作る。
-
-    Args:
-        status: HTTP ステータス（403・409 など）
-        code: 機械が読む識別子（'email_not_confirmed' など）
-        message: 利用者に見せる日本語の文言（メール・トークンなどの値は入れない）
-
-    Returns:
-        detail が {'code': code, 'message': message} の HTTPException
-    """
-    # 1. 決まった形の detail で例外を作って返す（投げるのは呼び出し側）。
-    return HTTPException(status_code=status, detail={'code': code, 'message': message})
 
 
 def _is_admin_user_strict(user: AuthUser) -> bool:
@@ -675,7 +656,7 @@ def fetch_member_row(user_id: str) -> Optional[dict]:
     """
     # 1. 主キーで 1 件だけ引く。
     # 変数の内容: result: members の検索結果。
-    result = admin_supabase.table(_MEMBERS_TABLE).select('user_id, withdrawn_at').eq('user_id', user_id).limit(1).execute()
+    result = admin_supabase.table(MEMBERS_TABLE).select('user_id, withdrawn_at').eq('user_id', user_id).limit(1).execute()
     # 2. 応答を厳しく確かめる（withdrawn_at の列が無い行を「退会していない」と取り違えない）。
     return _single_row_or_none(getattr(result, 'data', None), user_id, ('withdrawn_at',))
 

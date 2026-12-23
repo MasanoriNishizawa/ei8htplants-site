@@ -30,7 +30,7 @@ def list_pot_artists() -> list[dict]:
     Returns:
         鉢作家の行のリスト
     """
-    # 1. 鉢作家の一覧を登録順で返す。
+    # 1. pot_artists を登録日の古い順に全件読んで返す（公開用のクライアントで読む）。
     return supabase.table('pot_artists').select('*').order('created_at').execute().data
 
 
@@ -45,7 +45,7 @@ def add_pot_artist(body: PotArtistBody, _=Depends(require_auth)) -> dict:
     Returns:
         作成した行
     """
-    # 1. 鉢作家を追加する（管理者のみ）。
+    # 1. 入力を pot_artists に 1 行追加し、追加した行を返す。
     return admin_supabase.table('pot_artists').insert(body.model_dump()).execute().data[0]
 
 

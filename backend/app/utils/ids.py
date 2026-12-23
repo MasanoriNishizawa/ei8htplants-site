@@ -16,5 +16,5 @@ def is_uuid(value: str) -> bool:
     Returns:
         UUID の形なら True
     """
-    # 1. 文字列が UUID の形かどうかを返す。
+    # 1. 空（None）は空文字として扱い、UUID の正規表現に一致するかを調べる。
     return bool(UUID_RE.match(value or ''))

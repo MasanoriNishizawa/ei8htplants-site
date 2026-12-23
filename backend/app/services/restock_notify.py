@@ -6,11 +6,11 @@
 メールアドレスはログに出さない。
 """
 import logging
-from datetime import datetime, timezone
 
 from ..config import NO_REPLY_NOTE, RESEND_API_KEY, SENDER, SITE_ORIGIN
 from ..db import admin_supabase
 from ..mail import send_mail
+from ..utils.dates import now_utc_iso
 from ..utils.errors import error_summary
 
 # 変数の内容: logger: モジュール名を使って記録するロガー。
@@ -94,6 +94,9 @@ def send_confirm_mail(email: str, product_name: str, lang: str, token: str) -> N
 
     Raises:
         Exception: Resend の送信に失敗した場合（呼び出し元で扱う）
+
+    Returns:
+        なし。
     """
     # 1. 未設定なら何もしない
     if not RESEND_API_KEY:
@@ -151,7 +154,7 @@ def notify_restock(product_id: str) -> int:
                 seen.add(sub['id'])
                 # 4-1. 未通知の行だけ更新して権利を取る（同時に呼ばれても片方だけが取れる）
                 claimed = admin_supabase.table('restock_subscriptions').update(
-                    {'notified_at': datetime.now(timezone.utc).isoformat()}
+                    {'notified_at': now_utc_iso()}
                 ).eq('id', sub['id']).is_('notified_at', 'null').execute().data
                 if not claimed:
                     continue

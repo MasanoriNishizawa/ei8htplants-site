@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
 from ..config import (
+    BEARER_PREFIX,
     CONTACT_TO_EMAIL,
     CRON_SECRET,
     HABITAT_RESEND_API_KEY,
@@ -31,7 +32,7 @@ from ..mail import esc, send_mail
 from ..services.calendar_ics import build_ics, ics_attachment
 from ..services.pr import runner as pr_runner
 from ..services.reservation_mail_content import _html_wrap, _row, _rows_table
-from ..utils.dates import JST, event_end_date
+from ..utils.dates import JST, event_end_date, now_utc_iso
 from ..utils.errors import error_summary
 from ..utils.event_visibility import is_event_published
 from ..utils.formatting import fmt_yen
@@ -40,8 +41,6 @@ from ..utils.formatting import fmt_yen
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix='/cron', tags=['cron'])
 
-# Authorization ヘッダーの先頭に付く文字列
-_BEARER_PREFIX = 'Bearer '
 # 1 回の問い合わせで読む最大件数（PostgREST の既定の上限に合わせる）
 _PAGE_SIZE = 1000
 # 週次サマリーが対象にする日数
@@ -65,11 +64,11 @@ def require_cron_secret(authorization: Optional[str] = Header(None)) -> None:
     if not CRON_SECRET:
         raise HTTPException(status_code=503, detail='Cron is not configured')
     # 2. 形を確かめる
-    if not authorization or not authorization.startswith(_BEARER_PREFIX):
+    if not authorization or not authorization.startswith(BEARER_PREFIX):
         raise HTTPException(status_code=401, detail='Unauthorized')
     # 3. 時間差で合言葉を推測されないよう、定数時間で比べる
     # 変数の内容: given: ヘッダーで渡された合言葉。
-    given = authorization.removeprefix(_BEARER_PREFIX)
+    given = authorization.removeprefix(BEARER_PREFIX)
     if not secrets.compare_digest(given.encode('utf-8'), CRON_SECRET.encode('utf-8')):
         raise HTTPException(status_code=401, detail='Unauthorized')
 
@@ -271,7 +270,7 @@ def _run_reminders(dry_run: bool) -> dict:
     for reservation, event, day, time_label in targets:
         # 変数の内容: claimed: 権利を取れたとき更新後の行が入る（別の呼び出しが先に取っていたら空）。
         claimed = admin_supabase.table('workshop_reservations').update(
-            {'reminder_sent_at': datetime.now(timezone.utc).isoformat()}
+            {'reminder_sent_at': now_utc_iso()}
         ).eq('id', reservation['id']).is_('reminder_sent_at', 'null').neq('status', 'cancelled').execute().data
         # 候補の取得後にキャンセルされた予約は、ここで権利が取れず送らない
         if not claimed:
@@ -279,7 +278,6 @@ def _run_reminders(dry_run: bool) -> dict:
         try:
             _send_reminder(reservation, event, day, time_label)
             sent += 1
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             # 3. 失敗したら権利を戻し、次の呼び出しで再送できるようにする（個人情報は出さない）
             failed += 1
@@ -429,7 +427,6 @@ async def send_weekly_summary(dry_run: bool = False) -> dict:
     # 2. 集計と送信。送信の失敗は 502 にする
     try:
         return await run_in_threadpool(_run_weekly_summary, dry_run)
-    # 変数の内容: e: except で捕捉した処理例外。
     except HTTPException:
         raise
     except Exception as e:

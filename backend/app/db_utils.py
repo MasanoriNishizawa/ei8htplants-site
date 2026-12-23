@@ -30,7 +30,7 @@ def is_not_found_error(e: BaseException) -> bool:
     Returns:
         PGRST116・22P02 なら True
     """
-    # 1. 例外が「該当する行が無い」（0 件・id の形が違う）を表すかどうかを返す。
+    # 1. 例外のコードが「該当する行が無い」系（_NOT_FOUND_CODES）に含まれるかを調べて返す。
     return getattr(e, 'code', None) in _NOT_FOUND_CODES
 
 
@@ -54,7 +54,6 @@ def execute_or_404(query: Any, detail: str = 'Not found') -> Any:
     # 1. クエリを実行し、PostgREST の「見つからない」コードだけを 404 に変換する。
     try:
         return query.execute()
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         if is_not_found_error(e):
             raise HTTPException(status_code=404, detail=detail)
@@ -81,7 +80,6 @@ def execute_or_400(query: Any, detail: str = 'Invalid id') -> Any:
     # 1. 保存クエリを実行し、入力 ID の形式または参照先のエラーだけを 400 に変換する。
     try:
         return query.execute()
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         if getattr(e, 'code', None) in _INVALID_REFERENCE_CODES:
             raise HTTPException(status_code=400, detail=detail)
@@ -104,7 +102,6 @@ def fetch_one_or_none(query: Any) -> dict | None:
     try:
         # 変数の内容: data: DB応答から取得した単一レコードまたは未取得を示す値。
         data = query.single().execute().data
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         if is_not_found_error(e):
             return None

@@ -69,10 +69,8 @@ from .structured_data import (
     event_datetime as _event_datetime,
     event_description as _build_event_description,
     event_json_ld as _build_event_json_ld,
-    format_date_label as _build_format_date_label,
     organization_json_ld as _build_organization_json_ld,
     parse_date as _build_parse_date,
-    times_in as _build_times_in,
 )
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
@@ -148,7 +146,7 @@ def clear_cache() -> None:
     Returns:
         なし。
     """
-    # 1. メモリキャッシュを空にする（テストで DB のモックを差し替えるときに使う）。
+    # 1. キャッシュの入れ物（_cache）の中身を全部捨てる。
     _cache.clear()
 
 
@@ -156,7 +154,7 @@ def clear_cache() -> None:
 # 小さな変換ヘルパー
 # ---------------------------------------------------------------------------
 
-def _rows(result: Any) -> list[dict]:
+def rows_or_empty(result: Any) -> list[dict]:
     """supabase の execute() の結果から行のリストを取り出す。
 
     Args:
@@ -172,6 +170,10 @@ def _rows(result: Any) -> list[dict]:
         return []
     # 変数の内容: r: 辞書形式かどうかを確認する各データ項目。
     return [r for r in data if isinstance(r, dict)]
+
+
+# 以前の名前（テストが seo._rows で参照するため残す）。members.py の rows_strict（想定外の形は例外にする）とは動きが違う
+_rows = rows_or_empty
 
 
 def _absolute_url(url: Any) -> Optional[str]:
@@ -286,35 +288,8 @@ def _parse_date(value: Any) -> Optional[date]:
     Returns:
         読み取れた日付。形式が不正な場合は None。
     """
-    # 1. 従来の SEO モジュール名で日付変換関数を公開する互換ラッパー。
+    # 1. structured_data.parse_date に値をそのまま渡して日付に読む。
     return _build_parse_date(value)
-
-
-def _format_date_label(start: Any, end: Any) -> str:
-    """従来の関数名でイベント開催日の表示文字列を返す互換ラッパー。
-
-    Args:
-        start: 開始日（YYYY-MM-DD）。
-        end: 終了日（YYYY-MM-DD）。
-
-    Returns:
-        開催日の表示文字列。開始日を読めない場合は空文字。
-    """
-    # 1. 従来の関数名でイベント開催日の表示文字列を返す互換ラッパー。
-    return _build_format_date_label(start, end)
-
-
-def _times_in(text: str) -> list[str]:
-    """従来の関数名と正規表現差し替え境界を保ってイベント時刻を抽出する。
-
-    Args:
-        text: 時刻を含む event.time または daily_times の文字列。
-
-    Returns:
-        有効な時刻を HH:MM 形式で並べたリスト。
-    """
-    # 1. 従来の関数名と正規表現差し替え境界を保ってイベント時刻を抽出する。
-    return _build_times_in(text, _TIME_RE)
 
 
 def _is_noindex(path: str) -> bool:
@@ -326,7 +301,7 @@ def _is_noindex(path: str) -> bool:
     Returns:
         NOINDEX_PREFIXES のどれかと一致するか、その下のパスなら True
     """
-    # 1. 検索結果に出さないページ（/admin・/cancel・/checkout・/order 以下）かどうかを返す。
+    # 1. パスが NOINDEX_PREFIXES のどれかと一致するか、その配下かを調べる。
     # 変数の内容: p: noindex 対象として定義されたパス接頭辞。
     return any(path == p or path.startswith(p + '/') for p in NOINDEX_PREFIXES)
 
@@ -349,7 +324,7 @@ def _seo_data_deps() -> SeoDataDeps:
         cache=_cache,
         public_db=supabase,
         admin_db=admin_supabase,
-        rows=_rows,
+        rows=rows_or_empty,
         absolute_url=_absolute_url,
         uuid_pattern=_UUID_RE,
     )
@@ -364,7 +339,7 @@ def _fetch_event(key: str) -> Optional[dict]:
     Returns:
         画像 URL 一覧を付けたイベント行。未登録なら None。
     """
-    # 1. 従来の関数名を保ち、現在の SEO モジュール依存でイベントを取得する。
+    # 1. このモジュールの DB クライアント・キャッシュを束ねた依存（_seo_data_deps）を渡して、イベント取得の処理を呼ぶ。
     return _fetch_event_data(key, _seo_data_deps())
 
 
@@ -377,7 +352,7 @@ def _fetch_article(article_id: str) -> Optional[dict]:
     Returns:
         公開済みの記事行。未登録・非公開・ID 不正なら None。
     """
-    # 1. 従来の関数名を保ち、現在の SEO モジュール依存で公開記事を取得する。
+    # 1. このモジュールの DB クライアント・キャッシュを束ねた依存（_seo_data_deps）を渡して、公開記事の取得の処理を呼ぶ。
     return _fetch_article_data(article_id, _seo_data_deps())
 
 
@@ -390,7 +365,7 @@ def _fetch_product(product_id: str) -> Optional[dict]:
     Returns:
         公開中の商品行。未登録・非公開・ID 不正なら None。
     """
-    # 1. 従来の関数名を保ち、現在の SEO モジュール依存で公開商品を取得する。
+    # 1. このモジュールの DB クライアント・キャッシュを束ねた依存（_seo_data_deps）を渡して、公開商品の取得の処理を呼ぶ。
     return _fetch_product_data(product_id, _seo_data_deps())
 
 
@@ -431,7 +406,7 @@ def _full_title(title: Optional[str]) -> str:
     Returns:
         <title> に入れる文字列
     """
-    # 1. ページ名から <title> の文字列を作る（PageMeta.tsx と同じく "ページ名 | ei8ht plants"）。
+    # 1. ページ名があれば「ページ名 | サイト名」に、無ければサイト名だけにする（PageMeta.tsx と同じ形）。
     return f'{title} | {SITE_NAME}' if title else SITE_NAME
 
 
@@ -501,7 +476,7 @@ def _event_description(event: dict) -> str:
     Returns:
         説明文。材料が何も無ければ DEFAULT_DESCRIPTION。
     """
-    # 1. 従来の SEO モジュール名でイベント説明文を作る互換ラッパー。
+    # 1. 既定の説明文・文字数の上限を渡して、イベントの説明文を作る処理を呼ぶ。
     return _build_event_description(
         event,
         default_description=DEFAULT_DESCRIPTION,
@@ -519,7 +494,7 @@ def _event_json_ld(event: dict, meta: PageMeta) -> Optional[dict]:
     Returns:
         Event の dict。開始日が読めない、または住所が無いときは None。
     """
-    # 1. 従来の SEO モジュール名で Event JSON-LD を作る互換ラッパー。
+    # 1. ページの説明・URL・サイト名などを渡して、Event の JSON-LD を作る処理を呼ぶ。
     return _build_event_json_ld(
         event,
         description=meta.description,
@@ -538,7 +513,7 @@ def _organization_json_ld() -> dict:
     Returns:
         トップページに埋め込む Organization JSON-LD。
     """
-    # 1. 従来の SEO モジュール名で Organization JSON-LD を返す互換ラッパー。
+    # 1. サイト名・URL・ロゴを渡して、Organization の JSON-LD を作る処理を呼ぶ。
     return _build_organization_json_ld(site_name=SITE_NAME, site_origin=SITE_ORIGIN, logo_url=LOGO_URL)
 
 
@@ -708,7 +683,7 @@ def render_spa_index(index_path: str, path: str, query: Optional[dict] = None, h
 
 
 # ---------------------------------------------------------------------------
-# robots.txt / sitemap.xml
+# 検索エンジン向けのファイル（robots.txt と sitemap.xml）の API
 # ---------------------------------------------------------------------------
 
 @router.get('/robots.txt', response_class=PlainTextResponse)
@@ -740,7 +715,7 @@ def _sitemap_url(path: str, lastmod: Any = None, origin: str = SITE_ORIGIN) -> s
     Returns:
         <url> 要素の文字列
     """
-    # 1. sitemap の <url> 要素を1つ作る。lastmod は日付として読めるときだけ入れる。
+    # 1. 日付の読み取り・URL エンコード・HTML エスケープの関数を渡して、<url> 要素を作る処理を呼ぶ。
     return _make_sitemap_url(
         path,
         lastmod,
@@ -767,13 +742,13 @@ def _build_sitemap(site_name: Optional[str] = None, origin: str = SITE_ORIGIN) -
         site_name: サイト識別名。
         origin: リクエスト元または生成 URL の origin。
     """
-    # 1. sitemap.xml の中身を作る。
+    # 1. 固定ページのパスと DB クライアントなどを渡して、sitemap.xml の本文を作る処理を呼ぶ。
     return _build_sitemap_content(
         site_name,
         origin,
         static_paths=SITEMAP_STATIC_PATHS,
         make_url=_sitemap_url,
-        rows=_rows,
+        rows=rows_or_empty,
         as_string=_str,
         public_client=supabase,
         admin_client=admin_supabase,

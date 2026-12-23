@@ -96,13 +96,6 @@ NO_REPLY_NOTE = (
     f'  お問い合わせは {SITE_ORIGIN}/official/contact よりお願いいたします。'
 )
 
-# Habitat Oides 名義のテキストメールの末尾に付ける「返信不可」の注記
-HABITAT_NO_REPLY_NOTE = (
-    '\n\n─────────────────\n'
-    '※ このメールは送信専用です。このメールへの返信はお受けできません。\n'
-    f'  ご不明な点は公式HPお問い合わせ( {SITE_ORIGIN}/official/contact )または {HABITAT_ADMIN_EMAIL} までご連絡ください。'
-)
-
 # ---------------------------------------------------------------------------
 # 定期処理（Render の cron から呼ぶ API の合言葉）
 # ---------------------------------------------------------------------------
@@ -110,3 +103,20 @@ HABITAT_NO_REPLY_NOTE = (
 # 定期処理の API（/api/cron/...）を呼ぶときの合言葉。'Authorization: Bearer <この値>' で送る。
 # 未設定なら定期処理の API は 503 を返して動かない（長くて推測されにくい値にし、ログに出さない）
 CRON_SECRET = os.getenv('CRON_SECRET', '')
+
+# ---------------------------------------------------------------------------
+# 複数のファイルで同じ値を使う定数（DB の値と合わせるものを含む）
+# ---------------------------------------------------------------------------
+
+# Authorization ヘッダーの先頭に付く文字列（'Bearer <トークン>'）。auth.py・members.py・cron.py で共用する
+BEARER_PREFIX = 'Bearer '
+
+# 会員の情報を入れる DB 表の名前（migrations/038_members.sql で作る）。auth.py・members.py で共用する
+MEMBERS_TABLE = 'members'
+
+# 一覧のページ番号の上限（大きすぎる OFFSET で DB に負担をかけない）。members.py・venue_points.py で共用する
+MAX_PAGE = 1000
+
+# ポイントを使うときの単位（100 の倍数だけ使える）。
+# DB の point_use_unit（注文）と venue_use_config の use_unit（会場。043）と同じ値にする。変えるときは DB も合わせる
+POINT_USE_UNIT = 100

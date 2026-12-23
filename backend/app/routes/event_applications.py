@@ -7,7 +7,6 @@
 予期しない例外は main.py のミドルウェアが一般的な文言の 500 にする。
 """
 import logging
-from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,10 +15,11 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from ..auth import require_auth
 from ..db import admin_supabase
 from ..db_utils import execute_or_404, fetch_one_or_none, first_or_404
+from ..utils.dates import now_utc_iso as _now
 from ..utils.errors import error_summary
 from ..utils.ids import is_uuid
 from ..utils.urls import normalize_url
-from .events import AdminInfoBody, EventBody, _event_row
+from .events import AdminInfoBody, EventBody, build_event_row
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -111,6 +111,9 @@ def _ensure_id(application_id: str) -> None:
 
     Raises:
         HTTPException(404): UUID の形でない場合（DB に渡すと 22P02 で 500 になるため）
+
+    Returns:
+        なし。
     """
     # 1. UUID でなければ見つからないものとして 404 にする。
     if not is_uuid(application_id):
@@ -135,16 +138,6 @@ def _load(application_id: str) -> dict:
     if row is None:
         raise HTTPException(404, _NOT_FOUND)
     return row
-
-
-def _now() -> str:
-    """更新日時に入れる現在時刻（UTC・ISO 形式）を返す。
-
-    Returns:
-        ISO 8601 の文字列
-    """
-    # 1. 現在の UTC 時刻を文字列にして返す。
-    return datetime.now(timezone.utc).isoformat()
 
 
 @router.get('')
@@ -295,7 +288,7 @@ def accept_application(application_id: str, _=Depends(require_auth)) -> dict:
     event_id: Optional[str] = None
     try:
         # 4. events に非公開で 1 件作る（検証済みの event_body を create_event と同じ列の形にそろえる）。
-        row = _event_row(event_body)
+        row = build_event_row(event_body)
         row['is_published'] = False
         event_id = admin_supabase.table('events').insert(row).execute().data[0]['id']
         # 5. 出店料・ブースサイズを管理情報に引き継ぐ（新しいイベントなので既存の管理情報は無い）。
@@ -308,7 +301,6 @@ def accept_application(application_id: str, _=Depends(require_auth)) -> dict:
             {'event_id': event_id, 'updated_at': _now()}
         ).eq('id', application_id).execute()
         updated = first_or_404(result, _NOT_FOUND)
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         # 7. 失敗したら、作ったイベントを消し（管理情報は ON DELETE CASCADE で消える）、応募を応募中に戻す。
         logger.error('accept_application 失敗（取り消します）: %s', error_summary(e))

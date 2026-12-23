@@ -8,7 +8,7 @@
 import json
 import logging
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from ..auth import optional_auth, require_auth
 from ..db import admin_supabase, supabase
 from ..db_utils import execute_or_404, fetch_one_or_none
-from ..utils.dates import is_past_event, today_jst
+from ..utils.dates import is_past_event, now_utc_iso, today_jst
 from ..utils.errors import error_summary
 from ..utils.event_visibility import is_event_published, only_published
 from ..services.reservation_policy import (
@@ -129,7 +129,7 @@ class EventBody(BaseModel):
         Returns:
             空文字なら None、それ以外はそのまま
         """
-        # 1. 画面から空文字で送られた任意の項目を None（未設定）にする。
+        # 1. 空文字なら None に、それ以外は入力のまま返す。
         return None if v == '' else v
 
     @field_validator('official_url', mode='before')
@@ -372,7 +372,7 @@ def list_all_finances(_=Depends(require_auth)) -> list[dict]:
     Args:
         _: 認証依存として注入される値（この関数では使用しません）。
     """
-    # 1. 全イベントの収支情報一覧を返す（管理者のみ）。
+    # 1. event_finances の全行を読んで返す。
     return admin_supabase.table('event_finances').select('*').execute().data
 
 
@@ -448,7 +448,6 @@ def get_admin_info_dashboard(_=Depends(require_auth)) -> dict:
         # 4. 開始日の昇順にそろえる（DB の並びに頼らず、念のためここでも並べる）
         items.sort(key=lambda i: i.get('start_date') or '')
         return {'items': items}
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('get_admin_info_dashboard 取得エラー: %s', error_summary(e))
         raise HTTPException(status_code=500, detail='ダッシュボードの管理情報の取得に失敗しました')
@@ -744,7 +743,6 @@ def _save_schedule(event_id: Optional[str], event_row: Optional[dict], sessions:
     try:
         # 変数の内容: data: 関数の戻り値（イベントの ID）。
         data = admin_supabase.rpc('save_event_schedule', params).execute().data
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         # 2. 関数が出した例外の SQLSTATE を見て、HTTP の応答に変える。
         # 変数の内容: code: 例外の SQLSTATE、message: 例外の文言。
@@ -890,7 +888,7 @@ def get_event(event_id: str) -> dict:
     return _attach_images([data])[0]
 
 
-def _event_row(body: EventBody) -> dict:
+def build_event_row(body: EventBody) -> dict:
     """イベントの入力から、events に保存する列を作る（実施日の検証・過去かどうかの計算を含む）。
 
     Args:
@@ -946,7 +944,7 @@ def create_event(body: EventBody, _=Depends(require_auth)) -> dict | JSONRespons
     """
     # 1. ワークショップの実施日を確かめてそろえ、保存する列を作る。
     # 変数の内容: row: INSERT するイベントの列、event_id: 作成したイベントの ID。
-    row = _event_row(body)
+    row = build_event_row(body)
     if body.sessions is None:
         # 2-a. 時間枠が無ければ、今までどおりイベント本体だけを登録する。
         event_id = admin_supabase.table('events').insert(row).execute().data[0]['id']
@@ -994,7 +992,7 @@ def update_event(event_id: str, body: EventBody, _=Depends(require_auth)) -> dic
     """
     # 1. 保存する列を作る（ws_dates があれば確かめてそろえる。DB を読む前に入力の誤りを返す）
     # 変数の内容: row: image_urls・sessions を除いたイベント更新項目。
-    row = _event_row(body)
+    row = build_event_row(body)
     # 変数の内容: has_ws_dates: 本文に ws_dates の項目があったか（無ければ DB の今の値を残す）。
     has_ws_dates = 'ws_dates' in body.model_fields_set
     if not has_ws_dates:
@@ -1085,7 +1083,7 @@ def save_finances(event_id: str, body: FinanceBody, _=Depends(require_auth)) -> 
     # 1. 収支をひも付けるイベントの存在を確認する。
     _ensure_event_exists(event_id)
     # 変数の内容: data: 保存処理へ渡すイベント収支のリクエストデータ。
-    data = {**body.model_dump(), 'event_id': event_id, 'updated_at': datetime.now(timezone.utc).isoformat()}
+    data = {**body.model_dump(), 'event_id': event_id, 'updated_at': now_utc_iso()}
     # 2. event_id を競合キーにして作成または更新し、保存行を返す。
     return admin_supabase.table('event_finances').upsert(data, on_conflict='event_id').execute().data[0]
 
@@ -1120,7 +1118,6 @@ def get_admin_info(event_id: str, _=Depends(require_auth)) -> dict:
         return info if info is not None else {}
     except HTTPException:
         raise
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('get_admin_info 取得エラー: %s', error_summary(e))
         raise HTTPException(status_code=500, detail='管理情報の取得に失敗しました')
@@ -1225,13 +1222,12 @@ def save_admin_info(event_id: str, body: AdminInfoBody, _=Depends(require_auth))
             raise HTTPException(status_code=404, detail=_EVENT_NOT_FOUND)
         # 2. 管理情報を専用テーブルに upsert する（event_id が同じ行があれば上書き）
         admin_supabase.table('event_admin_info').upsert(
-            {'event_id': event_id, 'info': body.model_dump(), 'updated_at': datetime.now(timezone.utc).isoformat()},
+            {'event_id': event_id, 'info': body.model_dump(), 'updated_at': now_utc_iso()},
             on_conflict='event_id',
         ).execute()
         return {'ok': True}
     except HTTPException:
         raise
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         # 例外の文字列には保存しようとした管理情報が入りうるので、型名とコードだけを出す
         logger.error('save_admin_info 保存エラー: %s', error_summary(e))

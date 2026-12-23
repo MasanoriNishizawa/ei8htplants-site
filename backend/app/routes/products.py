@@ -207,6 +207,9 @@ def _schedule_restock_notice(tasks: BackgroundTasks, product_id: str, before: Op
         product_id: 商品の ID
         before: 更新前の在庫数（不明なら None）
         after: 更新後の在庫数
+
+    Returns:
+        なし。
     """
     # 1. 0 → 1 以上の遷移のときだけ予約する（送信の失敗は notify_restock の中で処理され、更新を失敗させない）。
     if before is not None and before <= 0 and after > 0:

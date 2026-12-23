@@ -65,7 +65,7 @@ API_PREFIX_ROUTER_CALLS = (
     members.admin_router,
     # 管理者のポイントの設定の API（/api/admin/points）。段階 2-2
     members.points_admin_router,
-    # 管理者の会場でのポイントの付与の API（/api/admin/venue-points）。段階 2-3
+    # 管理者の会場でのポイントの使用・付与の API（/api/admin/venue-points）。段階 2-3（042 で付与、043 で使用も扱う）
     venue_points.router,
 )
 

@@ -51,7 +51,7 @@ def _check_rate_limit(ip: str) -> None:
     Returns:
         なし。
     """
-    # 1. IP単位のレート制限チェック。超過時は429を返す。
+    # 1. チャット用の回数制限の器に IP を渡して数える（上限を超えていればそこで 429 の例外が出る）。
     _chat_limiter.check(ip)
 
 
@@ -159,7 +159,6 @@ def _build_site_context() -> str:
                 ws = _workshop_note(e)
                 lines.append(f"- {e['name']}：{date_str}{time_str}、{e['location']}{ws}")
             parts.append('\n'.join(lines))
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('チャット用のイベントの読み取りに失敗しました: %s', error_summary(e))
 
@@ -176,7 +175,6 @@ def _build_site_context() -> str:
                 cat = f"[{p['category']}] " if p.get('category') else ''
                 lines.append(f"- {cat}{p['name']}：¥{p['price']:,}（在庫{p['stock']}点）")
             parts.append('\n'.join(lines))
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('チャット用の商品の読み取りに失敗しました: %s', error_summary(e))
 
@@ -194,7 +192,6 @@ def _build_site_context() -> str:
                 tag_str = f"（{tags}）" if tags else ''
                 lines.append(f"- {a['title']}{tag_str}")
             parts.append('\n'.join(lines))
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('チャット用の記事の読み取りに失敗しました: %s', error_summary(e))
 
@@ -213,7 +210,6 @@ def _build_site_context() -> str:
                 brand_str = f" ※{brands}取扱" if brands else ''
                 lines.append(f"- {s['name']}{area}{brand_str}")
             parts.append('\n'.join(lines))
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('チャット用の取扱店の読み取りに失敗しました: %s', error_summary(e))
 
@@ -339,7 +335,6 @@ def chat(body: ChatRequest, request: Request) -> dict:
             # 変数の内容: qa_text: システムプロンプトへ加える Q&A 文、row: 連結対象の質問・回答レコード。
             qa_text = '\n'.join(f'Q: {row["question"]}\nA: {row["answer"]}' for row in qa_rows)
             system_prompt += f'\n\n【よくある質問と回答】\n{qa_text}'
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('チャット用の Q&A の読み取りに失敗しました: %s', error_summary(e))
 
@@ -360,7 +355,6 @@ def chat(body: ChatRequest, request: Request) -> dict:
     try:
         # 変数の内容: response: 下流へ返す HTTP 応答。
         response = chat_session.send_message(body.messages[-1].content)
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         # 例外の文字列には API の内部の情報や利用者の入力が入ることがあるので、
         # ログには型名とコードだけを出し、利用者には一般的な文言だけ返す
@@ -376,7 +370,6 @@ def chat(body: ChatRequest, request: Request) -> dict:
             'ai_reply': response.text,
             'ip_hash': ip_hash,
         }).execute()
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('チャットログの保存に失敗しました: %s', error_summary(e))
 

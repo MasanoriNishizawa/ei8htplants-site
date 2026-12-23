@@ -438,6 +438,35 @@ class TestMyOrders:
         assert 'checkout_id' not in rdb.table.return_value.select.call_args.args[0]
         assert 'square_payment_id' not in rdb.table.return_value.select.call_args.args[0]
 
+    def test_複数口の追跡番号と番号ごとのURLを返す(self):
+        """改行・カンマで保存された複数の番号が tracking_numbers に分かれ、tracking_urls が番号ごとに付くこと。"""
+        for carrier, expect in (('佐川急便', 'okurijoNo=2'), ('ヤマト運輸', 'tneko')):
+            rdb = _route_db()
+            sel = rdb.table.return_value.select.return_value
+            sel.eq.return_value.eq.return_value.limit.return_value.execute.return_value.data = [{
+                'id': ORDER_ID, 'status': 'shipped', 'carrier': carrier, 'tracking_number': '1\n2,3',
+                'customer_email': EMAIL_A, 'order_items': [],
+            }]
+            body = _call('get', f'/api/members/me/orders/{ORDER_ID}', rdb=rdb).json()
+            assert body['tracking_numbers'] == ['1', '2', '3'] and body['tracking_number'] == '1\n2,3'
+            assert len(body['tracking_urls']) == 3 and expect in body['tracking_urls'][1]
+            # 古い項目 tracking_url は、複数口では URL が 1 つに決まらないので None（改行入りの壊れた URL を返さない）
+            assert body['tracking_url'] is None
+        # ヤマト運輸は検索ページの URL を各番号に同じく入れる
+        assert body['tracking_urls'][0] == body['tracking_urls'][2]
+
+    def test_一口の追跡番号は古い項目にも番号入りのURLを返す(self):
+        """番号が 1 件のときは、古い項目 tracking_url にも tracking_urls と同じ URL が入ること（古い画面との互換）。"""
+        rdb = _route_db()
+        sel = rdb.table.return_value.select.return_value
+        sel.eq.return_value.eq.return_value.limit.return_value.execute.return_value.data = [{
+            'id': ORDER_ID, 'status': 'shipped', 'carrier': '佐川急便', 'tracking_number': '123',
+            'customer_email': EMAIL_A, 'order_items': [],
+        }]
+        body = _call('get', f'/api/members/me/orders/{ORDER_ID}', rdb=rdb).json()
+        assert body['tracking_numbers'] == ['123']
+        assert body['tracking_url'] == body['tracking_urls'][0] and 'okurijoNo=123' in body['tracking_url']
+
 
 # ============================================================
 # 会員証 QR

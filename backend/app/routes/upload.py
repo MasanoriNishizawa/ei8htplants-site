@@ -47,10 +47,6 @@ VIDEO_EXTENSIONS = {
     'video/webm': 'webm',
     'video/x-m4v': 'm4v',
 }
-# 受け付ける画像の種類（以前の名前。ほかから参照されてもよいよう残す）
-ALLOWED_TYPES = set(IMAGE_EXTENSIONS)
-# 受け付ける動画の種類（以前の名前）
-ALLOWED_VIDEO_TYPES = set(VIDEO_EXTENSIONS)
 
 # MP4・MOV・M4V（ISO BMFF / QuickTime）の 5〜8 バイト目に来る箱の名前
 _ISO_BOX_TYPES = (b'ftyp',)
@@ -146,7 +142,6 @@ def _ensure_bucket(bucket: str) -> None:
             admin_supabase.storage.create_bucket(bucket, {'public': True})
             _ensured_buckets.add(bucket)
             logger.info('ストレージのバケット %s を作成しました', bucket)
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             # 「already exists」「duplicate」だけを既にある扱いにする（「does not exist」などの失敗を成功とみなさない）
             # 変数の内容: message: 既存バケットかどうかを判定するために小文字化した例外文。
@@ -214,7 +209,7 @@ def upload_image(file: UploadFile = File(...), _=Depends(require_auth)) -> dict:
     Raises:
         HTTPException(400): 非対応のファイル形式・中身が形式と違う・サイズ超過の場合
     """
-    # 1. 画像ファイルをSupabaseストレージにアップロードし、公開URLを返す（管理者のみ）。
+    # 1. 画像用の設定（_IMAGE）で共通の保存処理 _store を呼ぶ。
     return _store(file, _IMAGE)
 
 
@@ -234,5 +229,5 @@ def upload_video(file: UploadFile = File(...), _=Depends(require_auth)) -> dict:
     Raises:
         HTTPException(400): 非対応のファイル形式・中身が形式と違う・サイズ超過の場合
     """
-    # 1. 動画ファイルをSupabaseストレージにアップロードし、公開URLを返す（管理者のみ）。
+    # 1. 動画用の設定（_VIDEO）で共通の保存処理 _store を呼ぶ。
     return _store(file, _VIDEO)

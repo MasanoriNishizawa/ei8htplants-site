@@ -90,7 +90,6 @@ def send_contact(body: ContactBody, request: Request) -> dict:
                 'subject': f'[ei8ht plants] お問い合わせ: {body.name}',
                 'text': f'お名前: {body.name}\nメール: {body.email}\n\n{body.message}',
             })
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             logger.error('お問い合わせの管理者通知の送信に失敗しました: %s', error_summary(e))
     # 3. 送信者への自動返信（本文は入れない）
@@ -109,7 +108,6 @@ def send_contact(body: ContactBody, request: Request) -> dict:
                     + NO_REPLY_NOTE
                 ),
             })
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             logger.error('お問い合わせの自動返信の送信に失敗しました: %s', error_summary(e))
     return {'ok': True}
@@ -125,7 +123,7 @@ def list_contacts(_=Depends(require_auth)) -> list[dict]:
     Args:
         _: 認証依存として注入される値（この関数では使用しません）。
     """
-    # 1. お問い合わせ一覧を新着順で返す（管理者のみ）。
+    # 1. contacts を作成日の新しい順に全件読んで返す。
     return admin_supabase.table('contacts').select('*').order('created_at', desc=True).execute().data
 
 
@@ -144,7 +142,7 @@ def update_contact(contact_id: str, body: ContactPatch, _=Depends(require_auth))
     Raises:
         HTTPException(404): お問い合わせが存在しない場合
     """
-    # 1. お問い合わせの既読状態を更新して更新後のレコードを返す（管理者のみ）。
+    # 1. 入力の内容で該当の contacts 行を更新し、更新後の 1 行を返す（ID の形が違う・行が無ければ 404）。
     return first_or_404(execute_or_404(admin_supabase.table('contacts').update(body.model_dump()).eq('id', contact_id)))
 
 
@@ -177,7 +175,6 @@ def reply_contact(contact_id: str, body: ContactReply, _=Depends(require_auth)) 
             'subject': body.subject,
             'text': body.body + NO_REPLY_NOTE,
         })
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('お問い合わせへの返信メールの送信に失敗しました: %s', error_summary(e))
         raise HTTPException(500, 'メール送信に失敗しました。時間をおいて再度お試しください。')

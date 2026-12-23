@@ -179,7 +179,7 @@ def _generate_cancel_token() -> str:
     Returns:
         キャンセルトークンの文字列
     """
-    # 1. 推測されにくいキャンセルトークン（URL に入れられる英数字と - _ の約 22 文字）を作る。
+    # 1. secrets.token_urlsafe で CANCEL_TOKEN_BYTES バイトの乱数から、URL にそのまま入れられる文字列を作る。
     return secrets.token_urlsafe(CANCEL_TOKEN_BYTES)
 
 
@@ -222,7 +222,6 @@ def _sync_reserved_count_safely(session_id: Optional[str]) -> None:
         return
     try:
         _sync_reserved_count(session_id)
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('reserved_count の同期に失敗しました: %s', error_summary(e))
 
@@ -358,7 +357,6 @@ def _fetch_one_or_none_for_input(query) -> Optional[dict]:
     # 1. 1 件読み、id の誤りを表すエラーだけ None にする。
     try:
         return fetch_one_or_none(query)
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         if getattr(e, 'code', None) in ('22P02', '23503'):
             return None
@@ -545,7 +543,6 @@ def create_reservation(body: ReserveBody, request: Request) -> dict:
         resend_email_id = _send_confirmation(body, data['cancel_token'], mail_event, time_label, (row or {}).get('id'))
         if resend_email_id:
             update['resend_email_id'] = resend_email_id
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('予約の受付メールの送信に失敗しました: %s', error_summary(e))
         update['email_failed'] = True
@@ -553,13 +550,11 @@ def create_reservation(body: ReserveBody, request: Request) -> dict:
         try:
             admin_supabase.table('workshop_reservations').update(update).eq('id', row['id']).execute()
             row.update(update)
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             logger.error('予約のメール送信結果の保存に失敗しました: %s', error_summary(e))
     # 5. 管理者への通知
     try:
         _send_admin_notification(body, mail_event, time_label)
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('予約の管理者通知の送信に失敗しました: %s', error_summary(e))
     return row
@@ -610,7 +605,6 @@ def cancel_by_token(body: CancelBody, request: Request) -> dict:
     # 4. キャンセルのメール（失敗してもキャンセルは成立）
     try:
         _send_cancel_confirmation(row)
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('キャンセルのメールの送信に失敗しました: %s', error_summary(e))
     return {'ok': True}
@@ -642,7 +636,6 @@ def _load_mail_context(event_id: str, session_id: Optional[str], preferred_time:
             time_label = session['time_label'] if session else ''
         # 2. 読めたイベント情報と選んだ時間表示を返す。
         return event, time_label
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         # 3. 読み取り失敗はログに残し、メール本文なしで処理を続ける。
         logger.error('予約メール用のイベント情報の読み取りに失敗しました: %s', error_summary(e))
@@ -901,7 +894,7 @@ def _mark_email_failed(email_id: str) -> None:
     Returns:
         なし。
     """
-    # 1. Resend のメール ID が一致する予約に email_failed を立てる（スレッドプールで呼ぶ）。
+    # 1. resend_email_id が一致する workshop_reservations の行の email_failed を True に更新する（スレッドプールで呼ぶ）。
     admin_supabase.table('workshop_reservations') \
         .update({'email_failed': True}) \
         .eq('resend_email_id', email_id).execute()
@@ -1017,7 +1010,6 @@ async def resend_webhook(request: Request) -> dict:
         if email_id:
             try:
                 await run_in_threadpool(_mark_email_failed, str(email_id))
-            # 変数の内容: e: except で捕捉した処理例外。
             except Exception as e:
                 logger.error('email_failed の保存に失敗しました: %s', error_summary(e))
     return {'ok': True}
@@ -1212,7 +1204,7 @@ def update_reservation_status(reservation_id: str, body: ReserveStatusPatch, _=D
         Raises:
             HTTPException(400): トリガーが止めた場合
         """
-        # 1. ステータスを書き換えて更新後の行を返す。
+        # 1. 予約のステータスを入力の値に更新する（枠がその日に無いなどの DB の拒否は 400 などに変える）。更新後の行を返す。
         try:
             # 変数の内容: result: 更新の結果。
             result = admin_supabase.table('workshop_reservations').update({'status': body.status}).eq('id', reservation_id).execute()
@@ -1249,7 +1241,6 @@ def update_reservation_status(reservation_id: str, body: ReserveStatusPatch, _=D
     if body.status == 'cancelled':
         try:
             _send_cancel_confirmation(row)
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             logger.error('キャンセルのメールの送信に失敗しました: %s', error_summary(e))
     return updated

@@ -150,23 +150,23 @@ def generate(api_key: str, model: str, system_instruction: str, user_content: st
     try:
         # 変数の内容: client: Gemini のクライアント。
         client = genai.Client(api_key=api_key, http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)))
-        # 2. 1 回だけ呼ぶ
+        # 3. 1 回だけ呼ぶ
         # 変数の内容: response: 応答。
         response = client.models.generate_content(
             model=model, contents=user_content, config=_config(system_instruction, model),
         )
     except genai_errors.APIError as e:
-        # 3a. HTTP の失敗の応答を受け取った（5xx だけ再試行してよい。429 は再試行しない）
+        # 4a. HTTP の失敗の応答を受け取った（5xx だけ再試行してよい。429 は再試行しない）
         # 変数の内容: code: HTTP ステータス。
         code = getattr(e, 'code', None)
         raise GeminiCallError(code in RETRYABLE_STATUS, 'failed', f'{type(e).__name__}(code={code})') from None
     except RETRYABLE_TRANSPORT_ERRORS as e:
-        # 3b. 接続できなかった（1 回だけ再試行してよい。届いたかは分からないので結果は unknown として 1 回と数える）
+        # 4b. 接続できなかった（1 回だけ再試行してよい。届いたかは分からないので結果は unknown として 1 回と数える）
         raise GeminiCallError(True, 'unknown', type(e).__name__) from None
     except Exception as e:
-        # 3c. 通信の途中で切れた・待ち時間を過ぎたなど、結果が分からない（費用がかかった可能性があるので 1 回と数え、再試行しない）
+        # 4c. 通信の途中で切れた・待ち時間を過ぎたなど、結果が分からない（費用がかかった可能性があるので 1 回と数え、再試行しない）
         raise GeminiCallError(False, 'unknown', type(e).__name__) from None
-    # 4. 本文とトークン数を取り出す（安全性の理由などで本文が無いときは空文字）
+    # 5. 本文とトークン数を取り出す（安全性の理由などで本文が無いときは空文字）
     try:
         # 変数の内容: text: 応答の本文。
         text = response.text or ''

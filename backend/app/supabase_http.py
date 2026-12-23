@@ -111,6 +111,9 @@ class RetryReadsTransport(httpx.BaseTransport):
             attempts: 読み取りをやり直す回数（既定 1 回）。
             delay_seconds: やり直す前に待つ秒数。
             sleep: 待つための関数（テストで待ち時間をなくすために差し替える）。
+
+        Returns:
+            なし。
         """
         # 変数の内容: 実際に要求を送る transport
         self._inner = inner
@@ -184,7 +187,11 @@ class RetryReadsTransport(httpx.BaseTransport):
         )
 
     def close(self) -> None:
-        """中の transport を閉じる。"""
+        """中の transport を閉じる。
+
+        Returns:
+            なし。
+        """
         self._inner.close()
 
 

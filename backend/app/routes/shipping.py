@@ -7,7 +7,6 @@
 """
 import hashlib
 import logging
-from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -15,6 +14,7 @@ from pydantic import BaseModel
 
 from ..auth import require_auth
 from ..db import admin_supabase
+from ..utils.dates import now_utc_iso
 
 # 変数の内容: logger: このモジュールのログ出力先。
 logger = logging.getLogger(__name__)
@@ -451,6 +451,9 @@ def _legacy_save_rates(expected_version: str, payload: list[dict]) -> None:
         HTTPException(409): 版が違う場合
         HTTPException(500): 保存に失敗した場合
         HTTPException(503): 版の照合のための読み込みに失敗した場合
+
+    Returns:
+        なし。
     """
     # 1. 今の送料表から版を計算し、違えば 409（表が無いときは既定値で照合。障害は 503）
     try:
@@ -461,7 +464,7 @@ def _legacy_save_rates(expected_version: str, payload: list[dict]) -> None:
         raise HTTPException(409, VERSION_CONFLICT_MESSAGE)
     # 2. upsert で保存する。失敗は詳細を出さず 500 にする
     try:
-        now = datetime.now(timezone.utc).isoformat()
+        now = now_utc_iso()
         rows = [{**row, 'updated_at': now} for row in payload]
         admin_supabase.table('shipping_size_rates').upsert(rows, on_conflict='size,prefecture').execute()
     except Exception as e:
@@ -533,5 +536,5 @@ def admin_update_rates(body: ShippingRatesBody, response: Response, _=Depends(re
         else:
             logger.error('shipping_size_rates save failed: %s', type(e).__name__)
             raise HTTPException(500, '送料を保存できませんでした')
-    # 5. 読み直さず、今保存した内容と、そこから計算した版を返す。
+    # 4. 読み直さず、今保存した内容と、そこから計算した版を返す。
     return _rates_payload(saved)

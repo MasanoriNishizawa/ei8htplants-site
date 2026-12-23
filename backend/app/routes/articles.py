@@ -3,7 +3,6 @@
 公開: 公開済みの記事の一覧・1 件
 管理者: 非公開を含む一覧（?all=true）・非公開の記事の 1 件・作成・更新・削除
 """
-from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,6 +11,7 @@ from pydantic import BaseModel, Field
 from ..auth import optional_auth, require_auth
 from ..db import admin_supabase
 from ..db_utils import execute_or_404, fetch_one_or_404, fetch_one_or_none, first_or_404
+from ..utils.dates import now_utc_iso as _now_iso
 
 # 変数の内容: router: この API 群のルーター。
 # main.py から登録する、このモジュールの FastAPI エンドポイントをまとめるルーター。
@@ -35,16 +35,6 @@ class ArticleBody(BaseModel):
     is_published: bool = False
     # 表示順（小さい順）
     display_order: int = 0
-
-
-def _now_iso() -> str:
-    """今の時刻（UTC）を ISO 8601 の文字列で返す。published_at に入れる。
-
-    Returns:
-        例 '2026-10-22T01:23:45.678901+00:00'
-    """
-    # 1. 今の時刻（UTC）を ISO 8601 の文字列で返す。published_at に入れる。
-    return datetime.now(timezone.utc).isoformat()
 
 
 @router.get('')

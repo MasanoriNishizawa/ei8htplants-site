@@ -21,6 +21,7 @@ from pydantic import BaseModel, EmailStr, Field
 from ..db import admin_supabase
 from ..rate_limit import client_ip, restock_limiter, restock_mail_limiter
 from ..services.restock_notify import send_confirm_mail
+from ..utils.dates import now_utc_iso
 from ..utils.errors import error_summary
 
 # 変数の内容: logger: モジュール名を使って記録するロガー。
@@ -275,7 +276,7 @@ def confirm_restock(body: RestockConfirmBody, request: Request) -> dict:
             updated = admin_supabase.table('restock_subscriptions').update(
                 # 未確認から確認済みへ変えるときに、前回の通知済みの印（notified_at）も NULL に戻す
                 # （再登録して確認し直した人が、次の入荷で再び通知されるように）。確認済みへの再送信では更新しない
-                {'confirmed_at': datetime.now(timezone.utc).isoformat(), 'notified_at': None}
+                {'confirmed_at': now_utc_iso(), 'notified_at': None}
             ).eq('id', row['id']).eq('confirm_token_hash', h).is_('confirmed_at', 'null').execute().data
             if not updated:
                 # 別の確認が先に成立した場合だけ成功扱いにし、トークンが差し替わっていれば 404 にする

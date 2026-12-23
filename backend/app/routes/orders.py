@@ -8,6 +8,14 @@
 在庫とポイントは DB 関数 attempt_reserve_v2 で一緒に確保し、決済の確定失敗では在庫と一緒に戻す（attempt_release_stock）。
 Square の注文には商品の行ごとに按分した値引きを付け、送料には掛けない。
 
+受け取り方法（OrderBody.delivery_method）は 3 種類。
+- standard: 通常の発送。送料は送料表（shipping.py）から計算する
+- combined（まとめて発送）: 決済時の送料は 0 円。発送後に、確定した着払い送料を POST /api/orders/{id}/cod-shipping-notification でメールで知らせる
+- event（イベント受け取り）: 決済時の送料は 0 円。公開中で終了前のイベントを受け取り場所にし、引換番号（pickup_code）を発行して注文に保存する
+
+配達日・引渡日の記録（040）: 管理者が GET・PUT /api/orders/{id}/fulfillment-date で、記録の読み出しと追記（訂正の履歴を残す）をする。
+更新の競合は DB 関数 record_order_fulfillment_date が版（revision）で検出する。
+
 お金が動く処理なので、各段階で失敗したときの戻し方を決めている。
 - 在庫の確保に失敗: 確保した分を戻して 409
 - 決済が失敗した・Square につながらなかった: 確保した在庫を戻して 402 / 502
@@ -17,6 +25,7 @@ Square の注文には商品の行ごとに按分した値引きを付け、送�
 import hashlib
 import json
 import logging
+import re
 import secrets
 import string
 import time
@@ -33,6 +42,7 @@ from ..auth import MEMBER_STATUS_UNAVAILABLE, order_member_or_none, order_member
 from ..config import (
     CONTACT_TO_EMAIL,
     NO_REPLY_NOTE,
+    POINT_USE_UNIT,
     RESEND_API_KEY,
     SENDER,
     SITE_ORIGIN,
@@ -45,11 +55,12 @@ from ..db_utils import execute_or_404, fetch_one_or_404, first_or_404
 from ..mail import send_mail
 from ..rate_limit import client_ip, order_limiter
 from ..utils.errors import error_summary
-from ..utils.dates import is_past_event
+from ..utils.dates import is_past_event, now_utc_iso as _now_iso
 from ..utils.event_visibility import is_event_published
 from ..utils.ids import is_uuid
 from ..utils.formatting import fmt_yen
-from .shipping import PUBLIC_UNAVAILABLE_MESSAGE, MAX_FEE, ShippingRatesUnavailable, SIZES, get_shipping_rates
+from ..utils.order_format import CARRIER_TRACKING_URL, order_no as _order_no, split_tracking_numbers
+from .shipping import PUBLIC_UNAVAILABLE_MESSAGE, ShippingRatesUnavailable, SIZES, get_shipping_rates
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -87,8 +98,6 @@ MAX_ORDER_SUBTOTAL = MAX_ITEMS_PER_ORDER * MAX_QUANTITY_PER_ITEM * MAX_PRODUCT_P
 # 注文のステータス。paid=支払済・shipped=発送済・delivered=配達完了・cancelled=キャンセル
 # （cancelled は PATCH では受け付けず 400 にする。キャンセルは専用の POST /api/orders/{id}/cancel で行う）
 OrderStatus = Literal['paid', 'shipped', 'delivered', 'cancelled']
-# ポイントを使うときの単位（1 ポイント = 1 円。100 ポイント単位でだけ使える）
-POINT_USE_UNIT = 100
 # 1 回の注文で指定できる使用ポイントの上限（orders.points_used は PostgreSQL の INTEGER なので、その最大値を 100 単位に切り下げた値）。
 # 実際に使える量は、これとは別に残高と「小計」「合計 - 最小の決済額」で決まる（_max_points_for）
 MAX_POINTS_TO_USE = 2_147_483_600
@@ -98,15 +107,6 @@ MAX_ORDER_TOTAL = MAX_ORDER_SUBTOTAL + MAX_ORDER_SHIPPING
 # Square の JPY の最小額を説明書で確かめられなかったため、安全側の 100 円にしている（DB の attempt_reserve_v2 は 1 円以上を確かめる）。
 # 使用の上限は min(小計, 合計 - この額) を 100 単位に切り下げた値になる
 SQUARE_MIN_CHARGE_JPY = 100
-
-# 配送会社ごとの追跡ページの URL（{} に追跡番号が入る）。None は追跡ページが無いもの
-_CARRIER_TRACKING_URL = {
-    'ヤマト運輸': 'https://jizen.kuronekoyamato.co.jp/jizen/servlet/crjz.b.CRJZ00?id={}',
-    '佐川急便': 'https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo={}',
-    '日本郵便（ゆうパック）': 'https://trackings.post.japanpost.jp/services/srv/search/direct?searchNum={}&locale=ja',
-    'その他': None,
-}
-
 
 class CartItem(BaseModel):
     """カートの 1 行（商品と数）。"""
@@ -118,7 +118,15 @@ class CartItem(BaseModel):
 
 
 class OrderBody(BaseModel):
-    """注文の入力（購入者・お届け先・カート・Square のカードのトークン）。"""
+    """注文の入力（購入者・お届け先・カート・Square のカードのトークン）。
+
+    受け取り方法（delivery_method）は 3 種類。
+    - standard: 通常の発送（既定）。送料は都道府県とサイズで決まる
+    - combined: まとめて発送。送料は 0 円で注文し、発送後に確定した着払い送料をメールで知らせる
+    - event: イベントでの受け取り。送料は 0 円で、event_id のイベントを受け取り場所にして引換番号を発行する
+    ポイント（041）は points_to_use で 100 ポイント単位に使える。使えるのはログイン中の会員が checkout_id 付きで注文するときだけで、
+    残高・スイッチ・上限は DB の値でサーバーが確かめる。
+    """
 
     # 購入者の名前
     customer_name: str = Field(min_length=1, max_length=100)
@@ -162,13 +170,24 @@ class OrderBody(BaseModel):
 
     # 受け取り方法とイベント。イベント名・番号はサーバーが確定する。
     delivery_method: Literal['standard', 'combined', 'event'] = 'standard'
+    # 受け取りイベントの ID（UUID 文字列。delivery_method が 'event' のときだけ必須、それ以外は指定できない）
     event_id: Optional[str] = Field(default=None, max_length=64)
+    # 受け取りイベントの名前（入力ではなくサーバーが _resolve_shipping_fee で DB から確定して入れる。未確定は None）
     _event_name: Optional[str] = PrivateAttr(default=None)
+    # イベント受け取りの引換番号（入力ではなくサーバーが _resolve_shipping_fee で発行して入れる。未発行は None）
     _pickup_code: Optional[str] = PrivateAttr(default=None)
 
     @model_validator(mode='after')
     def _validate_delivery(self):
-        """受け取り方法とイベント指定の組み合わせを検証する。"""
+        """受け取り方法とイベント指定の組み合わせを検証する。
+
+        Returns:
+            検証した自分自身（イベント受け取りのときは event_id を正規形の UUID にそろえたもの）
+
+        Raises:
+            ValueError: イベント受け取りで event_id が無い・UUID でない、イベント受け取り以外で event_id が指定された場合（422 になる）
+        """
+        # 1. イベント受け取りなら event_id を UUID として確かめて正規形にし、それ以外で event_id があれば不正にする。
         if self.delivery_method == 'event':
             if not self.event_id or not is_uuid(self.event_id):
                 raise ValueError('イベントを選択してください')
@@ -241,6 +260,10 @@ class RecoverBody(BaseModel):
         return _normalize_uuid_text(v)
 
 
+# 追跡番号 1 件に使える文字（英数字とハイフン。1〜30 文字）
+_TRACKING_NUMBER_RE = re.compile(r'[0-9A-Za-z-]{1,30}')
+
+
 class OrderStatusPatch(BaseModel):
     """管理画面から注文のステータスを変えるときの入力。"""
 
@@ -250,24 +273,74 @@ class OrderStatusPatch(BaseModel):
     carrier: Optional[str] = Field(default=None, max_length=50)
     # 追跡番号（発送にするときだけ使う）
     tracking_number: Optional[str] = Field(default=None, max_length=100)
+    # 追跡番号のリスト（複数口。荷物ごとに 1 件。最大 10 件・1 件 30 文字まで。tracking_number より優先する）
+    #   送られてくるリストの長さにも上限を付ける（空欄を除く前のリスト。巨大な入力を受け取らない）
+    tracking_numbers: Optional[list[str]] = Field(default=None, max_length=50)
+
+    @field_validator('tracking_numbers')
+    @classmethod
+    def _clean_tracking_numbers(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+        """追跡番号のリストを整える（空白を除く・空を捨てる・重複をまとめる・件数と長さを確かめる）。
+
+        Args:
+            v: 入力された番号のリスト（None 可）
+
+        Returns:
+            整えた番号のリスト（None はそのまま）
+
+        Raises:
+            ValueError: 11 件以上、または 31 文字以上の番号があるとき（422 になる）
+        """
+        # 1. 未指定はそのまま
+        if v is None:
+            return None
+        # 2. 前後の空白を除き、空を捨て、重複を順番を保ってまとめる
+        cleaned = list(dict.fromkeys(x.strip() for x in v if isinstance(x, str) and x.strip()))
+        # 3. 件数と長さを確かめる
+        if len(cleaned) > 10:
+            raise ValueError('追跡番号は 10 件までです')
+        if any(len(x) > 30 for x in cleaned):
+            raise ValueError('追跡番号は 1 件 30 文字までです')
+        # 4. 使える文字を英数字とハイフンに限る（区切りのカンマ・読点・改行や、URL を崩す空白・&・# を中に持たせない）
+        if any(not _TRACKING_NUMBER_RE.fullmatch(x) for x in cleaned):
+            raise ValueError('追跡番号は英数字とハイフン（-）だけで入力してください')
+        return cleaned
 
 
 class CodShippingNotificationBody(BaseModel):
     """発送後に確定した着払い送料（円）。"""
+
+    # 確定した着払い送料（円。0 以上 MAX_ORDER_SHIPPING 以下の整数。文字列・小数・真偽値は 422）
     fee: int = Field(ge=0, le=MAX_ORDER_SHIPPING, strict=True)
 
 
 class FulfillmentDateBody(BaseModel):
     """管理者が確認した配達日または引渡日と、更新競合の確認情報。"""
+
+    # 配達日または引渡日（YYYY-MM-DD 形式の文字列だけ受け付ける）
     date: date
+    # 画面が最後に読んだ履歴の版（0 = まだ記録なし）。DB の最新の版と違えば 409 にして上書きを防ぐ
     expected_revision: int = Field(ge=0, le=2147483646, strict=True)
+    # この操作の ID（UUID）。同じ操作の再送を DB が見分けて二重に記録しない
     operation_id: uuid.UUID
+    # 訂正の理由（任意。500 文字まで）
     reason: Optional[str] = Field(default=None, max_length=500)
 
     @field_validator('date', mode='before')
     @classmethod
     def _date_string_only(cls, value: object) -> object:
-        """日付を YYYY-MM-DD 形式の文字列だけに限定する。"""
+        """日付を YYYY-MM-DD 形式の文字列だけに限定する。
+
+        Args:
+            value: 入力された日付の値（Pydantic が型変換する前のもの）
+
+        Returns:
+            形式が正しければ入力の文字列そのもの
+
+        Raises:
+            ValueError: 文字列でない・10 文字でない・実在しない日付・ゼロ埋めのない表記の場合（422 になる）
+        """
+        # 1. 文字列で 10 文字か、日付として読めるか、読み直した表記が入力と同じか（ゼロ埋めの有無）を確かめる。
         if not isinstance(value, str) or len(value) != 10:
             raise ValueError('日付を YYYY-MM-DD 形式で入力してください')
         try:
@@ -415,19 +488,6 @@ def _existing_order_response(existing: dict, body: Optional['OrderBody'], expect
     raise HTTPException(500, '注文の確認中にエラーが発生しました。お支払い済みの可能性があります。お問い合わせページよりご連絡ください。')
 
 
-def _order_no(order_id: str) -> str:
-    """注文 ID（UUID）から、メールや画面に出す短い注文番号を作る。
-
-    Args:
-        order_id: 注文の UUID
-
-    Returns:
-        UUID の最初の区切りを大文字にしたもの（例 '1A2B3C4D'）
-    """
-    # 1. 注文 ID（UUID）から、メールや画面に出す短い注文番号を作る。
-    return order_id.split('-')[0].upper()
-
-
 # Square の注文の商品名の最大文字数（Square の上限は 512）
 _SQUARE_NAME_MAX = 512
 
@@ -489,7 +549,6 @@ def _square_post(path: str, payload: dict, timeout_uncertain: bool, method: str 
                 timeout=_SQUARE_TIMEOUT_SECONDS,
             )
         # 2. 例外の種類ごとに扱いを分ける
-        # 変数の内容: e: except で捕捉した処理例外。
         except ConnectTimeout as e:
             # つながる前の時間切れなので、この試行は送っていない。再送しない。
             # ただし先行する試行が結果不明だった場合は、その試行が通っているかもしれないので不明のまま
@@ -537,7 +596,7 @@ def _square_post(path: str, payload: dict, timeout_uncertain: bool, method: str 
             logger.error('先行する不明な試行のあとの 4xx が確定失敗と判定できません (%s, status=%s)', path, status)
             continue
         return res, data
-    # 3. 再送しても結果が分からない
+    # 4. 再送しても結果が分からない
     if timeout_uncertain:
         # お金が動いたかもしれないので、呼び出し側で在庫を戻さず管理者に知らせる
         raise _PaymentUncertain() from last_error
@@ -860,7 +919,6 @@ def _rollback_stock(reserved: list[tuple[str, int]]) -> None:
             # 2. RPC が明示的に False を返した場合は記録し、次の商品への補償を続ける。
             if result.data is False:
                 logger.critical('在庫の戻しに失敗しました（商品 %s・数 %s）: increment_stock が False を返しました', pid, qty)
-        # 変数の内容: e: except で捕捉した処理例外。
         except Exception as e:
             logger.critical('在庫の戻しに失敗しました（商品 %s・数 %s）: %s', pid, qty, error_summary(e))
 
@@ -907,7 +965,6 @@ def _notify_admin_critical(subject: str, text: str) -> None:
             'subject': f'[ei8ht plants] CRITICAL: {subject}',
             'text': text,
         })
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.critical('CRITICAL の管理者通知の送信に失敗しました: %s', error_summary(e))
 
@@ -983,7 +1040,6 @@ def _send_confirmation(order: dict, body: OrderBody, product_map: dict, payment_
             'subject': f'ご注文ありがとうございます（注文番号: {order_no}）| ei8ht plants',
             'text': text,
         })
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('注文確認メールの送信に失敗しました: %s', error_summary(e))
 
@@ -1031,7 +1087,6 @@ def _notify_admin(order: dict, body: OrderBody, product_map: dict) -> None:
             'subject': f'[ei8ht plants] 新規注文 {order_no}',
             'text': text,
         })
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('新規注文の管理者通知の送信に失敗しました: %s', error_summary(e))
 
@@ -1216,9 +1271,20 @@ def _fingerprint_of(pairs: list[tuple[str, int]], prefecture: str) -> str:
 
 
 def _delivery_fingerprint(base: str, method: str, event_id: Optional[str]) -> str:
-    """通常配送の旧指紋を保ち、他の受け取り方法とイベントを照合する。"""
+    """通常配送の旧指紋を保ち、他の受け取り方法とイベントを照合する。
+
+    Args:
+        base: 購入内容の指紋（_checkout_fingerprint の値）
+        method: 受け取り方法（'standard'・'combined'・'event'）
+        event_id: 受け取りイベントの ID（イベント受け取り以外は None）
+
+    Returns:
+        通常配送（standard）なら base そのまま（既存の注文の指紋と変わらない）。それ以外は base・受け取り方法・イベント ID を含めた sha256 の 16 進文字列
+    """
+    # 1. 通常配送は旧指紋のまま返し、既に保存された注文の再送と照合できるようにする。
     if method == 'standard':
         return base
+    # 2. まとめて発送・イベント受け取りは、受け取り方法とイベントを含めてハッシュし、別の購入として区別する。
     value = json.dumps([base, method, event_id], ensure_ascii=False, separators=(',', ':'))
     return hashlib.sha256(value.encode('utf-8')).hexdigest()
 
@@ -1254,16 +1320,6 @@ def _points_fingerprint(base: str, points_used: int) -> str:
     # 2. 使う注文は [base, 'points', 使用ポイント] を JSON にしてハッシュする
     value = json.dumps([base, 'points', int(points_used)], ensure_ascii=False, separators=(',', ':'))
     return hashlib.sha256(value.encode('utf-8')).hexdigest()
-
-
-def _now_iso() -> str:
-    """現在の UTC 時刻を ISO 形式の文字列で返す（checkout_attempts.updated_at に書く値）。
-
-    Returns:
-        例 '2026-12-14T01:02:03.123456+00:00'
-    """
-    # 1. UTC の現在時刻を ISO 形式にする
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _is_recent(updated_at: object) -> bool:
@@ -1856,7 +1912,15 @@ def _payment_confirmed(payment_id: str, square_order_id: str, total: int) -> boo
 
 
 def _delivery_columns(body: OrderBody) -> dict:
-    """注文に保存する受け取り方法と確定済みイベント情報を返す。"""
+    """注文に保存する受け取り方法と確定済みイベント情報を返す。
+
+    Args:
+        body: 注文の入力（_resolve_shipping_fee を通したあとで、イベント名・引換番号が入っているもの）
+
+    Returns:
+        orders の列（delivery_method・event_id・event_name・pickup_code）の dict
+    """
+    # 1. 入力の受け取り方法と、サーバーが確定したイベント名・引換番号をそのまま列にする。
     return {'delivery_method': body.delivery_method, 'event_id': body.event_id,
             'event_name': body._event_name, 'pickup_code': body._pickup_code}
 
@@ -2048,7 +2112,7 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
     # 変数の内容: e: 保存の例外。在庫は戻さず status もそのまま。
     except Exception as e:
         logger.critical('決済は成功していましたが注文の保存に失敗しました（Square Payment ID: %s）: %s', payment_id, error_summary(e))
-        # 1. DB 関数が「ポイント確保中の課金済み試行に既存の注文がある」と拒否したときは、再送しても直らないので手作業の案内にする
+        # 1-a. DB 関数が「ポイント確保中の課金済み試行に既存の注文がある」と拒否したときは、再送しても直らないので手作業の案内にする
         if 'held points on paid attempt with existing order' in str(e):
             _notify_admin_critical(
                 '課金済み注文の保存に手作業での確認が必要（ポイント確保中・既存の注文あり）',
@@ -2064,7 +2128,7 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
                 f'エラー: {error_summary(e)}',
             )
             raise HTTPException(500, _PAID_SAVE_ERROR_MESSAGE)
-        # 2. それ以外は従来どおり（再送で自動的に保存される）
+        # 1-b. それ以外は従来どおり（再送で自動的に保存される）
         _notify_admin_critical(
             '課金済み注文レコード作成失敗',
             f'課金が完了しましたが注文レコードの作成に失敗しました。在庫は戻していません。\n\n'
@@ -2761,6 +2825,9 @@ def _check_subtotal(body: 'OrderBody', product_map: dict[str, dict], subtotal: i
 
     Raises:
         HTTPException(409): expected_subtotal があり、小計と違う（code=price_changed）
+
+    Returns:
+        なし。
     """
     # 1. 指定が無い・一致するなら何もしない
     if body.expected_subtotal is None or body.expected_subtotal == subtotal:
@@ -2778,20 +2845,25 @@ def _check_subtotal(body: 'OrderBody', product_map: dict[str, dict], subtotal: i
 def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict[int, dict[str, int]]]:
     """サーバーの送料表と商品の発送サイズから送料を計算し、購入画面で見た送料（expected_shipping_fee）と照合する。在庫・決済より前に呼ぶ。
 
+    イベント受け取りのときは、先に受け取りイベントを DB で確かめる（読めなければ 503、非公開・終了済みなら 400）。
+    確かめたら body の _event_name にイベント名を、_pickup_code に引換番号（英大文字と数字 16 文字の乱数）を書き込む（body を変更する）。
+    まとめて発送・イベント受け取りは決済時の送料が 0 円なので、送料表を読まずに (0, {}, {}) を返す
+    （expected_shipping_fee が 0 以外なら 409）。
+
     Args:
-        body: 注文の入力
+        body: 注文の入力（イベント受け取りのときは _event_name・_pickup_code が書き込まれる）
 
     Returns:
         (送料の合計（円）, 内訳 {発送サイズ: {"quantity", "amount"}}, 使った送料表) のタプル。
         送料表は、商品を読み直したあとの再計算（_recheck_shipping）に同じ表を使うために返す
 
     Raises:
-        HTTPException(400): 未対応の都道府県
+        HTTPException(400): 未対応の都道府県・受け付けていない（非公開または終了済みの）イベント
         HTTPException(404): 存在しない商品がある
         HTTPException(409): expected_shipping_fee があり、サーバーの送料と違う（detail は code 付きの辞書）
-        HTTPException(503): 送料表・商品の発送サイズを確認できない（既定額で決済しない）
+        HTTPException(503): イベント・送料表・商品の発送サイズを確認できない（既定額で決済しない）
     """
-    # 1. 公開中かつ終了前のイベントを、決済前に確定する。
+    # 1. イベント受け取りなら、公開中かつ終了前のイベントを決済前に確定し、イベント名と引換番号を body に入れる。
     if body.delivery_method == 'event':
         try:
             rows = admin_supabase.table('events').select('*').eq('id', body.event_id).limit(1).execute().data
@@ -2803,7 +2875,7 @@ def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict
             raise HTTPException(400, '選択されたイベントは受け付けていません。')
         body._event_name = event['name']
         body._pickup_code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(16))
-    # 2. まとめて発送とイベント受け取りは決済時の送料が 0 円。
+    # 2. まとめて発送とイベント受け取りは決済時の送料が 0 円（画面の送料が 0 円以外なら 409）。
     if body.delivery_method != 'standard':
         if body.expected_shipping_fee is not None and body.expected_shipping_fee != 0:
             raise _shipping_changed_error(0)
@@ -2813,10 +2885,10 @@ def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict
         rates = get_shipping_rates()
     except ShippingRatesUnavailable:
         raise HTTPException(503, PUBLIC_UNAVAILABLE_MESSAGE)
-    # 2. お届け先都道府県が表にあるか確かめる（SIZES の先頭サイズの表で判定）
+    # 4. お届け先都道府県が表にあるか確かめる（SIZES の先頭サイズの表で判定）
     if body.prefecture not in rates[SIZES[0]]:
         raise HTTPException(400, f'未対応の都道府県です: {body.prefecture}')
-    # 3. 商品ごとの発送サイズを読む。商品が無いときだけ 404、読み込みの失敗（列が無い・接続障害など）は 503
+    # 5. 商品ごとの発送サイズを読む。商品が無いときだけ 404、読み込みの失敗（列が無い・接続障害など）は 503
     # 変数の内容: product_ids: 注文行の商品 ID、size_map: 商品 ID → 発送サイズ。
     product_ids = [item.product_id for item in body.items]
     try:
@@ -2830,7 +2902,7 @@ def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict
     except Exception as e:
         logger.error('商品の発送サイズを読めませんでした: %s', type(e).__name__)
         raise HTTPException(503, PUBLIC_UNAVAILABLE_MESSAGE)
-    # 4. 送料を計算し、画面に表示した送料と違えば 409（金額を確認してもらう）
+    # 6. 送料を計算し、画面に表示した送料と違えば 409（金額を確認してもらう）
     shipping_fee, breakdown = _compute_shipping(body, rates, size_map)
     if body.expected_shipping_fee is not None and body.expected_shipping_fee != shipping_fee:
         raise _shipping_changed_error(shipping_fee)
@@ -2861,7 +2933,7 @@ def _recheck_shipping(body: 'OrderBody', product_map: dict[str, dict], rates: di
         return {}
     # 2. product_map の発送サイズで計算し直す（列が無い行は None になり 503）
     fee, breakdown = _compute_shipping(body, rates, {k: v.get('shipping_size') for k, v in product_map.items()})
-    # 2. 違えば決済前に 409
+    # 3. 先に確保した送料と違えば決済前に 409
     if fee != expected_fee:
         raise _shipping_changed_error(fee)
     return breakdown
@@ -3111,6 +3183,9 @@ def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] 
 
         Raises:
             HTTPException: _fee・_load_products・_check_points と同じ（409・400・404・503）
+
+        Returns:
+            なし。
         """
         # 1. 送料と小計（expected_subtotal があれば）の照合
         shipping_fee = _fee()[0]
@@ -3275,7 +3350,6 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown
     try:
         # 変数の内容: order: 決済後に DB へ保存した注文レコード。
         order = _save_order(body, product_map, subtotal, shipping_fee, payment_id)
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.critical('決済は成功したが注文の保存に失敗しました（Square Payment ID: %s）: %s', payment_id, error_summary(e))
         _notify_admin_critical(
@@ -3511,13 +3585,25 @@ def list_orders(_=Depends(require_auth)) -> list[dict]:
     Args:
         _: 認証依存として注入される値（この関数では使用しません）。
     """
-    # 1. 全注文を新着順で返す（管理者のみ）。
+    # 1. orders を作成日の新しい順に全件読んで返す。
     return admin_supabase.table('orders').select('*').order('created_at', desc=True).execute().data
 
 
 @router.get('/{order_id}/fulfillment-date')
 def get_fulfillment_date(order_id: str, _=Depends(require_auth)) -> dict:
-    """管理者が記録した配達日または引渡日と、その訂正履歴を返す。"""
+    """管理者が記録した配達日または引渡日と、その訂正履歴を返す（040）。
+
+    Args:
+        order_id: 注文の ID（UUID 形式でなければ 404）
+        _: 認証確認のために注入される値（この関数内では使用しません）
+
+    Returns:
+        'current'（最新の記録。記録が無ければ None）と 'history'（版の新しい順の記録のリスト）を持つ dict
+
+    Raises:
+        HTTPException(404): ID の形が違う・注文が存在しない場合
+        HTTPException(503): 履歴を読めない・応答の形が不正な場合
+    """
     if not is_uuid(order_id):
         raise HTTPException(404, '注文が見つかりません')
     # 1. 注文自体が無い場合は、履歴が空の注文とは区別する。
@@ -3553,7 +3639,22 @@ def get_fulfillment_date(order_id: str, _=Depends(require_auth)) -> dict:
 
 @router.put('/{order_id}/fulfillment-date')
 def record_fulfillment_date(order_id: str, body: FulfillmentDateBody, admin=Depends(require_auth)) -> dict:
-    """管理者が確認した配達日・引渡日を、競合を検出して履歴に追加する。"""
+    """管理者が確認した配達日・引渡日を、競合を検出して履歴に追加する（040）。
+
+    Args:
+        order_id: 注文の ID（UUID 形式でなければ 404）
+        body: 日付・画面が読んだ版・操作の ID・理由
+        admin: 認証済みの管理者の情報（操作者の ID を記録に使う）
+
+    Returns:
+        記録の結果（'date'・'revision'・'recorded_at'・'recorded_by'・'reason' を持つ dict）
+
+    Raises:
+        HTTPException(400): 日付または入力内容が不正な場合
+        HTTPException(404): ID の形が違う・注文が存在しない場合
+        HTTPException(409): 注文の状態または記録が変更されている場合（版の不一致・同じ操作の競合）
+        HTTPException(503): 管理者の ID を確認できない・記録に失敗した場合
+    """
     if not is_uuid(order_id):
         raise HTTPException(404, '注文が見つかりません')
     actor = admin.get('id') if isinstance(admin, dict) else None
@@ -3608,7 +3709,18 @@ def notify_cod_shipping(order_id: str, body: CodShippingNotificationBody, _=Depe
     """発送済みのまとめて発送注文について、確定した着払い送料をメールで知らせる。
 
     送信前に対象行を確保し、同時操作や送信結果不明時の重複送信を防ぐ。
-    Returns: 通知状態を更新した注文。送信結果不明時は手動確認が必要。
+
+    Args:
+        order_id: 注文の ID
+        body: 確定した着払い送料（fee）
+        _: 認証確認のために注入される値（この関数内では使用しません）
+
+    Returns:
+        通知状態を更新した注文。送信結果不明時は手動確認が必要。
+
+    Raises:
+        HTTPException(409): まとめて発送の発送済み注文でない・通知済みまたは送信結果の確認が必要な場合
+        HTTPException(503): メール送信が設定されていない場合
     """
     if not RESEND_API_KEY:
         raise HTTPException(503, 'メール送信が設定されていません。')
@@ -3664,20 +3776,39 @@ def _send_shipping_notification(order: dict) -> None:
         address = f"〒{order['postal_code']} {order['prefecture']}{order['city']}{order['address_line1']}"
         if order.get('address_line2'):
             address += f" {order['address_line2']}"
-        # 変数の内容: carrier: 発送に使う配送会社、tracking_lines: 追跡情報のメール本文行、tracking_number: 配送会社の追跡番号。
+        # 変数の内容: carrier: 発送に使う配送会社、tracking_lines: 追跡情報のメール本文行、numbers: 追跡番号のリスト。
         tracking_lines = ''
         carrier = order.get('carrier')
-        tracking_number = order.get('tracking_number')
-        if carrier or tracking_number:
+        numbers = split_tracking_numbers(order.get('tracking_number'))
+        if carrier or numbers:
             tracking_lines += '\n【配送情報】\n'
             if carrier:
                 tracking_lines += f'  配送会社: {carrier}\n'
-            if tracking_number:
-                tracking_lines += f'  お問い合わせ番号: {tracking_number}\n'
+            if numbers:
+                # 1 件は従来の書き方、複数は個口の数と連番で並べる
+                if len(numbers) == 1:
+                    tracking_lines += f'  お問い合わせ番号: {numbers[0]}\n'
+                else:
+                    tracking_lines += f'  お問い合わせ番号（{len(numbers)} 個口）:\n'
+                    for i, num in enumerate(numbers, 1):
+                        tracking_lines += f'    {i}. {num}\n'
                 # 変数の内容: url_template: 配送会社の追跡 URL テンプレート。
-                url_template = _CARRIER_TRACKING_URL.get(carrier or '')
-                if url_template:
-                    tracking_lines += f'  追跡URL: {url_template.format(tracking_number)}\n'
+                url_template = CARRIER_TRACKING_URL.get(carrier or '')
+                if url_template and '{}' in url_template:
+                    # 番号を入れた結果ページへ直接行ける配送会社（佐川急便・日本郵便）。番号ごとに並べる
+                    for num in numbers:
+                        if len(numbers) == 1:
+                            tracking_lines += f'  追跡URL: {url_template.format(num)}\n'
+                        else:
+                            tracking_lines += f'  追跡URL（{num}）: {url_template.format(num)}\n'
+                elif url_template:
+                    # 番号を入力して探す検索ページだけの配送会社（ヤマト運輸）。URL と案内は 1 回だけ
+                    note = (
+                        '（上のページで、お問い合わせ番号を入力して検索してください）'
+                        if len(numbers) == 1 else
+                        '（上のページで、お問い合わせ番号を入力して検索してください。複数の番号をまとめて検索できます）'
+                    )
+                    tracking_lines += f'  お問い合わせ番号検索ページ: {url_template}\n  {note}\n'
         # 2. 本文を組み立てて送る
         # 変数の内容: text: 配送先・追跡情報を含む発送通知の本文。
         text = (
@@ -3703,7 +3834,6 @@ def _send_shipping_notification(order: dict) -> None:
             'subject': f'発送のお知らせ（注文番号: {order_no}）| ei8ht plants',
             'text': text,
         })
-    # 変数の内容: e: except で捕捉した処理例外。
     except Exception as e:
         logger.error('発送のお知らせメールの送信に失敗しました: %s', error_summary(e))
 
@@ -3816,7 +3946,10 @@ def update_order_status(order_id: str, body: OrderStatusPatch, _=Depends(require
     if body.status == 'shipped':
         if body.carrier is not None:
             patch['carrier'] = body.carrier
-        if body.tracking_number is not None:
+        if body.tracking_numbers is not None:
+            # 複数口は改行でつないで 1 つの列に保存する（空のリストは番号なし）
+            patch['tracking_number'] = '\n'.join(body.tracking_numbers) or None
+        elif body.tracking_number is not None:
             patch['tracking_number'] = body.tracking_number
     # 2. 対象注文を更新し、存在しない ID は 404 にする。
     # 変数の内容: updated: 更新後の注文行。

@@ -13,7 +13,7 @@
   3. 間違えたら 24 時間以内に POST /api/admin/venue-points/{grant_id}/revoke で取り消す（理由必須。使用の戻しと付与の取り消しを一緒に）
   4. GET /api/admin/venue-points で一覧（新しい順・ページ送り）
 
-すべて管理者だけ（Depends(require_admin)）。操作した管理者は members._admin_actor_id で取り、DB 関数の p_actor_id に渡す。
+すべて管理者だけ（Depends(require_admin)）。操作した管理者は points_common.admin_actor_id で取り、DB 関数の p_actor_id に渡す。
 
 守っていること:
 - QR のトークンは本文でだけ受け取る（URL・クエリに載せない）。サーバーで SHA-256 を計算して DB 関数に渡す。
@@ -44,16 +44,23 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from ..auth import AuthUser, _is_admin_user_strict, require_admin
+from ..config import MAX_PAGE, POINT_USE_UNIT
 from ..db import admin_supabase
 from ..rate_limit import venue_grant_limiter, venue_resolve_limiter, venue_revoke_limiter
-from ..utils.errors import error_summary
+from ..services.points_common import (
+    MAX_POINT_BALANCE,
+    MAX_POINT_RATE_BP,
+    admin_actor_id,
+    parse_timestamp,
+    rows_strict,
+)
+from ..utils.errors import coded_error, error_summary
 from ..utils.ids import is_uuid
-from .members import MAX_POINT_BALANCE, MAX_POINT_RATE_BP, _admin_actor_id, _parse_timestamp, _rows
 
 # 変数の内容: logger: モジュール名を使って記録するロガー。
 logger = logging.getLogger(__name__)
 
-# 会場での付与の API のルーター（/api/admin/venue-points）
+# 会場でのポイントの使用・付与の API のルーター（/api/admin/venue-points。042 で付与、043 で使用も扱う）
 router = APIRouter(prefix='/admin/venue-points', tags=['admin-venue-points'])
 
 # ============================================================
@@ -67,12 +74,8 @@ VENUE_DAILY_LIMIT_YEN = 300_000
 VENUE_REVOKE_WINDOW = timedelta(hours=24)
 # 付与の一覧の 1 ページの件数
 VENUE_LIST_PAGE_SIZE = 20
-# ページ番号の上限（大きすぎる OFFSET で DB に負担をかけない）
-_MAX_PAGE = 1000
 # 画面が送る expected_points の上限（1 回の金額の上限 × 付与率の上限）
 _MAX_EXPECTED_POINTS = VENUE_MAX_AMOUNT_YEN * MAX_POINT_RATE_BP // 10000
-# 使うポイントの単位（100 の倍数だけ使える）。DB の venue_use_config の use_unit と同じ値にする（043）
-VENUE_USE_UNIT = 100
 # 1 回に使えるポイントの上限（使用は金額以下なので、金額の上限と同じ）
 _MAX_USED_POINTS = VENUE_MAX_AMOUNT_YEN
 # 会員証のトークンの形（secrets.token_urlsafe(32) の 43 文字の base64url）
@@ -122,21 +125,6 @@ _RESOLVE_REASONS = ('token_invalid', 'member_unavailable')
 _BP_DENOMINATOR = 10000
 
 
-def _venue_error(status: int, code: str, message: str) -> HTTPException:
-    """会場の付与の API の 4xx・5xx を {code, message} の形で作る。
-
-    Args:
-        status: HTTP ステータス
-        code: 機械が読む理由コード（英字）
-        message: 管理者に見せる日本語の文言（トークン・メール・名前は入れない）
-
-    Returns:
-        HTTPException
-    """
-    # 1. 決まった形の detail で例外を作って返す（投げるのは呼び出し側）。
-    return HTTPException(status_code=status, detail={'code': code, 'message': message})
-
-
 def _venue_unavailable() -> HTTPException:
     """DB の障害・想定外の応答で処理できなかったときの 503 を作る（例外の原文は出さない）。
 
@@ -146,7 +134,7 @@ def _venue_unavailable() -> HTTPException:
         HTTPException(503)
     """
     # 1. 決まった文言の 503 を返す。
-    return _venue_error(503, 'venue_unavailable', 'いまはポイントの処理ができません。時間をおいてもう一度お試しください。')
+    return coded_error(503, 'venue_unavailable', 'いまはポイントの処理ができません。時間をおいてもう一度お試しください。')
 
 
 def _rejection(table: dict, reason: Any, fn_name: str) -> HTTPException:
@@ -163,7 +151,7 @@ def _rejection(table: dict, reason: Any, fn_name: str) -> HTTPException:
     # 1. 表にある理由なら、そのステータスと文言にする。知らない理由は想定外として 503。
     if isinstance(reason, str) and reason in table:
         status, message = table[reason]
-        return _venue_error(status, reason, message)
+        return coded_error(status, reason, message)
     logger.error('%s が想定外の理由を返しました: %s', fn_name, str(reason)[:40])
     return _venue_unavailable()
 
@@ -214,7 +202,7 @@ def _token_hash(token: str) -> str:
     # 1. 形が違えば、DB を引かずに断る。
     if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token):
         status, message = _GRANT_REJECTIONS['token_malformed']
-        raise _venue_error(status, 'token_malformed', message)
+        raise coded_error(status, 'token_malformed', message)
     # 2. 会員証の発行（members.issue_card_token）と同じ計算でハッシュにする。
     return hashlib.sha256(token.encode('ascii')).hexdigest()
 
@@ -241,7 +229,7 @@ class VenueGrantBody(BaseModel):
     amount_yen: int = Field(strict=True, ge=1, le=VENUE_MAX_AMOUNT_YEN)
     # 使うポイント（043。整数だけ・0 か 100 の倍数。省略は 0＝付与だけ。100 の倍数でない・範囲外は 422。
     #   画面は確認（resolve）の use_points をそのまま送る。トークンの値と違えば DB が 409 use_points_mismatch で断る）
-    used_points: int = Field(0, strict=True, ge=0, le=_MAX_USED_POINTS, multiple_of=VENUE_USE_UNIT)
+    used_points: int = Field(0, strict=True, ge=0, le=_MAX_USED_POINTS, multiple_of=POINT_USE_UNIT)
     # 画面が確認に出した付与ポイント（floor((amount_yen − used_points) × 今の率 / 10000)。違えば 409 rate_changed）
     expected_points: int = Field(strict=True, ge=0, le=_MAX_EXPECTED_POINTS)
     # 操作の ID（画面が 1 回の付与の操作ごとに作る UUID。再送で二重に付与しない）
@@ -330,7 +318,7 @@ def _recent_item(item: Any) -> dict:
         ValueError: 形が違う
     """
     # 1. 項目ごとに形を確かめる（付与は使用があれば 0 もある。使用は 0 以上で金額以下）。
-    if (not isinstance(item, dict) or _parse_timestamp(item.get('created_at')) is None
+    if (not isinstance(item, dict) or parse_timestamp(item.get('created_at')) is None
             or not _is_int(item.get('amount_yen'), 1, VENUE_MAX_AMOUNT_YEN)
             or not _is_int(item.get('used_points'), 0, _MAX_USED_POINTS)
             or not _is_int(item.get('points'), 0, _MAX_EXPECTED_POINTS)
@@ -387,7 +375,7 @@ def _resolve_or_reason(token_hash: str) -> tuple[Optional[dict], Optional[str]]:
                 or not isinstance(data.get('enabled'), bool)
                 or not _is_int(data.get('rate_bp'), 0, MAX_POINT_RATE_BP)
                 or not _is_int(data.get('use_points'), 0, MAX_POINT_BALANCE)
-                or data['use_points'] % VENUE_USE_UNIT != 0
+                or data['use_points'] % POINT_USE_UNIT != 0
                 or not isinstance(recent, list)):
             raise ValueError('point_venue_resolve の値が想定外です')
         items = [_recent_item(r) for r in recent]
@@ -519,7 +507,7 @@ def resolve_member_card(payload: Any = Body(...), admin: AuthUser = Depends(requ
         HTTPException(503): DB の障害・管理者かどうかを確かめられない
     """
     # 1. 操作した管理者を確かめ、回数を数える（失敗も数えるので最初に数える）
-    actor = _admin_actor_id(admin)
+    actor = admin_actor_id(admin)
     venue_resolve_limiter.check(actor)
     # 2. 本文とトークンの形を確かめ、ハッシュにして持ち主を読む
     body = _parse_body(VenueResolveBody, payload)
@@ -586,7 +574,7 @@ def grant_venue_points(payload: Any = Body(...), admin: AuthUser = Depends(requi
         HTTPException(503): DB の障害・戻り値が想定外・管理者かどうかを確かめられない
     """
     # 1. 操作した管理者を確かめ、回数を数える
-    actor = _admin_actor_id(admin)
+    actor = admin_actor_id(admin)
     venue_grant_limiter.check(actor)
     # 2. 本文とトークンの形を確かめる。使用が金額を超えるものは DB を引かずに断る（DB 関数も同じく断る）
     body = _parse_body(VenueGrantBody, payload)
@@ -681,7 +669,7 @@ def revoke_venue_points(grant_id: str, payload: Any = Body(None), admin: AuthUse
         HTTPException(503): DB の障害・戻り値が想定外
     """
     # 1. 操作した管理者を確かめ、回数を数える。ID の形が違えば DB を引かずに 404
-    actor = _admin_actor_id(admin)
+    actor = admin_actor_id(admin)
     venue_revoke_limiter.check(actor)
     if not is_uuid(grant_id):
         raise _rejection(_REVOKE_REJECTIONS, 'not_found', 'venue_revoke')
@@ -689,7 +677,7 @@ def revoke_venue_points(grant_id: str, payload: Any = Body(None), admin: AuthUse
     try:
         body = VenueRevokeBody.model_validate(payload)
     except ValidationError:
-        raise _venue_error(422, 'invalid_reason', _REVOKE_REJECTIONS['invalid_reason'][1]) from None
+        raise coded_error(422, 'invalid_reason', _REVOKE_REJECTIONS['invalid_reason'][1]) from None
     # 3. DB 関数で取り消す
     try:
         result = admin_supabase.rpc('point_venue_revoke', {
@@ -697,7 +685,7 @@ def revoke_venue_points(grant_id: str, payload: Any = Body(None), admin: AuthUse
         }).execute().data
     except Exception as e:
         if getattr(e, 'code', None) == '40001':
-            raise _venue_error(409, 'retry', '同時に別の処理が行われました。もう一度お試しください。') from None
+            raise coded_error(409, 'retry', '同時に別の処理が行われました。もう一度お試しください。') from None
         logger.error('会場での付与の取り消しに失敗しました: %s', error_summary(e))
         raise _venue_unavailable() from None
     # 4. 戻り値を分ける
@@ -738,7 +726,7 @@ def _list_item(row: dict, actor: str, now: datetime) -> dict:
         raw = member.get('name') if member else None
         name = _display_name(raw.strip()[:1] if isinstance(raw, str) else None)
     # 2. 取り消せるか（取り消していない・会員が有効・24 時間以内。最終の判定は DB 関数が行う）
-    created = _parse_timestamp(row.get('created_at'))
+    created = parse_timestamp(row.get('created_at'))
     revoked = row.get('revoked_at') is not None
     revocable = (not revoked and not withdrawn and created is not None and now - created < VENUE_REVOKE_WINDOW)
     return {
@@ -756,7 +744,7 @@ def _list_item(row: dict, actor: str, now: datetime) -> dict:
 
 
 @router.get('')
-def list_venue_grants(page: int = Query(1, ge=1, le=_MAX_PAGE), event_id: Optional[str] = Query(None),
+def list_venue_grants(page: int = Query(1, ge=1, le=MAX_PAGE), event_id: Optional[str] = Query(None),
                       admin: AuthUser = Depends(require_admin)) -> dict:
     """会場での付与の一覧を新しい順に返す（ページ送り。1 件多く読んで次のページの有無を決める）。
 
@@ -774,16 +762,16 @@ def list_venue_grants(page: int = Query(1, ge=1, le=_MAX_PAGE), event_id: Option
         HTTPException(503): DB の障害・想定外の応答
     """
     # 1. 管理者の ID と、絞り込みのイベントの ID の形を確かめる
-    actor = _admin_actor_id(admin)
+    actor = admin_actor_id(admin)
     if event_id is not None and not is_uuid(event_id):
-        raise _venue_error(422, 'invalid_event_id', 'イベントの ID の形が正しくありません。')
+        raise coded_error(422, 'invalid_event_id', 'イベントの ID の形が正しくありません。')
     # 2. 1 ページ分 + 1 件を新しい順（同じ日時なら ID の大きい順）に読む
     offset = (page - 1) * VENUE_LIST_PAGE_SIZE
     try:
         query = admin_supabase.table('venue_point_grants').select(_LIST_SELECT)
         if event_id is not None:
             query = query.eq('event_id', event_id)
-        rows = _rows(query.order('created_at', desc=True).order('id', desc=True)
+        rows = rows_strict(query.order('created_at', desc=True).order('id', desc=True)
                      .range(offset, offset + VENUE_LIST_PAGE_SIZE).execute())
     except Exception as e:
         logger.error('会場での付与の一覧を読めませんでした: %s', error_summary(e))

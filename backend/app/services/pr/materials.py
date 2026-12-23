@@ -158,7 +158,7 @@ def _format_event_date(start: str, end: str | None, today: date) -> str:
     return one(s) if e == s else f'{one(s)}〜{one(e)}'
 
 
-def _rows(query) -> list[dict]:
+def query_rows_or_empty(query) -> list[dict]:
     """問い合わせを実行し、行のリストを返す（data が無ければ空）。
 
     Args:
@@ -189,7 +189,7 @@ def _load_events(today: date) -> list[dict]:
     horizon = (today + timedelta(days=EVENT_LOOKAHEAD_DAYS)).isoformat()
     today_s = today.isoformat()
     not_ended = f'end_date.gte.{today_s},and(end_date.is.null,start_date.gte.{today_s})'
-    rows = _rows(
+    rows = query_rows_or_empty(
         admin_supabase.table('events').select(EVENT_COLUMNS)
         .eq('is_published', True).lte('start_date', horizon).or_(not_ended).order('start_date').limit(_FETCH_LIMIT)
     )
@@ -204,7 +204,7 @@ def _load_products() -> list[dict]:
         is_published が True で stock が 1 以上の商品の行
     """
     # 1. 公開・在庫ありに絞って読む
-    rows = _rows(
+    rows = query_rows_or_empty(
         admin_supabase.table('products').select(PRODUCT_COLUMNS)
         .eq('is_published', True).gt('stock', 0).order('created_at', desc=True).limit(_FETCH_LIMIT)
     )
@@ -222,7 +222,7 @@ def _load_articles() -> list[dict]:
         is_published が True の記事の行（本文は読まない）
     """
     # 1. 公開に絞って読む
-    rows = _rows(
+    rows = query_rows_or_empty(
         admin_supabase.table('articles').select(ARTICLE_COLUMNS)
         .eq('is_published', True).order('published_at', desc=True).limit(_FETCH_LIMIT)
     )
@@ -237,7 +237,7 @@ def _load_stockists() -> list[dict]:
         取扱店の行
     """
     # 1. 表示順で読む
-    return [r for r in _rows(admin_supabase.table('stockists').select(STOCKIST_COLUMNS).order('display_order').limit(_FETCH_LIMIT)) if r.get('id')]
+    return [r for r in query_rows_or_empty(admin_supabase.table('stockists').select(STOCKIST_COLUMNS).order('display_order').limit(_FETCH_LIMIT)) if r.get('id')]
 
 
 def _load_recent_topics(today: date) -> dict[str, list[dict]]:
@@ -252,7 +252,7 @@ def _load_recent_topics(today: date) -> dict[str, list[dict]]:
     # 1. 直近 RECENT_TOPIC_DAYS 日の提案を読む
     # 変数の内容: since: 読み始める日、rows: 読んだ行、result: ブランドごとの一覧。
     since = (today - timedelta(days=RECENT_TOPIC_DAYS)).isoformat()
-    rows = _rows(
+    rows = query_rows_or_empty(
         admin_supabase.table('pr_proposals').select(RECENT_PROPOSAL_COLUMNS)
         .gte('target_date', since).order('target_date', desc=True).limit(300)
     )

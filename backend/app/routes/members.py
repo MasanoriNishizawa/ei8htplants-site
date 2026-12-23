@@ -60,11 +60,19 @@ from ..auth import (
     require_confirmed_account,
     require_confirmed_member,
 )
+from ..config import BEARER_PREFIX, MAX_PAGE, MEMBERS_TABLE, POINT_USE_UNIT
 from ..db import admin_supabase
 from ..rate_limit import admin_points_summary_limiter, client_ip, member_card_limiter, member_limiter, member_write_limiter
-from ..utils.errors import error_summary
+from ..services.points_common import (
+    MAX_POINT_BALANCE,
+    MAX_POINT_RATE_BP,
+    admin_actor_id,
+    parse_timestamp,
+    rows_strict,
+)
+from ..utils.errors import coded_error as _member_error, error_summary
 from ..utils.ids import is_uuid
-from .orders import _CARRIER_TRACKING_URL, _order_no
+from ..utils.order_format import order_no as _order_no, split_tracking_numbers, tracking_url_for
 
 # 変数の内容: logger: モジュール名を使って記録するロガー。
 logger = logging.getLogger(__name__)
@@ -76,9 +84,7 @@ admin_router = APIRouter(prefix='/admin/members', tags=['admin-members'])
 # 管理者のポイントの設定の API のルーター（/api/admin/points）
 points_admin_router = APIRouter(prefix='/admin/points', tags=['admin-points'])
 
-# 会員の情報を入れる表・会員証のトークンの表・退会の記録の表（038 で作る）
-_MEMBERS_TABLE = 'members'
-_CARD_TOKENS_TABLE = 'member_card_tokens'
+# 退会の記録の表（038 で作る）
 _DELETIONS_TABLE = 'member_deletions'
 
 # 会員情報として返す・更新できる列（注文 API の列名と長さに合わせる。購入画面へそのまま入れられる）
@@ -94,10 +100,6 @@ CARD_TOKEN_TTL_SECONDS = 300
 # 会場で使うポイントを結びつけた会員証のトークンの有効期限（秒）。2 分（043。DB の venue_use_config と同じ値。
 # 使う量に同意した QR を長く残さないため短くする）
 CARD_TOKEN_USE_TTL_SECONDS = 120
-# 会場で使うポイントの単位（100 の倍数だけ使える。043。DB の venue_use_config の use_unit と同じ値）
-CARD_USE_POINTS_UNIT = 100
-# API の数値を JavaScript で正確に表せる残高の上限。
-MAX_POINT_BALANCE = 9007199254740991
 # 会員証のトークンの乱数のバイト数（32 バイト = 256 ビット）
 _CARD_TOKEN_BYTES = 32
 
@@ -114,16 +116,12 @@ POINT_HISTORY_PAGE_SIZE = 20
 POINT_SETTINGS_HISTORY_LIMIT = 20
 # 管理者の手動調整の 1 回の上限（DB 関数 point_admin_adjust と同じ値。入力の段階でも 422 にする）
 MAX_POINT_ADJUST = 100_000
-# 付与率の上限（基点。1000 = 10%。DB の point_settings と同じ値）
-MAX_POINT_RATE_BP = 1000
 # 管理画面の会員一覧の 1 ページの件数
 ADMIN_MEMBERS_PAGE_SIZE = 20
 # 管理画面の会員詳細に出す注文の最大件数
 ADMIN_MEMBER_ORDERS_LIMIT = 200
 # Auth のユーザー削除の再試行で、1 回に処理する件数の上限
 DELETION_RETRY_BATCH = 50
-# ページ番号の上限（大きすぎる OFFSET で DB に負担をかけない）
-_MAX_PAGE = 1000
 
 # 購入履歴の一覧で返す注文の列（内部情報は返さない）
 _MEMBER_ORDER_LIST_SELECT = (
@@ -178,42 +176,6 @@ def _summary_unavailable() -> HTTPException:
     })
 
 
-def _member_error(status: int, code: str, message: str) -> HTTPException:
-    """会員 API の 4xx を {code, message} の形で作る。
-
-    Args:
-        status: HTTP ステータス
-        code: 機械が読む識別子
-        message: 利用者に見せる日本語の文言（メール・トークンの値は入れない）
-
-    Returns:
-        HTTPException
-    """
-    # 1. 決まった形の detail で例外を作って返す。
-    return HTTPException(status_code=status, detail={'code': code, 'message': message})
-
-
-def _rows(result: Any) -> list:
-    """Supabase の応答から行のリストを取り出す。リストでなければ障害として例外にする。
-
-    Args:
-        result: execute() の戻り値
-
-    Raises:
-        ValueError: data がリストでない・辞書でない要素がある（想定外の形の）場合
-
-    Returns:
-        行（dict）のリスト
-    """
-    # 1. data がリストで、要素がすべて辞書のときだけ返す。それ以外は想定外として例外にする
-    #    （辞書でない要素を黙って捨てると、異常な応答を「0 件」と取り違えるため）。
-    # 変数の内容: data: 応答の data。
-    data = getattr(result, 'data', None)
-    if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
-        raise ValueError('応答の形が想定外です')
-    return data
-
-
 def _profile_response(row: dict, email: Optional[str]) -> dict:
     """members の行から、会員情報の応答を作る（返す列を限定する）。
 
@@ -250,7 +212,7 @@ def _load_profile_row(user_id: str) -> Optional[dict]:
     #    ID が違う・必要な列が無い・2 行以上などは 503）。障害も 503。
     try:
         # 変数の内容: result: members の検索結果。
-        result = admin_supabase.table(_MEMBERS_TABLE).select(_PROFILE_SELECT).eq('user_id', user_id).limit(1).execute()
+        result = admin_supabase.table(MEMBERS_TABLE).select(_PROFILE_SELECT).eq('user_id', user_id).limit(1).execute()
         # 変数の内容: row: 本人の行（無ければ None）。
         row = _single_row_or_none(getattr(result, 'data', None), user_id, _PROFILE_REQUIRED)
         if row is not None:
@@ -259,26 +221,6 @@ def _load_profile_row(user_id: str) -> Optional[dict]:
     except Exception as e:
         logger.error('members の読み込みに失敗しました: %s', error_summary(e))
         raise _unavailable() from None
-
-
-def _parse_timestamp(value: Any) -> Optional[datetime]:
-    """DB から返った日時の文字列を、タイムゾーン付きの datetime にする。読めなければ None。
-
-    Args:
-        value: 日時の値（PostgREST は ISO 形式の文字列で返す）
-
-    Returns:
-        タイムゾーン付きの datetime。文字列でない・読めない・タイムゾーンが無いときは None
-    """
-    # 1. 文字列を ISO 形式として読む（末尾 Z も読める）。タイムゾーンが無ければ使わない。
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        # 変数の内容: parsed: 読んだ日時。
-        parsed = datetime.fromisoformat(value.strip())
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo is not None else None
 
 
 def _check_profile_row(row: dict) -> None:
@@ -291,9 +233,12 @@ def _check_profile_row(row: dict) -> None:
 
     Raises:
         ValueError: updated_at が日時として読めない・withdrawn_at が想定外の値の場合
+
+    Returns:
+        なし。
     """
     # 1. updated_at が日時か、withdrawn_at が想定内か（is_withdrawn_row が例外を投げないか）を確かめる。
-    if _parse_timestamp(row.get('updated_at')) is None:
+    if parse_timestamp(row.get('updated_at')) is None:
         raise ValueError('updated_at が日時ではありません')
     is_withdrawn_row(row)
 
@@ -457,7 +402,7 @@ def initialize_member(request: Request, user: AuthUser = Depends(require_confirm
     member_write_limiter.check(client_ip(request))
     # 2. 行が無ければ作る（あれば何もしない。退会済みの行も変えない）。
     try:
-        admin_supabase.table(_MEMBERS_TABLE).upsert(
+        admin_supabase.table(MEMBERS_TABLE).upsert(
             {'user_id': user['id']}, on_conflict='user_id', ignore_duplicates=True,
         ).execute()
     except Exception as e:
@@ -540,7 +485,7 @@ def update_me(body: MemberProfilePatch, request: Request, user: AuthUser = Depen
     try:
         # 変数の内容: result: 更新の結果（data に更新した行）。
         result = (
-            admin_supabase.table(_MEMBERS_TABLE).update(values)
+            admin_supabase.table(MEMBERS_TABLE).update(values)
             .eq('user_id', user['id']).is_('withdrawn_at', 'null')
             .eq('updated_at', _timestamp_param(expected)).execute()
         )
@@ -647,8 +592,8 @@ def _point_balance(user_id: str) -> dict:
         balance, expiry, last_purchase = row.get('balance'), row.get('expires_at'), row.get('last_purchase_at')
         expired = row.get('expired')
         if (type(balance) is not int or not -MAX_POINT_BALANCE <= balance <= MAX_POINT_BALANCE
-                or (expiry is not None and _parse_timestamp(expiry) is None)
-                or (last_purchase is not None and _parse_timestamp(last_purchase) is None)
+                or (expiry is not None and parse_timestamp(expiry) is None)
+                or (last_purchase is not None and parse_timestamp(last_purchase) is None)
                 or (balance > 0 and expiry is None) or not isinstance(expired, bool)):
             raise ValueError('ポイント残高の値が不正です')
         return {'balance': balance, 'expires_at': expiry, 'last_purchase_at': last_purchase, 'expired': expired}
@@ -668,7 +613,7 @@ def _point_settings_row() -> dict:
     """
     try:
         # 1. id = 1 の行を読む
-        rows = _rows(admin_supabase.table('point_settings').select('enabled, rate_bp, updated_at, updated_by')
+        rows = rows_strict(admin_supabase.table('point_settings').select('enabled, rate_bp, updated_at, updated_by')
                      .eq('id', 1).limit(1).execute())
         if not rows:
             return {'enabled': False, 'rate_bp': 0, 'updated_at': None, 'updated_by': None}
@@ -704,7 +649,7 @@ def _point_history(user_id: str, page: int, columns: str, keys: tuple[str, ...])
     # 1. 1 ページ分 + 1 件を新しい順（同じ日時なら ID の大きい順）に読む
     offset = (page - 1) * POINT_HISTORY_PAGE_SIZE
     try:
-        rows = _rows(
+        rows = rows_strict(
             admin_supabase.table('point_ledger').select(columns).eq('member_id', user_id)
             .order('created_at', desc=True).order('id', desc=True)
             .range(offset, offset + POINT_HISTORY_PAGE_SIZE).execute()
@@ -787,7 +732,7 @@ router.routes.append(APIRoute('/points/status', get_public_point_status, methods
 
 
 @router.get('/me/points/history')
-def get_my_point_history(request: Request, page: int = Query(1, ge=1, le=_MAX_PAGE),
+def get_my_point_history(request: Request, page: int = Query(1, ge=1, le=MAX_PAGE),
                          user: AuthUser = Depends(require_confirmed_member)) -> dict:
     """認証済みの会員本人のポイントの履歴を新しい順に返す（台帳の行。個人情報は含めない）。
 
@@ -816,7 +761,7 @@ def get_my_point_history(request: Request, page: int = Query(1, ge=1, le=_MAX_PA
 
 
 @router.get('/me/orders')
-def list_my_orders(request: Request, page: int = Query(1, ge=1, le=_MAX_PAGE),
+def list_my_orders(request: Request, page: int = Query(1, ge=1, le=MAX_PAGE),
                    user: AuthUser = Depends(require_confirmed_member)) -> dict:
     """本人の購入履歴の一覧を新しい順に返す（member_id が本人の注文だけ）。
 
@@ -849,7 +794,7 @@ def list_my_orders(request: Request, page: int = Query(1, ge=1, le=_MAX_PAGE),
             .range(offset, offset + MEMBER_ORDERS_PAGE_SIZE - 1).execute()
         )
         # 変数の内容: rows: 1 ページ分の注文。
-        rows = _rows(result)
+        rows = rows_strict(result)
     except Exception as e:
         logger.error('会員の購入履歴の読み込みに失敗しました: %s', error_summary(e))
         raise _unavailable() from None
@@ -893,7 +838,7 @@ def get_my_order(order_id: str, request: Request, user: AuthUser = Depends(requi
     # 2. 注文 ID と本人の member_id の両方で絞って 1 件読む。
     try:
         # 変数の内容: rows: 一致した注文（0 件か 1 件）。
-        rows = _rows(
+        rows = rows_strict(
             admin_supabase.table('orders').select(_MEMBER_ORDER_DETAIL_SELECT)
             .eq('id', order_id).eq('member_id', user['id']).limit(1).execute()
         )
@@ -906,17 +851,22 @@ def get_my_order(order_id: str, request: Request, user: AuthUser = Depends(requi
     # 変数の内容: row: 本人の注文の行。
     row = rows[0]
     # 4. 一覧と同じ項目に、詳細の項目を足して返す。
-    # 変数の内容: carrier: 配送会社、tracking: 追跡番号、template: 追跡ページの URL のひな形（無ければ None）。
+    # 変数の内容: carrier: 配送会社、tracking: 保存した追跡番号の文字列（複数口は改行つなぎ）。
     carrier = row.get('carrier')
     tracking = row.get('tracking_number')
-    template = _CARRIER_TRACKING_URL.get(carrier) if isinstance(carrier, str) else None
+    # 変数の内容: numbers: 番号ごとのリスト、urls: 番号ごとの追跡ページ URL（無ければ None）。
+    numbers = split_tracking_numbers(tracking)
+    urls = [tracking_url_for(carrier, n) for n in numbers]
     return {
         **_member_order_summary(row),
         'pickup_code': row.get('pickup_code'),
         'cod_shipping_fee': row.get('cod_shipping_fee'),
         'carrier': carrier,
         'tracking_number': tracking,
-        'tracking_url': template.format(tracking) if template and tracking else None,
+        # 古い画面のための 1 件目の URL。複数口のときは URL が 1 つに決まらないので None（番号ごとの URL は tracking_urls）
+        'tracking_url': urls[0] if len(numbers) == 1 else None,
+        'tracking_numbers': numbers,
+        'tracking_urls': urls,
         **{k: row.get(k) for k in (
             'customer_name', 'customer_email', 'customer_phone', 'postal_code', 'prefecture',
             'city', 'address_line1', 'address_line2', 'note')},
@@ -930,7 +880,7 @@ class CardTokenBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     # 会場で使うポイント（整数だけ。0 か 100 の倍数。省略・0 は付与だけ＝042 と同じ）
-    use_points: int = Field(0, strict=True, ge=0, le=MAX_POINT_BALANCE, multiple_of=CARD_USE_POINTS_UNIT)
+    use_points: int = Field(0, strict=True, ge=0, le=MAX_POINT_BALANCE, multiple_of=POINT_USE_UNIT)
 
 
 # 変数の内容: _CARD_TOKEN_REJECTIONS: 会員証の発行を断った理由 → (HTTP ステータス, 画面に出す文言)。
@@ -1057,9 +1007,9 @@ def _jwt_claims(authorization: str) -> Optional[dict]:
     Returns:
         claims の dict。読めなければ None
     """
-    # 1. 'Bearer ' を除き、3 つに分けた真ん中（payload）を取り出す。
+    # 1. 'Bearer ' の接頭辞を除き、3 つに分けた真ん中（payload）を取り出す。
     # 変数の内容: token: JWT、parts: '.' で分けたもの。
-    token = authorization.removeprefix('Bearer ').strip()
+    token = authorization.removeprefix(BEARER_PREFIX).strip()
     parts = token.split('.')
     if len(parts) != 3:
         return None
@@ -1182,6 +1132,9 @@ def _record_deletion_attempt(user_id: str, done: bool) -> None:
     Args:
         user_id: 退会した会員のユーザー ID
         done: Auth のユーザーを消し終えた（またはもういないと確かめた）なら True
+
+    Returns:
+        なし。
     """
     # 1. DB 関数で回数・日時を 1 つの UPDATE で記録する。
     try:
@@ -1316,7 +1269,7 @@ class AdminMemberSearchBody(BaseModel):
     # 検索語（任意。100 文字まで。メール・氏名・フリガナの部分一致。空・空白だけなら全件）
     q: Optional[str] = Field(default=None, max_length=100)
     # ページ番号（1 から。1 ページ ADMIN_MEMBERS_PAGE_SIZE 件）
-    page: int = Field(default=1, ge=1, le=_MAX_PAGE)
+    page: int = Field(default=1, ge=1, le=MAX_PAGE)
 
 
 def _call_admin_list_members(query: Optional[str], limit: int, offset: int) -> list:
@@ -1334,7 +1287,7 @@ def _call_admin_list_members(query: Optional[str], limit: int, offset: int) -> l
         行（dict）のリスト。各行に total_count がある
     """
     # 1. DB 関数を呼び、応答を確かめて返す。
-    return _rows(admin_supabase.rpc('admin_list_members', {
+    return rows_strict(admin_supabase.rpc('admin_list_members', {
         'p_query': query, 'p_limit': limit, 'p_offset': offset,
     }).execute())
 
@@ -1458,7 +1411,7 @@ def admin_retry_deletions(_=Depends(require_admin)) -> dict:
     # 1. 対象（done_at が NULL）を「未試行 → 古い試行」「同じなら受付の古い順」に読む。
     try:
         # 変数の内容: targets: 再試行する行。
-        targets = _rows(
+        targets = rows_strict(
             admin_supabase.table(_DELETIONS_TABLE).select('user_id').is_('done_at', 'null')
             .order('last_attempt_at', nullsfirst=True).order('requested_at')
             .limit(DELETION_RETRY_BATCH).execute()
@@ -1505,6 +1458,9 @@ def _require_active_member(user_id: str) -> None:
     Raises:
         HTTPException(404): ID の形が違う・会員がいない・退会済み
         HTTPException(503): DB の障害
+
+    Returns:
+        なし。
     """
     # 1. ID の形・行の有無・退会を確かめる
     if not is_uuid(user_id):
@@ -1512,26 +1468,6 @@ def _require_active_member(user_id: str) -> None:
     member = _load_profile_row(user_id)
     if member is None or _withdrawn(member):
         raise HTTPException(status_code=404, detail='Not found')
-
-
-def _admin_actor_id(admin: Any) -> str:
-    """require_admin の結果から、操作した管理者のユーザー ID（UUID）を取り出す（DB 関数の p_actor_id に渡す）。
-
-    Args:
-        admin: require_admin が返したユーザー情報
-
-    Returns:
-        管理者のユーザー ID
-
-    Raises:
-        HTTPException(503): ID が取れない・UUID の形でない（だれが操作したか記録できないので操作しない）
-    """
-    # 1. 辞書の id が UUID の形のときだけ使う
-    actor = admin.get('id') if isinstance(admin, dict) else None
-    if not isinstance(actor, str) or not is_uuid(actor):
-        logger.error('管理者のユーザー ID を確認できませんでした')
-        raise HTTPException(status_code=503, detail={'code': 'admin_unavailable', 'message': '管理者の情報を確認できません。ログインし直してください。'})
-    return actor
 
 
 @admin_router.get('/{user_id}/points')
@@ -1557,7 +1493,7 @@ def admin_get_member_points(user_id: str, _=Depends(require_admin)) -> dict:
 
 
 @admin_router.get('/{user_id}/points/history')
-def admin_get_member_point_history(user_id: str, page: int = Query(1, ge=1, le=_MAX_PAGE),
+def admin_get_member_point_history(user_id: str, page: int = Query(1, ge=1, le=MAX_PAGE),
                                    _=Depends(require_admin)) -> dict:
     """管理者が、有効な会員のポイントの履歴を新しい順に読む（理由・操作した管理者の ID も返す）。
 
@@ -1680,7 +1616,7 @@ def admin_adjust_member_points(user_id: str, body: PointAdjustBody, admin: AuthU
     # 1. ID の形と、操作した管理者の ID を確かめる
     if not is_uuid(user_id):
         raise HTTPException(status_code=404, detail='Not found')
-    actor = _admin_actor_id(admin)
+    actor = admin_actor_id(admin)
     # 2. DB 関数を呼ぶ（会員・管理者・自分自身・残高・冪等の確認は DB の中で行う）
     try:
         result = admin_supabase.rpc('point_admin_adjust', {
@@ -1788,7 +1724,7 @@ def _summary_pages(table: str, columns: str, order_col: str, filters: tuple = ()
         for method, col, value in filters:
             query = getattr(query, method)(col, value)
         start = page * _SUMMARY_PAGE_SIZE
-        rows = _rows(query.order(order_col).range(start, start + _SUMMARY_PAGE_SIZE - 1).execute())
+        rows = rows_strict(query.order(order_col).range(start, start + _SUMMARY_PAGE_SIZE - 1).execute())
         yield rows
         if len(rows) < _SUMMARY_PAGE_SIZE:
             return
@@ -1836,7 +1772,7 @@ def admin_points_summary(admin: AuthUser = Depends(require_admin)) -> dict:
         HTTPException(503): DB の障害（code=summary_unavailable）
     """
     # 1. 回数制限（管理者ごと）
-    admin_points_summary_limiter.check(_admin_actor_id(admin))
+    admin_points_summary_limiter.check(admin_actor_id(admin))
     now = datetime.now(timezone.utc)
     limit = now + timedelta(days=_SUMMARY_EXPIRING_DAYS)
     # 変数の内容: with_balance・total・exp_members・exp_points: 集計の途中経過。
@@ -1846,7 +1782,7 @@ def admin_points_summary(admin: AuthUser = Depends(require_admin)) -> dict:
         for rows in _summary_pages('point_accounts', 'member_id, balance, expires_at', 'member_id', (('gt', 'balance', 0),)):
             for r in rows:
                 balance = r.get('balance')
-                expires = _parse_timestamp(r.get('expires_at'))
+                expires = parse_timestamp(r.get('expires_at'))
                 if isinstance(balance, bool) or not isinstance(balance, int) or balance <= 0:
                     continue
                 # 期限が無い・読めない・切れている口座は残高 0 とみなす
@@ -1916,7 +1852,7 @@ def admin_get_point_settings(_=Depends(require_admin)) -> dict:
     settings = _point_settings_row()
     # 2. 変更の履歴を新しい順に読む（障害は 503）
     try:
-        history = _rows(admin_supabase.table('point_rate_history').select('rate_bp, enabled, changed_by, changed_at')
+        history = rows_strict(admin_supabase.table('point_rate_history').select('rate_bp, enabled, changed_by, changed_at')
                         .order('changed_at', desc=True).order('id', desc=True).limit(POINT_SETTINGS_HISTORY_LIMIT).execute())
     except Exception as e:
         logger.error('ポイントの設定の履歴を読めませんでした: %s', error_summary(e))
@@ -1957,7 +1893,7 @@ def admin_update_point_settings(body: PointSettingsBody, admin: AuthUser = Depen
         HTTPException(503): DB の障害・戻り値が想定外・管理者の ID が取れない
     """
     # 1. 操作した管理者の ID を確かめる
-    actor = _admin_actor_id(admin)
+    actor = admin_actor_id(admin)
     # 変数の内容: state: 最後に呼んだ DB 関数が返した設定、held: 確保中の件数（スイッチを変えたときだけ）。
     state: Optional[dict] = None
     held: Optional[int] = None
@@ -2014,7 +1950,7 @@ def admin_get_member(user_id: str, _=Depends(require_admin)) -> dict:
     # 2. 会員の情報を DB 関数で読む（メールなどは auth.users から DB の中で結ぶ）。
     try:
         # 変数の内容: rows: 会員の行（0 件か 1 件）。
-        rows = _rows(admin_supabase.rpc('admin_get_member', {'p_user_id': user_id}).execute())
+        rows = rows_strict(admin_supabase.rpc('admin_get_member', {'p_user_id': user_id}).execute())
     except Exception as e:
         logger.error('会員の詳細の読み込みに失敗しました: %s', error_summary(e))
         raise _unavailable() from None
@@ -2023,7 +1959,7 @@ def admin_get_member(user_id: str, _=Depends(require_admin)) -> dict:
     # 3. その会員の注文を新しい順に読む。
     try:
         # 変数の内容: orders: 会員の注文の行。
-        orders = _rows(
+        orders = rows_strict(
             admin_supabase.table('orders').select(_ADMIN_MEMBER_ORDER_SELECT)
             .eq('member_id', user_id).order('created_at', desc=True).limit(ADMIN_MEMBER_ORDERS_LIMIT).execute()
         )

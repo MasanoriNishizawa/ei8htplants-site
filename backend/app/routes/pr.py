@@ -19,7 +19,7 @@
 共通のミドルウェア（main.py の logger.exception）まで渡さない。
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
@@ -43,6 +43,7 @@ from ..services.pr.constants import (
     StatusKey,
 )
 from ..services.pr.validate import check_edit_with_notice
+from ..utils.dates import now_utc_iso as _now_iso
 from ..utils.errors import error_summary
 
 logger = logging.getLogger(__name__)
@@ -127,16 +128,6 @@ RUN_COLUMNS = (
 _PROPOSAL_LIST_LIMIT = 200
 # 実行の記録の件数
 _RUN_LIST_LIMIT = 30
-
-
-def _now_iso() -> str:
-    """今の時刻（UTC）を ISO 8601 で返す（updated_at に入れる）。
-
-    Returns:
-        文字列
-    """
-    # 1. UTC の今
-    return datetime.now(timezone.utc).isoformat()
 
 
 # ---------------------------------------------------------------------------
