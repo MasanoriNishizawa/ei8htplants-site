@@ -1,10 +1,7 @@
 import { useT } from '../lib/lang/lang'
 import PageMeta from '../components/PageMeta'
+import { SERIF, SANS } from './home/homeTypography'
 
-// 見出しの書体（特定商取引法のページと同じ）
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-// 本文の書体
-const SANS = "'Noto Sans JP', sans-serif"
 // ページ背景色
 const BG = '#faf9f7'
 

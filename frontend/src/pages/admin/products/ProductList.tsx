@@ -42,7 +42,8 @@ export default function ProductList({
 
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+      {/* スマホではカード状に縦に並べる（index.css の .admin-card-table。各セルの data-label が項目名になる） */}
+      <table className="admin-card-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
         <thead>
           <tr style={{ borderBottom: '2px solid #dddde8', textAlign: 'left' }}>
             {/* 「操作」の列はスマホでは右端に固定する（index.css の .admin-sticky-col。横にスクロールしても編集・削除が見える） */}
@@ -61,18 +62,20 @@ export default function ProductList({
           {products.map((product) => (
             <tr key={product.id} style={{ borderBottom: '1px solid #f0f0f5' }}>
               {/* 1枚目の画像（無ければ灰色の四角） */}
-              <td style={{ padding: '10px 14px' }}>
+              <td data-label="" style={{ padding: '10px 14px' }}>
                 {product.image_urls[0] ? (
                   <img loading="lazy" decoding="async" src={product.image_urls[0]} alt="" style={{ width: 48, height: 48, objectFit: 'cover', display: 'block', border: '1px solid #dddde8' }} />
                 ) : <div style={{ width: 48, height: 48, background: '#f5f5f8', border: '1px solid #dddde8' }} />}
               </td>
-              <td style={{ padding: '10px 14px' }}>
-                {product.name}
+              <td data-label="商品名" style={{ padding: '10px 14px' }}>
+                <span>{product.name}
+
                 {/* 発送サイズ（商品名の下に小さく。送料の計算に使う） */}
                 <span style={{ display: 'block', fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>発送 {product.shipping_size ?? DEFAULT_SHIPPING_SIZE} サイズ</span>
+                </span>
               </td>
               {/* 公開状態（押すとその場で切り替える。スマホで横スクロールしても見えるよう商品名の右隣に置く） */}
-              <td style={{ padding: '10px 14px' }}>
+              <td data-label="状態" style={{ padding: '10px 14px' }}>
                 <button
                   onClick={() => onTogglePublish(product)}
                   disabled={busyId === product.id}
@@ -88,13 +91,13 @@ export default function ProductList({
                 </button>
               </td>
               {/* 表示するブランド（小さく並べる） */}
-              <td style={{ padding: '10px 14px', fontSize: 11, color: 'var(--c-muted)' }}>{(product.brands ?? []).map((b) => PRODUCT_BRAND_LABELS[b]).join(' / ') || '—'}</td>
-              <td style={{ padding: '10px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{product.category ?? '—'}</td>
-              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(product.price)}</td>
-              <td style={{ padding: '10px 14px', color: product.stock === 0 ? '#c0392b' : '#1c2417' }}>{product.stock}</td>
+              <td data-label="ブランド" style={{ padding: '10px 14px', fontSize: 11, color: 'var(--c-muted)' }}>{(product.brands ?? []).map((b) => PRODUCT_BRAND_LABELS[b]).join(' / ') || '—'}</td>
+              <td data-label="カテゴリー" style={{ padding: '10px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{product.category ?? '—'}</td>
+              <td data-label="価格" style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(product.price)}</td>
+              <td data-label="在庫" style={{ padding: '10px 14px', color: product.stock === 0 ? '#c0392b' : '#1c2417' }}>{product.stock}</td>
               {/* 編集・削除（スマホでは右端に固定する） */}
-              <td className="admin-sticky-col" style={{ padding: '10px 14px', background: 'var(--c-bg)', whiteSpace: 'nowrap' }}>
-                <div style={{ display: 'flex', gap: 8 }}>
+              <td data-label="" className="admin-sticky-col" style={{ padding: '10px 14px', background: 'var(--c-bg)', whiteSpace: 'nowrap' }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {/* 公開側の商品ページを新しいタブで開く（非公開の商品も、ログイン中の管理者には表示される。?preview=1 で認証付きの取得になる） */}
                   <a
                     href={`${OFFICIAL_SHOP_SCOPE.shopPath}/${product.id}?preview=1`}

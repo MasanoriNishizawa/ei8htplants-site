@@ -55,6 +55,7 @@ export default function VenueGrantHistory({ refreshKey }: VenueGrantHistoryProps
   const [revokeBusy, setRevokeBusy] = useState(false)
   // 取り消しの結果（成功の文言・失敗の文言）
   const [notice, setNotice] = useState('')
+  // 取り消しが失敗したときの文言
   const [revokeError, setRevokeError] = useState('')
 
   /**

@@ -105,8 +105,10 @@ for (const vp of VIEWPORTS) {
          */
         async ({ page }) => {
         // 1. 画面を開き、イベント名が出るまで待つ
+        //    全件実行で CPU が混むと、モック（MSW）からのイベントの読み込みが既定の 5 秒を超えることがある
+        //    （公式ホームで再現。画面の不具合ではない）ので、この待ちだけ 15 秒まで待つ
         await page.goto(p.path)
-        await expect(page.getByText(EVENT_NAME).first()).toBeVisible()
+        await expect(page.getByText(EVENT_NAME).first()).toBeVisible({ timeout: 15_000 })
         // 2. 矢印の縦の位置を確かめる
         await expectArrowsCentered(page)
       })

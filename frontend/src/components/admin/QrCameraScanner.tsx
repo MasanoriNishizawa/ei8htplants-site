@@ -141,12 +141,18 @@ export default function QrCameraScanner({ onDetect, onClose }: QrCameraScannerPr
 
       /**
        * 1 コマを調べて、読み取れたら onDetect を呼ぶ。読み取れなければ次のタイマーを仕掛ける
+       * 1. 止められていたら何もしない
+       * 2. 映像の準備ができていれば、標準の読み取りか jsQR で QR を探す（失敗は無視して次のコマへ）
+       * 3. 止められた場合は何もせず終わる
+       * 4. 読み取れたらカメラを止めて 1 回だけ渡す。読み取れなければ次のタイマーを仕掛ける
        * @returns 終わったら解決する Promise
        */
       const tick = async () => {
+        // 1. 止められていたら何もしない
         if (stopped) return
         /** 読み取れた文字列（無ければ null） */
         let text: string | null = null
+        // 2. 映像の準備ができていれば QR を探す
         if (video.readyState >= 2 && video.videoWidth > 0) {
           try {
             if (native) {
@@ -170,6 +176,7 @@ export default function QrCameraScanner({ onDetect, onClose }: QrCameraScannerPr
             text = null
           }
         }
+        // 3. 探している間に止められたら何もしない
         if (stopped) return
         if (text) {
           // 4. 読み取れた: カメラを止めてから 1 回だけ渡す
@@ -177,6 +184,7 @@ export default function QrCameraScanner({ onDetect, onClose }: QrCameraScannerPr
           onDetectRef.current(text)
           return
         }
+        // 4. 読み取れなかったので次のコマを仕掛ける
         timer = window.setTimeout(() => { void tick() }, SCAN_INTERVAL_MS)
       }
       void tick()

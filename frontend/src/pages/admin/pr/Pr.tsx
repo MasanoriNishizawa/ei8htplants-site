@@ -60,7 +60,7 @@ export default function AdminPr() {
    * 2. 値のある絞り込みだけを付けて取得し、自分が最新のときだけ一覧に入れる
    * 3. 失敗したら、自分が最新のときだけ文言を出す
    * 4. 自分が最新のときだけ読み込み中を解く
-   * @returns 戻り値なし
+   * @returns なし
    */
   const loadProposals = useCallback(async () => {
     // 1. 自分の番号を控える
@@ -90,7 +90,7 @@ export default function AdminPr() {
 
   /**
    * 広報の状態（帯の表示用）を取り直す。失敗しても一覧は使えるので、帯を出さないだけにする
-   * @returns 戻り値なし
+   * @returns なし
    */
   const loadInfo = useCallback(async () => {
     try {
@@ -103,7 +103,7 @@ export default function AdminPr() {
 
   /**
    * 実行の履歴を取り直す
-   * @returns 戻り値なし
+   * @returns なし
    */
   const loadRuns = useCallback(async () => {
     setRunsLoading(true)
@@ -129,7 +129,7 @@ export default function AdminPr() {
   /**
    * 提案が更新されたとき、一覧の同じ行を置き換え、状態の帯も取り直す
    * @param next - 更新後の提案
-   * @returns 戻り値なし
+   * @returns なし
    */
   const handleUpdated = (next: PrProposal) => {
     setProposals((prev) => prev.map((p) => p.id === next.id ? next : p))
@@ -139,7 +139,7 @@ export default function AdminPr() {
   /**
    * 生成が終わったとき、一覧・状態・（開いていれば）履歴を取り直す。
    * 生成中に絞り込みやタブが変わっていても、最新の条件で取り直す（ref 経由）
-   * @returns 戻り値なし
+   * @returns なし
    */
   const handleGenerated = () => {
     void loadProposalsRef.current()

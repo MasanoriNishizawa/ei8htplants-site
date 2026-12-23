@@ -1,7 +1,5 @@
 import type { ChatQA, ChatQABody } from '../apiTypes'
-
-/** 認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { AuthJsonRequest } from './requestTypes'
 
 /**
  * AI チャット用 Q&A の API 操作を作成する。通信と認証は api.ts の共通関数へ委ねる。

@@ -256,9 +256,10 @@ describe('HueEditorialPage（HUE の About・Choose・Living）の画像', () =>
     stubGet(SAVED)
     const { container } = await renderPage(<HueEditorialPage page="choose" />)
     expect(document.querySelector('[data-page-edit-target]')).toBeNull()
-    // 動きの対象（data-hue-calm）があり、編集モードではないので動きは止めない（IntersectionObserver が無い環境では hue-calm-still になるため、クラスの有無は見ない）
+    // 動きの土台（hue-calm）があり、見出し（h1）が出ている。絵（svg）は無い（IntersectionObserver が無い環境では hue-calm-still になるため、クラスの有無は見ない）
     expect(container.querySelector('.hue-editorial-page')).toHaveClass('hue-calm')
-    expect(container.querySelector('[data-hue-calm]')).not.toBeNull()
+    expect(container.querySelector('h1')).not.toBeNull()
+    expect(container.querySelector('svg')).toBeNull()
   })
 
   it('編集モードでは演出を止め、見出しの写真に枠のボタンが出て、草稿の URL を出す', async () => {

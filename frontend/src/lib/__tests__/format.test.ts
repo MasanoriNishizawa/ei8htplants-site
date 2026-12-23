@@ -4,7 +4,7 @@
  * - formatNumber の 3 桁区切り・負の数・0・小数の扱い
  */
 import { describe, it, expect } from 'vitest'
-import { formatNumber, formatYen } from '../format'
+import { formatNumber, formatYen, formatYenRounded, orderNumberOf } from '../format'
 
 describe('formatNumber', () => {
   it('4 桁以上の数を渡すと 3 桁ごとにカンマで区切られる', () => {
@@ -57,5 +57,27 @@ describe('formatYen', () => {
     expect(formatYen(-1234)).toBe('¥-1,234')
     expect(formatYen(-1234, 'suffix')).toBe('-1,234円')
     expect(formatYen(-1234, 'suffixSpaced')).toBe('-1,234 円')
+  })
+})
+
+describe('formatYenRounded', () => {
+  it('小数を渡すと四捨五入して「¥」付きの 3 桁区切りになる', () => {
+    expect(formatYenRounded(1234.4)).toBe('¥1,234')
+    expect(formatYenRounded(1234.5)).toBe('¥1,235')
+  })
+
+  it('整数・0 はそのまま整形される', () => {
+    expect(formatYenRounded(14000)).toBe('¥14,000')
+    expect(formatYenRounded(0)).toBe('¥0')
+  })
+})
+
+describe('orderNumberOf', () => {
+  it('UUID を渡すと最初の「-」までを大文字にした注文番号になる', () => {
+    expect(orderNumberOf('a1b2c3d4-0000-4000-8000-000000000000')).toBe('A1B2C3D4')
+  })
+
+  it('「-」が無い ID はそのまま大文字になる', () => {
+    expect(orderNumberOf('abc123')).toBe('ABC123')
   })
 })

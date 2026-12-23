@@ -119,7 +119,7 @@ export default function WalkinReservationModal({
   /**
    * イベント選択を更新する。
    * @param nextEventId - 選択したイベント ID
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const changeEvent = (nextEventId: string) => {
     // 選択変更の処理時点で旧要求を無効化し、新しい effect が始まる前の応答も捨てる。
@@ -134,7 +134,7 @@ export default function WalkinReservationModal({
   /**
    * 参加日を変える（選んでいた枠・人数は取得 effect が初期値に戻し、その日の枠を取り直す）
    * @param nextDate - 選んだ参加日（YYYY-MM-DD）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const changeDate = (nextDate: string) => {
     // 古い日付の応答を、新しい effect が始まる前から捨てる
@@ -145,7 +145,7 @@ export default function WalkinReservationModal({
   /**
    * 選択した時間枠を更新し、人数を初期値へ戻す。
    * @param nextSessionId - 選択した時間枠 ID
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const changeSession = (nextSessionId: string) => {
     // 1. 時間枠を更新し、2. 新しい枠に合わせて参加人数を初期値へ戻す。

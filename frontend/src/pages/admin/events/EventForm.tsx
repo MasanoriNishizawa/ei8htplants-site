@@ -142,10 +142,14 @@ export default function AdminEventForm() {
   useUnsavedChanges(isDirty)
 
   // 編集時にイベント情報とWSセッション一覧を取得してフォームに反映する。失敗したらエラーを出して保存を止める
+  // 画面を離れた・id が変わったあとに届いた応答は捨てる（cancelled）
   useEffect(() => {
     if (!id) return
+    /** この読み込みが古くなった（画面を離れた・id が変わった）ら true */
+    let cancelled = false
     setLoadError('')
     Promise.all([api.events.get(id), api.events.getSessions(id)]).then(([ev, sess]) => {
+      if (cancelled) return
       /** 読み込んだイベントで作ったフォームの値 */
       const loadedForm: FormState = {
         name: ev.name, slug: ev.slug ?? '', start_date: ev.start_date, end_date: ev.end_date ?? '',
@@ -201,8 +205,10 @@ export default function AdminEventForm() {
         ws: wsScheduleSnapshot(loadedSelect, loadedWsDates, rawDaily),
       })
     }).catch((e: unknown) => {
+      if (cancelled) return
       setLoadError(failMessage('イベントの読み込みに失敗しました。ページを開き直してください', e))
     })
+    return () => { cancelled = true }
     // resetBaseline は入力のたびに作り直されるが、読み込みは id が変わったときだけにする
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -211,7 +217,7 @@ export default function AdminEventForm() {
    * フォームの1項目を書き換える（項目名に合わない型の値は型チェックで弾く）
    * @param k - 項目名
    * @param v - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -223,7 +229,7 @@ export default function AdminEventForm() {
    * 3. 失敗したら blob URL の分を一覧から取り除いて知らせる
    * 4. どちらでもアップロード中を戻し、blob URL を解放する
    * @param files - 選んだファイル
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleImageFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -268,20 +274,20 @@ export default function AdminEventForm() {
   /**
    * 販売ブランドの選択を切り替える
    * @param b - ブランド名
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const toggleBrand = (b: string) =>
     set('brands', form.brands.includes(b) ? form.brands.filter((x) => x !== b) : [...form.brands, b])
 
   /**
-   *  空の WS セッションを1行足す（定員は WS_DEFAULT_SESSION_CAPACITY 名）
-   * @returns 戻り値なし。
+   * 空の WS セッションを1行足す（定員は WS_DEFAULT_SESSION_CAPACITY 名）
+   * @returns なし
    */
   const addSession = () => setSessions((prev) => [...prev, { time_label: '', max_participants: WS_DEFAULT_SESSION_CAPACITY }])
   /**
    * WS セッションを1行消す
    * @param i - 消す行の位置
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const removeSession = (i: number) => setSessions((prev) => prev.filter((_, j) => j !== i))
   /**
@@ -289,14 +295,14 @@ export default function AdminEventForm() {
    * @param i - 行の位置
    * @param key - 項目名
    * @param value - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const setSession = (i: number, key: keyof SessionInput, value: string | number) =>
     setSessions((prev) => prev.map((s, j) => j === i ? { ...s, [key]: value } : s))
 
   /**
-   *  開催時間の文字列から WS セッションを 1 時間刻みで自動生成する（作れなければ今のセッションのまま）
-   * @returns 戻り値なし。
+   * 開催時間の文字列から WS セッションを 1 時間刻みで自動生成する（作れなければ今のセッションのまま）
+   * @returns なし
    */
   const autoSetSessions = () => {
     /** 開催時間から作った時間枠 */
@@ -311,7 +317,7 @@ export default function AdminEventForm() {
    * 3. 期間が正しくない途中の値（終了日が開始日より前）では何もしない
    * @param nextStart - 新しい開始日
    * @param nextEnd - 新しい終了日
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const syncWsDatesToRange = (nextStart: string, nextEnd: string) => {
     if (wsDateMode !== 'select' || !nextStart) return
@@ -337,7 +343,7 @@ export default function AdminEventForm() {
    * - 全日程 → 日を選ぶ: 開催期間の全部の日を選んだ状態にし、各日に今の共通の枠をコピーする
    * - 日を選ぶ → 全日程: 最初に選んでいた日の枠を共通の枠にする。ほかの日の枠が消えるときは確認を出す
    * @param mode - 新しい実施のしかた
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const changeWsDateMode = (mode: WsDateMode) => {
     if (mode === wsDateMode) return
@@ -364,7 +370,7 @@ export default function AdminEventForm() {
    * 1 日分の時間枠を書き換える
    * @param date - 日付（YYYY-MM-DD）
    * @param update - 今の枠を受け取って新しい枠を返す関数
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const updateDaySessions = (date: string, update: (list: SessionInput[]) => SessionInput[]) =>
     setDailySessions((prev) => ({ ...prev, [date]: update(prev[date] ?? []) }))
@@ -373,7 +379,7 @@ export default function AdminEventForm() {
    * 実施日のチェックを切り替える（選んだ日は昇順に並べる。新しく選んだ日の枠は空から始める）
    * @param date - 日付（YYYY-MM-DD）
    * @param checked - 選ぶなら true
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const toggleWsDate = (date: string, checked: boolean) => {
     setWsDates((prev) => checked ? [...new Set([...prev, date])].sort() : prev.filter((d) => d !== date))
@@ -390,7 +396,7 @@ export default function AdminEventForm() {
   /**
    * その日の枠を開催時間から 1 時間刻みで作る（作れなければ今の枠のまま）
    * @param date - 日付（YYYY-MM-DD）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const autoSetDaySessions = (date: string) => {
     /** その日の開催時間から作った時間枠 */
@@ -402,7 +408,7 @@ export default function AdminEventForm() {
    * ほかの日の枠をその日にコピーする（id は外す）。その日に時間の入った枠があるときは置き換えてよいか確かめる
    * @param to - コピー先の日付
    * @param from - コピー元の日付
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const copyDaySessions = (to: string, from: string) => {
     /** コピー先にすでにある、時間の入った枠の数 */
@@ -419,7 +425,7 @@ export default function AdminEventForm() {
    * 3. 一覧へ戻る。失敗したら画面に残ってエラーを出す（入力は残るので、もう一度押して再送できる）。
    *    予約が入っている日時を消そうとした 409 は、移し先の無い予約の一覧と予約の画面へのリンクを出す
    * @param e - フォームの submit イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -503,7 +509,8 @@ export default function AdminEventForm() {
           }}
         />
         {/* 開始日・終了日（2020 年より前は打ち間違いの可能性があるので確認の文字を赤くする） */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        {/* スマホでは日付欄を縦に並べる（index.css の .admin-date-pair） */}
+        <div className="admin-date-pair" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           <div>
             <label htmlFor="event-start-date" style={labelStyle}>開始日</label>
             <input id="event-start-date" required type="date" style={inputStyle} value={form.start_date}

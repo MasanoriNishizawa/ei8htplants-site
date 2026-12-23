@@ -8,11 +8,8 @@ import { formatYen } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
 import PageMeta from '../../components/PageMeta'
 import PointsPromo from '../../components/member/PointsPromo'
+import { SERIF, SANS } from '../home/homeTypography'
 
-/** 見出しに使う明朝体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文に使うゴシック体 */
-const SANS = "'Noto Sans JP', sans-serif"
 /** ページの背景色（生成り） */
 const BG = '#faf9f7'
 

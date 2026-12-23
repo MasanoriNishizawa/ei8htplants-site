@@ -1,7 +1,5 @@
 import type { ChatSendMessage } from '../../chatHistory'
-
-/** 生の fetch を受け取り、公開チャット API の送信操作を組み立てる型 */
-type RawFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+import type { RawFetch } from './requestTypes'
 
 /**
  * 公開サイトの AI チャット API 操作を作成する。

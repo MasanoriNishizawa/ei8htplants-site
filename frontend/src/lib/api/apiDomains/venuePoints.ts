@@ -1,10 +1,8 @@
 import type { VenueGrantBody, VenueGrantList, VenueGrantResult, VenueResolveResult, VenueRevokeResult } from '../apiTypes'
-
-/** 管理用の認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { AuthJsonRequest } from './requestTypes'
 
 /**
- * 会場でのポイント付与の API 操作を作成する（管理者のみ）。
+ * 会場でのポイントの付与・使用の API 操作を作成する（管理者のみ）。
  * QR のトークンは URL に載せず、必ず本文で送る（アクセスログに残さないため）
  * @param authRequest - 管理用の認証付き JSON リクエスト
  * @returns api.venuePoints として公開する操作
@@ -19,8 +17,8 @@ export function createVenuePointsApi(authRequest: AuthJsonRequest) {
     resolve: (token: string) =>
       authRequest<VenueResolveResult>('/admin/venue-points/resolve', { method: 'POST', body: JSON.stringify({ token }) }),
     /**
-     * ポイントを付与する（同じ operation_id の再送は二重にならない）
-     * @param body - トークン・金額・期待ポイント・operation_id
+     * ポイントを付与し、必要なら同時に使用も記録する（同じ operation_id の再送は二重にならない）
+     * @param body - トークン・金額・期待ポイント・使用ポイント（used_points）・operation_id
      * @returns 付与の結果
      */
     grant: (body: VenueGrantBody) =>

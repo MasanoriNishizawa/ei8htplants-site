@@ -171,8 +171,8 @@
   .habitat-brand-sign { right: 7.2%; width: 52.6%; }
   /* 世界観のセクション: 縦書き見出しを本文の後ろ（右端）に薄く重ね、本文の幅を確保する */
   .habitat-world--motion { display: block; position: relative; }
-  .habitat-vertical-rail { position: absolute; z-index: 0; top: 0; right: 4px; bottom: 0; }
-  .habitat-vertical-title { font-size: 44px; color: rgba(154, 104, 71, .16); }
+  .habitat-vertical-rail { position: absolute; z-index: 0; top: 24px; right: 10px; bottom: 0; }
+  .habitat-vertical-title { font-size: 34px; letter-spacing: .04em; color: rgba(154, 104, 71, .16); }
   /* 浮かぶオブジェクト: 帯を低くし（360px）、縦に並べ直す */
   .habitat-floating-stage { min-height: 360px; }
   .habitat-floating-heading { height: 300px; padding: 0 24px; }

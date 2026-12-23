@@ -272,8 +272,6 @@
   html[data-reveal-ready] .e8p-page .e8p-d1 { transition-delay: .09s; }
   html[data-reveal-ready] .e8p-page .e8p-d2 { transition-delay: .18s; }
   html[data-reveal-ready] .e8p-page .e8p-d3 { transition-delay: .27s; }
-  html[data-reveal-ready] .e8p-page .e8p-d4 { transition-delay: .36s; }
-
   /* ---- 5. 植物のページの図（標本の台紙）: 円と文字が静かに現れる ---- */
   /* 図の中の 2 つの円: 0.8 秒で、少し小さく透明な状態から元へ戻す（index.css の transform の位置ずらしとは別の scale を使う） */
   html[data-reveal-ready] .e8p-page .e8p-plate > i,

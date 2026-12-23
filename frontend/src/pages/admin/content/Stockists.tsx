@@ -4,14 +4,13 @@ import { SHORT_BRAND_NAMES } from '../../../lib/brand/brands'
 import { failMessage } from '../shared/errorMessage'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { confirmDiscard, dirtySnapshotJson, useDirtyTracker, useEscapeToClose, useUnsavedChanges } from '../layout/UnsavedChanges'
+import { inputStyle } from '../shared/adminStyles'
 
 /** 追加・編集フォームの入力（未入力は空文字。保存するときに null にする） */
 type Form = { name: string; area: string; address: string; url: string; brands: string[] }
 /** フォームの初期値（すべて未入力） */
 const empty: Form = { name: '', area: '', address: '', url: '', brands: [] }
 
-/** 追加フォーム・編集のダイアログの入力欄の共通の見た目（横幅いっぱい） */
-const inputStyle: React.CSSProperties = { padding: '10px 14px', border: '1px solid #dddde8', borderRadius: 4, fontSize: 15, fontFamily: 'inherit', background: '#ffffff', width: '100%', boxSizing: 'border-box' }
 
 /**
  * フォームの入力を API に送る形にする（空の項目は null）
@@ -38,7 +37,7 @@ function BrandCheckboxes({ value, onChange }: { value: string[]; onChange: (v: s
   /**
    * ブランドの選択を切り替える（選ばれていれば外し、無ければ足す）
    * @param b - 切り替えるブランド
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const toggle = (b: string) =>
     onChange(value.includes(b) ? value.filter((x) => x !== b) : [...value, b])
@@ -96,7 +95,7 @@ export default function AdminStockists() {
   /**
    * 追加フォームの内容を登録する。失敗したら入力を残したまま文言を出す
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const add = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -116,7 +115,7 @@ export default function AdminStockists() {
   /**
    * 編集のダイアログを開き、取扱店の今の値を入力欄に入れる
    * @param s - 編集する取扱店
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const startEdit = (s: Stockist) => {
     /** 編集のダイアログに入れる値 */
@@ -127,8 +126,8 @@ export default function AdminStockists() {
   }
 
   /**
-   *  編集のダイアログを閉じる（キャンセル・幕・Esc。保存中は閉じず、書きかけなら確認し、閉じたら失敗の文言も消す）
-   * @returns 戻り値なし。
+   * 編集のダイアログを閉じる（キャンセル・幕・Esc。保存中は閉じず、書きかけなら確認し、閉じたら失敗の文言も消す）
+   * @returns なし
    */
   const closeEdit = () => {
     if (saving) return
@@ -142,7 +141,7 @@ export default function AdminStockists() {
   /**
    * 編集の内容を保存する。成功したらダイアログを閉じて一覧を読み込み直す。失敗したらダイアログを開いたまま文言を出す
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const saveEdit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -163,7 +162,7 @@ export default function AdminStockists() {
   /**
    * 確認してから 1 件削除する。失敗したら一覧はそのままにして文言を出す
    * @param id - 削除する取扱店の id
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const del = async (id: string) => {
     if (!confirm('削除しますか？')) return
@@ -185,8 +184,8 @@ export default function AdminStockists() {
         <p role="alert" style={{ color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px', background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0' }}>{error}</p>
       )}
 
-      {/* 追加フォーム */}
-      <form onSubmit={add} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 32, padding: 20, background: '#ffffff', borderRadius: 4, border: '1px solid #dddde8' }}>
+      {/* 追加フォーム（スマホでは 1 列に並べる: index.css の .admin-form-2col） */}
+      <form onSubmit={add} className="admin-form-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 32, padding: 20, background: '#ffffff', borderRadius: 4, border: '1px solid #dddde8' }}>
         <div><input required aria-label="店舗名" placeholder="店舗名" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={inputStyle} /></div>
         <div><input aria-label="エリア" placeholder="エリア（例: 東京）" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} style={inputStyle} /></div>
         <div><input aria-label="住所" placeholder="住所" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} style={inputStyle} /></div>

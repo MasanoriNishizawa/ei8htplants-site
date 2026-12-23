@@ -74,3 +74,34 @@ describe('購入履歴のポイント表示', () => {
     expect(screen.queryByText('付与')).not.toBeInTheDocument()
   })
 })
+
+/** ヤマトの検索ページ（全番号で同じ URL） */
+const YAMATO_URL = 'https://toi.kuronekoyamato.co.jp/cgi-bin/tneko'
+
+describe('購入履歴の詳細: お問い合わせ番号', () => {
+  it('ヤマト（全部同じ URL）は番号をリンクにせず、検索ページのリンク 1 つと案内を出す', async () => {
+    await openDetail({ ...order(null, null), carrier: 'ヤマト運輸', tracking_number: 'Y1\nY2', tracking_numbers: ['Y1', 'Y2'], tracking_urls: [YAMATO_URL, YAMATO_URL] })
+    expect(screen.getByText('Y1')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Y1' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Y2' })).toBeNull()
+    const links = screen.getAllByRole('link', { name: 'ヤマト運輸の荷物お問い合わせページ' })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', YAMATO_URL)
+    expect(screen.getByText('上のページで番号を入力して検索してください')).toBeInTheDocument()
+    expect(screen.getByText('2 個口')).toBeInTheDocument()
+  })
+
+  it('佐川のように番号ごとの URL なら、番号それぞれがリンクになる', async () => {
+    await openDetail({ ...order(null, null), carrier: '佐川急便', tracking_number: 'S1\nS2', tracking_numbers: ['S1', 'S2'], tracking_urls: ['https://sagawa.example/?n=S1', 'https://sagawa.example/?n=S2'] })
+    expect(screen.getByRole('link', { name: 'S1' })).toHaveAttribute('href', 'https://sagawa.example/?n=S1')
+    expect(screen.getByRole('link', { name: 'S2' })).toHaveAttribute('href', 'https://sagawa.example/?n=S2')
+    expect(screen.queryByText('ヤマト運輸の荷物お問い合わせページ')).toBeNull()
+  })
+
+  it('tracking_numbers が無い古い応答は tracking_number を分けて 1 件ずつ出す', async () => {
+    await openDetail({ ...order(null, null), carrier: '日本郵便', tracking_number: 'J1, J2' })
+    expect(screen.getByText('J1')).toBeInTheDocument()
+    expect(screen.getByText('J2')).toBeInTheDocument()
+    expect(screen.getByText('2 個口')).toBeInTheDocument()
+  })
+})

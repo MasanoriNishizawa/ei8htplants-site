@@ -890,13 +890,13 @@ describe('api.orders', () => {
     vi.stubGlobal('fetch', mockFetch)
 
     // 2. 注文状態を更新し、URL・認証・JSON本文・応答を確かめる。
-    const result = await api.orders.updateStatus('order-1', 'shipped', 'ヤマト運輸', '1234567890')
+    const result = await api.orders.updateStatus('order-1', 'shipped', 'ヤマト運輸', ['1234567890'])
 
     expect(mockFetch).toHaveBeenCalledTimes(1)
     expect(mockFetch.mock.calls[0][0]).toBe('/api/orders/order-1')
     expect(mockFetch.mock.calls[0][1]).toMatchObject({
       method: 'PATCH',
-      body: JSON.stringify({ status: 'shipped', carrier: 'ヤマト運輸', tracking_number: '1234567890' }),
+      body: JSON.stringify({ status: 'shipped', carrier: 'ヤマト運輸', tracking_numbers: ['1234567890'] }),
       headers: { Authorization: 'Bearer test-token' },
     })
     expect(result).toEqual(response)

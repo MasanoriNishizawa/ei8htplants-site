@@ -86,7 +86,7 @@ export default function ShippingRates() {
    * @param rates - サーバーが返した送料の一覧（サイズ × 都道府県）
    * @param nextSizes - サーバーが返した発送サイズの一覧
    * @param nextVersion - サーバーが返した送料表の版
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const applyRates = useCallback((rates: { size: number; prefecture: string; fee: number }[], nextSizes: number[], nextVersion: string) => {
     /** 入力欄に入れる文字列の表 */
@@ -154,7 +154,7 @@ export default function ShippingRates() {
    * 1 行の入力を更新する
    * @param key - 「サイズ/都道府県名」のキー
    * @param value - 入力された文字列
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const setFee = (key: string, value: string) => {
     setFees((prev) => ({ ...prev, [key]: value }))
@@ -167,7 +167,7 @@ export default function ShippingRates() {
    * 2. 不正な金額なら理由を出して止める
    * 3. 表示中のサイズの、地域の全行に同じ金額を入れる
    * @param region - 対象の地域
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const fillRegion = (region: { name: string; prefectures: string[] }) => {
     if (activeSize === null) return
@@ -321,8 +321,8 @@ export default function ShippingRates() {
             </section>
           ))}
 
-          {/* 保存ボタンと結果の表示。画面下に貼り付けて、長い表でも押しやすくする */}
-          <div style={{ position: 'sticky', bottom: 0, background: '#fff', padding: '12px 0', borderTop: '1px solid #dddde8', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+          {/* 保存ボタンと結果の表示。画面下に貼り付けて、長い表でも押しやすくする（スマホでは帯を画面の横幅いっぱいにする: index.css の .admin-sticky-save） */}
+          <div className="admin-sticky-save" style={{ position: 'sticky', bottom: 0, background: '#fff', padding: '12px 0', borderTop: '1px solid #dddde8', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
             <button
               onClick={save} disabled={saving || hasError}
               style={{ padding: '10px 28px', fontSize: 14, background: '#1c2417', color: '#fff', border: 'none', borderRadius: 4, fontFamily: 'inherit', cursor: saving || hasError ? 'not-allowed' : 'pointer', opacity: saving || hasError ? 0.5 : 1 }}

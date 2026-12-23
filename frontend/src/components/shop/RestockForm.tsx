@@ -38,7 +38,7 @@ export default function RestockForm({ productId }: { productId: string }) {
    * 4. API に送る。成功なら「確認メールを送りました」の表示に切り替え、失敗ならエラー文を出す
    * 5. 成功・失敗のどちらでも、最後に送信中を解除する
    * @param e - フォーム送信イベント
-   * @returns 戻り値なし（Promise。state を更新して画面を切り替える）
+   * @returns なし（Promise。state を更新して画面を切り替える）
    */
   const submit = async (e: React.FormEvent) => {
     // 1. ブラウザ標準の送信を止める

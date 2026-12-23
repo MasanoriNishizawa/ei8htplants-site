@@ -16,7 +16,7 @@ import CheckoutCustomerFields, { type CheckoutCustomerFieldValues } from '../../
 import CheckoutPaymentSection from '../../components/checkout/CheckoutPaymentSection'
 import CheckoutPointsBox from '../../components/checkout/CheckoutPointsBox'
 import { floorToPointUnit, POINT_UNIT } from '../../lib/points/pointsLabels'
-import { formatYen } from '../../lib/format'
+import { formatYen, orderNumberOf } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { calcShipping } from '../../lib/shop/shippingSizes'
 import { createPurchaseMark, trackEcommerce, trackPurchaseOnce } from '../../lib/analytics'
@@ -25,7 +25,7 @@ import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
 import { getMemberSession, loadMemberProfile, useMemberSession } from '../../lib/member/memberAuth'
 import { memberErrorMessage } from '../../lib/member/memberErrors'
 import PointsPromo from '../../components/member/PointsPromo'
-import type { MemberProfile, OrderPayload } from '../../lib/api/api'
+import type { DeliveryMethod, MemberProfile, OrderPayload } from '../../lib/api/api'
 
 /** Square のアプリケーション ID（.env の VITE_SQUARE_APP_ID。公開してよい値）。空なら決済フォームを読み込まない */
 const SQUARE_APP_ID = import.meta.env.VITE_SQUARE_APP_ID ?? ''
@@ -159,15 +159,6 @@ function readStoredCartKey(): string | undefined {
 }
 
 /**
- * 注文 ID から、画面に出す注文番号（完了ページと同じく、先頭の区切りまでを大文字にしたもの）を作る
- * @param orderId - 注文 ID
- * @returns 表示用の注文番号
- */
-function orderNumberOf(orderId: string): string {
-  return orderId.split('-')[0].toUpperCase()
-}
-
-/**
  * 購入手続きのロックの中で行う、注文の送信の結果（ロックの外で画面を動かすために返す）
  * - done: 注文が完了した（完了の記録・購入 ID の消去・カートを空にする・完了ページへの移動まで済んでいる）
  * - confirmRepeat: 同じ内容で、まだ「もう一度注文する」で承認していない完了の記録があった（record がその記録。注文は送っていない）
@@ -214,15 +205,18 @@ export default function Checkout() {
   const formValuesRef = useRef(form)
   formValuesRef.current = form
   /** お届け方法とイベント受け取りの選択 */
-  const [deliveryMethod, setDeliveryMethod] = useState<'standard' | 'combined' | 'event'>('standard')
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('standard')
   // 今選んでいるお届け方法の最新値（送信後に遅れて届いた 409 の処理で、送信時ではなく今の方法を読むため）
   const deliveryMethodRef = useRef(deliveryMethod)
   deliveryMethodRef.current = deliveryMethod
+  // 受け取りに選んだイベントの ID（未選択は空文字）
   const [eventId, setEventId] = useState('')
   // 今選んでいる受け取りイベントの最新値（ロックを取ったあとに、押した時点から変わっていないかを確かめるため）
   const eventIdRef = useRef(eventId)
   eventIdRef.current = eventId
+  // 受け取りに選べる公開中のイベントの一覧
   const [events, setEvents] = useState<Event[]>([])
+  // イベント一覧の取得状況
   const [eventsStatus, setEventsStatus] = useState<'idle' | 'loading' | 'error'>('idle')
 
   // イベント選択時に公開中の開催予定を取得する。画面を離れた後の応答は無視する。
@@ -268,10 +262,10 @@ export default function Checkout() {
   const confirmedRepeatIdsRef = useRef<Set<string>>(new Set())
   // 別のタブが購入手続きのロックを持っていて、空くのを待っているか（true の間は案内を出し、注文・確認のボタンを押せない）
   const [lockWaiting, setLockWaiting] = useState(false)
-  // 画面を離れたら、購入手続きのロックを待つのをやめるための中止の合図（表示中に 1 つ作る）
   // 前回の注文の確認で、内容変更の確認の枠から指定された対象の購入 ID（失敗のあと、下の確認の枠のボタンで再試行するときも同じ ID を確かめるため。
   // 指定が無い・確認が済んだ・対象が見つからなかったときは null）
   const recoverTargetRef = useRef<string | null>(null)
+  // 画面を離れたら、購入手続きのロックを待つのをやめるための中止の合図（表示中に 1 つ作る）
   const unmountAbortRef = useRef<AbortController | null>(null)
   // 注文の送信状態
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
@@ -375,7 +369,7 @@ export default function Checkout() {
    * 「もう一度注文する」の承認とその確認の表示、内容の変更の確認の表示。
    * 残すもの: 結果を確認できていない購入 ID（checkout_id）と、完了した注文の記録（二重の決済を防ぐため）
    * @param message - 会員まわりのお知らせに出す文（空なら出さない）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const resetForMemberChange = (message: string) => {
     // 1. 読み込み中の会員情報の応答を古いものにする（新しい読み込みの番号は、このあとに発行する）
@@ -504,7 +498,7 @@ export default function Checkout() {
     let cancelled = false
     /**
      * 読み込んだ SDK でカード入力欄を作り、画面に取り付ける
-     * @returns 戻り値なし（失敗したらエラー文を出す）。
+     * @returns なし（失敗したらエラー文を出す）。
      */
     const setupCard = async () => {
       if (cancelled) return
@@ -591,6 +585,9 @@ export default function Checkout() {
         setFetchStatus('error')
       })
     return () => { cancelled = true }
+    // refreshCartProducts は描画のたびに作り直される関数。依存に入れると毎回やり直しになるため、都道府県・再試行・お届け方法の変化だけで動かす
+    // （決済の画面なので useCallback にせず、動きを変えない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.prefecture, shippingRetry, deliveryMethod])
 
   /**
@@ -640,7 +637,7 @@ export default function Checkout() {
 
   /**
    * 「送料を再取得」を押したときの処理。送料の表と商品の最新情報を取り直す
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const retryShipping = () => {
     // 送料の表と商品の最新情報は、shippingRetry の変化で上の効果がまとめて取り直す
@@ -744,7 +741,7 @@ export default function Checkout() {
    * 6. 失敗したら購入 ID は保持したまま、表示中なら文言を出す（確認できる注文が無い 404・いまは確認できない 503・429・502・通信失敗など）。
    *    ロック待ちの時間切れなら「時間をおいてもう一度お試しください」、画面を離れての中止なら何も出さない
    * @param targetId - 確かめたい購入 ID（内容変更の確認の枠から押したとき、またはその再試行のときに、対象の ID を渡す。省略時は従来の順で選ぶ）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleRecover = async (targetId?: string) => {
     // 1. 確認中・確かめる ID が無いときは何もしない（ID はロックの中で決め直す。ここではボタンの押し間違いを防ぐだけ）
@@ -1052,7 +1049,7 @@ export default function Checkout() {
    * 手で入れた項目として記録する（同じログイン状態の中で、遅れて届いた会員情報で上書きしないため）
    * @param k - 項目名
    * @param v - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof FormState>(k: K, v: string) => {
     // 1. 手で入れた項目として記録する
@@ -1114,7 +1111,7 @@ export default function Checkout() {
    * 2. フォームがあれば requestSubmit で検証と送信を始める（submit イベントで handleSubmit が動く）
    * 3. requestSubmit の無い古い環境では、検証を通ったときだけ submit イベントを送る
    * @param markConfirmed - 確認済みの署名を控える処理
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const confirmAndSubmit = (markConfirmed: () => void) => {
     // 1. 確認済みにする
@@ -1136,7 +1133,7 @@ export default function Checkout() {
    * 別の会員の情報・購入履歴・カードで注文しないよう、前の人の入力をまとめて消して（resetForMemberChange）知らせ、送信中の状態を戻す。
    * 会員情報の読み込みもやり直す（今ログイン中の会員がいれば、ログインの状態の知らせが届いたあと、その会員の情報が入る。
    * 押した時点の画面の表示が古いままでも、読み込みの応答は今のセッションと突き合わせるので、前の会員の情報は入らない）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleMemberChanged = () => {
     // 1. 前の人の入力を消す（お知らせはエラー文で出すので、会員まわりのお知らせは空にする）
@@ -1154,7 +1151,7 @@ export default function Checkout() {
   /**
    * 注文を確定する（手順は中の「1. 2. …」のコメント）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1547,7 +1544,7 @@ export default function Checkout() {
    * - ログイン中で自動入力済み: 会員として購入する旨と、「ログインせずに購入する」
    * - ログイン中で「ログインせずに購入」を選んだ: ゲストで購入する旨と、「会員として購入する」
    * - 未ログイン: 「ログインして購入」「ログインせずに購入」（ゲストを選んだら枠を閉じる）
-   * ポイントが有効なときは、ログインするとポイントが貯まる旨を添える（ポイントの入力欄は下の pointsBox）
+   * ポイントが有効なときは、ログインするとポイントが貯まる旨を添える（ポイントの入力欄は下の CheckoutPointsBox）
    */
   const memberBox = MEMBERS_ENABLED && memberState.status !== 'loading' && memberState.status !== 'unavailable' && !(memberState.status === 'signedOut' && guestChosen) && (
     <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS }}>

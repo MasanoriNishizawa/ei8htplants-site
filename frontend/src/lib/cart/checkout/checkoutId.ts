@@ -151,7 +151,7 @@ export function reserveCheckoutId(signature: string, preferredId?: string, owner
  * @param signature - その購入 ID を作ったときの署名（makeSignature の値）
  * @param id - 保存する購入 ID
  * @param owner - その購入 ID を作った人のログイン状態（省略・null なら保存しない =「不明」）
- * @returns 戻り値なし
+ * @returns なし
  */
 export function saveCheckoutId(signature: string, id: string, owner?: string | null): void {
   // 1. 記憶に入れる
@@ -377,7 +377,7 @@ function readCompletedCheckouts(now: number): CompletedCheckout[] {
  * @param orderId - 完了した注文の ID
  * @param now - 完了がわかった時刻（ミリ秒。省略時は今）
  * @param owner - その注文をした人のログイン状態（'guest'・会員のユーザー ID・UNKNOWN_CHECKOUT_OWNER。会員機能が無ければ省略）
- * @returns 戻り値なし
+ * @returns なし
  */
 export function recordCompletedCheckout(id: string, signature: string, orderId: string, now: number = Date.now(), owner?: string): void {
   // 1. 既存の記録（同じ ID は差し替える）
@@ -426,7 +426,7 @@ export function findCompletedCheckouts(signature: string, now: number = Date.now
 
 /**
  * 保存している識別子と記憶を捨てる（次の getCheckoutId で新しい値になる）。
- * @returns 戻り値なし
+ * @returns なし
  */
 export function resetCheckoutId(): void {
   memory = null

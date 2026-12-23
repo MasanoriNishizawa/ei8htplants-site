@@ -27,6 +27,7 @@ export default function MemberLogin() {
   const notice = (location.state as { notice?: string } | null)?.notice
   // メールアドレス・パスワードの入力値
   const [email, setEmail] = useState('')
+  // パスワードの入力値
   const [password, setPassword] = useState('')
   // 送信中か
   const [loading, setLoading] = useState(false)
@@ -41,7 +42,7 @@ export default function MemberLogin() {
    * 4. 管理者のアカウント・退会済みなどで使えなければ、この端末だけログアウトして理由を出す
    * 5. 使えれば戻り先へ移る
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

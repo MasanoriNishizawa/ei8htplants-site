@@ -1,10 +1,11 @@
-import type { Event, Reservation } from '../../../lib/api/api'
+import type { Event } from '../../../lib/api/api'
+import type { ReservationWithTime } from './reservationPrint'
 import { STATUS_LABELS } from '../../../lib/reserve/reservationConstants'
 import { escapeHtml, csvCell } from '../../../lib/escapeHtml'
 import { formatJstDate } from '../../../lib/localDate'
 
-/** 予約に、セッション ID から引いた時間ラベル（session_time）を足したもの */
-export type ReservationWithTime = Reservation & { session_time?: string }
+/** 予約に時間ラベルを足した型（定義は reservationPrint.ts。ここからも import できるよう再 export する） */
+export type { ReservationWithTime }
 
 /**
  * 指定された予約を印刷するための HTML 文字列を生成する。

@@ -1,7 +1,5 @@
 import type { ShippingTableResponse, ShippingFeesResponse, ShippingRatesResponse, ShippingRatesSaveBody } from '../apiTypes'
-
-/** JSON API 呼び出しを受け取り、送料領域の API 操作を組み立てる型 */
-type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { JsonRequest } from './requestTypes'
 
 /**
  * 送料領域の API 操作を作成する。通信は api.ts の共通関数へ委ねる。

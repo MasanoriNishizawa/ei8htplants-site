@@ -132,7 +132,7 @@ export default function Reserve() {
    * フォームの 1 項目を変える
    * @param key - 項目名
    * @param value - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -165,7 +165,7 @@ export default function Reserve() {
   /**
    * 予約を送信する（日付・時間枠が選ばれていなければ送らない）。結果に応じて完了・エラーの表示に切り替える
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -65,6 +65,7 @@ export default function MemberWithdraw() {
   const { session } = useMemberArea()
   // パスワードの入力値と、内容を確かめたかのチェック
   const [password, setPassword] = useState('')
+  // 退会の内容を確かめたことのチェック
   const [agreed, setAgreed] = useState(false)
   // 送信中か
   const [loading, setLoading] = useState(false)
@@ -82,7 +83,7 @@ export default function MemberWithdraw() {
    *    （退会の応答を待つ間に別のタブで別の会員がログインしていたら、その人はログアウトさせない）
    * 5. 完了の画面へ移る（退会の手続きから来たことを state で渡す。完了の画面ではログアウトしない）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -133,7 +134,7 @@ export default function MemberWithdraw() {
    * 退会のあとのログアウトをやり直す（退会は済んでいるので、ログアウトだけを行う）
    * 1. 退会した会員を対象にログアウトする
    * 2. できなかったら文言を出したままにする。できた（または別の会員のログインだった）ら完了の画面へ
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const retrySignOut = async () => {
     if (signOutRetryUserId === null) return

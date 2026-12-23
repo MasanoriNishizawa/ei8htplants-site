@@ -5,7 +5,8 @@ import { recommendPrice } from '../../../../lib/priceCalc'
 import {
   CustomPriceField, inputStyle, labelStyle, PriceDisplay, RegisterButton,
 } from '../PriceCalcFormParts'
-import { wholesalePrice, yenRounded } from './shared'
+import { wholesalePrice } from './shared'
+import { formatYenRounded } from '../../../../lib/format'
 
 /**
  * ei8ht plants の仕入れの価格計算コンポーネント（仕入れ値を原価として推奨価格を計算）
@@ -115,12 +116,12 @@ export function Ei8htPlantsPurchaseCalc({ plantPlaceholder, maxRate, onRegister 
         <p style={labelStyle}>仲卸価格（販売価格の半分）</p>
         {/* 仲卸価格の金額を太字と桁がそろう書体で表示する設定。 */}
         <p style={{ fontSize: 18, fontWeight: 600, margin: 0, color: finalPrice ? '#1c2417' : '#ccc', fontVariantNumeric: 'tabular-nums' }}>
-          {finalPrice ? yenRounded(wholesalePrice(finalPrice)) : '¥ —'}
+          {finalPrice ? formatYenRounded(wholesalePrice(finalPrice)) : '¥ —'}
         </p>
       </div>
 
       <RegisterButton
-        label={finalPrice ? `登録  ${yenRounded(finalPrice)}` : '登録'}
+        label={finalPrice ? `登録  ${formatYenRounded(finalPrice)}` : '登録'}
         disabled={!canRegister} saving={saving} onClick={handleRegister}
       />
     </div>

@@ -148,7 +148,7 @@ export default function EventApplications() {
    * 1. 処理中なら何もしない 2. 実行する 3. 成功したら一覧を読み直す、失敗したら文言を出す 4. 処理中を戻す
    * @param action - 実行する API 呼び出し
    * @param failText - 失敗したときの先頭の文言
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const run = async (action: () => Promise<void>, failText: string) => {
     if (busy) return
@@ -167,7 +167,7 @@ export default function EventApplications() {
   /**
    * 出店にする（確認のあと accept を呼び、成功したら案内とイベントへのリンクを出す）
    * @param app - 対象の応募
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const accept = (app: EventApplication) => {
     if (!window.confirm(`「${app.name}」に出店しますか？イベント一覧に非公開で追加されます。`)) return
@@ -181,7 +181,7 @@ export default function EventApplications() {
   /**
    * 落選にする
    * @param app - 対象の応募
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const reject = (app: EventApplication) => {
     setAcceptedEventId(null)
@@ -191,7 +191,7 @@ export default function EventApplications() {
   /**
    * 落選を応募中に戻す
    * @param app - 対象の応募
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const reopen = (app: EventApplication) => {
     setAcceptedEventId(null)
@@ -201,7 +201,7 @@ export default function EventApplications() {
   /**
    * 確認のあと削除する（出店済みの応募を消しても、作られたイベントは残る）
    * @param app - 対象の応募
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const remove = (app: EventApplication) => {
     const note = app.status === 'accepted' ? '\n（作られたイベントは消えません）' : ''

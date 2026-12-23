@@ -37,7 +37,7 @@ function FileTree({
   /**
    * フォルダの現在状態を反転し、この階層の state に保存する。
    * @param path - 開閉するフォルダパス
-   * @returns 戻り値なし
+   * @returns なし
    */
   const toggle = (path: string) =>
     setOpen((prev) => ({ ...prev, [path]: !(prev[path] ?? selected.startsWith(`${path}/`)) }))

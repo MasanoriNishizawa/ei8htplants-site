@@ -10,12 +10,8 @@ import { buildReservationPrintHtml, buildReservationsCsv, type ReservationWithTi
 import EventReservationDetailModal from './EventReservationDetailModal'
 import EventReservationsList from './EventReservationsList'
 import EventWalkinReservationModal from './EventWalkinReservationModal'
+import { errorBoxStyle } from '../shared/adminStyles'
 
-/** エラーの帯の見た目（画面の上・当日参加のモーダルで共通の赤い帯） */
-const errorBoxStyle: React.CSSProperties = {
-  color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px',
-  background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0',
-}
 
 /**
  * 予約がその時間枠のものか（古い session_id は時間ラベルで照合する）
@@ -111,18 +107,23 @@ export default function AdminEventReservations() {
    * 1. 必須のイベントと予約を時間枠と並行して取得する。
    * 2. セッション ID から時間ラベルを引き、予約一覧に付ける。
    * 3. 失敗を画面に表示し、処理終了後に読み込み状態を解除する。
+   * 画面を離れた・id が変わったあとに届いた応答は捨てる（cancelled）
    */
   useEffect(() => {
     if (!id) return
+    /** この読み込みが古くなった（画面を離れた・id が変わった）ら true */
+    let cancelled = false
     Promise.all([
       api.events.get(id),
       // 時間枠が取れなくても予約の一覧は出したいので、失敗は空の一覧として受け止めて知らせる
       api.events.getSessions(id).catch(() => {
+        if (cancelled) return [] as WsSession[]
         setPageError('時間枠を読み込めませんでした。時間の表示や絞り込みが不完全な場合があります')
         return [] as WsSession[]
       }),
       api.reserve.list(id),
     ]).then(([ev, sess, reservations]) => {
+      if (cancelled) return
       /** 取得したイベント情報 */
       setEvent(ev)
       /** 取得した時間枠の一覧 */
@@ -135,8 +136,10 @@ export default function AdminEventReservations() {
         session_time: r.session_id ? sessionMap.get(r.session_id) : undefined,
       })))
     }).catch((e: unknown) => {
+      if (cancelled) return
       setPageError(failMessage('予約一覧の読み込みに失敗しました', e))
-    }).finally(() => setLoading(false))
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [id])
 
   /**
@@ -148,7 +151,7 @@ export default function AdminEventReservations() {
    * 3. 失敗時は画面にエラーを出し、最後に更新中状態を解除する。
    * @param reservationId - 予約の id
    * @param status - 新しいステータス
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const updateStatus = async (reservationId: string, status: string) => {
     // 1. 更新中表示に切り替え、前回のエラーを消す。
@@ -213,7 +216,7 @@ export default function AdminEventReservations() {
    * 1. 送る内容を作る（入力のある項目だけ足す）
    * 2. 登録できたら一覧の末尾に足し、モーダルを閉じて入力を初期値に戻す
    * 3. 失敗したら文言を出す
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submitWalkin = async () => {
     if (!id) return
@@ -246,10 +249,10 @@ export default function AdminEventReservations() {
   }
 
   /**
-   *  表示中（絞り込み後）の予約を新しいウィンドウに書き出して印刷する（ポップアップが止められたら何もしない）
+   * 表示中（絞り込み後）の予約を新しいウィンドウに書き出して印刷する（ポップアップが止められたら何もしない）
    * 1. 印刷用ウィンドウを開けるか確認する。
    * 2. 純関数で生成した HTML を書き込み、文書を確定する。
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handlePrint = () => {
     if (!event) return
@@ -267,7 +270,7 @@ export default function AdminEventReservations() {
    * 1. 純関数で CSV を生成する。
    * 2. Blob を作り、共通の saveBlob でダウンロードさせる。
    * @param currentEvent - ファイル名に使う対象イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleExportCsv = (currentEvent: Event) => {
     /** CSV ファイルにする文字列 */
@@ -293,7 +296,7 @@ export default function AdminEventReservations() {
    * 1. 前の枠・エラーを消して読み込み中にする
    * 2. GET sessions?date=参加日 で取り、いちばん新しい要求の応答だけをモーダルに渡す（失敗したら登録させずにエラーを出す）
    * @param date - 参加日（YYYY-MM-DD）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const loadWalkinSessions = (date: string) => {
     if (!id) return
@@ -319,7 +322,7 @@ export default function AdminEventReservations() {
    * 当日参加のモーダルを開く
    * 1. 参加日の初めの値を決める（今日が実施日なら今日、無ければ今日より前で一番近い実施日、それも無ければ最初の実施日）
    * 2. モーダルを開き、その日の枠を読み込む（人数などの入力は前回のまま残す）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const openWalkin = () => {
     if (!id || !event || walkinBlockedReason) return
@@ -335,7 +338,7 @@ export default function AdminEventReservations() {
   /**
    * 参加日を変える。選んでいた枠を外し、その日の枠を取り直す
    * @param date - 新しい参加日（YYYY-MM-DD）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const changeWalkinDate = (date: string) => {
     setWalkinDate(date)

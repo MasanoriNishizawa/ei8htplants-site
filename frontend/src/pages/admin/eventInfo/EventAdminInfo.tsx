@@ -318,7 +318,7 @@ export default function EventAdminInfo() {
    * フォームの特定フィールドを更新するヘルパー
    * @param key - 更新するフィールド名
    * @param value - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof EventAdminInfo>(key: K, value: EventAdminInfo[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -354,7 +354,7 @@ export default function EventAdminInfo() {
    * 管理情報を保存し、収支の出店料・宿泊費も同じ値にそろえてから確認画面へ戻る（手順は中のコメント 1〜4）
    * 途中で失敗したら画面に残り、文言を出す（管理情報だけ保存済みで収支は古いまま、ということもありうる）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()

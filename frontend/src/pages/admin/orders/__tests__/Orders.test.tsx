@@ -178,10 +178,10 @@ describe('管理画面の発送情報', () => {
     vi.mocked(api.orders.updateStatus).mockResolvedValue(SHIPPED_ORDER)
     const dialog = await openShippingModal()
     fireEvent.change(within(await dialog).getByLabelText('配送会社'), { target: { value: '佐川急便' } })
-    fireEvent.change(within(await dialog).getByLabelText('お問い合わせ番号（任意）'), { target: { value: '1234-5678' } })
+    fireEvent.change(within(await dialog).getByLabelText('お問い合わせ番号 1（任意）'), { target: { value: '1234-5678' } })
     fireEvent.click(within(await dialog).getByRole('button', { name: '発送済みにする' }))
 
-    await waitFor(() => expect(api.orders.updateStatus).toHaveBeenCalledWith(ORDER.id, 'shipped', '佐川急便', '1234-5678'))
+    await waitFor(() => expect(api.orders.updateStatus).toHaveBeenCalledWith(ORDER.id, 'shipped', '佐川急便', ['1234-5678']))
     await waitFor(() => expect(orderStatusSelect()).toHaveValue('shipped'))
     expect(screen.queryByRole('dialog', { name: '発送情報の入力' })).toBeNull()
   })
@@ -201,21 +201,43 @@ describe('管理画面の発送情報', () => {
       .mockResolvedValueOnce(SHIPPED_ORDER)
     const dialog = await openShippingModal()
     fireEvent.change(within(await dialog).getByLabelText('配送会社'), { target: { value: '日本郵便（ゆうパック）' } })
-    fireEvent.change(within(await dialog).getByLabelText('お問い合わせ番号（任意）'), { target: { value: 'JP-001' } })
+    fireEvent.change(within(await dialog).getByLabelText('お問い合わせ番号 1（任意）'), { target: { value: 'JP-001' } })
     // 1. 初回の失敗後も入力を保ち、再送信できる状態であることを確認する。
     fireEvent.click(within(await dialog).getByRole('button', { name: '発送済みにする' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('発送済みへの変更に失敗しました（発送通知を送信できません）')
     expect(screen.getByRole('dialog', { name: '発送情報の入力' })).toBeInTheDocument()
     expect(screen.getByLabelText('配送会社')).toHaveValue('日本郵便（ゆうパック）')
-    expect(screen.getByLabelText('お問い合わせ番号（任意）')).toHaveValue('JP-001')
+    expect(screen.getByLabelText('お問い合わせ番号 1（任意）')).toHaveValue('JP-001')
     expect(screen.getByRole('button', { name: '発送済みにする' })).toBeEnabled()
 
     // 2. 同じ内容で再試行し、成功後にモーダルが閉じることを確認する。
     fireEvent.click(screen.getByRole('button', { name: '発送済みにする' }))
     await waitFor(() => expect(api.orders.updateStatus).toHaveBeenCalledTimes(2))
-    expect(api.orders.updateStatus).toHaveBeenLastCalledWith(ORDER.id, 'shipped', '日本郵便（ゆうパック）', 'JP-001')
+    expect(api.orders.updateStatus).toHaveBeenLastCalledWith(ORDER.id, 'shipped', '日本郵便（ゆうパック）', ['JP-001'])
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '発送情報の入力' })).toBeNull())
+  })
+
+  it('番号を追加して複数口を入力すると、空欄を除いた番号の配列を送る', async () => {
+    vi.mocked(api.orders.updateStatus).mockResolvedValue(SHIPPED_ORDER)
+    const dialog = await openShippingModal()
+    fireEvent.change(within(await dialog).getByLabelText('お問い合わせ番号 1（任意）'), { target: { value: ' A-1 ' } })
+    fireEvent.click(within(await dialog).getByRole('button', { name: '番号を追加' }))
+    fireEvent.click(within(await dialog).getByRole('button', { name: '番号を追加' }))
+    fireEvent.change(within(await dialog).getByLabelText('お問い合わせ番号 3'), { target: { value: 'C-3' } })
+    // 2 つ目は空欄のまま送る
+    fireEvent.click(within(await dialog).getByRole('button', { name: '発送済みにする' }))
+    await waitFor(() => expect(api.orders.updateStatus).toHaveBeenCalledWith(ORDER.id, 'shipped', 'ヤマト運輸', ['A-1', 'C-3']))
+  })
+
+  it('サーバーが 422（追跡番号は 10 件まで）を返すと、その文言を画面に出す', async () => {
+    vi.mocked(api.orders.updateStatus).mockRejectedValueOnce(
+      new ApiError(422, 'x', [{ msg: 'Value error, 追跡番号は 10 件までです' }]),
+    )
+    const dialog = await openShippingModal()
+    fireEvent.change(within(await dialog).getByLabelText('お問い合わせ番号 1（任意）'), { target: { value: 'A' } })
+    fireEvent.click(within(await dialog).getByRole('button', { name: '発送済みにする' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('追跡番号は 10 件までです')
   })
 
   it('発送処理中は確定ボタンを無効にして二重送信しない', async () => {

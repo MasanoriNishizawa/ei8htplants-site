@@ -87,8 +87,11 @@ export default function AdminEventAdminInfoView() {
 
   // 1. イベント情報・管理情報・収支を並行して取得する。
   //    収支は補助の表示にしか使わないため、失敗しても null にして画面は表示する
+  //    画面を離れた・id が変わったあとに届いた応答は捨てる（cancelled）
   useEffect(() => {
     if (!id) return
+    /** この読み込みが古くなった（画面を離れた・id が変わった）ら true */
+    let cancelled = false
     setLoading(true)
     setError(null)
     Promise.all([
@@ -97,14 +100,17 @@ export default function AdminEventAdminInfoView() {
       api.events.getFinances(id).catch(() => null),
     ])
       .then(([ev, adminInfo, fin]) => {
+        if (cancelled) return
         setEvent(ev)
         setInfo(adminInfo)
         setFinances(fin)
       })
       .catch(() => {
+        if (cancelled) return
         setError('管理情報の読み込みに失敗しました。ページを再読み込みしてください。')
       })
-      .finally(() => setLoading(false))
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [id])
 
   // 2. 「保存しました」を3秒後に消す

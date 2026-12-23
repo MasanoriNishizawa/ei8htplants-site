@@ -305,8 +305,6 @@ body {
 .ep-home-visual img { display: block; width: 100%; height: 100%; min-height: inherit; object-fit: cover; object-position: 56% center; }
 .ep-home-visual figcaption { position: absolute; right: 22px; bottom: 20px; color: white; font-size: var(--brand-type-caption); letter-spacing: .2em; text-shadow: 0 1px 8px #252b2380; }
 .ep-home-copy { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 64px clamp(42px, 7vw, 108px) 52px clamp(38px, 6vw, 92px); }
-.ep-home-kicker { margin: 0 0 16px; color: #747b69; font-size: var(--brand-type-label); letter-spacing: .17em; }
-.ep-home-kicker span { padding-inline: 8px; color: #a3a28e; }
 .ep-home-wordmark { display: block; width: clamp(112px, 13vw, 180px); height: auto; max-height: 48px; object-fit: contain; object-position: left center; margin-bottom: 22px; }
 .ep-home-copy h1 { margin: 0; color: #292c25; font-size: var(--brand-type-display); line-height: 1.22; letter-spacing: .015em; text-wrap: balance; }
 .ep-home-copy h1 em, .ep-home-intro h2 em, .ep-home-store h2 em { color: #5d6a52; font-style: normal; font-weight: 300; }
@@ -315,8 +313,6 @@ body {
 .ep-home-primary { display: inline-flex; min-height: 50px; align-items: center; justify-content: space-between; gap: 28px; padding: 0 24px; background: var(--c-ink); color: #f8f7f3; font-size: var(--brand-type-navigation); letter-spacing: .1em; text-decoration: none; transition: background .2s, transform .2s; }
 .ep-home-primary:hover { background: #4a4d44; }
 .ep-home-secondary { color: #495143; font-size: var(--brand-type-navigation); letter-spacing: .09em; text-decoration: none; border-bottom: 1px solid #a8ad9d; padding: 10px 0; }
-.ep-home-index { margin: auto 0 0; padding-top: 42px; color: var(--c-muted); font-size: var(--brand-type-caption); letter-spacing: .16em; }
-.ep-home-index span { color: #68745e; }
 .ep-home-intro { padding: 104px max(7vw, calc((100vw - 1240px) / 2)) 76px; background: var(--c-bg); border-top: 1px solid var(--c-border); }
 .ep-home-intro-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(50px, 9vw, 140px); align-items: center; margin-top: 24px; }
 .ep-home-intro h2, .ep-home-store h2 { margin: 0; font-size: var(--brand-type-title); line-height: 1.35; text-wrap: pretty; }
@@ -330,7 +326,6 @@ body {
 .ep-home-lines a { color: var(--c-ink); font-size: var(--brand-type-body); letter-spacing: .04em; text-decoration: none; border-bottom: 1px solid var(--c-border); padding-bottom: 2px; }
 .ep-home-lines a:hover { border-bottom-color: currentColor; }
 .ep-home-store { position: relative; display: grid; grid-template-columns: 1fr .72fr; gap: 60px; align-items: center; overflow: hidden; padding: 96px max(7vw, calc((100vw - 1240px) / 2)); background: #30392d; color: #f5f3eb; }
-.ep-home-store .ep-editorial-kicker { color: #b8c0aa; }
 .ep-home-store h2 { position: relative; z-index: 1; }
 .ep-home-store h2 em { color: #c1c9ae; }
 .ep-home-store-action { position: relative; z-index: 1; max-width: 430px; }
@@ -341,7 +336,6 @@ body {
 /* ブランド紹介・About ページのヒーロー、本文、写真、下部リンクの2列構成 */
 .ep-editorial-hero { min-height: min(720px, calc(100svh - 64px)); display: grid; grid-template-columns: 0.95fr 1.05fr; align-items: center; gap: clamp(44px, 8vw, 130px); padding: 90px max(7vw, calc((100vw - 1240px) / 2)); }
 .ep-editorial-hero-copy { max-width: 590px; }
-.ep-editorial-kicker { margin: 0 0 28px; color: var(--c-muted); font: var(--brand-type-meta)/1.6 'Cormorant Garamond', 'Noto Sans JP', serif; letter-spacing: .18em; text-transform: uppercase; }
 .ep-editorial-hero h1,
 .ep-plants-intro h1 { margin: 0; font-size: var(--brand-type-display); line-height: 1.12; letter-spacing: .025em; }
 .ep-editorial-hero h1 em,
@@ -380,7 +374,6 @@ body {
 .ep-plant-line--2 .ep-plant-line-art { background: #e7e0d7; color: #9c816e; }
 .ep-plant-line--3 .ep-plant-line-art { background: #dfe5df; color: #718478; }
 .ep-plant-line--4 .ep-plant-line-art { background: #e7e5d8; color: #96936f; }
-.ep-plant-line-copy .ep-editorial-kicker { margin-bottom: 14px; }
 .ep-plant-line-copy h2 { display: flex; align-items: baseline; gap: 18px; margin: 0 0 16px; font-size: var(--brand-type-title); }
 .ep-plant-line-copy h2 em { color: var(--c-muted); font-style: normal; font: 400 var(--brand-type-body)/1.5 'Noto Sans JP', sans-serif; letter-spacing: .08em; }
 .ep-plant-line-copy > p:last-child { max-width: 540px; margin: 0; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
@@ -392,12 +385,10 @@ body {
   .ep-home-visual img { min-height: 0; }
   .ep-home-visual figcaption { right: 14px; bottom: 14px; }
   .ep-home-copy { padding: 40px 24px 34px; }
-  .ep-home-kicker { margin-bottom: 12px; }
   .ep-home-wordmark { width: 126px; max-height: 38px; margin-bottom: 17px; }
   .ep-home-copy h1 { font-size: var(--brand-type-display); line-height: 1.2; }
   .ep-home-lead { margin-top: 16px; font-size: var(--brand-type-body-small); }
   .ep-home-actions { gap: 8px 20px; margin-top: 20px; }
-  .ep-home-index { padding-top: 28px; }
   .ep-home-intro { padding: 66px 24px 52px; }
   .ep-home-intro-grid { grid-template-columns: 1fr; gap: 22px; margin-top: 18px; }
   .ep-home-intro h2, .ep-home-store h2 { font-size: var(--brand-type-title); }
@@ -546,13 +537,6 @@ body {
 }
 
 /* ---- Brand pages（ブランドページ・ワークショップページ） ---- */
-/* ファーストビューの外枠: ヘッダー（64px）を除いた画面の高さいっぱいに、サブナビとヒーローを縦に並べる */
-.hero-wrapper {
-  height: calc(100vh - 64px);
-  display: flex;
-  flex-direction: column;
-}
-
 /* サブナビの帯: スクロールしてもヘッダーの直下に貼り付く、半透明でぼかした帯 */
 .brand-subnav {
   position: sticky;
@@ -594,59 +578,6 @@ body {
 .brand-subnav-inner a:hover { color: #1c2417; }
 .brand-subnav-inner a.subnav-active { color: #1c2417; border-bottom-color: #1c2417; }
 
-/* ei8ht plants のヒーロー: PC は背景画像として写真を敷き、上に文字ロゴを置く（写真の img 要素は PC では隠す） */
-.ep-hero {
-  background: #eaeae6 url('/img/ei8htPlants/ei8htplants_hero.jpg') center 65%/cover no-repeat;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  text-align: center;
-  padding: 0;
-  position: relative;
-  overflow: hidden;
-}
-/* ヒーローの中の文字ロゴの部分（上寄せ・中央揃え） */
-.ep-hero-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 60px 20px 20px;
-  flex: 1;
-}
-.ep-hero-bg-img { display: none; }
-
-/* Habitat Oides のヒーロー: PC は背景画像として写真を敷く（写真の img 要素は PC では隠す） */
-.ho-hero {
-  background: #1e3272 url('/img/habitatOides/habitat_oides_hero.jpg') center/cover no-repeat;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 40px 20px 60px;
-  position: relative;
-  overflow: hidden;
-}
-.ho-hero-bg-img { display: none; }
-
-/* HUE のヒーロー: 薄い背景の中央に HUE のロゴを置く（上に色の円 .hue-blob を重ねる） */
-.hue-hero {
-  background: #f8f8fb url('/img/logo-hue.png') center / 55% auto no-repeat;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 40px 20px 60px;
-  position: relative;
-  overflow: hidden;
-}
-
 /* ワークショップページのヒーロー: 紺の帯（中央を明るくする円形のグラデーションを ::before で重ねる） */
 .wspage-hero {
   min-height: 60vh;
@@ -666,23 +597,6 @@ body {
   inset: 0;
   background: radial-gradient(ellipse 70% 65% at 50% 55%, #2e4898 0%, #1e3272 100%);
   pointer-events: none;
-}
-
-/* ブランドページのコンセプト: 左にロゴ、右に文章の 2 列（680px 以下で 1 列） */
-.brand-concept-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 64px;
-  align-items: center;
-}
-
-/* Habitat Oides のワークショップ紹介のカード: 紺の 2 列（700px 以下で 1 列） */
-.ho-workshop-feature {
-  background: #1e3272;
-  border-radius: 4px;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
 }
 
 /* ワークショップページの About: 左に写真、右に文章の 2 列（680px 以下で 1 列） */
@@ -748,75 +662,12 @@ button.gallery-item:focus-visible {
 /* キーボードで選んだ写真もマウスを乗せたときと同じく拡大して暗くする */
 button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightness(0.9); }
 
-/* ヒーロー下の「Scroll」の縦線: 上から下へ伸びて消える動きを 2 秒ごとに繰り返す */
-.scroll-hint-line {
-  width: 1px;
-  height: 38px;
-  animation: scrollHintAnim 2s ease-in-out infinite;
-}
-@keyframes scrollHintAnim {
-  0%,100% { opacity: 0; transform: scaleY(0); transform-origin: top; }
-  60% { opacity: 1; transform: scaleY(1); transform-origin: top; }
-}
-
-/* HUE のヒーローの色の円: ぼかした円を 5 つ、それぞれ違う速さでゆっくり動かす */
-.hue-blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(72px);
-  opacity: 0.55;
-  pointer-events: none;
-}
-.hue-blob-1 { width: 320px; height: 320px; background: #ffb5c8; top: -60px; left: -60px; animation: hueBlob1 11s ease-in-out infinite; }
-.hue-blob-2 { width: 260px; height: 260px; background: #c8a8e8; top: 15%; right: -50px; animation: hueBlob2 13s ease-in-out infinite; }
-.hue-blob-3 { width: 220px; height: 220px; background: #a8e4c4; bottom: -40px; left: 25%; animation: hueBlob3 10s ease-in-out infinite; }
-.hue-blob-4 { width: 240px; height: 240px; background: #ffe07a; top: 5%; left: 38%; animation: hueBlob4 14s ease-in-out infinite; }
-.hue-blob-5 { width: 200px; height: 200px; background: #ffaa80; bottom: 5%; right: 15%; animation: hueBlob5 12s ease-in-out infinite; }
-@keyframes hueBlob1 { 0%,100%{transform:translate(0,0) scale(1);} 33%{transform:translate(80px,60px) scale(1.1);} 66%{transform:translate(20px,-50px) scale(0.9);} }
-@keyframes hueBlob2 { 0%,100%{transform:translate(0,0) scale(1);} 33%{transform:translate(-70px,55px) scale(0.9);} 66%{transform:translate(-10px,-65px) scale(1.2);} }
-@keyframes hueBlob3 { 0%,100%{transform:translate(0,0) scale(1);} 50%{transform:translate(-55px,-80px) scale(1.15);} }
-@keyframes hueBlob4 { 0%,100%{transform:translate(0,0) scale(1);} 33%{transform:translate(55px,65px) scale(0.85);} 66%{transform:translate(-45px,25px) scale(1.1);} }
-@keyframes hueBlob5 { 0%,100%{transform:translate(0,0) scale(1);} 50%{transform:translate(65px,-55px) scale(1.2);} }
-
 /* ブランドページの各セクション: サブナビのリンクで移ったとき、ヘッダーとサブナビ（計 116px）の下に見出しが来るようにする */
 .brand-section {
   scroll-margin-top: 116px;
 }
 
-/* 768px 以下（スマホ）: ブランドページのヒーローを写真の高さに合わせる */
-@media (max-width: 768px) {
-  /* ファーストビューを画面の高さに固定しない。HUE は高さを半分にしてロゴを大きくする */
-  .hero-wrapper { height: auto; min-height: 0; }
-  .hue-hero { min-height: 50vh; background-size: 80% auto; }
-
-  /* 写真と中身を同じグリッドのマスに重ねる。背景画像の代わりに img 要素を出し、その高さでヒーローの高さを決める */
-  .ep-hero, .ho-hero {
-    display: grid;
-    background-image: none;
-    min-height: 0;
-    padding: 0;
-  }
-  .ep-hero > *, .ho-hero > * { grid-area: 1/1; }
-  /* スマホでだけ出す写真（幅いっぱい・高さは写真の比率のまま） */
-  .ep-hero-bg-img, .ho-hero-bg-img {
-    display: block;
-    width: 100%; height: auto;
-    align-self: start;
-    z-index: 0;
-  }
-  .ep-hero-bg-img { height: clamp(280px, 75vw, 420px); object-fit: cover; object-position: center 65%; }
-  .ep-scroll-hint { display: none !important; }
-  /* 文字ロゴを写真の上に重ねる */
-  .ep-hero-content {
-    padding: 40px 20px 20px;
-    z-index: 1;
-  }
-}
-@media (max-width: 700px) {
-  .ho-workshop-feature { grid-template-columns: 1fr; }
-}
 @media (max-width: 680px) {
-  .brand-concept-grid { grid-template-columns: 1fr; gap: 24px; }
   .wspage-about-grid { grid-template-columns: 1fr; gap: 32px; }
   .wspage-features { grid-template-columns: 1fr; }
 }
@@ -878,32 +729,6 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
   .shop-product-grid { grid-template-columns: repeat(3, 1fr); gap: 36px 24px; }
 }
 
-/* ---- Home ヒーロー テキスト2カラム ----
-   左に英語の小さなコピー、右に大きなキャッチコピーを下揃えで並べる。600px 以下は大きいほうを上にして縦に並べる */
-.hero-catch {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(24px, 5vw, 80px);
-  flex-wrap: wrap;
-}
-.hero-catch > *:first-child {
-  flex: 1 1 140px;
-}
-.hero-catch > *:last-child {
-  flex: 2.4 1 240px;
-}
-@media (max-width: 600px) {
-  .hero-catch {
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    gap: 20px;
-  }
-  .hero-catch > *:first-child,
-  .hero-catch > *:last-child {
-    flex: none;
-  }
-}
-
 /* 公式 HOME のヒーロー、ブランド紹介帯、次の行動への導線。写真の上にコピーを重ね、下部に3ブランドを並べる */
 .home-hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(820px, calc(100svh - 64px)); display: flex; align-items: center; padding: 84px 8vw 78px; background: #e7e8dd; }
 .home-hero-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 58%; transform-origin: center 58%; }
@@ -914,7 +739,6 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
 .home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 32px; }
 .home-brands-section { padding-top: 86px; background: var(--c-bg); }
 .home-brands-heading { display: flex; justify-content: space-between; align-items: end; gap: 36px; padding: 0 clamp(20px, 5vw, 72px) 42px; }
-.home-section-index { margin: 0 0 14px; color: #84907c; font-size: var(--brand-type-caption); letter-spacing: .18em; }
 .home-brands-heading h2 { margin: 0; color: var(--c-ink); font: 400 var(--brand-type-title)/1.25 var(--font-serif); }
 .home-brands-intro { display: flex; align-items: end; gap: 28px; max-width: 570px; }
 .home-brands-intro p { max-width: 350px; margin: 0; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
@@ -923,18 +747,6 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
 .home-brands-section .brand-strip-item:nth-child(3) { color: #26261e; }
 .home-brands-section .brand-strip-item:nth-child(3) > div:last-child { filter: drop-shadow(0 1px 8px rgba(0,0,0,.35)); }
 .home-action { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr .8fr; align-items: center; gap: 8vw; min-height: 540px; padding: 88px 10vw; overflow: hidden; color: #f1efe5; background: #283528; }
-.home-action .home-section-index { color: #b2bda9; }
-.home-action-copy { position: relative; z-index: 1; max-width: 690px; }
-.home-action-copy h2 { margin: 0; font: 300 var(--brand-type-display)/1.35 'Noto Serif JP', serif; letter-spacing: .035em; }
-.home-action-copy h2 em { color: #c3c99e; font-style: normal; }
-.home-action-copy > p:not(.home-section-index) { max-width: 500px; margin: 24px 0 12px; color: #d0d5c9; font-size: var(--brand-type-body); line-height: 2; }
-.home-action-copy a { display: inline-flex; gap: 28px; margin-top: 15px; padding: 12px 0; border-bottom: 1px solid rgba(241,239,229,.55); color: #f1efe5; font-size: var(--brand-type-navigation); letter-spacing: .15em; text-decoration: none; }
-.home-action-mark { position: relative; display: grid; place-items: center; width: min(32vw, 410px); aspect-ratio: 1; justify-self: center; border: 1px solid rgba(239,239,220,.3); border-radius: 50%; color: #bdc7ad; }
-.home-action-mark::before, .home-action-mark::after { position: absolute; inset: 12%; border: 1px solid rgba(239,239,220,.2); border-radius: 50%; content: ''; }
-.home-action-mark::after { inset: 25%; border-style: dashed; }
-.home-action-mark span { position: absolute; z-index: 1; top: 23%; font-size: var(--brand-type-caption); letter-spacing: .24em; }
-.home-action-mark i { position: absolute; width: 18%; height: 36%; border-radius: 100% 0 100% 0; transform: rotate(38deg); background: linear-gradient(130deg,#a2b493,#d5d9b8); }
-.home-action-mark b { position: absolute; z-index: 1; bottom: 20%; color: #f1efe5; font: 300 var(--brand-type-display) 'Cormorant Garamond', serif; }
 /* OUR BRANDS ページの導入、ブランドカード、各カード内の写真・説明・遷移リンク */
 .our-brands-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .65fr); align-items: center; gap: 6vw; min-height: min(560px, calc(100svh - 64px)); padding: 80px 10vw 94px; overflow: hidden; background: var(--c-bg); }
 .our-brands-hero-copy { position: relative; z-index: 1; max-width: 730px; }
@@ -1014,9 +826,6 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
   .home-brands-section .brand-strip { height: auto; }
   .home-brands-section .brand-strip-item { height: 300px; }
   .home-action { grid-template-columns: 1fr; gap: 32px; min-height: 0; padding: 70px 24px; }
-  .home-action-copy h2 { font-size: var(--brand-type-title); }
-  .home-action-mark { width: min(62vw, 300px); }
-  .home-action-mark b { font-size: var(--brand-type-display); }
   .our-brands-hero { display: block; min-height: 0; padding: 72px 24px 84px; }
   .our-brands-hero h1 { position: relative; z-index: 1; font-size: var(--brand-type-display); line-height: 1.2; }
   .our-brands-hero-copy > p { position: relative; z-index: 1; max-width: 340px; margin-top: 24px; }
@@ -1292,26 +1101,6 @@ textarea,
   opacity: 1;
 }
 
-/* ---- Header: Shop ボタン（枠線の四角いリンク）。ホバー・キーボード選択で色を反転する ---- */
-.header-shop-link {
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-decoration: none;
-  padding: 5px 14px;
-  border: 1px solid var(--c-ink);
-  color: var(--c-ink);
-  background: transparent;
-  white-space: nowrap;
-  transition: background 0.2s, color 0.2s;
-  text-transform: uppercase;
-}
-.header-shop-link:hover,
-.header-shop-link:focus-visible {
-  background: var(--c-ink);
-  color: var(--c-bg);
-}
-
 /* ---- Header: 言語切り替えボタン（EN / JA）。ホバー・キーボード選択で文字と枠線を濃くする ---- */
 .header-lang-btn {
   font-size: 12px;
@@ -1343,30 +1132,6 @@ textarea,
   transform: scale(1.03);
 }
 
-/* ---- Home: ヒーローの背景のゆっくり動く光（.home-hero-blob に当てる） ---- */
-@keyframes bgBlob {
-  0%,100% { transform: translate(-50%,-50%) scale(1); }
-  25% { transform: translate(-48%,-53%) scale(1.06); }
-  50% { transform: translate(-53%,-47%) scale(0.94); }
-  75% { transform: translate(-47%,-54%) scale(1.03); }
-}
-.home-hero-blob {
-  animation: bgBlob 16s ease-in-out infinite;
-}
-
-/* ---- Home: ギャラリーのマーキー（写真の列を横へ流す .home-marquee-track に当てる） ---- */
-/* 同じ写真の列を2つ並べ、半分（1周分）流したところで最初に戻すと切れ目なく見える */
-@keyframes marquee {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(calc(-50% - 6px)); }
-}
-.home-marquee-track {
-  display: flex;
-  width: fit-content;
-  gap: 12px;
-  animation: marquee 80s linear infinite;
-}
-
 /* ---- Home: ヒーローの大きな写真のゆっくりした拡大と、コピーのふわっとした表示 ----
    写真（.home-hero-photo）は 20 秒かけて 1.00 → 1.05 倍に拡大して止まる。
    コピー（.home-hero-copy）は読み込み直後に 8px 下から 0.6 秒で現れる（Home.tsx が .is-loaded を付ける）。
@@ -1393,21 +1158,6 @@ textarea,
   }
 }
 
-/* ---- 動きを減らす設定（OS の「視差効果を減らす」など）の利用者向け ---- */
-/* ヒーローの光・マーキー・ブランドページの装飾アニメーションを止める */
-@media (prefers-reduced-motion: reduce) {
-  .home-hero-blob,
-  .home-marquee-track,
-  .scroll-hint-line,
-  .hue-blob,
-  .hue-blob-1, .hue-blob-2, .hue-blob-3, .hue-blob-4, .hue-blob-5 {
-    animation: none;
-  }
-  /* マーキーを止めたときは横にスクロールして写真を見られるようにする（.home-marquee-viewport は外枠） */
-  .home-marquee-viewport {
-    overflow-x: auto !important;
-  }
-}
 
 /* ---- 管理画面「設計書」（AdminDocs）のレスポンシブ ----
    769px 以上: 目次（.admin-docs-toc）を左に固定幅で置き、開閉ボタンは隠して目次は常に表示する。
@@ -1486,12 +1236,11 @@ textarea,
 .habitat-world-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); grid-template-rows: auto 1fr; gap: 24px 7vw; align-items: start; padding: 54px 0 70px; }
 .habitat-world-grid .habitat-world-image { grid-column: 1; grid-row: 1 / span 2; height: clamp(440px, 46vw, 660px); }
 .habitat-world-heading { grid-column: 2; grid-row: 1; align-self: end; }
-.habitat-world-copy { grid-column: 2; grid-row: 2; align-self: start; padding-top: 0; }
+.habitat-world-copy { grid-column: 2; grid-row: 2; align-self: start; padding-top: 0; max-width: 520px; }
 .habitat-small-label { color: #a16e49; margin: 0 0 18px; }
 .habitat-world-heading h2, .habitat-collaboration h2 { margin: 0; font: 400 var(--brand-type-title)/1.28 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
 .habitat-world-heading h2 em, .habitat-collaboration h2 em { color: #9a6847; font-weight: 500; font-style: normal; }
 .habitat-world-jp, .habitat-workshop-jp { font-size: var(--brand-type-label); letter-spacing: .2em; line-height: 2; }
-.habitat-world-copy { padding-top: 0; max-width: 520px; }
 .habitat-world-copy p, .habitat-workshop-copy > p:not(.habitat-small-label):not(.habitat-workshop-jp), .habitat-collaboration-grid > div > p:not(.habitat-small-label) { color: #58615f; font-size: var(--brand-type-body); line-height: 2; }
 .habitat-world-image { margin: 0; position: relative; overflow: hidden; background: #172532; }
 .habitat-world-image::after { position: absolute; inset: 45% 0 0; background: linear-gradient(0deg, rgba(15, 29, 39, .68), transparent); content: ''; pointer-events: none; }
@@ -1534,38 +1283,11 @@ textarea,
 .brand-site-header--hue .brand-site-switcher a { border: 1px solid #d9d1c5; border-radius: 999px; padding: 9px 13px; }
 .brand-site-footer--hue { color: #453a38; background: #eee7df; }
 .hue-home { overflow: clip; }
-.hue-editorial-hero { min-height: min(720px, calc(100svh - 78px)); display: grid; grid-template-columns: 1fr 1fr; align-items: center; position: relative; padding: 60px 8vw 76px; background: #f8f5ef; }
-.hue-hero-copy { position: relative; z-index: 1; max-width: 560px; }
-.hue-overline { color: #8e776e; font-size: var(--brand-type-label); letter-spacing: .2em; }
-.hue-section-label { color: #8e776e; font-size: var(--brand-type-label); letter-spacing: .16em; }
-.hue-overline span { margin-left: 18px; color: #be8d81; }
+.hue-hero-copy { position: relative; z-index: 1; max-width: 560px; transform: translate3d(0, calc(var(--hue-hero-progress, 0) * -28px), 0); opacity: calc(1 - var(--hue-hero-progress, 0) * .45); }
 .hue-hero-copy h1 { margin: 35px 0 0; color: #302c29; font: 300 var(--brand-type-display)/1 'Cormorant Garamond', 'Noto Serif JP', serif; letter-spacing: -.07em; }
 .hue-hero-copy h1 em { color: #b9897e; font-weight: 300; }
-.hue-hero-jp { margin: 40px 0 0; color: #554943; font-size: var(--brand-type-body-small); letter-spacing: .2em; }
-.hue-hero-description { max-width: 420px; color: #77706a; font-size: var(--brand-type-body); line-height: 2; }
-.hue-discover-link { display: inline-flex; gap: 36px; margin-top: 20px; color: #302c29; border-bottom: 1px solid #b9a69a; padding: 12px 0; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .16em; text-transform: uppercase; }
-.hue-hero-art { position: relative; width: min(42vw, 540px); aspect-ratio: 1; justify-self: center; border-radius: 50%; background: radial-gradient(circle at 53% 46%, #fffdf7 0 28%, #f1e9df 29% 45%, #f8f5ef 46%); }
-.hue-art-orbit { position: absolute; inset: 8%; border: 1px solid rgba(113, 93, 83, .16); border-radius: 50%; }
-.hue-art-orbit--two { inset: 18%; border-style: dashed; }
-.hue-art-disc { position: absolute; border-radius: 50%; mix-blend-mode: multiply; opacity: .82; }
-.hue-art-disc--amber { width: 36%; height: 36%; top: 7%; left: 31%; background: #e9c582; }
-.hue-art-disc--green { width: 39%; height: 39%; bottom: 16%; left: 9%; background: #a7bda1; }
-.hue-art-disc--rose { width: 36%; height: 36%; bottom: 12%; right: 7%; background: #d9a6a7; }
-.hue-art-leaf { position: absolute; z-index: 1; width: 15%; height: 38%; left: 45%; top: 29%; border-radius: 100% 0 100% 0; transform: rotate(34deg); background: linear-gradient(130deg, #5e7661, #a1b493 70%, #d5d8b5); box-shadow: inset 1px 0 0 rgba(255,255,255,.55); }
-.hue-art-leaf--two { width: 12%; height: 30%; left: 53%; top: 35%; transform: rotate(80deg); background: linear-gradient(130deg, #7d8d6d, #c0c49b); }
-.hue-art-mark { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; color: #fffaf3; font: 300 var(--brand-type-subheading) 'Cormorant Garamond', serif; letter-spacing: .35em; text-shadow: 0 1px 14px rgba(39, 32, 25, .55); }
-.hue-art-caption { position: absolute; bottom: 5%; left: 50%; transform: translateX(-50%); color: #817269; font-size: var(--brand-type-meta); letter-spacing: .14em; white-space: nowrap; }
-.hue-hero-side-note { position: absolute; right: 2vw; top: 50%; writing-mode: vertical-rl; color: #a89b90; font-size: var(--brand-type-caption); letter-spacing: .14em; }
-.hue-point-of-view { padding: 98px 9vw 110px; background: #e9e5dc; }
-.hue-section-label { display: flex; gap: 18px; border-bottom: 1px solid #d1c9bc; padding-bottom: 16px; }
-.hue-section-label span:first-child { color: #b9897e; }
-.hue-point-grid { display: grid; grid-template-columns: 1fr .75fr; gap: 8vw; align-items: center; max-width: 1280px; margin: 68px auto 0; }
-.hue-point-grid h2 { margin: 0; font: 300 var(--brand-type-title)/1.18 'Cormorant Garamond', serif; letter-spacing: -.035em; text-wrap: pretty; }
-.hue-point-grid h2 em { color: #a67b73; font-weight: 300; }
-.hue-point-grid p { color: #665d56; font-size: var(--brand-type-body); line-height: 2; }
 .hue-color-study { padding: 94px 9vw 110px; background: #fbfaf6; }
 .hue-color-study > h2 { max-width: 1280px; margin: 56px auto 8px; font: 300 var(--brand-type-display)/1 'Cormorant Garamond', serif; }
-.hue-color-intro { max-width: 1280px; margin: 14px auto 38px; color: #746b64; font-size: var(--brand-type-body); }
 .hue-photo-grid { max-width: 1280px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; margin: 0 auto 76px; }
 .hue-photo-shape { width: 100%; aspect-ratio: 1 / .76; overflow: hidden; border-radius: 48% 52% 44% 56% / 48% 42% 58% 52%; transform: rotate(calc(var(--photo-index) * 4deg)); background: #eee9e0; }
 .hue-photo-shape img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -1643,109 +1365,12 @@ textarea,
   .page-editor-layout.has-panel { grid-template-columns: minmax(0, 1fr); }
   .page-editor-panel { position: static; }
 }
-/* HUE のスクロール演出: 進捗に応じてヒーローを移動・フェードし、表示領域に入った要素をぼかしから表示する */
-.hue-hero-copy { transform: translate3d(0, calc(var(--hue-hero-progress, 0) * -28px), 0); opacity: calc(1 - var(--hue-hero-progress, 0) * .45); }
-.hue-hero-art { transform: translate3d(calc(var(--hue-hero-progress, 0) * 3vw), calc(var(--hue-hero-progress, 0) * 8vh), 0) scale(calc(1 - var(--hue-hero-progress, 0) * .08)); opacity: calc(1 - var(--hue-hero-progress, 0) * .35); will-change: transform, opacity; }
-.hue-motion-ready [data-hue-reveal] { opacity: 0; filter: blur(7px); translate: 0 36px; transition: opacity .85s cubic-bezier(.2,.65,.25,1), filter .85s cubic-bezier(.2,.65,.25,1), translate .85s cubic-bezier(.2,.65,.25,1); }
-.hue-motion-ready [data-hue-reveal].is-inview { opacity: 1; filter: blur(0); translate: 0 0; }
-.hue-motion-ready [data-hue-reveal="photo"] { transition-delay: calc(var(--photo-index) * 75ms); }
-/* HUE のストーリー表示。縦スクロール量に合わせて横方向へパネルを送り、進捗線を更新する */
-.hue-story-scroll { width: 100vw; height: calc((100svh - var(--brand-site-header-height, 82px)) * 3); margin: 0 -9vw; background: #e9e5dc; }
-.hue-story-pin { position: sticky; top: var(--brand-site-header-height, 82px); width: 100vw; height: calc(100svh - var(--brand-site-header-height, 82px)); overflow: hidden; background: #e9e5dc; }
-.hue-story-track { display: flex; width: max-content; height: 100%; will-change: transform; }
-.hue-story-panel { position: relative; display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1fr); align-items: center; gap: 6vw; width: 100vw; height: 100%; flex: 0 0 100vw; padding: 5vw 9vw 7vw; color: #302c29; }
-.hue-story-copy { max-width: 680px; }
-.hue-story-kicker { margin: 0 0 28px; color: #8e776e; font-size: var(--brand-type-label); letter-spacing: .16em; }
-.hue-story-kicker span { color: #b9897e; }
-.hue-story-copy h3 { margin: 0 0 24px; font: 300 var(--brand-type-title)/1.2 'Cormorant Garamond', 'Noto Serif JP', serif; letter-spacing: -.025em; text-wrap: pretty; }
-.hue-story-body { max-width: 560px; margin: 0; color: #665d56; font-size: var(--brand-type-body); line-height: 2; }
-@media (min-width: 900px) and (max-width: 1599px) {
-  .hue-point-grid h2 { font-size: var(--brand-type-title); }
-  .hue-story-copy h3 { font-size: var(--brand-type-title); }
-}
-.hue-story-visual { position: relative; width: min(100%, 560px); height: min(61vh, 600px); margin: 0 auto; overflow: hidden; border-radius: 54% 46% 48% 52% / 43% 48% 52% 57%; background: #d9c9b2; }
-.hue-story-visual--2 { border-radius: 47% 53% 58% 42% / 52% 39% 61% 48%; }
-.hue-story-visual--3 { border-radius: 60% 40% 45% 55% / 43% 58% 42% 57%; }
-.hue-story-visual img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); transition: transform 1.2s cubic-bezier(.2,.65,.25,1); }
-.hue-story-panel.is-inview .hue-story-visual img { transform: scale(1); }
-.hue-story-visual--empty { background: radial-gradient(ellipse at 60% 35%, #a7bda1 0 18%, transparent 19%), radial-gradient(ellipse at 42% 55%, #d9a6a7 0 24%, transparent 25%), linear-gradient(145deg, #e9c582, #a7bda1 55%, #d9a6a7); }
-.hue-story-visual figcaption { position: absolute; right: 22px; bottom: 18px; z-index: 1; color: #fffaf3; font-size: var(--brand-type-caption); letter-spacing: .13em; text-shadow: 0 1px 8px rgba(25, 23, 20, .65); }
-.hue-story-visual-index { position: absolute; top: 20px; left: 24px; z-index: 1; color: #fffaf3; font: 300 var(--brand-type-subheading) 'Cormorant Garamond', serif; letter-spacing: .08em; text-shadow: 0 1px 8px rgba(25, 23, 20, .55); }
-.hue-story-footer { position: absolute; right: 9vw; bottom: 26px; left: 9vw; display: flex; align-items: center; gap: 20px; color: #8e776e; }
-.hue-story-counter, .hue-story-cue { flex: 0 0 auto; font-size: var(--brand-type-caption); letter-spacing: .13em; }
-.hue-story-progress { height: 1px; flex: 1; overflow: hidden; background: #cfc5b8; }
-.hue-story-progress > span { display: block; width: 100%; height: 100%; background: #a67b73; transform: scaleX(0); transform-origin: left center; }
-.hue-story-cue span { margin-left: 8px; }
-.hue-motion-reduced .hue-story-scroll { height: auto; }
-.hue-motion-reduced .hue-story-pin { position: relative; top: auto; height: auto; overflow: visible; }
-.hue-motion-reduced .hue-story-track { display: grid; width: 100%; height: auto; transform: none !important; }
-.hue-motion-reduced .hue-story-panel { width: 100%; min-height: 520px; flex: auto; }
-.hue-motion-reduced .hue-story-footer { display: none; }
-.hue-follow { padding: 90px 20px 102px; text-align: center; color: #403636; background: #eee6e1; }
-.hue-follow img { width: 96px; height: 96px; object-fit: contain; margin-bottom: 20px; }
-.hue-follow .hue-overline { margin: 0 0 20px; }
-.hue-follow h2 { margin: 0; font: 300 var(--brand-type-title)/1 'Cormorant Garamond', serif; }
-.hue-follow > p:not(.hue-overline) { color: #776962; font-size: var(--brand-type-body); }
-.hue-follow > a { display: inline-block; margin-top: 18px; padding: 13px 22px; border: 1px solid #b99688; border-radius: 999px; color: #403636; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .12em; }
+/* HUE のスクロール演出: 進捗に応じてヒーロー（.hue-hero-copy。上の指定に統合済み）を移動・フェードし、表示領域に入った要素をぼかしから表示する */
 .brand-site-header--hue .brand-site-nav a { text-transform: none; letter-spacing: .08em; }
 .brand-site-header--hue .brand-site-nav a,
 .brand-site-header--hue .brand-site-switcher a { font-family: 'Cormorant Garamond', 'Noto Serif JP', serif; font-size: var(--brand-type-navigation); font-weight: 400; }
-/* HUE の読みもの一覧と各読みものページ。写真・見出し・本文を読みものとして配置する */
-.hue-reading { padding: 100px 9vw 116px; background: #f2eee6; }
-.hue-reading-heading { display: grid; grid-template-columns: 1fr .6fr; align-items: end; gap: 8vw; max-width: 1280px; margin: 54px auto 48px; }
-.hue-reading-heading h2 { margin: 0; font: 300 var(--brand-type-display)/1.12 'Cormorant Garamond', 'Noto Serif JP', serif; letter-spacing: -.035em; }
-.hue-reading-heading h2 em { color: #a67b73; font-weight: 300; }
-.hue-reading-heading > p { max-width: 410px; margin: 0 0 8px; color: #746b64; font-size: var(--brand-type-body); line-height: 2; }
-.hue-reading-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; max-width: 1280px; margin: 0 auto; }
-.hue-reading-card { position: relative; display: block; padding-top: 18px; border-top: 1px solid #cec5b8; color: #302c29; text-decoration: none; }
-.hue-reading-image { position: relative; aspect-ratio: 1.2; margin: 0 0 22px; overflow: hidden; border-radius: 48% 52% 42% 58% / 48% 43% 57% 52%; background: linear-gradient(145deg, #e9c582, #a7bda1 55%, #d9a6a7); }
-.hue-reading-card:nth-child(2) .hue-reading-image { border-radius: 58% 42% 52% 48% / 42% 54% 46% 58%; }
-.hue-reading-card:nth-child(3) .hue-reading-image { border-radius: 42% 58% 46% 54% / 54% 44% 56% 46%; }
-.hue-reading-image img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.65,.25,1); }
-.hue-reading-card:hover .hue-reading-image img { transform: scale(1.045); }
-.hue-reading-image > span { position: absolute; top: 16px; left: 20px; color: #fffaf3; font: 300 var(--brand-type-subheading) 'Cormorant Garamond', serif; text-shadow: 0 1px 8px rgba(25, 23, 20, .5); }
-.hue-reading-card > .hue-story-kicker { margin: 0 0 14px; }
-.hue-reading-card h3 { max-width: 370px; margin: 0; font: 300 var(--brand-type-subheading)/1.45 'Noto Serif JP', serif; }
-.hue-reading-arrow { position: absolute; right: 0; bottom: 7px; color: #a67b73; font-size: var(--brand-type-brand-name); transition: transform .2s; }
-.hue-reading-card:hover .hue-reading-arrow { transform: translate(3px, -3px); }
 .hue-editorial-page { flex: 1; overflow: clip; background: #fbfaf6; color: #302c29; }
-.hue-subpage-hero { position: relative; display: grid; grid-template-columns: minmax(0, .92fr) minmax(360px, .8fr); align-items: center; gap: 7vw; min-height: min(720px, calc(100svh - 82px)); padding: 72px 11vw 88px; background: #f8f5ef; }
-.hue-subpage-copy { position: relative; z-index: 1; max-width: 620px; }
-.hue-subpage-copy h1 { display: flex; flex-direction: column; margin: 42px 0 30px; color: #302c29; font: 300 var(--brand-type-display)/1.22 'Cormorant Garamond', 'Noto Serif JP', serif; letter-spacing: -.055em; white-space: pre-line; }
-.hue-subpage-copy h1 span:nth-child(2) { color: #b9897e; }
-.hue-subpage-intro { max-width: 510px; color: #6f665f; font-size: var(--brand-type-body); line-height: 2; }
-.hue-subpage-hero-image { position: relative; width: min(100%, 550px); aspect-ratio: .9; justify-self: center; margin: 0; overflow: hidden; border-radius: 49% 51% 43% 57% / 45% 46% 54% 55%; background: linear-gradient(145deg, #e9c582, #a7bda1 55%, #d9a6a7); }
-.hue-subpage-hero--choose .hue-subpage-hero-image { border-radius: 56% 44% 48% 52% / 42% 57% 43% 58%; }
-.hue-subpage-hero--living .hue-subpage-hero-image { border-radius: 43% 57% 55% 45% / 54% 44% 56% 46%; }
-.hue-subpage-hero-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.hue-subpage-hero-image figcaption { position: absolute; right: 22px; bottom: 18px; color: #fffaf3; font-size: var(--brand-type-caption); letter-spacing: .14em; text-shadow: 0 1px 8px rgba(25, 23, 20, .65); }
-.hue-subpage-index { position: absolute; right: 4vw; bottom: 40px; color: #aa9a8d; font: 300 var(--brand-type-display) 'Cormorant Garamond', serif; }
 .hue-subpage-content { padding: 100px 9vw 118px; background: #e9e5dc; }
-.hue-subpage-content > .hue-section-label { max-width: 1280px; margin: 0 auto; }
-.hue-subpage-entries { max-width: 1280px; margin: 58px auto 0; }
-.hue-subpage-entry { display: grid; grid-template-columns: minmax(280px, .85fr) minmax(0, 1fr); align-items: center; gap: 10vw; padding: 44px 0; border-bottom: 1px solid #d1c9bc; }
-.hue-subpage-entry:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(280px, .85fr); }
-.hue-subpage-entry:nth-child(even) .hue-subpage-entry-image { grid-column: 2; grid-row: 1; }
-.hue-subpage-entry:nth-child(even) .hue-subpage-entry-copy { grid-column: 1; grid-row: 1; }
-.hue-subpage-entry-image { position: relative; width: min(100%, 460px); aspect-ratio: 1.08; margin: 0 auto; overflow: hidden; border-radius: 50% 50% 44% 56% / 47% 43% 57% 53%; background: linear-gradient(145deg, #e9c582, #a7bda1 55%, #d9a6a7); }
-.hue-subpage-entry:nth-child(2) .hue-subpage-entry-image { border-radius: 42% 58% 54% 46% / 55% 43% 57% 45%; }
-.hue-subpage-entry:nth-child(3) .hue-subpage-entry-image { border-radius: 58% 42% 46% 54% / 43% 56% 44% 57%; }
-.hue-subpage-entry-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.hue-subpage-entry-image > span { position: absolute; top: 18px; left: 22px; color: white; font: 300 var(--brand-type-subheading) 'Cormorant Garamond', serif; text-shadow: 0 1px 8px rgba(25, 23, 20, .55); }
-.hue-subpage-entry-copy { max-width: 530px; }
-.hue-subpage-entry-copy .hue-story-kicker { margin: 0 0 24px; }
-.hue-subpage-entry-copy h2 { margin: 0 0 20px; font: 300 var(--brand-type-title)/1.3 'Noto Serif JP', serif; }
-.hue-subpage-entry-copy > p:last-child { color: #6f665f; font-size: var(--brand-type-body); line-height: 2; }
-.hue-subpage-next { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 36px 9vw; background: #fbfaf6; }
-.hue-subpage-next a { color: #554943; font-size: var(--brand-type-navigation); letter-spacing: .12em; text-decoration: none; }
-.hue-subpage-next a:last-child { display: grid; grid-template-columns: 1fr auto; gap: 7px 22px; align-items: center; text-align: right; font-size: var(--brand-type-emphasis); }
-.hue-subpage-next a:last-child small { grid-column: 1; color: #9a877a; font-size: var(--brand-type-caption); }
-.hue-subpage-next a:last-child span { grid-column: 2; grid-row: 1 / 3; color: #b9897e; font-size: var(--brand-type-subheading); }
-.hue-subpage-follow { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 16px 26px; padding: 32px 24px; color: #554943; background: #eee6e1; }
-.hue-subpage-follow img { width: 42px; height: 42px; object-fit: contain; }
-.hue-subpage-follow p { margin: 0; color: #776962; font-size: var(--brand-type-body); }
-.hue-subpage-follow a { color: inherit; font-size: var(--brand-type-navigation); letter-spacing: .1em; text-decoration: none; }
-
 /* ブランド専用サイト全体の中間幅調整。ヘッダーと HUE の読みものページの列幅を詰める */
 @media (max-width: 900px) {
   /* 中間幅の共通ヘッダー: 左右余白とブランド切り替えの間隔を縮める */
@@ -1753,11 +1378,7 @@ textarea,
   .brand-site-switcher { gap: 12px; padding-left: 14px; }
   .brand-site-switcher a { font-size: var(--brand-type-navigation); }
   .habitat-hero-copy { margin-left: 7vw; }
-  .hue-editorial-hero { padding-inline: 6vw; }
-  .hue-subpage-hero { grid-template-columns: minmax(0, .92fr) minmax(300px, .8fr); gap: 5vw; padding-inline: 7vw; }
-  .hue-subpage-copy h1 { font-size: var(--brand-type-display); }
-  .hue-subpage-entry { gap: 7vw; }
-}
+  }
 /* ブランド専用サイトのスマートフォン表示。ナビを横スクロールにし、各ブランドのセクションを縦に並べる */
 @media (max-width: 680px) {
   /* モバイルの共通ブランドヘッダー: 高さを確保し、本文の開始位置を合わせる */
@@ -1802,79 +1423,22 @@ textarea,
   .habitat-workshop-copy { padding: 56px 24px 72px; }
   .habitat-collaboration-grid { margin-top: 28px; }
   .habitat-collaboration-grid video { max-height: 440px; }
-  .hue-editorial-hero { min-height: 0; grid-template-columns: 1fr; padding: 58px 24px 74px; }
   .hue-hero-copy h1 { font-size: var(--brand-type-display); line-height: 1.06; }
-  .hue-hero-art { width: min(84vw, 400px); margin-top: 24px; }
-  .hue-hero-side-note { right: 10px; top: auto; bottom: 24px; }
-  .hue-point-of-view, .hue-color-study { padding: 72px 24px; }
-  .hue-point-grid { grid-template-columns: 1fr; gap: 20px; margin-top: 48px; }
-  .hue-point-grid h2 { font-size: var(--brand-type-title); line-height: 1.25; }
+  .hue-color-study { padding: 72px 24px; }
   .hue-photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 14px; margin-bottom: 54px; }
-  .hue-story-scroll { margin-inline: -24px; }
   .brand-site-header--hue .brand-site-nav { gap: 16px; }
-  .hue-reading { padding: 72px 24px 82px; }
-  .hue-reading-heading { grid-template-columns: 1fr; gap: 18px; margin: 42px auto 34px; }
-  .hue-reading-heading h2 { font-size: var(--brand-type-display); }
-  .hue-reading-grid { grid-template-columns: 1fr; gap: 30px; }
-  .hue-reading-image { aspect-ratio: 1.18; margin-bottom: 16px; }
-  .hue-reading-card h3 { max-width: calc(100% - 34px); font-size: var(--brand-type-subheading); }
-  .hue-subpage-hero { grid-template-columns: 1fr; min-height: 0; gap: 22px; padding: 54px 24px 66px; }
-  .hue-subpage-copy h1 { margin: 30px 0 20px; font-size: var(--brand-type-title); line-height: 1.24; }
-  .hue-subpage-intro { font-size: var(--brand-type-body); }
-  .hue-subpage-hero-image { width: min(82vw, 380px); aspect-ratio: 1.12; }
-  .hue-subpage-index { right: 20px; bottom: 20px; font-size: var(--brand-type-mobile-index); }
   .hue-subpage-content { padding: 68px 24px 78px; }
-  .hue-subpage-entries { margin-top: 28px; }
-  .hue-subpage-entry, .hue-subpage-entry:nth-child(even) { grid-template-columns: 1fr; gap: 18px; padding: 28px 0; }
-  .hue-subpage-entry:nth-child(even) .hue-subpage-entry-image, .hue-subpage-entry:nth-child(even) .hue-subpage-entry-copy { grid-column: auto; grid-row: auto; }
-  .hue-subpage-entry-image { width: min(82vw, 360px); }
-  .hue-subpage-entry-copy h2 { font-size: var(--brand-type-title); }
-  .hue-subpage-entry-copy .hue-story-kicker { margin-bottom: 12px; }
-  .hue-subpage-next { align-items: flex-start; flex-direction: column; padding: 26px 24px; }
-  .hue-subpage-next a:last-child { align-self: flex-end; }
-  .hue-subpage-follow { align-items: flex-start; gap: 10px 16px; }
-  .hue-subpage-follow p { flex: 1 1 calc(100% - 64px); }
-}
+  }
 
 /* HUE の横スクロールストーリーを中間幅以下で通常の縦スクロールへ切り替える */
 @media (max-width: 899px) {
   .hue-hero-copy { transform: translate3d(0, calc(var(--hue-hero-progress, 0) * -18px), 0); }
-  .hue-hero-art { transform: translate3d(0, calc(var(--hue-hero-progress, 0) * -34px), 0) scale(calc(1 - var(--hue-hero-progress, 0) * .06)); }
-  .hue-story-scroll { height: auto; margin-inline: -9vw; }
-  .hue-story-pin { position: relative; top: auto; width: 100%; height: auto; overflow: visible; padding: 0 6vw 32px; }
-  .hue-story-track { display: grid; width: 100%; height: auto; }
-  .hue-story-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-items: start; gap: 22px; width: 100%; height: auto; min-height: 0; padding: 30px 0; border-bottom: 1px solid #d1c9bc; }
-  .hue-story-copy { grid-column: 1; grid-row: 2; width: 100%; }
-  .hue-story-kicker { margin-bottom: 12px; font-size: var(--brand-type-caption); }
-  .hue-story-copy h3 { margin-bottom: 10px; font-size: var(--brand-type-title); line-height: 1.3; }
-  .hue-story-body { font-size: var(--brand-type-body); line-height: 1.85; }
-  .hue-story-visual { grid-column: 1; grid-row: 1; width: min(100%, 680px); height: auto; aspect-ratio: 1.4; justify-self: center; border-radius: 52% 48% 44% 56% / 45% 52% 48% 55%; }
-  .hue-story-visual--2 { border-radius: 44% 56% 54% 46% / 52% 43% 57% 48%; }
-  .hue-story-visual--3 { border-radius: 58% 42% 46% 54% / 44% 56% 44% 56%; }
-  .hue-story-visual figcaption { right: 8px; bottom: 10px; font-size: var(--brand-type-meta); letter-spacing: .06em; }
-  .hue-story-visual-index { top: 12px; left: 14px; font-size: var(--brand-type-brand-name); }
-  .hue-story-footer { display: none; }
-}
+  }
 
 /* OS で動きを減らす設定が有効な場合、HUE の表示演出と固定スクロールを止める */
 @media (prefers-reduced-motion: reduce) {
-  .hue-motion-ready [data-hue-reveal], .hue-motion-ready [data-hue-reveal].is-inview { opacity: 1; filter: none; translate: none; transition: none; }
-  .hue-hero-copy, .hue-hero-art { transform: none; opacity: 1; }
-  .hue-story-scroll { height: auto; }
-  .hue-story-pin { position: relative; top: auto; height: auto; overflow: visible; }
-  .hue-story-track { display: grid; width: 100%; height: auto; transform: none !important; }
-  .hue-story-panel { width: 100%; min-height: 500px; flex: auto; }
-  .hue-story-footer { display: none; }
-}
-/* HUE の横スクロール用セクションの左右余白をスマートフォン幅に合わせる */
-@media (max-width: 680px) {
-  .hue-story-scroll { margin-inline: -24px; }
-}
-/* 動きを減らす設定と中間幅以下が同時に適用される場合、HUE の各パネル間の過剰な高さを外す */
-@media (max-width: 899px) and (prefers-reduced-motion: reduce) {
-  .hue-motion-reduced .hue-story-panel { min-height: 0; }
-}
-
+  .hue-hero-copy { transform: none; opacity: 1; }
+  }
 /* ブランド共通のリンク演出を、OS の動きを減らす設定に合わせて無効にする */
 @media (prefers-reduced-motion: reduce) {
   .habitat-button, .brand-site-nav a, .brand-site-switcher a { transition: none; }
@@ -2005,4 +1569,204 @@ textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
     top: 88px;
     align-self: start;
   }
+}
+
+/* ---- スマホ用: 管理画面の表をカード状に縦に並べる（商品・会員・注文・収支の一覧。表の class="admin-card-table"） ----
+   768px 以下では、見出しの行を隠し、1 行を 1 枚のカードにする。各セルの data-label を項目名として左に出す。
+   セルのインラインスタイル（padding・nowrap・背景色）を上書きするため !important を付けている */
+@media (max-width: 768px) {
+  /* 表・本体・行・セル: 表の仕組みをやめて縦積みのブロックにする */
+  .admin-card-table,
+  .admin-card-table tbody,
+  .admin-card-table tr,
+  .admin-card-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  /* 表全体: 表のインラインの枠線・背景（PC 用）を外し、カードの束を 1 本の枠で囲まない */
+  .admin-card-table {
+    border: none !important;
+    background: transparent !important;
+  }
+  /* 見出しの行: 項目名は各セルの左に出すので隠す */
+  .admin-card-table thead {
+    display: none;
+  }
+  /* 1 行 = 1 枚のカード: 白い背景と薄い枠線、カードの間に余白 */
+  .admin-card-table tr {
+    background: #fff;
+    border: 1px solid #dddde8 !important;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+  }
+  /* セル: 左に項目名の幅（7em）を空け、折り返しを許す。右寄せ・中央寄せは左寄せにそろえる */
+  .admin-card-table td {
+    position: relative;
+    padding: 4px 0 4px 7em !important;
+    border: 0 !important;
+    white-space: normal !important;
+    text-align: left !important;
+    min-height: 24px;
+  }
+  /* 項目名のないセル（画像・操作ボタン・イベント名）: 左の余白を付けない */
+  .admin-card-table td[data-label=""] {
+    padding-left: 0 !important;
+  }
+  /* 項目名: セルの左端に小さい灰色の文字で出す */
+  .admin-card-table td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 6.5em;
+    font-size: 12px;
+    color: var(--c-muted);
+    font-weight: 400;
+  }
+  /* 右端固定の操作列: カードの中では固定をやめる（普通に流す） */
+  .admin-card-table td.admin-sticky-col {
+    position: relative;
+    box-shadow: none;
+    background: transparent !important;
+  }
+}
+
+/* ---- スマホ用: イベントフォームの開始日・終了日（class="admin-date-pair"）と、取扱店の追加フォーム（class="admin-form-2col"）を縦に並べる ----
+   2 列のままだと右の日付欄が画面の右にはみ出すため、768px 以下では 1 列にし、日付欄は枠の幅に収める */
+@media (max-width: 768px) {
+  /* 日付欄を囲む grid: 1 列にする（インラインの 2 列指定を上書きするため !important） */
+  .admin-date-pair,
+  .admin-form-2col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  /* 日付の入力欄: iOS で中身の幅に引っ張られて広がらないよう、枠の幅に固定する */
+  .admin-date-pair input[type="date"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* ---- スマホ用: イベントのカードの写真（EventPreview の .ep-photo） ----
+   PC・タブレットは縦長（3:4）の枠で切り抜くが、1 列表示の 599px 以下では、横長の告知画像の文字が切れて読めなくなる。
+   枠の縦横比を写真に合わせ、写真を切り抜かずに全体を見せる。前へ・次へのボタンは枠の上下の真ん中に置いたまま */
+@media (max-width: 599px) {
+  /* 写真の枠: 縦横比の固定をやめ、中の写真の高さに合わせる */
+  .ep-photo {
+    aspect-ratio: auto !important;
+  }
+  /* 拡大表示のボタンと写真: 高さを写真本来の比率にし、切り抜き（cover）をしない */
+  .ep-photo > button:first-of-type,
+  .ep-photo img {
+    height: auto !important;
+  }
+}
+
+/* ---- スマホ用: 公式サイトのフッターの包み（.site-footer-wrap。Layout.tsx） ----
+   右下に固定したチャットボタンが、フッターの最後の行（著作権表示など）を隠さないよう、767px 以下では下に 64px の余白を足す。
+   余白の色はフッターと同じ生成りにする */
+.site-footer-wrap {
+  background: var(--c-bg);
+}
+@media (max-width: 767px) {
+  .site-footer-wrap {
+    padding-bottom: 64px;
+  }
+  /* 塗りの角ボタン（.site-btn）: 文字が 2 行になるときも中央にそろえ、行間をやや詰める */
+  .site-btn {
+    text-align: center;
+    line-height: 1.5;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    letter-spacing: .06em;
+  }
+}
+
+/* ---- スマホ用: ブランドページ上部のサブナビ（.brand-subnav-inner） ----
+   中央寄せのまま横にあふれると、左端が画面の外に出てスクロールしても見えなくなる（「AT OIDES」と途中から始まる）。
+   768px 以下では左寄せにして、最初は左端のリンクから見えるようにする */
+@media (max-width: 768px) {
+  .brand-subnav-inner {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- 横にスクロールする表の案内（.scroll-hint）: PC では隠し、スマホ（767px 以下）だけ出す ---- */
+.scroll-hint {
+  display: none;
+}
+@media (max-width: 767px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+
+/* ---- スマホ用: 管理画面の画面下に貼り付く保存の帯（.admin-sticky-save。送料設定） ----
+   管理画面の本文の左右の余白（16px）の分だけ外へ広げ、白い背景を画面の横幅いっぱいにする。
+   一覧の上に重なって見えるので、上に薄い影を付けて帯だと分かるようにする */
+@media (max-width: 768px) {
+  .admin-sticky-save {
+    margin-left: -16px;
+    margin-right: -16px;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+    box-shadow: 0 -4px 8px -4px rgba(0, 0, 0, 0.12);
+    z-index: 5;
+  }
+  /* ページ画像の編集の「編集するページ」の選択欄: 長い選択肢（ページ名と URL）が切れないよう、文字を少し小さくする */
+  .page-editor-page-select {
+    font-size: 14px !important;
+  }
+}
+
+/* ---- 右下のチャットボタン（.chat-fab。Layout.tsx の ChatFab。文字だけのボタン） ---- */
+/* ボタンの周りに広がって消える影の輪（3 秒ごとに繰り返す） */
+@keyframes fab-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(45,58,36,0.35), 0 6px 24px rgba(0,0,0,0.18); }
+  60% { box-shadow: 0 0 0 10px rgba(45,58,36,0), 0 6px 24px rgba(0,0,0,0.18); }
+}
+/* ボタン本体: 画面右下に固定した、濃い緑の丸い横長ボタン */
+.chat-fab {
+  position: fixed;
+  bottom: 28px;
+  right: 24px;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px;
+  height: 48px;
+  background: #2d3a24;
+  color: #fff;
+  border-radius: 999px;
+  text-decoration: none;
+  font-family: 'Cormorant Garamond', 'Noto Serif JP', serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  animation: fab-pulse 3s ease-in-out infinite;
+  transition: background 0.25s, transform 0.2s;
+  white-space: nowrap;
+}
+/* マウスを乗せたとき: 少し明るい緑にして 2px 浮かせる */
+.chat-fab:hover {
+  background: #3a4e2d;
+  transform: translateY(-2px);
+}
+/* ラベルの右の小さな薄緑の丸（受付中の印） */
+.chat-fab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a8c897;
+  flex-shrink: 0;
+}
+/* ラベル: PC は "AI Concierge"、スマホは "AI" だけ */
+.chat-fab-label-full { display: inline; }
+.chat-fab-label-short { display: none; }
+@media (max-width: 767px) {
+  /* スマホ: ボタンを小さくして角に寄せ、本文に重なる面積を減らす（高さ 40px・文字 13px・下 14px・右 12px） */
+  .chat-fab { padding: 0 16px; gap: 6px; height: 40px; font-size: 13px; bottom: 14px; right: 12px; }
+  .chat-fab-label-full { display: none; }
+  .chat-fab-label-short { display: inline; }
 }

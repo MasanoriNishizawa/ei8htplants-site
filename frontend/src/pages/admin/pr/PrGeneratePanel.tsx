@@ -37,7 +37,7 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
   /**
    * ブランドの選択を切り替える。条件が変わるので、再送用の内容は捨てる
    * @param b - 切り替えるブランド
-   * @returns 戻り値なし
+   * @returns なし
    */
   const toggleBrand = (b: PrBrand) => {
     setBrands((cur) => cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b])
@@ -51,7 +51,7 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
    * 2. POST して結果を出し、一覧と状態を取り直す
    * 3. 失敗はステータスごとの文言にする。通信が切れたときだけ「もう一度送る」を出す
    * @param resend - true なら前と同じ request_id で送り直す
-   * @returns 戻り値なし
+   * @returns なし
    */
   const generate = async (resend: boolean) => {
     if (running) return

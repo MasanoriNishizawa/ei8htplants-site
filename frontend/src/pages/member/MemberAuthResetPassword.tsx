@@ -41,6 +41,7 @@ export default function MemberAuthResetPassword() {
   const [stage, setStage] = useState<ResetStage>('checking')
   // 新しいパスワードと確認用の入力値
   const [password, setPassword] = useState('')
+  // 新しいパスワードの確認用の入力値
   const [passwordConfirm, setPasswordConfirm] = useState('')
   // 送信中か
   const [saving, setSaving] = useState(false)
@@ -51,7 +52,7 @@ export default function MemberAuthResetPassword() {
 
   /**
    * 一時のクライアントを片付ける（dispose して参照を消す）。何度呼んでもよい
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const disposeTempClient = () => {
     // 1. 今の参照を取り出して消す
@@ -117,7 +118,7 @@ export default function MemberAuthResetPassword() {
    *    それ以外の失敗なら一時のクライアントを片付け、再設定のメールからやり直す案内を出す
    * 4. 成功したら一時のクライアントを片付け、ログインの画面へ（完了の案内を state で渡す。共有クライアントのセッションには触らない）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

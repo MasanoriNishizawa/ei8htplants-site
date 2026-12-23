@@ -1,7 +1,5 @@
 import type { MediaAppearance, MediaAppearanceBody } from '../apiTypes'
-
-/** JSON API 呼び出しを受け取り、メディア掲載領域の API 操作を組み立てる型 */
-type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { JsonRequest } from './requestTypes'
 
 /**
  * メディア掲載の API 操作を作成する。通信と認証は api.ts の共通関数へ委ねる。

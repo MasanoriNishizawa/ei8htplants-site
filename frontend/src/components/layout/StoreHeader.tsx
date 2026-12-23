@@ -3,9 +3,7 @@ import { useCart } from '../../lib/cart/cart'
 import { TEXT_LOGO } from '../../lib/brand/brands'
 import { useLang } from '../../lib/lang/lang'
 import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
-
-/** ヘッダーの文字に使うゴシック体 */
-const SANS = "'Noto Sans JP', sans-serif"
+import { SANS } from '../../pages/home/homeTypography'
 
 /**
  * ナビの文字リンクの見た目（公式サイトのヘッダー Header.tsx と同じ 14px・太さ 500・大文字。選択中は濃い文字と下線）

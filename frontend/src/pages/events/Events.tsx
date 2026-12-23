@@ -144,7 +144,7 @@ export default function Events() {
             {/* スマホ用の絞り込み: ブランド・月のプルダウンと WS のチェックボックス */}
             <div className="filter-mobile">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('ブランド', 'Brand')}</span>
+                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 76, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ブランド', 'Brand')}</span>
                 <select aria-label={t('ブランドで絞り込む', 'Filter by brand')} value={brandFilter ?? ''} onChange={(e) => setBrandFilter(e.target.value || null)} style={selectStyle}>
                   <option value="">{t('すべてのブランド', 'All Brands')}</option>
                   {BRAND_NAMES.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -152,7 +152,7 @@ export default function Events() {
               </div>
               {months.length > 1 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('開催月', 'Month')}</span>
+                  <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 76, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('開催月', 'Month')}</span>
                   <select aria-label={t('月で絞り込む', 'Filter by month')} value={monthFilter ?? ''} onChange={(e) => setMonthFilter(e.target.value || null)} style={selectStyle}>
                     <option value="">{t('すべての月', 'All Months')}</option>
                     {months.map((m) => <option key={m} value={m}>{formatMonthKey(m, lang)}</option>)}
@@ -160,7 +160,7 @@ export default function Events() {
                 </div>
               )}
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', paddingTop: 2 }}>
-                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>WS</span>
+                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 76, flexShrink: 0, whiteSpace: 'nowrap' }}>WS</span>
                 <input
                   type="checkbox"
                   checked={workshopFilter === true}

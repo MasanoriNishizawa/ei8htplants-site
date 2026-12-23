@@ -1,7 +1,5 @@
 import type { DocTreeNode } from '../apiTypes'
-
-/** JSON 応答を返す認証付きリクエスト関数の型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { AuthJsonRequest } from './requestTypes'
 
 /** プレーンテキスト応答を返す認証付きリクエスト関数の型 */
 type AuthTextRequest = (path: string) => Promise<string>

@@ -7,13 +7,13 @@ import { EI8HT_PLANT_LINES } from '../../../lib/brand/ei8htPlantLines'
 import './ei8htPlantsMotion.css'
 
 /**
- *  ei8ht plantsが扱う植物のラインを案内するページ。
- *  植物の種類はブランドトップと同じ一覧（lib/brand/ei8htPlantLines.ts）から出す。
- *  ブランドトップの一覧から #plant-01 などの付いた URL で開いたときは、その種類の説明までスクロールする。
+ * ei8ht plantsが扱う植物のラインを案内するページ。
+ * 植物の種類はブランドトップと同じ一覧（lib/brand/ei8htPlantLines.ts）から出す。
+ * ブランドトップの一覧から #plant-01 などの付いた URL で開いたときは、その種類の説明までスクロールする。
  *
- *  見せ方と動き（ei8htPlantsMotion.css）: 種類ごとの図を標本の台紙のように細い内枠で囲み、説明は上端に罫線を引いた標本ラベルにする。
- *  画面に入ると、台紙の内枠の線が引かれ、円と文字が静かに現れ、ラベルの罫線・見出し・説明が順に現れる。
- *  動きを減らす設定・見張りが動いていない画面では、最初から全部見える。
+ * 見せ方と動き（ei8htPlantsMotion.css）: 種類ごとの図を標本の台紙のように細い内枠で囲み、説明は上端に罫線を引いた標本ラベルにする。
+ * 画面に入ると、台紙の内枠の線が引かれ、円と文字が静かに現れ、ラベルの罫線・見出し・説明が順に現れる。
+ * 動きを減らす設定・見張りが動いていない画面では、最初から全部見える。
  * @returns ei8ht plants の植物ライン紹介ページの React 要素。
  */
 export default function Ei8htPlantsPlants() {

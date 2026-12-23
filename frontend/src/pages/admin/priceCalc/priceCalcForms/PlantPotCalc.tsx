@@ -6,7 +6,7 @@ import {
   CustomPriceField, inputStyle, labelStyle, PotArtistSelect, PriceDisplay, RegisterButton,
 } from '../PriceCalcFormParts'
 import type { Brand } from './shared'
-import { yenRounded } from './shared'
+import { formatYenRounded } from '../../../../lib/format'
 
 /** 植物 + 鉢の仕入れ計算を使うブランド */
 type PlantPotBrand = Extract<Brand, 'habitatoides' | 'hue'>
@@ -146,7 +146,7 @@ export function PlantPotCalc({ brand, withPotArtist, plantPlaceholder, potArtist
       />
 
       <RegisterButton
-        label={finalPrice ? `登録  ${yenRounded(finalPrice)}` : '登録'}
+        label={finalPrice ? `登録  ${formatYenRounded(finalPrice)}` : '登録'}
         disabled={!canRegister} saving={saving} onClick={handleRegister}
       />
     </div>

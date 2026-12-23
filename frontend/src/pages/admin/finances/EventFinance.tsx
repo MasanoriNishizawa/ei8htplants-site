@@ -61,9 +61,12 @@ export default function EventFinance() {
    * 1. 4 つをまとめて取得する
    * 2. キャンセル以外の予約の人数を合計する（WS ありで予約があれば、WS 参加人数はこの値にする）
    * 3. 収支の出店料・宿泊費が 0 なら、管理情報の値で補ってフォームに入れる
+   * 画面を離れた・id が変わったあとに届いた応答は捨てる（cancelled）
    */
   useEffect(() => {
     if (!id) return
+    /** この読み込みが古くなった（画面を離れた・id が変わった）ら true */
+    let cancelled = false
     // 1. まとめて取得
     Promise.all([
       api.events.get(id),
@@ -71,6 +74,7 @@ export default function EventFinance() {
       api.reserve.list(id),
       api.events.getAdminInfo(id),
     ]).then(([ev, fin, reservations, info]) => {
+      if (cancelled) return
       setEvent(ev)
       // 2. 予約の人数の合計
       /** キャンセル以外の予約の参加人数の合計 */
@@ -98,10 +102,12 @@ export default function EventFinance() {
       setForm(loadedForm)
       resetBaseline(loadedForm)
     }).catch(() => {
+      if (cancelled) return
       // 読み込み失敗時にエラーメッセージを表示し、保存を止める
       setError('データの読み込みに失敗しました。ページを再読み込みしてください。')
       setLoadFailed(true)
-    }).finally(() => setLoading(false))
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
     // resetBaseline は入力のたびに作り直されるが、読み込みは id が変わったときだけにする
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -110,7 +116,7 @@ export default function EventFinance() {
    * 収支の入力の 1 項目を書き換える
    * @param key - 項目名
    * @param value - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof EventFinancesBody>(key: K, value: EventFinancesBody[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -122,7 +128,7 @@ export default function EventFinance() {
    * 収支を保存し、管理情報の出店料・宿泊費も同じ値にそろえてから元の画面へ戻る（手順は中のコメント 1〜4）
    * 途中で失敗したら画面に残り、文言を出す（収支だけ保存済みで管理情報は古いまま、ということもありうる）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const save = async (e: React.FormEvent) => {
     e.preventDefault()

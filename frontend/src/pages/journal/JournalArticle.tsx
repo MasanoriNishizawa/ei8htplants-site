@@ -10,12 +10,7 @@ import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
 import { formatYen } from '../../lib/format'
 import { trackAddToCart } from '../../lib/shop/ecommerceItems'
-
-/** 見出し用（明朝体）の書体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文用（ゴシック体）の書体 */
-const SANS = "'Noto Sans JP', sans-serif"
-
+import { SERIF, SANS } from '../home/homeTypography'
 
 /**
  * 日付の文字列を英語形式の日付ラベルに変換する（日付だけの文字列は現地の日付として読む）

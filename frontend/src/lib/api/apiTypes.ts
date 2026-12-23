@@ -29,6 +29,7 @@ export type {
   FulfillmentDateEntry,
   FulfillmentDateResult,
   FulfillmentDatePayload,
+  DeliveryMethod,
   OrderPayload,
   OrderRecoverPayload,
   OrderCreateResult,

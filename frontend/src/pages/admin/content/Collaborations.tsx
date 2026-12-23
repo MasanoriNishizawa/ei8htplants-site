@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { api, type Collaboration, type CollaborationPayload } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { dirtySnapshotJson, useUnsavedChanges } from '../layout/UnsavedChanges'
+import { errorBoxStyle, inputStyle } from '../shared/adminStyles'
 
 /** 追加フォームの初期値（すべて未入力） */
 const empty: CollaborationPayload = {
@@ -13,17 +14,7 @@ const empty: CollaborationPayload = {
   event_date: '',
 }
 
-/** エラーの帯の見た目（ほかの管理画面と同じ赤い帯） */
-const errorBoxStyle: React.CSSProperties = {
-  color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px',
-  background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0',
-}
 
-/** 追加フォームの入力欄（タイトル・コラボ相手・開催日・説明文）の共通の見た目。横幅いっぱい */
-const inputStyle: React.CSSProperties = {
-  padding: '10px 14px', border: '1px solid #dddde8', borderRadius: 4,
-  fontSize: 15, fontFamily: 'inherit', background: '#ffffff', width: '100%', boxSizing: 'border-box',
-}
 
 /**
  * コラボレーション事例を管理するページ（動画・画像のアップロードを含む）
@@ -67,7 +58,7 @@ export default function AdminCollaborations() {
    * 2. 追加できたらフォームを空にして一覧を読み込み直す
    * 3. 失敗したら入力を残したまま文言を出す
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const add = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -100,7 +91,7 @@ export default function AdminCollaborations() {
    * 画像を選んだらアップロードする（blob URL ですぐに仮の値を入れ、アップロード後に本当の URL へ差し替える）
    * 失敗したら画像を外して文言を出す。仮の blob URL は終わったら解放する
    * @param e - ファイル選択欄の変更イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     /** 選ばれたファイル（選ぶのをやめたときは undefined） */
@@ -129,7 +120,7 @@ export default function AdminCollaborations() {
    * 動画を選んだらアップロードする（画像と同じく blob URL で仮の値を入れ、アップロード後に差し替える）
    * 失敗したら動画を外して文言を出す
    * @param e - ファイル選択欄の変更イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleVideoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     /** 選ばれたファイル（選ぶのをやめたときは undefined） */
@@ -157,7 +148,7 @@ export default function AdminCollaborations() {
   /**
    * 確認してから 1 件削除する。失敗したら一覧はそのままにして文言を出す
    * @param id - 削除するコラボレーションの id
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const del = async (id: string) => {
     if (!confirm('削除しますか？')) return

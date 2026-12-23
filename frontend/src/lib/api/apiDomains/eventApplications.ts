@@ -4,9 +4,7 @@ import type {
   EventApplicationBody,
   EventApplicationStatus,
 } from '../apiTypes'
-
-/** 認証付き JSON API 呼び出しを受け取る型 */
-type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { JsonRequest } from './requestTypes'
 
 /**
  * イベントの応募（管理画面「応募一覧」）の API 操作を作成する。すべて管理者のみ。

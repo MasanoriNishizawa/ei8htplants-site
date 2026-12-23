@@ -23,16 +23,6 @@
   transition: background-color .15s, outline-color .15s;
 }
 
-/* HUE のサブページの写真（.hue-subpage-entry-image）の中の枠: 写真番号用の既存の指定
-   （.hue-subpage-entry-image > span の top:18px・left:22px・文字の装飾）が、span で出す枠にも当たってずれるので、
-   より強い指定で写真全体に重ね直す */
-.hue-subpage-entry-image > .page-edit-target {
-  inset: 0;
-  color: inherit;
-  font: inherit;
-  text-shadow: none;
-}
-
 /* hover・キーボードで選んだとき: 青い枠線と、薄い青の塗りを出す */
 .page-edit-target:hover,
 .page-edit-target:focus-visible {
@@ -121,11 +111,6 @@
 }
 
 /* ---- 管理画面のプレビュー（PagePreview.tsx の .page-edit-preview の中）でだけ止める動き ---- */
-/* 公式トップのギャラリーのマーキー: 横に流れ続ける動きを止める */
-.page-edit-preview .home-marquee-track {
-  animation: none;
-}
-
 /* 公式トップのブランドの帯: カードの幅が広がる動きの transition を止める（選んだ枠のカードはすぐ広がる） */
 .page-edit-preview .brand-strip-item {
   transition: none;

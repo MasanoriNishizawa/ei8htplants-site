@@ -76,10 +76,13 @@ export interface ProductBody {
  */
 export type ProductUpdateBody = Omit<ProductBody, 'brands' | 'stock'> & Partial<Pick<ProductBody, 'brands' | 'stock'>>
 
+/** 受け取り方法（standard: 通常配送、combined: 同梱、event: イベントでの受け取り） */
+export type DeliveryMethod = 'standard' | 'combined' | 'event'
+
 /** 注文の確定で送る内容（Square のカードのトークンと配送先） */
 export interface OrderPayload {
   /** 受け取り方法 */
-  delivery_method?: 'standard' | 'combined' | 'event'
+  delivery_method?: DeliveryMethod
   /** イベント受け取りのイベント ID */
   event_id?: string
   /** お名前 */
@@ -152,7 +155,7 @@ export interface OrderCancelResult {
 /** 注文 1 件（管理画面の一覧で見る形） */
 export interface Order {
   /** 受け取り方法（従来の注文では省略される） */
-  delivery_method?: 'standard' | 'combined' | 'event'
+  delivery_method?: DeliveryMethod
   /** 受け取りイベント ID */
   event_id?: string | null
   /** イベント名 */
@@ -197,7 +200,7 @@ export interface Order {
   square_payment_id: string | null
   /** 配送業者 */
   carrier: string | null
-  /** 追跡番号 */
+  /** 追跡番号（複数口は改行つなぎ。古いデータはカンマ・読点つなぎ。画面で splitTrackingNumbers で分ける） */
   tracking_number: string | null
   /** 注文した日時（ISO 形式） */
   created_at: string

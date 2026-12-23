@@ -1166,7 +1166,14 @@ export const handlers = [
   // 状態の変更。cancelled は専用の POST /api/orders/{id}/cancel だけで行うので 400（本物と同じ）。それ以外はモックに注文が無いので 404
   http.patch('/api/orders/:id', async ({ request }) => {
     /** 送られた内容 */
-    const body = (await request.json().catch(() => ({}))) as { status?: string }
+    const body = (await request.json().catch(() => ({}))) as { status?: string; tracking_numbers?: string[] }
+    // 追跡番号の検証（本物と同じ上限。10 件・1 件 30 文字。422 の detail 配列）
+    if (Array.isArray(body.tracking_numbers)) {
+      /** 空白除去・空要素除去・重複まとめのあと */
+      const nums = [...new Set(body.tracking_numbers.map((n) => String(n).trim()).filter((n) => n !== ''))]
+      if (nums.length > 10) return HttpResponse.json({ detail: [{ type: 'value_error', loc: ['body', 'tracking_numbers'], msg: 'Value error, 追跡番号は 10 件までです' }] }, { status: 422 })
+      if (nums.some((n) => n.length > 30)) return HttpResponse.json({ detail: [{ type: 'value_error', loc: ['body', 'tracking_numbers'], msg: 'Value error, 追跡番号は 1 件 30 文字までです' }] }, { status: 422 })
+    }
     if (body.status === 'cancelled') return HttpResponse.json({ detail: 'キャンセルは専用のボタンから行ってください。' }, { status: 400 })
     return notFound()
   }),

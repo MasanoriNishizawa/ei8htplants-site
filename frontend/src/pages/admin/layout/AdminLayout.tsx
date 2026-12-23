@@ -43,7 +43,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/orders', label: '注文管理' },
   // 会員（お客様）の一覧と詳細
   { to: '/admin/members', label: '会員' },
-  // 会場で会員の QR 会員証を読み取ってポイントを付与する（スマホで使う）
+  // 会場で会員の QR 会員証を読み取ってポイントを付与・使用する（スマホで使う）
   { to: '/admin/venue-points', label: '会場ポイント' },
   { to: '/admin/shipping-rates', label: '送料設定' },
   { to: '/admin/articles', label: '記事管理' },
@@ -66,7 +66,6 @@ const NAV_ITEMS: NavItem[] = [
  * @param state.isActive - 今いる画面のリンクか
  * @param sub - グループの中の項目（字下げして小さくする）か
  * @returns ナビゲーション項目の選択状態を反映した CSSProperties
- * @param isActive - リンク先が現在のページかどうか
  */
 const navStyle = ({ isActive }: { isActive: boolean }, sub = false): React.CSSProperties => ({
   display: 'block',
@@ -265,7 +264,7 @@ export default function AdminLayout() {
 
   /**
    * 管理者の確認をやり直す（通信エラーの画面の「もう一度確認する」ボタン）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const retryVerify = () => {
     setVerdict(null)
@@ -279,7 +278,7 @@ export default function AdminLayout() {
    * 3. 失敗したら文言を出す
    * 4. 送信中を戻す
    * @param e - フォームの submit イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const login = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -383,7 +382,6 @@ export default function AdminLayout() {
  * UnsavedChangesProvider の内側で描画し、メニューのリンクを押したときに未保存の変更があれば確認を出す
  * @param props.onLogout - ログアウトボタンを押したときの処理
  * @returns 管理画面の枠
- * @param onLogout - ログアウトを実行する処理
  */
 function AdminShell({ onLogout }: { onLogout: () => void }) {
   /** モバイルでサイドメニュー（ドロワー）を開いているかどうか */
@@ -407,7 +405,7 @@ function AdminShell({ onLogout }: { onLogout: () => void }) {
    * 4. 移動するときはモバイルのメニューを閉じる
    * @param e - クリックイベント
    * @param to - リンク先のパス
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, to: string) => {
     // 1. 新しいタブ・ウィンドウで開く操作はブラウザに任せる
@@ -422,8 +420,8 @@ function AdminShell({ onLogout }: { onLogout: () => void }) {
   }
 
   /**
-   *  ログアウトボタンの処理。ログアウトすると編集中の入力も消えるので、未保存の変更があれば確認する
-   * @returns 戻り値なし。
+   * ログアウトボタンの処理。ログアウトすると編集中の入力も消えるので、未保存の変更があれば確認する
+   * @returns なし
    */
   const handleLogout = () => {
     if (!confirmLeave()) return

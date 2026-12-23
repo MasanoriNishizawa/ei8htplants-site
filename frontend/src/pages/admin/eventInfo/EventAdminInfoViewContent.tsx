@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Event, EventAdminInfo } from '../../../lib/api/api'
 import { SectionBox } from './AdminInfoParts'
-import { formatJaDate, formatJaDateTimeRange, formatYen, hasText } from './adminInfoFormat'
+import { formatJaDate, formatJaDateTimeRange, formatYenOrNull, hasText } from './adminInfoFormat'
 
 /** 収支からの補完結果を含む、画面に表示する料金の形 */
 interface ResolvedFee {
@@ -303,7 +303,7 @@ function TextValue({ value }: { value: string | null | undefined }) {
  */
 function FeeValue({ fee }: { fee: ResolvedFee }) {
   /** 表示する金額の文字列。金額が無いときは null */
-  const text = formatYen(fee.value)
+  const text = formatYenOrNull(fee.value)
   if (!text) return <Empty />
   return (
     <>

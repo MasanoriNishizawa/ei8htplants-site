@@ -45,7 +45,7 @@ export default function MemberPointHistory({ userId, accessToken }: MemberPointH
 
   /**
    * 次のページを読んで末尾に足す
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const loadMore = async () => {
     if (!state || loadingMore) return

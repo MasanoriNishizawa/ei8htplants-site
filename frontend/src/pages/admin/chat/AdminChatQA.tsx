@@ -68,7 +68,7 @@ export default function AdminChatQA() {
   /**
    * 既存の Q&A を編集フォームに読み込む
    * @param item - 編集する Q&A
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const startEdit = (item: ChatQA) => {
     // 別の Q&A を書きかけのまま開き直すと入力が消えるので確認する
@@ -82,8 +82,8 @@ export default function AdminChatQA() {
   }
 
   /**
-   *  空の追加フォームを開く（書きかけのフォームがあれば確認する）
-   * @returns 戻り値なし。
+   * 空の追加フォームを開く（書きかけのフォームがあれば確認する）
+   * @returns なし
    */
   const startAdd = () => {
     if (!confirmDiscard(isDirty)) return
@@ -96,8 +96,8 @@ export default function AdminChatQA() {
   }
 
   /**
-   *  フォームを閉じる（キャンセル・Esc。保存中は閉じず、書きかけなら確認する）
-   * @returns 戻り値なし。
+   * フォームを閉じる（キャンセル・Esc。保存中は閉じず、書きかけなら確認する）
+   * @returns なし
    */
   const cancel = () => {
     if (saving) return

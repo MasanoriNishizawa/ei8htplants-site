@@ -1,6 +1,4 @@
-/** 認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
-
+import type { AuthJsonRequest } from './requestTypes'
 /** 管理者の確認 API（GET /api/admin/me）の成功応答 */
 export interface AdminMeResponse {
   /** 管理者として確認できたとき true */

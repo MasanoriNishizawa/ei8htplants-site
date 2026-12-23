@@ -2,9 +2,7 @@ import type {
   PrGenerateBody, PrGenerateResult, PrMakeArticleResult, PrProposal, PrProposalEditBody,
   PrProposalFilter, PrRun, PrStatusInfo,
 } from '../apiTypes'
-
-/** 認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { AuthJsonRequest } from './requestTypes'
 
 /**
  * 広報部エージェントの API 操作を作成する（すべて管理者のみ）。通信と認証は api.ts の共通関数へ委ねる。

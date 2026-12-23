@@ -319,7 +319,7 @@ export default function App() {
             <Route path="members/:userId" element={<AdminMemberDetail />} />
             {/* 昔の「ポイント」ページのブックマーク用。ポイントの設定は会員ページの折りたたみの欄に移った（開いた状態で飛ばす） */}
             <Route path="points" element={<Navigate to="/admin/members?points=open" replace />} />
-            {/* 会場ポイント（QR 会員証を読み取って付与する・付与の一覧と取り消し） */}
+            {/* 会場ポイント（QR 会員証を読み取って付与・使用する・履歴の一覧と取り消し） */}
             <Route path="venue-points" element={<AdminVenuePoints />} />
             <Route path="shipping-rates" element={<AdminShippingRates />} />
             <Route path="articles" element={<AdminArticles />} />

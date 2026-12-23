@@ -7,10 +7,12 @@ import {
 } from '../../../lib/priceCalc'
 import { failMessage } from '../shared/errorMessage'
 import { PriceCalcEntriesList } from './PriceCalcEntriesList'
-import {
-  CostRateField, Ei8htPlantsPurchaseCalc, PLANT_PLACEHOLDERS, PlantPotCalc, ProductionCalc,
-  SEEDLING_BRANDS, SeedlingCalc, type Brand,
-} from './PriceCalcForms'
+import { CostRateField } from './priceCalcForms/CostRateField'
+import { Ei8htPlantsPurchaseCalc } from './priceCalcForms/Ei8htPlantsPurchaseCalc'
+import { PlantPotCalc } from './priceCalcForms/PlantPotCalc'
+import { ProductionCalc } from './priceCalcForms/ProductionCalc'
+import { SeedlingCalc } from './priceCalcForms/SeedlingCalc'
+import { PLANT_PLACEHOLDERS, SEEDLING_BRANDS, type Brand } from './priceCalcForms/shared'
 
 /** 計算の種類（production: 自分たちで生産して卸価格から決める、purchase: 仕入れて目標原価率から決める、seedling: 種から育てて種子の値段から決める） */
 type CalcMode = PriceCalcMode
@@ -130,7 +132,7 @@ export default function PriceCalc() {
   /**
    * 表示中のブランドの目標原価率の入力を変え、正しい値ならこのブラウザに覚えさせる
    * @param v - 入力欄の文字列（% の数値）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleCostRateChange = (v: string) => {
     // 1. 表示中ブランドの入力値を更新し、タブを切り替えても値を保持する
@@ -174,7 +176,7 @@ export default function PriceCalc() {
   /**
    * 確認してから登録を 1 件削除する。失敗したらリストはそのままにして文言を出す
    * @param id - 削除する登録の id
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleDelete = async (id: string) => {
     // 1. 利用者が確認した場合だけ削除処理を続ける

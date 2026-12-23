@@ -3,9 +3,7 @@ import { api, type Event, type EventFinances } from '../../../lib/api/api'
 import { computeFinances, fiscalYear } from '../../../lib/finance'
 import { formatYen } from '../../../lib/format'
 import { failMessage } from '../shared/errorMessage'
-
-/** 見出しの明朝体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
+import { SERIF } from '../../home/homeTypography'
 
 /** 年間合計を何か月で割って月額にするか（翌年度の 12 か月で払う） */
 const MONTHS_PER_YEAR = 12

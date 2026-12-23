@@ -1,6 +1,7 @@
 import ShareButtons from '../../components/ShareButtons'
 import { BRAND } from '../../lib/brand/brands'
 import { useT } from '../../lib/lang/lang'
+import { SERIF } from './homeTypography'
 
 /** Instagramリンクの型。hrefはアカウントURL、srcはロゴ画像、clsは表示寸法、brandは代替テキスト用。 */
 interface InstagramLink {
@@ -20,9 +21,6 @@ const IG_LINKS: InstagramLink[] = [
   { href: BRAND.habitatOides.instagramUrl, src: BRAND.habitatOides.logo, cls: 'habitat', brand: BRAND.habitatOides.name },
   { href: BRAND.hue.instagramUrl, src: BRAND.hue.logo, cls: 'hue', brand: BRAND.hue.name },
 ]
-
-/** セクション見出し用の明朝体。 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
 
 /**
  * 公式HOMEのInstagramリンクとシェアボタンを表示する。

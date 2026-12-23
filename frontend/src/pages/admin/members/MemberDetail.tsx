@@ -7,7 +7,8 @@ import { formatPoints, formatPointsDelta, pointKindLabel } from '../../../lib/po
 import { failMessage } from '../shared/errorMessage'
 import { formatJstDate } from '../../../lib/localDate'
 import { formatYen } from '../../../lib/format'
-import { ORDER_ERROR_BOX_STYLE, StatusBadge } from '../orders/orderPresentation'
+import { StatusBadge } from '../orders/orderPresentation'
+import { errorBoxStyle } from '../shared/adminStyles'
 
 /** 受け取り方法の表示名 */
 const DELIVERY_LABELS: Record<string, string> = { standard: '通常発送', combined: 'まとめて発送', event: 'イベント受け取り' }
@@ -51,6 +52,7 @@ export default function AdminMemberDetail() {
   const [adjusting, setAdjusting] = useState(false)
   /** 手動調整の結果の文言と失敗の文言 */
   const [adjustMessage, setAdjustMessage] = useState('')
+  // 手動調整が失敗したときの文言
   const [adjustError, setAdjustError] = useState('')
   /**
    * 手動調整の操作 ID（画面が作る UUID）。二度押し・再送でも同じ値を送り、二重に反映されないようにする。
@@ -151,7 +153,7 @@ export default function AdminMemberDetail() {
       </p>
       <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 28, fontWeight: 300, margin: '0 0 24px' }}>会員詳細</h2>
 
-      {pageError && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{pageError}</p>}
+      {pageError && <p role="alert" style={errorBoxStyle}>{pageError}</p>}
       {!data && !pageError && <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p>}
 
       {data && m && (
@@ -215,7 +217,7 @@ export default function AdminMemberDetail() {
                     {adjusting ? '送信中...' : '調整する'}
                   </button>
                 </div>
-                {adjustError && <p role="alert" style={{ ...ORDER_ERROR_BOX_STYLE, marginTop: 12 }}>{adjustError}</p>}
+                {adjustError && <p role="alert" style={{ ...errorBoxStyle, marginTop: 12 }}>{adjustError}</p>}
                 {adjustMessage && <p role="status" style={{ fontSize: 13, color: '#155724', margin: '12px 0 0' }}>{adjustMessage}</p>}
               </form>
             )}
@@ -223,7 +225,7 @@ export default function AdminMemberDetail() {
             {/* 履歴（理由・操作した管理者の ID つき。20 件ずつ） */}
             <div style={{ marginTop: 20 }}>
               <p style={{ fontSize: 13, fontWeight: 500, margin: '0 0 8px' }}>ポイント履歴</p>
-              {historyError && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{historyError}</p>}
+              {historyError && <p role="alert" style={errorBoxStyle}>{historyError}</p>}
               {!history && !historyError && <p style={{ color: 'var(--c-muted)', fontSize: 13 }}>読み込み中...</p>}
               {history && history.items.length === 0 && <p style={{ color: 'var(--c-muted)', fontSize: 13, margin: 0 }}>履歴はありません。</p>}
               {history && history.items.length > 0 && (

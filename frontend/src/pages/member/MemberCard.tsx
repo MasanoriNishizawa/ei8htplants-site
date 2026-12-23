@@ -121,6 +121,7 @@ export default function MemberCard() {
   const stoppedRef = useRef(false)
   // 作り直しのタイマー・期限切れのタイマー
   const refreshTimerRef = useRef<number | null>(null)
+  // QR の期限切れを知らせるタイマーの ID
   const expiryTimerRef = useRef<number | null>(null)
   // 「使わない」に戻したときの発行のやり直しのタイマー
   const retryTimerRef = useRef<number | null>(null)

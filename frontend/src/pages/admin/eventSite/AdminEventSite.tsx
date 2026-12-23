@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { api, type Event, type PageContent } from '../../../lib/api/api'
 import type { EventSiteLineupItem } from '../../../lib/api/apiTypes/events'
@@ -6,54 +6,9 @@ import { failMessage } from '../shared/errorMessage'
 import { useDirtyTracker, useUnsavedChanges } from '../layout/UnsavedChanges'
 import EventSiteLineupEditor from './EventSiteLineupEditor'
 import EventSiteGuestsEditor from './EventSiteGuestsEditor'
-
-/** ゲスト・出展者の1件（名前・肩書き・プロフィール・画像・Instagram） */
-type GuestItem = NonNullable<PageContent['guests']>[number]
-
-/** 各カードの入力欄（input・textarea）の共通の見た目。横幅いっぱい */
-const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '9px 12px', border: '1px solid #dddde8', borderRadius: 4,
-  fontSize: 14, fontFamily: 'inherit', background: '#fff', boxSizing: 'border-box',
-}
-
-/** Field の項目名の見た目 */
-const fieldLabelStyle: React.CSSProperties = { display: 'block', fontSize: 12, letterSpacing: 1, color: 'var(--c-muted)', textTransform: 'uppercase', marginBottom: 6 }
-
-/**
- * ラベル付きフォームフィールドのラッパーコンポーネント
- * 1. 中身が input・textarea・select の1つだけなら、useId で作った id を付けて label の htmlFor で結び付ける
- *    （項目名を押すと入力欄に移り、読み上げでも項目名が入力欄の名前になる）
- * 2. それ以外（画像の選択・表示だけの欄など）は、結び付ける先が無いので項目名を文字として出す
- * @param label - フィールド上部に表示するラベルテキスト
- * @param children - フィールドの入力要素
- * @returns 項目名と入力要素
- */
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  /** 入力欄に付ける id（label の htmlFor と結び付ける） */
-  const id = useId()
-  // 1. 入力欄1つだけかどうか
-  /** 中身が input・textarea・select の1つだけなら true */
-  const single = isValidElement<{ id?: string }>(children)
-    && typeof children.type === 'string'
-    && ['input', 'textarea', 'select'].includes(children.type)
-  return (
-    <div style={{ marginBottom: 14 }}>
-      {single ? (
-        <>
-          {/* 1. 項目名と入力欄を id で結び付ける */}
-          <label htmlFor={id} style={fieldLabelStyle}>{label}</label>
-          {cloneElement(children, { id })}
-        </>
-      ) : (
-        <>
-          {/* 2. 結び付ける先が無い欄 */}
-          <span style={fieldLabelStyle}>{label}</span>
-          {children}
-        </>
-      )}
-    </div>
-  )
-}
+import { Field } from './EventSiteField'
+import type { GuestItem } from './eventSiteTypes'
+import { compactInputStyle, errorBoxStyle } from '../shared/adminStyles'
 
 /**
  * セクションを囲むカードコンポーネント
@@ -68,12 +23,6 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
       {children}
     </div>
   )
-}
-
-/** エラーの帯の見た目（ほかの管理画面と同じ赤い帯） */
-const errorBoxStyle: React.CSSProperties = {
-  color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px',
-  background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0',
 }
 
 /**
@@ -138,11 +87,16 @@ export default function AdminEventSite() {
    * 1. 既存の page_content を emptyContent とマージして初期化する（欠落フィールドを補完する）
    * 2. ギャラリー画像 URL はテキストエリア用に1行1URLの文字にする
    * 3. 失敗したら、空のフォームで上書き保存しないよう案内だけ出す（再読み込みできる）
+   * 画面を離れた・id が変わったあとに届いた応答は捨てる（cancelled）
    */
   useEffect(() => {
     if (!id) return
+    /** この読み込みが古くなった（画面を離れた・id が変わった）ら true */
+    let cancelled = false
     setLoadError('')
     api.events.get(id).then((ev) => {
+      if (cancelled) return
+      // 1. マージして初期化
       setEvent(ev)
       /** 保存済みの公開ページコンテンツ（まだ無ければ空） */
       const saved = ev.page_content ?? {}
@@ -163,9 +117,11 @@ export default function AdminEventSite() {
       // 読み込んだ値を、未保存の変更の判定の基準にする
       resetBaseline({ pc: loadedPc, galleryText: loadedGallery })
     }).catch((e: unknown) => {
+      if (cancelled) return
       // 3. 失敗
       setLoadError(failMessage('イベントの読み込みに失敗しました', e))
     })
+    return () => { cancelled = true }
     // resetBaseline は入力のたびに作り直されるが、読み込みは id・再読み込みのときだけにする
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, reloadKey])
@@ -176,7 +132,7 @@ export default function AdminEventSite() {
    * 2. 公開サイト側のキャッシュを捨てさせる印を立て、2.5 秒「保存しました」を出す
    * 3. 失敗したら文言を出す（入力は残る）
    * 4. 成功・失敗どちらでも保存中を戻す
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const save = async () => {
     if (!id) return
@@ -192,7 +148,7 @@ export default function AdminEventSite() {
     try {
       await api.events.savePageContent(id, content)
       // 2. 公開サイト側のキャッシュ無効化フラグを立てる（localStorage が使えない環境では何もしない）
-      try { localStorage.setItem(`event_dirty_${id}`, '1') } catch { /* ignore */ }
+      try { localStorage.setItem(`event_dirty_${id}`, '1') } catch { /* 保存できない環境では印を立てない */ }
       // 保存した内容を未保存の変更の判定の基準にする（保存後は確認を出さない）
       resetBaseline({ pc: content, galleryText })
       setSaved(true)
@@ -210,7 +166,7 @@ export default function AdminEventSite() {
    * 公開ページコンテンツの1項目をまるごと差し替える
    * @param key - 項目名（concept・lineup など）
    * @param val - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof PageContent>(key: K, val: PageContent[K]) =>
     setPc((p) => ({ ...p, [key]: val }))
@@ -219,7 +175,7 @@ export default function AdminEventSite() {
    * Hero の1項目を変える
    * @param key - 項目名（tagline・subtitle など）
    * @param val - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const setHero = (key: string, val: string) =>
     setPc((p) => ({ ...p, hero: { ...p.hero, [key]: val } }))
@@ -228,7 +184,7 @@ export default function AdminEventSite() {
    * 開催情報（venue）の1項目を変える
    * @param key - 項目名（access など）
    * @param val - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const setVenue = (key: string, val: string) =>
     setPc((p) => ({ ...p, venue: { ...p.venue, [key]: val } }))
@@ -237,7 +193,7 @@ export default function AdminEventSite() {
    * アーカイブの1項目を変える（アーカイブがまだ無ければ空の内容を補ってから変える）
    * @param key - 項目名（enabled・title・message・gallery）
    * @param val - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const setArchive = (key: string, val: string | boolean | string[]) =>
     setPc((p) => ({ ...p, archive: { ...emptyContent().archive, ...p.archive, enabled: p.archive?.enabled ?? false, [key]: val } }))
@@ -246,7 +202,7 @@ export default function AdminEventSite() {
    * ラインナップの i 番目の一部を変える
    * @param i - 何番目か（0始まり）
    * @param patch - 変える項目と値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const setLineupItem = (i: number, patch: Partial<EventSiteLineupItem>) =>
     set('lineup', (pc.lineup ?? []).map((it, j) => j === i ? { ...it, ...patch } : it))
@@ -256,7 +212,7 @@ export default function AdminEventSite() {
    * 1. 空配列フォールバックを適用して対象行だけを除く
    * 2. 更新後の配列を既存の state 更新関数へ渡す
    * @param i - 削除する行の番号（0始まり）
-   * @returns 戻り値なし
+   * @returns なし
    */
   const removeLineupItem = (i: number) =>
     set('lineup', (pc.lineup ?? []).filter((_, j) => j !== i))
@@ -265,7 +221,7 @@ export default function AdminEventSite() {
    * 空のラインナップ行を末尾に追加し、更新後の配列を親 state に保存する。
    * 1. 未設定の一覧は空配列として扱う
    * 2. 既存の保存形式と同じ空項目を末尾に追加する
-   * @returns 戻り値なし
+   * @returns なし
    */
   const addLineupItem = () =>
     set('lineup', [...(pc.lineup ?? []), { title: '', description: '', image_url: '' }])
@@ -274,7 +230,7 @@ export default function AdminEventSite() {
    * ゲストの i 番目の一部を変える
    * @param i - 何番目か（0始まり）
    * @param patch - 変える項目と値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const setGuestItem = (i: number, patch: Partial<GuestItem>) =>
     set('guests', (pc.guests ?? []).map((g, j) => j === i ? { ...g, ...patch } : g))
@@ -284,7 +240,7 @@ export default function AdminEventSite() {
    * 1. 未設定の一覧を空配列として扱う
    * 2. 指定位置以外のカードを保存形式の配列として親 state に渡す
    * @param i - 削除するカードの番号（0始まり）
-   * @returns 戻り値なし
+   * @returns なし
    */
   const removeGuestItem = (i: number) =>
     set('guests', (pc.guests ?? []).filter((_, j) => j !== i))
@@ -293,7 +249,7 @@ export default function AdminEventSite() {
    * 空のゲスト・出展者カードを末尾に追加する。
    * 1. 未設定の一覧を空配列として扱う
    * 2. 既存の保存形式に沿った空項目を末尾へ追加して親 state に渡す
-   * @returns 戻り値なし
+   * @returns なし
    */
   const addGuestItem = () =>
     set('guests', [...(pc.guests ?? []), { name: '', role: '', bio: '', image_url: '', instagram_url: '' }])
@@ -345,13 +301,13 @@ export default function AdminEventSite() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
 
-        {/* Hero */}
+        {/* ヒーロー（最上部の見出し部分）の入力 */}
         <Card title="Hero">
           <Field label="キャッチコピー">
-            <input value={pc.hero?.tagline ?? ''} onChange={(e) => setHero('tagline', e.target.value)} placeholder="植物と出会う2日間" style={inputStyle} />
+            <input value={pc.hero?.tagline ?? ''} onChange={(e) => setHero('tagline', e.target.value)} placeholder="植物と出会う2日間" style={compactInputStyle} />
           </Field>
           <Field label="サブタイトル">
-            <input value={pc.hero?.subtitle ?? ''} onChange={(e) => setHero('subtitle', e.target.value)} style={inputStyle} />
+            <input value={pc.hero?.subtitle ?? ''} onChange={(e) => setHero('subtitle', e.target.value)} style={compactInputStyle} />
           </Field>
         </Card>
 
@@ -377,7 +333,7 @@ export default function AdminEventSite() {
             </div>
           </Field>
           <Field label="アクセス">
-            <input value={pc.venue?.access ?? ''} onChange={(e) => setVenue('access', e.target.value)} placeholder="○○駅から徒歩5分" style={inputStyle} />
+            <input value={pc.venue?.access ?? ''} onChange={(e) => setVenue('access', e.target.value)} placeholder="○○駅から徒歩5分" style={compactInputStyle} />
           </Field>
         </Card>
 
@@ -388,7 +344,7 @@ export default function AdminEventSite() {
             onChange={(e) => set('concept', e.target.value)}
             rows={6}
             placeholder="イベントのコンセプトを入力..."
-            style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.8 }}
+            style={{ ...compactInputStyle, resize: 'vertical', lineHeight: 1.8 }}
           />
         </Card>
 
@@ -422,10 +378,10 @@ export default function AdminEventSite() {
           {isArchived && (
             <>
               <Field label="タイトル">
-                <input value={pc.archive?.title ?? ''} onChange={(e) => setArchive('title', e.target.value)} placeholder="ご来場ありがとうございました" style={inputStyle} />
+                <input value={pc.archive?.title ?? ''} onChange={(e) => setArchive('title', e.target.value)} placeholder="ご来場ありがとうございました" style={compactInputStyle} />
               </Field>
               <Field label="メッセージ">
-                <textarea value={pc.archive?.message ?? ''} onChange={(e) => setArchive('message', e.target.value)} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
+                <textarea value={pc.archive?.message ?? ''} onChange={(e) => setArchive('message', e.target.value)} rows={4} style={{ ...compactInputStyle, resize: 'vertical' }} />
               </Field>
               <Field label="ギャラリー画像 URL（1行1URL）">
                 <textarea
@@ -434,7 +390,7 @@ export default function AdminEventSite() {
                   onBlur={() => setArchive('gallery', parseGalleryText(galleryText))}
                   rows={5}
                   placeholder="https://..."
-                  style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace', fontSize: 12 }}
+                  style={{ ...compactInputStyle, resize: 'vertical', fontFamily: 'monospace', fontSize: 12 }}
                 />
               </Field>
             </>

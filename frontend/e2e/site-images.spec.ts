@@ -38,5 +38,5 @@ test('E2E-V-01: 古いサイト画像の URL はページ画像の編集（HUE�
   await page.setViewportSize({ width: 390, height: 844 })
   const mobileColumns = await page.locator('.hue-photo-grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
   expect(mobileColumns).toBe(3)
-  await expect(page.locator('.hue-photo-grid .hue-photo-shape').first()).toHaveCSS('border-radius', '48% 52% 44% 56% / 48% 42% 58% 52%')
+  await expect(page.locator('.hue-photo-grid .hue-photo-shape').first()).toHaveCSS('border-radius', '0px')
 })

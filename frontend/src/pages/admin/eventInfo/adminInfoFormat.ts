@@ -107,11 +107,11 @@ export function formatJaDateTimeRange(
 
 /**
  * 金額を3桁区切りの「円」表記にする
- * 例: formatYen(14000) → '14,000円'
+ * 例: formatYenOrNull(14000) → '14,000円'
  * @param value - 金額（円。null・undefined 可）
  * @returns 3桁区切りの金額。未入力・数値でない値なら null
  */
-export function formatYen(value: number | null | undefined): string | null {
+export function formatYenOrNull(value: number | null | undefined): string | null {
   if (value === null || value === undefined || !Number.isFinite(value)) return null
   // 表記は共通の関数（lib/format）の「1,234円」の形を使う
   return formatYenCommon(value, 'suffix')

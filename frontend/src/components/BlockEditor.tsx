@@ -26,6 +26,34 @@ type ImageBlock = Extract<Block, { type: 'image' }>
 type UploadState = 'uploading' | 'failed'
 
 /**
+ * 操作ボタンの見た目
+ * @param color - 文字色
+ * @param bg - 背景色
+ * @returns 文字色と背景色を反映したボタン用 CSSProperties
+ */
+const btnStyle = (color = '#fff', bg = '#1c2417'): React.CSSProperties => ({
+  padding: '5px 12px', border: 'none', background: bg, color,
+  fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: 1,
+})
+
+/**
+ * ブロックのあいだに出す「+ 見出し / + テキスト / + 画像」の追加ボタンの列。
+ * 普段は薄く表示し、マウスを乗せるかキーボードで選んだときに濃くする（CSS の .block-editor-addbar）
+ * @param props.afterIdx - この位置の後ろに追加する（-1 なら先頭）
+ * @param props.onInsert - ブロックを追加する処理（BlockEditor の insert）
+ * @returns 追加ボタンの列
+ */
+function AddBar({ afterIdx, onInsert }: { afterIdx: number; onInsert: (afterIdx: number, block: Block) => void }) {
+  return (
+    <div className="block-editor-addbar">
+      <button type="button" style={btnStyle('#1c2417', '#f0f0f0')} onClick={() => onInsert(afterIdx, { type: 'heading', value: '' })}>+ 見出し</button>
+      <button type="button" style={btnStyle('#1c2417', '#f0f0f0')} onClick={() => onInsert(afterIdx, { type: 'text', value: '' })}>+ テキスト</button>
+      <button type="button" style={btnStyle('#1c2417', '#f0f0f0')} onClick={() => onInsert(afterIdx, { type: 'image', url: '' })}>+ 画像</button>
+    </div>
+  )
+}
+
+/**
  * 見出し・テキスト・画像ブロックをドラッグ不要で並べ替え・追加・削除できるエディタ（管理画面の記事・商品の本文用）
  * 管理画面だけで使うので、表示の文字は日本語だけにしている
  * @param blocks - 現在のブロック配列
@@ -137,35 +165,10 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
     }
   }
 
-  /**
-   * 操作ボタンの見た目
-   * @param color - 文字色
-   * @param bg - 背景色
-   * @returns 文字色と背景色を反映したボタン用 CSSProperties
-   */
-  const btnStyle = (color = '#fff', bg = '#1c2417'): React.CSSProperties => ({
-    padding: '5px 12px', border: 'none', background: bg, color,
-    fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: 1,
-  })
-
-  /**
-   * ブロックのあいだに出す「+ 見出し / + テキスト / + 画像」の追加ボタンの列。
-   * 普段は薄く表示し、マウスを乗せるかキーボードで選んだときに濃くする（CSS の .block-editor-addbar）
-   * @param afterIdx - この位置の後ろに追加する（-1 なら先頭）
-   * @returns 追加ボタンの列
-   */
-  const AddBar = ({ afterIdx }: { afterIdx: number }) => (
-    <div className="block-editor-addbar">
-      <button type="button" style={btnStyle('#1c2417', '#f0f0f0')} onClick={() => insert(afterIdx, { type: 'heading', value: '' })}>+ 見出し</button>
-      <button type="button" style={btnStyle('#1c2417', '#f0f0f0')} onClick={() => insert(afterIdx, { type: 'text', value: '' })}>+ テキスト</button>
-      <button type="button" style={btnStyle('#1c2417', '#f0f0f0')} onClick={() => insert(afterIdx, { type: 'image', url: '' })}>+ 画像</button>
-    </div>
-  )
-
   return (
     <div>
       {/* 先頭に追加するボタンの列 */}
-      <AddBar afterIdx={-1} />
+      <AddBar afterIdx={-1} onInsert={insert} />
 
       {/* ブロックごとに、本体・操作ボタン・その後ろに追加するボタンの列を出す */}
       {blocks.map((block, i) => (
@@ -267,7 +270,7 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
             </div>
           </div>
 
-          <AddBar afterIdx={i} />
+          <AddBar afterIdx={i} onInsert={insert} />
         </div>
       ))}
 

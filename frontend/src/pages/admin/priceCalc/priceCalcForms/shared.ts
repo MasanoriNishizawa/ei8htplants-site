@@ -1,5 +1,4 @@
 /** 価格計算フォーム方式ごとに共有するブランド型、設定値、純粋な表示計算を定義する。 */
-import { formatYen } from '../../../../lib/format'
 
 /** 価格計算で使うブランドのキー（price_calc_entries.brand に保存する値） */
 export type Brand = 'ei8htplants' | 'habitatoides' | 'hue'
@@ -28,9 +27,3 @@ export const WHOLESALE_MARKUP = 2
  */
 export const wholesalePrice = (sellingPrice: number) => Math.ceil(sellingPrice / WHOLESALE_MARKUP)
 
-/**
- * 計算結果（小数を含む）を四捨五入して「¥1,234」の形にする。
- * @param n - 金額（円）
- * @returns 四捨五入した金額を円表示にした文字列
- */
-export const yenRounded = (n: number) => formatYen(Math.round(n))

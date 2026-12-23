@@ -13,6 +13,7 @@ import FavoriteButton from '../../components/shop/FavoriteButton'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { trackEcommerce } from '../../lib/analytics'
 import { toEcommerceItem, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
+import { SERIF, SANS } from '../home/homeTypography'
 
 /** 並び替えの種類（recommended は API が返す並び＝おすすめ順） */
 type SortKey = 'recommended' | 'newest' | 'priceAsc' | 'priceDesc'
@@ -25,11 +26,6 @@ const SORT_OPTIONS: { key: SortKey; ja: string; en: string }[] = [
 ]
 /** 「残りわずか」とみなす在庫数の上限（1 以上この数以下） */
 const LOW_STOCK_MAX = 3
-
-/** 見出し用（明朝体）の書体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文用（ゴシック体）の書体 */
-const SANS = "'Noto Sans JP', sans-serif"
 
 /** セクションの見出し（h2）の見た目: 明朝体・立体（斜体にしない）。英語の小さなラベルは付けない */
 const SECTION_TITLE: React.CSSProperties = {
@@ -67,7 +63,7 @@ export default function Shop() {
    * 3. 履歴を積まない置き換えで URL を更新する
    * @param key - クエリの名前
    * @param value - 設定する値（null で削除）
-   * @returns 戻り値なし（URL が更新され、画面が描き直される）
+   * @returns なし（URL が更新され、画面が描き直される）
    */
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(searchParams)
@@ -106,9 +102,12 @@ export default function Shop() {
   const categoryProducts = activeCategory
     ? products.filter((p) => p.category === activeCategory)
     : products
-  // 画面に出す商品。
-  // 1. 在庫ありのみ・お気に入りだけの指定で絞り込む（filter は新しい配列を返すので、下の sort で元の配列は変わらない）
-  // 2. 並び替えの指定に従って並べる（おすすめ順は API が返した順のまま。新着順は created_at の降順で、未設定（null）は末尾）
+  /**
+   * 画面に出す商品（絞り込みと並び替えを済ませた一覧）
+   * 1. 在庫ありのみ・お気に入りだけの指定で絞り込む（filter は新しい配列を返すので、下の sort で元の配列は変わらない）
+   * 2. 並び替えの指定に従って並べる（おすすめ順は API が返した順のまま。新着順は created_at の降順で、未設定（null）は末尾）
+   * @returns 絞り込み・並び替え後の商品の配列
+   */
   const filteredProducts = (() => {
     /** 絞り込み後の商品 */
     const list = categoryProducts.filter((p) => (!inStockOnly || p.stock > 0) && (!favOnly || isFavorite(p.id)))

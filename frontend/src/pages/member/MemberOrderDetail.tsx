@@ -7,6 +7,7 @@ import { memberDeliveryLabel, memberOrderStatusLabel } from '../../lib/member/or
 import { api, type MemberOrderDetail as MemberOrderDetailData } from '../../lib/api/api'
 import { formatYen } from '../../lib/format'
 import { formatPointsDelta } from '../../lib/points/pointsLabels'
+import { splitTrackingNumbers } from '../../lib/trackingNumbers'
 import { formatJstDate } from '../../lib/localDate'
 import { MemberMessage, MemberPage } from '../../components/member/MemberUi'
 import { memberPanelStyle, memberSectionTitleStyle, memberTextLinkStyle } from '../../components/member/memberStyles'
@@ -50,6 +51,13 @@ export default function MemberOrderDetail() {
     ? [order.postal_code ? `〒${order.postal_code}` : '', order.prefecture, order.city, order.address_line1, order.address_line2].filter(Boolean).join(' ')
     : ''
 
+  /** お問い合わせ番号の一覧（tracking_numbers があればそれ。古い応答では tracking_number を分ける） */
+  const trackingList = order ? (order.tracking_numbers ?? splitTrackingNumbers(order.tracking_number)) : []
+  /** 番号ごとの確認 URL（tracking_urls があればそれ。古い応答では番号が 1 件のときだけ tracking_url） */
+  const trackingUrls = order ? (order.tracking_urls ?? trackingList.map(() => (trackingList.length === 1 ? order.tracking_url : null))) : []
+  /** ヤマトのように全番号が同じ検索ページの URL を指すときのその URL（番号入りの URL なら null） */
+  const sharedUrl = trackingList.length > 0 && trackingUrls[0] && trackingUrls[0].includes('kuronekoyamato') && trackingUrls.every((u) => u === trackingUrls[0]) ? trackingUrls[0] : null
+
   return (
     <MemberPage title={t('ご注文の詳細', 'Order details')}>
       {errorMsg && <MemberMessage kind="error">{errorMsg}</MemberMessage>}
@@ -81,12 +89,29 @@ export default function MemberOrderDetail() {
                 <dt style={{ color: 'var(--c-muted)' }}>{t('配送会社', 'Carrier')}</dt>
                 <dd style={{ margin: 0 }}>{order.carrier}</dd>
               </>}
-              {order.tracking_number && <>
+              {trackingList.length > 0 && <>
                 <dt style={{ color: 'var(--c-muted)' }}>{t('お問い合わせ番号', 'Tracking number')}</dt>
                 <dd style={{ margin: 0 }}>
-                  {order.tracking_url
-                    ? <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" style={memberTextLinkStyle}>{order.tracking_number}</a>
-                    : order.tracking_number}
+                  {/* 番号を 1 件ずつ並べる（複数口なら個数も添える）。番号ごとの URL があり、全部が同じ URL でなければ番号をリンクにする */}
+                  {trackingList.length > 1 && <span style={{ display: 'block', fontSize: 13, color: 'var(--c-muted)' }}>{t(`${trackingList.length} 個口`, `${trackingList.length} packages`)}</span>}
+                  {trackingList.map((no, i) => {
+                    /** この番号の確認 URL（無ければ null） */
+                    const url = trackingUrls[i] ?? null
+                    return (
+                      <span key={`${i}-${no}`} style={{ display: 'block', wordBreak: 'break-all' }}>
+                        {url && !sharedUrl
+                          ? <a href={url} target="_blank" rel="noopener noreferrer" style={memberTextLinkStyle}>{no}</a>
+                          : no}
+                      </span>
+                    )
+                  })}
+                  {/* ヤマトのように全部が同じ検索ページなら、リンクは 1 つだけ出して案内を添える */}
+                  {sharedUrl && <>
+                    <a href={sharedUrl} target="_blank" rel="noopener noreferrer" style={{ ...memberTextLinkStyle, display: 'inline-block', marginTop: 6 }}>
+                      {t('ヤマト運輸の荷物お問い合わせページ', 'Yamato Transport shipment tracking page')}
+                    </a>
+                    <span style={{ display: 'block', fontSize: 13, color: 'var(--c-muted)' }}>{t('上のページで番号を入力して検索してください', 'Enter the number above on that page to search.')}</span>
+                  </>}
                 </dd>
               </>}
             </dl>

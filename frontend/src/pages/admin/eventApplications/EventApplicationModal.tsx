@@ -4,6 +4,7 @@ import { failMessage } from '../shared/errorMessage'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { confirmDiscard, useDirtyTracker, useEscapeToClose, useUnsavedChanges } from '../layout/UnsavedChanges'
 import EventBrandSelector from '../events/EventBrandSelector'
+import { inputStyle } from '../shared/adminStyles'
 
 /**
  * 登録・編集フォームの入力（数値・日付も入力欄の値のまま文字列で持つ。空文字は未入力）
@@ -23,8 +24,6 @@ const EMPTY: FormState = {
   booth_fee: '', booth_size: '', brands: [], official_url: '', apply_deadline: '', result_date: '', notes: '',
 }
 
-/** 入力欄の共通の見た目（横幅いっぱい） */
-const inputStyle: React.CSSProperties = { padding: '10px 14px', border: '1px solid #dddde8', borderRadius: 4, fontSize: 15, fontFamily: 'inherit', background: '#ffffff', width: '100%', boxSizing: 'border-box' }
 
 /** 項目名ラベルの共通の見た目 */
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 12, color: 'var(--c-muted)', marginBottom: 4, letterSpacing: 1 }
@@ -99,7 +98,7 @@ export default function EventApplicationModal({ application, onClose, onSaved }:
 
   /**
    * 閉じる（保存中は閉じず、書きかけなら確認する）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const close = () => {
     if (saving) return
@@ -113,7 +112,7 @@ export default function EventApplicationModal({ application, onClose, onSaved }:
    * 1 項目を更新する
    * @param key - 項目名
    * @param value - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }))
 
@@ -121,7 +120,7 @@ export default function EventApplicationModal({ application, onClose, onSaved }:
    * 保存する。
    * 1. 必須項目と日付の前後を確かめる 2. 登録または更新を呼ぶ 3. 成功したら親へ知らせる、失敗したら文言を出す
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

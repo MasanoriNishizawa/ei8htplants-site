@@ -4,9 +4,7 @@
 // 公開の予約ページ・イベントページ・管理画面（予約一覧・印刷・当日参加）で同じ判定を使う
 import type { Event } from '../api/apiTypes'
 import { WEEKDAYS_JA, listDates, parseLocalDate } from '../localDate'
-
-/** 表示言語 */
-type Lang = 'ja' | 'en'
+import type { Lang } from '../lang/langContext'
 
 /** 実施日の判定に使うイベントの項目（Event の一部だけ持つテスト用の値でも使えるようにする） */
 type WsDatesSource = Pick<Event, 'start_date' | 'end_date' | 'has_workshop'> & Partial<Pick<Event, 'ws_dates'>>

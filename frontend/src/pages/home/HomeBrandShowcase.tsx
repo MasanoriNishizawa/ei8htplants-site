@@ -6,9 +6,7 @@ import { usePageImageAssets } from '../../lib/pageImages/usePageImageAssets'
 import { usePageImageEdit } from '../../lib/pageImages/pageImageEdit'
 import { OFFICIAL_BRAND_SLOT_KEYS } from '../../lib/pageImages/pageImageSlots'
 import PageImageSlotTarget from '../../components/PageImageSlotTarget'
-
-/** 展開カード内の説明文に使う本文書体 */
-const SANS = "'Noto Sans JP', sans-serif"
+import { SANS } from './homeTypography'
 
 /**
  * 公式ホームのブランド紹介ストリップを表示し、PC のカード展開とモバイル表示を管理する。
@@ -56,7 +54,7 @@ export default function HomeBrandShowcase() {
     /**
      * 画面幅のメディア条件が切り替わったら表示モードを更新する。
      * @param e - max-width 条件への一致状態を含むメディアクエリ変更イベント
-     * @returns 戻り値なし。
+     * @returns なし
      */
     const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches)
     mq.addEventListener('change', handler)
@@ -158,7 +156,6 @@ export default function HomeBrandShowcase() {
                 {card.shortName}
               </div>
             )}
-
 
             {/* 編集モードのときだけ、カードの上に枠を重ねる（リンクの中なので span の枠）。
                 index.css の「3枚目のカードの最後の div（展開時の情報）」の指定を崩さないよう、最後の div より前に置く */}

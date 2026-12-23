@@ -44,9 +44,11 @@ export default function AdminEventImages() {
   /** 保存に失敗した画像の通し番号の集合。該当カードに失敗メッセージを出す */
   const [failed, setFailed] = useState<Set<number>>(new Set())
 
-  // イベント情報と管理情報を並行して取得する
+  // イベント情報と管理情報を並行して取得する。画面を離れた・id が変わったあとに届いた応答は捨てる（cancelled）
   useEffect(() => {
     if (!id) return
+    /** この読み込みが古くなった（画面を離れた・id が変わった）ら true */
+    let cancelled = false
     setLoading(true)
     setError(null)
     Promise.all([
@@ -55,11 +57,13 @@ export default function AdminEventImages() {
       api.events.getAdminInfo(id).catch(() => null),
     ])
       .then(([ev, info]) => {
+        if (cancelled) return
         setEvent(ev)
         setAdminInfo(info)
       })
-      .catch(() => setError('イベントの読み込みに失敗しました。'))
-      .finally(() => setLoading(false))
+      .catch(() => { if (!cancelled) setError('イベントの読み込みに失敗しました。') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [id])
 
   /**
@@ -69,7 +73,7 @@ export default function AdminEventImages() {
    * 3. 失敗したらそのカードに失敗メッセージを出し、最後に保存中を解除する
    * @param url - 画像の URL
    * @param index - 通し番号（1始まり）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleDownload = async (url: string, index: number) => {
     if (!event) return

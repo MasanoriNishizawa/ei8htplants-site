@@ -2,8 +2,7 @@
 // new Date('2026-05-01') のように日付だけの文字列を渡すと、JavaScript は UTC の 0 時として読むため、
 // UTC より西の地域（アメリカなど）では前日の日付になってしまう。日付だけの文字列は年・月・日に分けて作り直す
 
-/** 表示言語 */
-type Lang = 'ja' | 'en'
+import type { Lang } from './lang/langContext'
 
 /** 日付だけの文字列（YYYY-MM-DD）にあてはまる正規表現 */
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/

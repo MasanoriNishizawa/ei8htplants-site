@@ -70,6 +70,7 @@ export default function MemberArea() {
   // 今ログインしている会員のユーザー ID と、表示している会員情報のユーザー ID の最新値（非同期の処理の中で今の値を読むため）
   const sessionUserIdRef = useRef<string | null>(null)
   sessionUserIdRef.current = status === 'signedIn' ? session?.userId ?? null : null
+  // 表示している会員情報のユーザー ID の最新値（sessionUserIdRef と突き合わせて、別の会員の情報を出さないため）
   const profileUserIdRef = useRef<string | null>(null)
   profileUserIdRef.current = profileUserId
 

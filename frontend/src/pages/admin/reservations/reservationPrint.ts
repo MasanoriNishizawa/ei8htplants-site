@@ -4,7 +4,7 @@ import { escapeHtml } from '../../../lib/escapeHtml'
 import { formatJaYmd, formatJstDate } from '../../../lib/localDate'
 import { workshopDates } from '../../../lib/reserve/wsDates'
 
-/** 印刷時刻を補った予約。 */
+/** 予約に、セッション ID から引いた時間ラベル（session_time）を足したもの（印刷・CSV・一覧で使う） */
 export type ReservationWithTime = Reservation & { session_time?: string }
 
 /**

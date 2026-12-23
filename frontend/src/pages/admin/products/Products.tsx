@@ -8,13 +8,9 @@ import { failMessage } from '../shared/errorMessage'
 import ProductList from './ProductList'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { DEFAULT_SHIPPING_SIZE, SHIPPING_SIZES, shippingSizeLabel } from '../../../lib/shop/shippingSizes'
+import { errorBoxStyle } from '../shared/adminStyles'
 
 
-/** エラーの帯の見た目（一覧の上・編集モーダルで共通の赤い帯） */
-const errorBoxStyle: React.CSSProperties = {
-  color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px',
-  background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0',
-}
 
 /**
  * 編集モーダルの入力の状態を、変更があるかの比較用に1つの文字列にする
@@ -74,8 +70,8 @@ export default function AdminProducts() {
   useUnsavedChanges(isDirty)
 
   /**
-   *  一覧を読み込む（非公開も含む）。失敗したら「商品がありません」と区別できるようエラーを出す
-   * @returns 戻り値なし。
+   * 一覧を読み込む（非公開も含む）。失敗したら「商品がありません」と区別できるようエラーを出す
+   * @returns なし
    */
   const load = () => {
     api.products.list(true)
@@ -91,7 +87,7 @@ export default function AdminProducts() {
    * @param target - 編集する商品か 'new'
    * @param nextForm - フォームの初期値
    * @param nextBlocks - 本文のブロックの初期値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const openModal = (target: Product | 'new', nextForm: ProductBody, nextBlocks: Block[]) => {
     setEditing(target)
@@ -102,14 +98,14 @@ export default function AdminProducts() {
     setInitialSnapshot(snapshotOf(nextForm, nextBlocks, ''))
   }
   /**
-   *  新規作成のモーダルを開く（表示順は末尾）
-   * @returns 戻り値なし。
+   * 新規作成のモーダルを開く（表示順は末尾）
+   * @returns なし
    */
   const openNew = () => openModal('new', { ...BLANK, display_order: products.length }, [])
   /**
    * 既存の商品の編集モーダルを開く
    * @param p - 編集する商品
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const openEdit = (p: Product) => openModal(
     p,
@@ -117,13 +113,13 @@ export default function AdminProducts() {
     parseBlocks(p.description),
   )
   /**
-   *  モーダルを閉じて入力を捨てる
-   * @returns 戻り値なし。
+   * モーダルを閉じて入力を捨てる
+   * @returns なし
    */
   const closeModal = () => { setEditing(null); setForm(BLANK); setBlocks([]); setSaveError('') }
   /**
-   *  モーダルの外側のクリック・「キャンセル」ボタン・Esc で閉じるとき。保存中は閉じず、変更があれば確認してから閉じる
-   * @returns 戻り値なし。
+   * モーダルの外側のクリック・「キャンセル」ボタン・Esc で閉じるとき。保存中は閉じず、変更があれば確認してから閉じる
+   * @returns なし
    */
   const closeByBackdrop = () => {
     if (saving) return
@@ -134,8 +130,8 @@ export default function AdminProducts() {
   useEscapeToClose(editing !== null, closeByBackdrop)
 
   /**
-   *  タグの入力欄の値を form.tags に足す（空・重複は足さない）
-   * @returns 戻り値なし。
+   * タグの入力欄の値を form.tags に足す（空・重複は足さない）
+   * @returns なし
    */
   const addTag = () => {
     /** 前後の空白を除いたタグ */
@@ -146,7 +142,7 @@ export default function AdminProducts() {
   /**
    * 表示するブランドのチェックを切り替える（入っていれば外し、無ければ足す。並びは PRODUCT_BRANDS の順に保つ）
    * @param brand - 切り替えるブランド
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const toggleBrand = (brand: ProductBrand) => {
     // 1. チェックの入れ外しを反映した一覧を作る
@@ -158,7 +154,7 @@ export default function AdminProducts() {
   /**
    * タグを外す
    * @param t - 外すタグ
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const removeTag = (t: string) => set('tags', form.tags.filter((x) => x !== t))
 
@@ -166,7 +162,7 @@ export default function AdminProducts() {
    * フォームの1項目を書き換える
    * @param k - 項目名
    * @param v - 新しい値
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const set = <K extends keyof ProductBody>(k: K, v: ProductBody[K]) =>
     setForm((f) => ({ ...f, [k]: v }))
@@ -176,7 +172,7 @@ export default function AdminProducts() {
    * 1. ブロック内の画像 URL を image_urls にも入れる（一覧のサムネイル・後方互換のため）
    * 2. 新規なら作成、既存なら更新し、一覧に反映してモーダルを閉じる
    * 3. 失敗したらモーダルを開いたまま（入力は残る）エラーを出す
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleSave = async () => {
     // 0. ブランドが 1 つも選ばれていなければ保存しない（どのショップにも出ない商品になるため）
@@ -224,7 +220,7 @@ export default function AdminProducts() {
   /**
    * 商品を削除する（確認のあと）。失敗したら一覧に残したままエラーを出す
    * @param p - 削除する商品
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleDelete = async (p: Product) => {
     if (!confirm(`「${p.name}」を削除しますか？`)) return
@@ -243,7 +239,7 @@ export default function AdminProducts() {
   /**
    * 一覧から直接公開状態を切り替える（モーダルを開かずに切り替え可能）。失敗したら表示は元のままエラーを出す
    * @param p - 切り替える商品
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const togglePublish = async (p: Product) => {
     setBusyId(p.id)

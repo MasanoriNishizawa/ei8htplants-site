@@ -44,6 +44,8 @@ function fmtDate(s: string | null, lang: 'ja' | 'en'): string {
 function VideoCard({ item }: { item: MediaAppearance }) {
   // 今の表示言語（日付の書式に使う）
   const { lang } = useLang()
+  // 写真の上の「再生」の文字を表示言語に合わせて出す翻訳関数
+  const t = useT()
   // YouTube の動画 ID
   const videoId = getYouTubeId(item.youtube_url)
   // YouTube が用意しているサムネイル画像の URL（ID が読めなければ灰色の枠だけを出す）
@@ -73,21 +75,19 @@ function VideoCard({ item }: { item: MediaAppearance }) {
             onMouseLeave={(e) => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)' }}
           />
         )}
-        {/* 中央の再生マーク（飾り。クリックはカード全体のリンクが受ける） */}
+        {/* 中央の「再生」の文字（飾り。クリックはカード全体のリンクが受ける） */}
         <div style={{
           position: 'absolute', inset: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           pointerEvents: 'none',
         }}>
-          <div style={{
-            width: 52, height: 52, borderRadius: '50%',
-            background: 'rgba(0,0,0,0.55)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          {/* 写真の上に出す文字だけの再生の表示（飾りのアイコンは使わない） */}
+          <span style={{
+            padding: '8px 18px', background: 'rgba(0,0,0,0.55)', color: '#fff',
+            fontSize: 12, letterSpacing: '3px', textTransform: 'uppercase',
           }}>
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <path d="M5 3.5L14.5 9L5 14.5V3.5Z" fill="white" />
-            </svg>
-          </div>
+            {t('再生', 'Play')}
+          </span>
         </div>
       </div>
       {/* 公開日・タイトル・説明の余白と文字表現 */}

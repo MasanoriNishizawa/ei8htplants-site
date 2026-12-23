@@ -22,7 +22,9 @@ export default function MemberRegister() {
   const uid = useId()
   // メールアドレス・パスワード・確認用のパスワードの入力値
   const [email, setEmail] = useState('')
+  // パスワードの入力値
   const [password, setPassword] = useState('')
+  // パスワードの確認用の入力値
   const [passwordConfirm, setPasswordConfirm] = useState('')
   // 会員規約とプライバシーポリシーに同意したか（チェックが無いと登録ボタンを押せない）
   const [agreed, setAgreed] = useState(false)
@@ -38,7 +40,7 @@ export default function MemberRegister() {
    * 3. 登録済みのメールアドレスのときも、新規のときと同じ「確認メールを送りました」を出す
    * 4. パスワードが弱い・送信回数の上限は理由を出す。それ以外の失敗は共通の文言
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

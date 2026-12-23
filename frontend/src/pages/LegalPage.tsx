@@ -1,11 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useT } from '../lib/lang/lang'
 import PageMeta from '../components/PageMeta'
+import { SERIF, SANS } from './home/homeTypography'
 
-/** 見出しに使う明朝体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 表の文字に使うゴシック体 */
-const SANS = "'Noto Sans JP', sans-serif"
 /** ページの背景色（生成り） */
 const BG = '#faf9f7'
 
@@ -107,7 +104,7 @@ export default function LegalPage() {
             <tbody>
               {rows.map((row) => {
                 /**
-                 *  内容を描画する。配列なら 1 要素ずつ改行し、空文字は空行にする
+                 * 内容を描画する。配列なら 1 要素ずつ改行し、空文字は空行にする
                  * @param val - 表示する項目内容。配列の場合は各要素を個別の行として描画する
                  * @returns 項目内容を行ごとに分けた JSX 要素。
                  */

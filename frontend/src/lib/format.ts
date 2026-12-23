@@ -35,3 +35,22 @@ export function formatYen(n: number, style: YenStyle = 'symbol'): string {
   if (style === 'suffixSpaced') return `${num} 円`
   return `¥${num}`
 }
+
+/**
+ * 小数を含む金額を四捨五入して「¥1,234」の形（symbol 表記）にする（価格計算の結果の表示用）
+ * @param n - 金額（円。小数可）
+ * @returns 四捨五入した金額を円記号・3 桁区切りにした文字列
+ */
+export function formatYenRounded(n: number): string {
+  return formatYen(Math.round(n))
+}
+
+/**
+ * 注文 ID から、画面に出す注文番号を作る（UUID の最初の「-」までを大文字にしたもの。購入手続きと完了ページで同じ番号を出す）
+ * 例: orderNumberOf('a1b2c3d4-0000-...') → 'A1B2C3D4'
+ * @param orderId - 注文 ID
+ * @returns 表示用の注文番号
+ */
+export function orderNumberOf(orderId: string): string {
+  return orderId.split('-')[0].toUpperCase()
+}

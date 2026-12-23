@@ -43,7 +43,7 @@ export default function EventTimeRangeSelect({ value, onChange, style, id, label
   /**
    * 開始時刻を更新し、両側が選択済みなら時間帯を通知する。
    * @param nextStart - 選択された開始時刻。空文字は未選択
-   * @returns 戻り値なし
+   * @returns なし
   */
   const handleStart = (nextStart: string): void => {
     // 1. 選択欄の表示状態を更新する。
@@ -56,7 +56,7 @@ export default function EventTimeRangeSelect({ value, onChange, style, id, label
   /**
    * 終了時刻を更新し、両側が選択済みなら時間帯を通知する。
    * @param nextEnd - 選択された終了時刻。空文字は未選択
-   * @returns 戻り値なし
+   * @returns なし
   */
   const handleEnd = (nextEnd: string): void => {
     // 1. 選択欄の表示状態を更新する。

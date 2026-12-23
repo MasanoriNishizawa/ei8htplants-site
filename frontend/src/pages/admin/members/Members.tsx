@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, type AdminMemberList } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { formatJstDate } from '../../../lib/localDate'
-import { ORDER_ERROR_BOX_STYLE, ORDER_INPUT_STYLE } from '../orders/orderPresentation'
-import PointSettingsPanel from '../points/PointSettingsPanel'
+import { errorBoxStyle, compactControlStyle } from '../shared/adminStyles'
+import PointSettingsPanel from './PointSettingsPanel'
 
 /** 表の見出しのセル（注文管理の表と同じ見た目） */
 const thStyle: React.CSSProperties = { padding: '10px 14px', fontWeight: 500, color: 'var(--c-body)', whiteSpace: 'nowrap' }
@@ -59,6 +59,7 @@ export default function AdminMembers() {
   const [pending, setPending] = useState<number | null>(null)
   // 再試行の送信中か・結果の文言
   const [retrying, setRetrying] = useState(false)
+  // 再試行の結果の文言
   const [retryMsg, setRetryMsg] = useState('')
 
   // 「ポイントの設定と概要」の欄が開いているか（既定は閉じる。昔の /admin/points からは ?points=open で開いた状態で来る）
@@ -90,7 +91,7 @@ export default function AdminMembers() {
   /**
    * 検索する（1 ページ目から）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -102,7 +103,7 @@ export default function AdminMembers() {
   /**
    * ページを移る
    * @param next - 移る先のページ番号
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const goPage = (next: number) => {
     navigate('/admin/members', { state: { q, page: next } satisfies MemberListState })
@@ -113,7 +114,7 @@ export default function AdminMembers() {
    * 1. 送信中にする
    * 2. 結果の件数を出し、残りの件数を更新する（数えられなければ読み直す）
    * 3. 失敗したら文言を出す
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const retry = async () => {
     // 1. 送信中
@@ -182,18 +183,19 @@ export default function AdminMembers() {
           maxLength={100}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          style={{ ...ORDER_INPUT_STYLE, cursor: 'text', minWidth: 240, flex: '1 1 240px', maxWidth: 420 }}
+          style={{ ...compactControlStyle, cursor: 'text', minWidth: 240, flex: '1 1 240px', maxWidth: 420 }}
         />
         <button type="submit" style={smallButtonStyle}>検索</button>
       </form>
 
-      {pageError && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{pageError}</p>}
+      {pageError && <p role="alert" style={errorBoxStyle}>{pageError}</p>}
       {!data && !pageError && <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p>}
 
       {data && (
         <div style={{ overflowX: 'auto' }}>
           {/* 会員の表（注文管理の表と同じ見た目） */}
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          {/* スマホではカード状に縦に並べる（index.css の .admin-card-table） */}
+          <table className="admin-card-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ borderBottom: '2px solid #dddde8', textAlign: 'left' }}>
                 {['お名前', 'メール', '登録日', '注文数', '最終購入日', '操作'].map((h) => <th key={h} style={thStyle}>{h}</th>)}
@@ -202,15 +204,15 @@ export default function AdminMembers() {
             <tbody>
               {data.items.map((m) => (
                 <tr key={m.user_id} style={{ borderBottom: '1px solid #f0f0f5' }}>
-                  <td style={tdStyle}>
+                  <td data-label="お名前" style={tdStyle}>
                     {m.name ?? <span style={{ color: 'var(--c-muted)' }}>未入力</span>}
                     {m.name_kana && <span style={{ display: 'block', fontSize: 11, color: 'var(--c-muted)' }}>{m.name_kana}</span>}
                   </td>
-                  <td style={{ ...tdStyle, wordBreak: 'break-all' }}>{m.email ?? ''}</td>
-                  <td style={{ ...tdStyle, whiteSpace: 'nowrap', color: 'var(--c-muted)' }}>{m.created_at ? formatJstDate(m.created_at, true) : ''}</td>
-                  <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{m.order_count ?? 0}</td>
-                  <td style={{ ...tdStyle, whiteSpace: 'nowrap', color: 'var(--c-muted)' }}>{m.last_order_at ? formatJstDate(m.last_order_at, true) : ''}</td>
-                  <td style={tdStyle}>
+                  <td data-label="メール" style={{ ...tdStyle, wordBreak: 'break-all' }}>{m.email ?? ''}</td>
+                  <td data-label="登録日" style={{ ...tdStyle, whiteSpace: 'nowrap', color: 'var(--c-muted)' }}>{m.created_at ? formatJstDate(m.created_at, true) : ''}</td>
+                  <td data-label="注文数" style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{m.order_count ?? 0}</td>
+                  <td data-label="最終購入日" style={{ ...tdStyle, whiteSpace: 'nowrap', color: 'var(--c-muted)' }}>{m.last_order_at ? formatJstDate(m.last_order_at, true) : ''}</td>
+                  <td data-label="" style={tdStyle}>
                     {/* 会員詳細へ（戻り先と、戻ったときの検索条件を渡す） */}
                     <Link to={`/admin/members/${encodeURIComponent(m.user_id)}`} state={{ from: '/admin/members', listState: { q, page } }} style={{ ...smallButtonStyle, display: 'inline-block', textDecoration: 'none' }}>詳細</Link>
                   </td>

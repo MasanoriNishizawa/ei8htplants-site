@@ -69,6 +69,7 @@ export default function MemberProfileEdit() {
   const [saving, setSaving] = useState(false)
   // 失敗の文言・別の画面で更新されていたときのお知らせ
   const [errorMsg, setErrorMsg] = useState('')
+  // 別の画面で更新されていたときのお知らせの文言
   const [conflictMsg, setConflictMsg] = useState('')
 
   /** 項目ごとの見出し（日英） */
@@ -108,7 +109,7 @@ export default function MemberProfileEdit() {
    * 5. 409 member_conflict（別の画面で先に更新された）なら、最新の内容を読み込み直して入力欄に入れ、知らせる
    * 6. それ以外の失敗は理由を出す（入力は残す）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

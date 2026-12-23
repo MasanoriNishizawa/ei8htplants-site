@@ -25,7 +25,7 @@ function readFavorites(): string[] {
 /**
  * お気に入りの商品 ID を localStorage に書く。保存できなくても画面は動かし続ける。
  * @param ids - 保存する商品 ID の配列
- * @returns 戻り値なし
+ * @returns なし
  */
 function writeFavorites(ids: string[]): void {
   try {
@@ -49,7 +49,7 @@ export function useFavorites() {
     /**
      * 他のタブがお気に入りを変えたときに読み直す。
      * @param e - storage イベント
-     * @returns 戻り値なし
+     * @returns なし
      */
     const onStorage = (e: StorageEvent) => {
       if (e.key === FAVORITES_KEY) setIds(readFavorites())

@@ -15,7 +15,7 @@ const REDUCE_QUERY = '(prefers-reduced-motion: reduce)'
  * 動かさない場合（印も CSS 変数も付けない。写真は元の大きさ・位置のまま）
  * - enabled が false（管理画面のプレビューの編集モードなど、写真の見え方をそのまま確かめたいとき）
  * - window.matchMedia が無い環境（テストの jsdom など）
- * - IntersectionObserver が使えない環境（`typeof window.IntersectionObserver !== 'function'`。HUE の useHueCalmMotion と同じ判定）。
+ * - IntersectionObserver が使えない環境（`typeof window.IntersectionObserver !== 'function'`。HUE の useHueStill（hueMotionState.ts）と同じ判定）。
  *   この環境では表示の見張り（useReveal）も動かず全部を最初から見せるので、視差もスクロールの処理も付けず、写真を止めたまま見せる
  * - OS の「動きを減らす」設定のとき（途中で設定を変えたら、その時点で止める・再開する）
  *

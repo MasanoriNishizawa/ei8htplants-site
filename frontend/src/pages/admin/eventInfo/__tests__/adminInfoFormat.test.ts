@@ -3,13 +3,13 @@
  *
  * 1. formatJaDate: 曜日つきの日本語表記・未入力と不正値は null
  * 2. formatJaDateTime: 「2026年10月24日（土） 09:00」形式・秒つきでも時分だけ・不正値は null
- * 3. formatYen: 3桁区切り＋「円」・0 も表示・null/NaN/Infinity は null
+ * 3. formatYenOrNull: 3桁区切り＋「円」・0 も表示・null/NaN/Infinity は null
  * 4. isPastDue: 期限の当日は false・前日（期限を1日過ぎた）は true・未入力/不正は false
  * 5. localToday: 端末のローカル時刻で "YYYY-MM-DD" を返す
  * 6. 実行環境のタイムゾーンを変えても日付・曜日がずれない
  */
 import { describe, it, expect, afterEach } from 'vitest'
-import { formatJaDate, formatJaDateTime, formatJaDateTimeRange, formatYen, isPastDue, localToday } from '../adminInfoFormat'
+import { formatJaDate, formatJaDateTime, formatJaDateTimeRange, formatYenOrNull, isPastDue, localToday } from '../adminInfoFormat'
 
 /** テスト開始時のタイムゾーン設定。タイムゾーンを切り替えたテストの後に元へ戻す */
 const ORIGINAL_TZ = process.env.TZ
@@ -85,18 +85,18 @@ describe('formatJaDateTime', () => {
   })
 })
 
-describe('formatYen', () => {
+describe('formatYenOrNull', () => {
   it('14000 を渡すと「14,000円」になる', () => {
-    expect(formatYen(14000)).toBe('14,000円')
+    expect(formatYenOrNull(14000)).toBe('14,000円')
   })
 
   it('3桁以下は区切りなし、7桁は2か所で区切る', () => {
-    expect(formatYen(500)).toBe('500円')
-    expect(formatYen(1234567)).toBe('1,234,567円')
+    expect(formatYenOrNull(500)).toBe('500円')
+    expect(formatYenOrNull(1234567)).toBe('1,234,567円')
   })
 
   it('0 は未入力扱いにせず「0円」と表示する', () => {
-    expect(formatYen(0)).toBe('0円')
+    expect(formatYenOrNull(0)).toBe('0円')
   })
 
   it.each([
@@ -105,7 +105,7 @@ describe('formatYen', () => {
     ['NaN', Number.NaN],
     ['Infinity', Number.POSITIVE_INFINITY],
   ])('%s を渡すと null になる', (_label, value) => {
-    expect(formatYen(value)).toBeNull()
+    expect(formatYenOrNull(value)).toBeNull()
   })
 })
 

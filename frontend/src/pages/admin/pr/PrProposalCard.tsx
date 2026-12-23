@@ -96,7 +96,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
    * 4. 処理中を解く
    * @param failPrefix - 失敗したときの文言の頭（例: '採用に失敗しました'）
    * @param action - 実行する操作（戻り値は使わない。失敗は例外で投げる）
-   * @returns 戻り値なし
+   * @returns なし
    */
   const run = async (failPrefix: string, action: () => Promise<void>) => {
     // 1. 前の文言を消して処理中にする
@@ -117,7 +117,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
 
   /**
    * 本文とハッシュタグをクリップボードに入れる
-   * @returns 戻り値なし
+   * @returns なし
    */
   const handleCopy = async () => {
     setError('')
@@ -132,7 +132,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
 
   /**
    * 編集を始める（今の内容を入力欄に入れる）
-   * @returns 戻り値なし
+   * @returns なし
    */
   const startEdit = () => {
     setTitle(proposal.title)
@@ -146,7 +146,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
 
   /**
    * 編集を取りやめる（変更があれば確認する）
-   * @returns 戻り値なし
+   * @returns なし
    */
   const cancelEdit = () => {
     if (isDirty && !confirm('保存していない変更があります。破棄して閉じますか？')) return
@@ -156,7 +156,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
 
   /**
    * 編集内容を保存する。変えた項目だけを送る
-   * @returns 戻り値なし
+   * @returns なし
    */
   const saveEdit = () => run('保存に失敗しました', async () => {
     /** 変えた項目だけの送信内容 */
@@ -171,7 +171,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
 
   /**
    * 採用（投稿した）にする
-   * @returns 戻り値なし
+   * @returns なし
    */
   const handleAdopt = () => run('採用に失敗しました', async () => {
     onUpdated(await api.pr.adoptProposal(proposal.id))
@@ -179,7 +179,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
 
   /**
    * 選んだ理由で却下する
-   * @returns 戻り値なし
+   * @returns なし
    */
   const handleReject = () => run('却下に失敗しました', async () => {
     onUpdated(await api.pr.rejectProposal(proposal.id, rejectReason || undefined))
@@ -189,7 +189,7 @@ export default function PrProposalCard({ proposal, onUpdated }: PrProposalCardPr
 
   /**
    * 記事の下書きを作る（作成済みなら同じ記事を指す）
-   * @returns 戻り値なし
+   * @returns なし
    */
   const handleMakeArticle = () => run('記事の下書き化に失敗しました', async () => {
     /** 下書きの記事 ID と、今回作ったか */

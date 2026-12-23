@@ -29,7 +29,7 @@ export default function MemberForgotPassword() {
    * 2. 回数制限なら理由を、サーバーの障害・通信の失敗（500 以上・ステータスが無い）なら再試行の案内を出す。
    *    それ以外は（アカウントが無いときも）「送りました」を出す（アカウントの有無で文言を変えない）
    * @param e - フォームの送信イベント
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

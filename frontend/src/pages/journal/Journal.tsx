@@ -7,14 +7,10 @@ import { parseLocalDate } from '../../lib/localDate'
 import PageMeta from '../../components/PageMeta'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
+import { SERIF, SANS } from '../home/homeTypography'
 
 /** ページの背景色（生成り） */
 const BG = '#f8f7f5'
-/** 見出し用（明朝体）の書体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文用（ゴシック体）の書体 */
-const SANS = "'Noto Sans JP', sans-serif"
-
 /**
  * 記事コンテンツからテキストブロックを抽出し、指定文字数で切り詰めた抜粋を返す
  * @param text - ブロック JSON または生テキスト

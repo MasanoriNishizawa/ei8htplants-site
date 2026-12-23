@@ -17,18 +17,13 @@ import ImageLightbox from '../../components/ImageLightbox'
 import PointsPromo from '../../components/member/PointsPromo'
 import { trackEcommerce } from '../../lib/analytics'
 import { toEcommerceItem, trackAddToCart, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
+import { SERIF, SANS } from '../home/homeTypography'
 
 /** 「残りわずか」とみなす在庫数の上限（一覧と同じ） */
 const LOW_STOCK_MAX = 3
 
-
 /** ページの背景色（公式サイト共通のエクリュ。.site-theme の外で開いたときは今までの生成り） */
 const BG = 'var(--c-bg, #faf9f7)'
-/** 見出し用（明朝体）の書体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文用（ゴシック体）の書体 */
-const SANS = "'Noto Sans JP', sans-serif"
-
 /**
  * 商品詳細ページ。ブロックコンテンツ・購入ボックス・フローティングカートボタンを提供する
  * @returns 商品詳細の画面（読み込み中・失敗・見つからないときはそれぞれの案内）
@@ -99,8 +94,8 @@ export default function ShopProduct() {
   const cartCount = items.reduce((s, i) => s + i.quantity, 0)
 
   /**
-   *  選んだ数量をカートに入れ、「追加しました」を少しのあいだ出す
-   * @returns 戻り値なし。
+   * 選んだ数量をカートに入れ、「追加しました」を少しのあいだ出す
+   * @returns なし
    */
   const handleAdd = () => {
     // 非公開の商品（管理者のプレビュー）はカートに入れない
@@ -114,8 +109,8 @@ export default function ShopProduct() {
   }
 
   /**
-   *  選んだ数量をカートに入れて、そのまま購入手続きへ進む
-   * @returns 戻り値なし。
+   * 選んだ数量をカートに入れて、そのまま購入手続きへ進む
+   * @returns なし
    */
   const handleBuyNow = () => {
     // 非公開の商品（管理者のプレビュー）は購入手続きへ進めない
@@ -408,9 +403,6 @@ export default function ShopProduct() {
                 boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
               }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0" />
-              </svg>
               {t(`カート (${cartCount})`, `Cart (${cartCount})`)}
             </Link>
           </div>

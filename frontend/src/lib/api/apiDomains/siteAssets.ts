@@ -1,7 +1,5 @@
 import type { SiteAsset } from '../apiTypes'
-
-/** JSON API 呼び出しを受け取り、公開ページ用画像領域の操作を組み立てる型 */
-type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { JsonRequest } from './requestTypes'
 
 /**
  * 公開ページ用画像の API 操作を作成する。通信と認証は api.ts の共通関数へ委ねる。

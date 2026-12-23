@@ -25,23 +25,30 @@ export function useSectionSpy(ids: readonly string[]): SectionSpy {
   // 配列そのものではなく中身で取り直しを決めるための文字列
   const idsKey = ids.join('|')
 
+  /**
+   * セクションの見張りを始める
+   * 1. IntersectionObserver が無い環境では何もしない
+   * 2. 画面の中央付近を横切ったセクションを選択中にする見張りを作る
+   * 3. 描画済みのセクション要素を見張る
+   * 4. 後片付けで見張りをやめる
+   */
   useEffect(() => {
-    // テスト環境（jsdom）など IntersectionObserver が無い環境では何もしない
+    // 1. テスト環境（jsdom）など IntersectionObserver が無い環境では何もしない
     if (typeof IntersectionObserver === 'undefined') return
-    // 画面の上から 55% の位置（中央より少し下）を横切っているセクションを選択中にする
+    // 2. 画面の上から 55% の位置（中央より少し下）を横切っているセクションを選択中にする
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id) })
       },
       { rootMargin: '-55% 0px -45% 0px' },
     )
-    // 描画済みのセクション要素を見張る
+    // 3. 描画済みのセクション要素を見張る
     idsKey.split('|').forEach((id) => {
       // この id に対応する現在の DOM 要素
       const el = refs.current[id]
       if (el) obs.observe(el)
     })
-    // 画面を離れる・id が変わるときは見張りをやめる
+    // 4. 画面を離れる・id が変わるときは見張りをやめる
     return () => obs.disconnect()
   }, [idsKey])
 

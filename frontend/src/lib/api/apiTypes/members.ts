@@ -105,6 +105,10 @@ export interface MemberOrderDetail extends MemberOrderSummary {
   tracking_number: string | null
   /** 配送状況を確かめる URL */
   tracking_url: string | null
+  /** お問い合わせ番号（複数口なら 1 個口ごと。古い応答には無い） */
+  tracking_numbers?: string[]
+  /** tracking_numbers と同じ長さ・順番の確認 URL（無いものは null。古い応答には無い） */
+  tracking_urls?: (string | null)[]
   /** お名前 */
   customer_name: string | null
   /** メールアドレス */

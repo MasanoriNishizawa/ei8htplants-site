@@ -60,8 +60,8 @@ export function preloadAdminPages(): void {
   if (preloadStarted || import.meta.env.MODE === 'test') return
   preloadStarted = true
   /**
-   *  全ページの読み込みを始める
-   * @returns 戻り値なし。
+   * 全ページの読み込みを始める
+   * @returns なし
    */
   const run = () => {
     for (const load of Object.values(adminPageLoaders)) {

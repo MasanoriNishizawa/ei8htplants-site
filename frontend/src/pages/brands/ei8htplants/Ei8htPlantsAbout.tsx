@@ -11,14 +11,14 @@ import { useE8pParallax } from './useE8pParallax'
 import './ei8htPlantsMotion.css'
 
 /**
- *  ei8ht plantsのブランド背景を紹介するページ。
- *  メインの写真（ei8ht-about-hero）と文字ロゴ（トップページと共通の ei8ht-wordmark）は、
- *  管理画面「ページ画像の編集」で保存した URL → プロジェクト内の画像（localSrc）の順で出す。
- *  管理画面のプレビュー（編集モード）では、2つの画像に枠（PageImageSlotTarget）を重ね、草稿の URL を出す。
+ * ei8ht plantsのブランド背景を紹介するページ。
+ * メインの写真（ei8ht-about-hero）と文字ロゴ（トップページと共通の ei8ht-wordmark）は、
+ * 管理画面「ページ画像の編集」で保存した URL → プロジェクト内の画像（localSrc）の順で出す。
+ * 管理画面のプレビュー（編集モード）では、2つの画像に枠（PageImageSlotTarget）を重ね、草稿の URL を出す。
  *
- *  見せ方と動き（ei8htPlantsMotion.css）: 見出し・本文は順に控えめに現れ、写真は上から静かにほどけて内側に細い枠の線が引かれる。
- *  考え方の 2 列のあいだには縦の細い罫線（スマートフォンでは横の罫線）が引かれ、写真はスクロールに合わせて微かに上下する。
- *  動きを減らす設定・見張りが動いていない画面では、最初から全部見える。
+ * 見せ方と動き（ei8htPlantsMotion.css）: 見出し・本文は順に控えめに現れ、写真は上から静かにほどけて内側に細い枠の線が引かれる。
+ * 考え方の 2 列のあいだには縦の細い罫線（スマートフォンでは横の罫線）が引かれ、写真はスクロールに合わせて微かに上下する。
+ * 動きを減らす設定・見張りが動いていない画面では、最初から全部見える。
  * @returns ei8ht plants のブランド紹介ページの React 要素。
  */
 export default function Ei8htPlantsAbout() {

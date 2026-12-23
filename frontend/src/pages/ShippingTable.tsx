@@ -7,11 +7,8 @@ import LoadError from '../components/loadError/LoadError'
 import PageLoading from '../components/loadError/PageLoading'
 import { formatYen } from '../lib/format'
 import { MAX_SIDE_CM, MAX_SIDE_CM_FRAGILE } from '../lib/shop/shippingSizes'
+import { SERIF, SANS } from './home/homeTypography'
 
-/** 見出しに使う明朝体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文に使うゴシック体 */
-const SANS = "'Noto Sans JP', sans-serif"
 /** ページの背景色（生成り） */
 const BG = '#faf9f7'
 
@@ -66,6 +63,11 @@ export default function ShippingTable() {
                   '商品ごとに設定した発送サイズとお届け先の都道府県により、送料が決まります。商品を複数お買い上げの場合は、1 個ごとの送料を合計します。',
                   'Shipping is determined by the package size set for each item and the destination prefecture. When you buy multiple items, the shipping for each item is added together.',
                 )}
+              </p>
+
+              {/* スマホだけ出す案内（表が横にスクロールできることを知らせる。index.css の .scroll-hint） */}
+              <p className="scroll-hint" style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', margin: '0 0 8px' }}>
+                {t('表は横にスクロールできます', 'Scroll the table sideways to see all columns')}
               </p>
 
               {/* 表の外枠。横にはみ出す分は横スクロールにする */}

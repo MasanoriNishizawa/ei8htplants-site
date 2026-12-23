@@ -4,15 +4,8 @@ import { fiscalYear } from '../../../lib/finance'
 import { formatYen } from '../../../lib/format'
 import { WS_MATERIAL_COST_YEN } from '../../../lib/constants'
 import { failMessage } from '../shared/errorMessage'
-
-/** 見出しの明朝体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-
-/** エラーの帯の見た目（ほかの管理画面と同じ赤い帯） */
-const errorBoxStyle: React.CSSProperties = {
-  color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px',
-  background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0',
-}
+import { errorBoxStyle } from '../shared/adminStyles'
+import { SERIF } from '../../home/homeTypography'
 
 /** 集計表の 1 行（イベント 1 件分） */
 interface WsRow {
@@ -67,7 +60,7 @@ export default function AdminWsSummary() {
    * 2. 保存できたら画面の状態も更新する（失敗したら文言を出し、チェックは元のまま）
    * 3. 成功・失敗どちらでも保存中の表示を解く
    * @param row - 切り替える行
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const togglePayment = async (row: WsRow) => {
     setSaving(row.eventId)

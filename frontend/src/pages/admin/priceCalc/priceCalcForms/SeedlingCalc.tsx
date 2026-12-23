@@ -5,7 +5,8 @@ import {
   CustomPriceField, inputStyle, labelStyle, PotArtistSelect, PriceDisplay, RegisterButton,
 } from '../PriceCalcFormParts'
 import type { Brand } from './shared'
-import { SEEDS_PER_PACK, yenRounded } from './shared'
+import { SEEDS_PER_PACK } from './shared'
+import { formatYenRounded } from '../../../../lib/format'
 
 /**
  * 実生の価格計算コンポーネント（ei8ht plants・Habitat Oides で共通）
@@ -126,7 +127,7 @@ export function SeedlingCalc({ brand, withPot, plantPlaceholder, potArtists, onR
         {seed !== null && (
           /* 1粒あたりの原価を小さな灰色文字で補足する設定。 */
           <p style={{ fontSize: 12, color: '#888', margin: '8px 0 0' }}>
-            1粒あたり {yenRounded(seed / SEEDS_PER_PACK)}
+            1粒あたり {formatYenRounded(seed / SEEDS_PER_PACK)}
           </p>
         )}
       </div>
@@ -165,7 +166,7 @@ export function SeedlingCalc({ brand, withPot, plantPlaceholder, potArtists, onR
       />
 
       <RegisterButton
-        label={finalPrice ? `登録  ${yenRounded(finalPrice)}` : '登録'}
+        label={finalPrice ? `登録  ${formatYenRounded(finalPrice)}` : '登録'}
         disabled={!canRegister} saving={saving} onClick={handleRegister}
       />
     </div>

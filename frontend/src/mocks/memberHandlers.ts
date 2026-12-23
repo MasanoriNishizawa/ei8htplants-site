@@ -100,7 +100,9 @@ export function resetMemberMockData(): void {
         subtotal: 8800, shipping_fee: 1230, total: 10030, delivery_method: 'standard', event_name: null,
         points_used: 300, points_awarded: 85,
         items: [{ product_name: 'アガベ チタノタ', price: 8800, quantity: 1 }],
-        pickup_code: null, cod_shipping_fee: null, carrier: 'ヤマト運輸', tracking_number: '1234-5678-9012', tracking_url: null,
+        pickup_code: null, cod_shipping_fee: null, carrier: 'ヤマト運輸', tracking_number: '1234-5678-9012\n1234-5678-9013', tracking_url: 'https://toi.kuronekoyamato.co.jp/cgi-bin/tneko',
+        tracking_numbers: ['1234-5678-9012', '1234-5678-9013'],
+        tracking_urls: ['https://toi.kuronekoyamato.co.jp/cgi-bin/tneko', 'https://toi.kuronekoyamato.co.jp/cgi-bin/tneko'],
         customer_name: '山田 花子', customer_email: 'demo@member.test', customer_phone: '090-0000-0000', postal_code: '1500001',
         prefecture: '東京都', city: '渋谷区', address_line1: '神宮前1-1-1', address_line2: null, note: null,
       },
@@ -211,18 +213,6 @@ export function resetPointMockData(): void {
   venueUsedTokens.clear()
   venueBalance = 1200
   cardTokenUses.clear()
-}
-
-/**
- * テストから、モックの会員のポイントとスイッチを設定する
- * @param userId - 会員のユーザー ID
- * @param balance - 残高
- * @param enabled - スイッチ
- * @returns なし
- */
-export function setMockPoints(userId: string, balance: number, enabled: boolean): void {
-  pointBalances.set(userId, balance)
-  pointSettings.enabled = enabled
 }
 
 /**

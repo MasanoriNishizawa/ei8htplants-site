@@ -1,10 +1,5 @@
 import type { ContactRecord, Event, Order } from '../apiTypes'
-
-/** 認証不要の JSON API 呼び出しを受け取る型 */
-type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
-
-/** 認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { JsonRequest, AuthJsonRequest } from './requestTypes'
 
 /** ダッシュボードの統計カードへ渡す件数 */
 export interface DashboardStats {

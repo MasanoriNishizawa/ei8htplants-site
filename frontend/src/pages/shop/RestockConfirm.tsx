@@ -4,11 +4,7 @@ import { api } from '../../lib/api/api'
 import { httpStatusOf } from '../../lib/api/httpError'
 import { useT } from '../../lib/lang/lang'
 import PageMeta from '../../components/PageMeta'
-
-/** 見出しに使う明朝体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文に使うゴシック体 */
-const SANS = "'Noto Sans JP', sans-serif"
+import { SERIF, SANS } from '../home/homeTypography'
 
 /** 確認の進み具合。ready=ボタン待ち / loading=送信中 / done=登録完了 / invalid=リンクが無効 / failed=通信の失敗 */
 type ConfirmState = 'ready' | 'loading' | 'done' | 'invalid' | 'failed'
@@ -49,7 +45,7 @@ function RestockConfirmBody({ token }: { token: string }) {
    * 2. API に token を送る
    * 3. 成功なら商品名つきで完了、404 ならリンク無効、それ以外は通信失敗にする
    * この画面が取り除かれたあとに届いた応答の state 更新は、React が無視する
-   * @returns 戻り値なし（Promise。state を更新して画面を切り替える）
+   * @returns なし（Promise。state を更新して画面を切り替える）
    */
   const confirm = async () => {
     // 1. 送信中にする

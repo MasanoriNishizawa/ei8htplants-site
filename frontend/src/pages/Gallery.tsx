@@ -8,7 +8,7 @@ import { useT } from '../lib/lang/lang'
 import { BRANDS } from '../lib/brand/brands'
 
 /**
- *  ブランド別フィルターとライトボックス（拡大表示）を備えたギャラリーページ
+ * ブランド別フィルターとライトボックス（拡大表示）を備えたギャラリーページ
  * @returns 写真一覧と拡大表示を含むギャラリーページの React 要素。
  */
 export default function Gallery() {
@@ -37,8 +37,8 @@ export default function Gallery() {
         <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0 }}>{t('ギャラリー', 'Gallery')}</h1>
       </div>
 
-      {/* ブランドの切り替えタブ */}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 0, borderBottom: '1px solid var(--c-border)', background: 'var(--c-bg)' }}>
+      {/* ブランドの切り替えタブ（狭い画面では折り返して 2 段にする。1 つ 1 つのタブの文字は途中で折り返さない） */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 0, borderBottom: '1px solid var(--c-border)', background: 'var(--c-bg)' }}>
         {[null, ...BRANDS.map((brand) => brand.name)].map((b) => (
           <button
             key={b ?? 'all'}
@@ -46,7 +46,7 @@ export default function Gallery() {
             aria-pressed={activeBrand === b}
             onClick={() => { setActiveBrand(b); setLightboxIdx(null) }}
             style={{
-              padding: '12px 20px', border: 'none', background: 'none',
+              padding: '12px 16px', border: 'none', background: 'none', whiteSpace: 'nowrap',
               fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase',
               cursor: 'pointer', fontFamily: 'inherit',
               color: activeBrand === b ? '#1c2417' : '#8a9a7e',

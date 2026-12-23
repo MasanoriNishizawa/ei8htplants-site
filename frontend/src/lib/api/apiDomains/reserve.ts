@@ -1,13 +1,5 @@
 import type { Reservation, ReservationPayload, WalkinReservationPayload } from '../apiTypes'
-
-/** 認証不要の JSON API 呼び出しを受け取る型 */
-type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
-
-/** 認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
-
-/** 共通処理を介さずキャンセル API を呼ぶ fetch 関数の型 */
-type RawFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+import type { JsonRequest, AuthJsonRequest, RawFetch } from './requestTypes'
 
 /**
  * 予約領域の API 操作を作成する。通常の通信は共通 request に委ね、キャンセルだけ指定された fetch を直接使う。

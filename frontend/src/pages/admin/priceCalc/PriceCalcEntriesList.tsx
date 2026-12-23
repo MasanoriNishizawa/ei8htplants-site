@@ -1,5 +1,5 @@
 import { BRAND } from '../../../lib/brand/brands'
-import { formatYen } from '../../../lib/format'
+import { formatYenRounded } from '../../../lib/format'
 import type { PriceCalcEntry, PriceCalcMode } from '../../../lib/api/api'
 
 /** 登録データのブランド識別子を、一覧の表示名へ対応付ける */
@@ -16,15 +16,9 @@ const MODE_LABELS: Readonly<Record<PriceCalcMode, string>> = {
   seedling: '実生',
 }
 
-/**
- * 金額を四捨五入して円表示に整える。
- * @param value - 対象の値
- * @returns 四捨五入して円記号・桁区切りを付けた金額
- */
-const yenRounded = (value: number) => formatYen(Math.round(value))
 
 /**
- *  登録済み価格エントリの表示だけを担当する一覧。更新・削除処理は呼び出し側へ委譲する。
+ * 登録済み価格エントリの表示だけを担当する一覧。更新・削除処理は呼び出し側へ委譲する。
  * @param entries - 登録済みの価格エントリ一覧
  * @param emptyMessage - 一覧が空のときに表示する案内文
  * @param onDelete - 削除ボタンを押したときに呼び出す処理
@@ -71,10 +65,10 @@ export function PriceCalcEntriesList({ entries, emptyMessage, onDelete }: {
                 )}
               </td>
               <td style={{ padding: '12px 12px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                {yenRounded(entry.cost)}
+                {formatYenRounded(entry.cost)}
               </td>
               <td style={{ padding: '12px 12px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                {yenRounded(entry.selling_price)}
+                {formatYenRounded(entry.selling_price)}
               </td>
               <td style={{ padding: '12px 12px' }}>
                 <button

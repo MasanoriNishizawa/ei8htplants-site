@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api, type Order, type OrderCancelResult, type OrderDetail } from '../../../lib/api/api'
+import { api, ApiError, type Order, type OrderCancelResult, type OrderDetail } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { OrderTable } from './OrderTable'
 import { OrderDetailModal } from './OrderDetailModal'
 import { ShipInfoModal } from './ShipInfoModal'
-import { CARRIERS, ORDER_ERROR_BOX_STYLE } from './orderPresentation'
+import { CARRIERS } from './orderPresentation'
+import { errorBoxStyle } from '../shared/adminStyles'
 
 /** URL の ?order= で受け付ける注文 ID の形（UUID。大文字・小文字どちらも可） */
 const ORDER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -34,8 +35,8 @@ export default function AdminOrders() {
   const [shipModal, setShipModal] = useState<{ orderId: string } | null>(null)
   /** 発送モーダルで選んだ配送会社 */
   const [carrier, setCarrier] = useState(CARRIERS[0])
-  /** 発送モーダルのお問い合わせ番号（任意） */
-  const [trackingNumber, setTrackingNumber] = useState('')
+  /** 発送モーダルのお問い合わせ番号の入力欄（1 個口ごとに 1 つ。最初は空欄 1 つ。空欄は送るときに除く） */
+  const [trackingNumbers, setTrackingNumbers] = useState<string[]>([''])
   /** 発送確定の失敗の文言（発送モーダルの中に出す） */
   const [shipError, setShipError] = useState('')
 
@@ -62,11 +63,11 @@ export default function AdminOrders() {
   /**
    * 発送情報の入力モーダルを開く（入力は初期値に戻す）
    * @param orderId - 発送済みにする注文の id
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const openShipModal = (orderId: string) => {
     setCarrier(CARRIERS[0])
-    setTrackingNumber('')
+    setTrackingNumbers([''])
     setShipError('')
     setShipModal({ orderId })
   }
@@ -74,9 +75,9 @@ export default function AdminOrders() {
   /**
    * 発送を確定する（お客様に発送通知メールが送られる）
    * 1. 送信中にする
-   * 2. 成功したら一覧と詳細モーダルの両方に status・carrier・tracking_number を反映し、モーダルを閉じる
+   * 2. 空欄を除いた追跡番号を tracking_numbers で送る。成功したら一覧と詳細モーダルの両方に status・carrier・tracking_number を反映し、モーダルを閉じる
    * 3. 失敗したらモーダルを開いたまま（入力は残る）エラーを出す。もう一度押して再送できる
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const confirmShip = async () => {
     if (!shipModal) return
@@ -85,14 +86,21 @@ export default function AdminOrders() {
     setShipError('')
     try {
       // 2. 成功
+      /** 空欄・前後の空白を除いた追跡番号 */
+      const numbers = trackingNumbers.map((n) => n.trim()).filter((n) => n !== '')
       /** 更新後の注文 */
-      const updated = await api.orders.updateStatus(shipModal.orderId, 'shipped', carrier, trackingNumber || undefined)
+      const updated = await api.orders.updateStatus(shipModal.orderId, 'shipped', carrier, numbers.length > 0 ? numbers : undefined)
       setOrders((prev) => prev.map((o) => o.id === updated.id ? updated : o))
       if (detail?.id === shipModal.orderId) setDetail((d) => d ? { ...d, status: 'shipped', carrier: updated.carrier, tracking_number: updated.tracking_number } : d)
       setShipModal(null)
     } catch (e) {
       // 3. 失敗
-      setShipError(failMessage('発送済みへの変更に失敗しました', e))
+      // 追跡番号の件数・文字数の 422 は、サーバーの日本語のメッセージをそのまま出す
+      /** サーバーが返した追跡番号のエラー文言（無ければ undefined） */
+      const trackingMsg = e instanceof ApiError && e.status === 422 && Array.isArray(e.detail)
+        ? (e.detail as { msg?: string }[]).map((d) => (d.msg ?? '').replace(/^Value error,\s*/, '')).find((m) => m.startsWith('追跡番号'))
+        : undefined
+      setShipError(trackingMsg ?? failMessage('発送済みへの変更に失敗しました', e))
     } finally {
       setUpdating(false)
     }
@@ -103,7 +111,7 @@ export default function AdminOrders() {
    * 失敗したら表示は元のまま（select も元の値に戻る）にしてエラーを出す
    * @param id - 注文の id
    * @param status - 新しいステータス
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleStatusChange = async (id: string, status: string) => {
     // キャンセルはここでは受け付けない（専用の handleCancel で行う。サーバーも PATCH の cancelled は 400 にする）
@@ -132,7 +140,7 @@ export default function AdminOrders() {
    * 3. 応答（取り消し・返却のポイント）を控え、注文を読み直して一覧と詳細に反映する
    * 4. 失敗しても結果が分からない（通信断・5xx）ことがあるので、注文を読み直して今の状態を見せる。エラーは詳細の中に出す
    * @param id - キャンセルする注文の id
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const handleCancel = async (id: string) => {
     // 1. 送信中
@@ -170,7 +178,7 @@ export default function AdminOrders() {
   /**
    * 注文の詳細（明細つき）を取得してモーダルを開く。失敗したら一覧の上にエラーを出す
    * @param id - 注文の id
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const openDetail = async (id: string) => {
     setPageError('')
@@ -187,7 +195,7 @@ export default function AdminOrders() {
       <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 28, fontWeight: 300, margin: '0 0 24px' }}>注文管理</h2>
 
       {/* 詳細モーダルを開いているときは、エラーはモーダルの中に出す */}
-      {pageError && !detail && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{pageError}</p>}
+      {pageError && !detail && <p role="alert" style={errorBoxStyle}>{pageError}</p>}
 
       {/* 注文一覧の表示を委譲し、イベント処理は親に残す */}
       <OrderTable
@@ -202,12 +210,12 @@ export default function AdminOrders() {
       {shipModal && (
         <ShipInfoModal
           carrier={carrier}
-          trackingNumber={trackingNumber}
+          trackingNumbers={trackingNumbers}
           error={shipError}
           updating={updating}
           onClose={() => setShipModal(null)}
           onCarrierChange={setCarrier}
-          onTrackingNumberChange={setTrackingNumber}
+          onTrackingNumbersChange={setTrackingNumbers}
           onConfirm={confirmShip}
         />
       )}

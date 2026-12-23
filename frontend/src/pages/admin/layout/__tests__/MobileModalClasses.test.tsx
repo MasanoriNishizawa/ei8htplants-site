@@ -69,7 +69,7 @@ describe('共通のスマホモーダルを当てた 6 つのモーダル', () =
   })
 
   it('発送情報（ShipInfoModal）に overlay・box の className が付く', () => {
-    render(<ShipInfoModal carrier="ヤマト運輸" trackingNumber="" error="" updating={false} onClose={vi.fn()} onCarrierChange={vi.fn()} onTrackingNumberChange={vi.fn()} onConfirm={vi.fn()} />)
+    render(<ShipInfoModal carrier="ヤマト運輸" trackingNumbers={[""]} error="" updating={false} onClose={vi.fn()} onCarrierChange={vi.fn()} onTrackingNumbersChange={vi.fn()} onConfirm={vi.fn()} />)
     expectModalClasses(screen.getByRole('dialog'))
   })
 

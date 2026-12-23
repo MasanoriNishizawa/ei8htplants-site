@@ -143,7 +143,8 @@ export default function AdminFinances() {
         <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4 }}>
+          {/* スマホではカード状に縦に並べる（index.css の .admin-card-table） */}
+          <table className="admin-card-table" style={{ width: '100%', borderCollapse: 'collapse', background: '#ffffff', border: '1px solid #dddde8', borderRadius: 4 }}>
             <thead>
               <tr style={{ background: '#f8f8fa' }}>
                 <th style={{ ...cellStyle, fontWeight: 500, textAlign: 'left', fontSize: 12, letterSpacing: 1, color: 'var(--c-muted)', textTransform: 'uppercase' }}>イベント</th>
@@ -163,21 +164,21 @@ export default function AdminFinances() {
               {rows.map(({ ev, fin, computed }) => (
                 <tr key={ev.id} style={{ borderBottom: '1px solid #f0f0f5' }}>
                   {/* イベント名・開催日・売上・支出・収支（収支未登録は —） */}
-                  <td style={{ ...cellStyle, fontWeight: 500 }}>{ev.name}</td>
-                  <td style={{ ...cellStyle, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>
+                  <td data-label="" style={{ ...cellStyle, fontWeight: 500 }}>{ev.name}</td>
+                  <td data-label="日付" style={{ ...cellStyle, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>
                     {ev.start_date}{ev.end_date && ev.end_date !== ev.start_date ? ` 〜 ${ev.end_date}` : ''}
                   </td>
-                  <td style={{ ...numCell, color: fin ? 'inherit' : 'var(--c-muted)' }}>
+                  <td data-label="売上" style={{ ...numCell, color: fin ? 'inherit' : 'var(--c-muted)' }}>
                     {fin ? formatYen(fin.sales, 'suffixSpaced') : '—'}
                   </td>
-                  <td style={{ ...numCell, color: computed ? '#c0392b' : 'var(--c-muted)' }}>
+                  <td data-label="支出" style={{ ...numCell, color: computed ? '#c0392b' : 'var(--c-muted)' }}>
                     {computed ? formatYen(computed.totalExpense, 'suffixSpaced') : '—'}
                   </td>
-                  <td style={{ ...numCell, fontWeight: computed ? 600 : 400, color: computed ? (computed.net >= 0 ? '#2d5a27' : '#c0392b') : 'var(--c-muted)', fontFamily: computed ? "'Cormorant Garamond', 'Noto Serif JP', serif" : 'inherit', fontSize: computed ? 16 : 14 }}>
+                  <td data-label="収支" style={{ ...numCell, fontWeight: computed ? 600 : 400, color: computed ? (computed.net >= 0 ? '#2d5a27' : '#c0392b') : 'var(--c-muted)', fontFamily: computed ? "'Cormorant Garamond', 'Noto Serif JP', serif" : 'inherit', fontSize: computed ? 16 : 14 }}>
                     {computed ? `${computed.net >= 0 ? '+' : ''}${formatYen(computed.net, 'suffixSpaced')}` : '—'}
                   </td>
                   {/* 手伝いフラグ（payment_flag）の有無を表示する */}
-                  <td style={{ ...cellStyle, textAlign: 'center' }}>
+                  <td data-label="支払対象" style={{ ...cellStyle, textAlign: 'center' }}>
                     {fin ? (
                       <span style={{
                         display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 500,
@@ -193,7 +194,7 @@ export default function AdminFinances() {
                     )}
                   </td>
                   {/* WSありのイベントのみ支払い済みフラグを表示する */}
-                  <td style={{ ...cellStyle, textAlign: 'center' }}>
+                  <td data-label="WS支払" style={{ ...cellStyle, textAlign: 'center' }}>
                     {ev.has_workshop && fin ? (
                       <span style={{
                         display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 500,
@@ -209,7 +210,7 @@ export default function AdminFinances() {
                     )}
                   </td>
                   {/* このイベントの収支の編集画面へ（戻り先は収支一覧）。スマホでは右端に固定する */}
-                  <td className="admin-sticky-col" style={{ ...cellStyle, whiteSpace: 'nowrap', background: '#ffffff' }}>
+                  <td data-label="" className="admin-sticky-col" style={{ ...cellStyle, whiteSpace: 'nowrap', background: '#ffffff' }}>
                     <Link to={`/admin/events/${ev.id}/finances`} state={{ from: '/admin/finances' }} style={{ padding: '6px 12px', border: '1px solid #dddde8', borderRadius: 4, fontSize: 12, color: '#4a6741', textDecoration: 'none', whiteSpace: 'nowrap' }}>
                       編集
                     </Link>

@@ -5,7 +5,8 @@ import {
   CustomPriceField, inputStyle, labelStyle, PotArtistSelect, PriceDisplay, RegisterButton,
 } from '../PriceCalcFormParts'
 import type { Brand } from './shared'
-import { WHOLESALE_MARKUP, yenRounded } from './shared'
+import { WHOLESALE_MARKUP } from './shared'
+import { formatYenRounded } from '../../../../lib/format'
 
 /**
  * 生産の価格計算コンポーネント（3 ブランド共通）。販売価格は卸価格のちょうど WHOLESALE_MARKUP 倍
@@ -128,7 +129,7 @@ export function ProductionCalc({ brand, withPotArtist, plantPlaceholder, potArti
       />
 
       <RegisterButton
-        label={finalPrice ? `登録  ${yenRounded(finalPrice)}` : '登録'}
+        label={finalPrice ? `登録  ${formatYenRounded(finalPrice)}` : '登録'}
         disabled={!canRegister} saving={saving} onClick={handleRegister}
       />
     </div>

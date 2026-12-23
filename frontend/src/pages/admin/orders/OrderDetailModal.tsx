@@ -3,7 +3,9 @@ import { api } from '../../../lib/api/api'
 import { failMessage } from '../shared/errorMessage'
 import { formatYen } from '../../../lib/format'
 import type { OrderCancelResult, OrderDetail } from '../../../lib/api/api'
-import { CHANGEABLE_STATUS_LABELS, ORDER_ERROR_BOX_STYLE, StatusBadge } from './orderPresentation'
+import { CHANGEABLE_STATUS_LABELS, StatusBadge } from './orderPresentation'
+import { errorBoxStyle } from '../shared/adminStyles'
+import { splitTrackingNumbers } from '../../../lib/trackingNumbers'
 import { FulfillmentDate } from './FulfillmentDate'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 
@@ -40,8 +42,11 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
   const overlayRef = useMobileModal(true)
   /** 着払いの実際の料金と通知状態 */
   const [codFee, setCodFee] = useState('')
+  // 着払いの通知メールを送信中か
   const [codSending, setCodSending] = useState(false)
+  // 着払いの通知の結果の文言
   const [codMessage, setCodMessage] = useState('')
+  // 通知済みの着払い料金（通知後に料金を変えたかの判定に使う）
   const [notifiedFee, setNotifiedFee] = useState(detail.cod_shipping_fee)
   /** 通知済みか、送信結果の確認が必要かを区別する */
   const [codState, setCodState] = useState<string | null>(detail.cod_notification_state ?? null)
@@ -127,7 +132,10 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
           <section style={{ marginBottom: 20 }}>
             <p style={{ fontSize: 11, letterSpacing: 1, color: '#999', margin: '0 0 10px' }}>配送情報</p>
             {detail.carrier && <Row label="配送会社" value={detail.carrier} />}
-            {detail.tracking_number && <Row label="追跡番号" value={detail.tracking_number} mono />}
+            {/* 追跡番号は 1 件ずつ行で並べる（複数口なら「n 個口」と添える） */}
+            {splitTrackingNumbers(detail.tracking_number).map((no, i, all) => (
+              <Row key={`${i}-${no}`} label={all.length > 1 ? `追跡番号 ${i + 1}（${all.length} 個口）` : '追跡番号'} value={no} mono />
+            ))}
           </section>
         )}
 
@@ -149,7 +157,7 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
             キャンセルはここには出さず（選べない）、下の専用ボタンで行う。キャンセル済みの注文は状態を変える操作をすべて無効にする */}
         <section style={{ marginBottom: 24 }}>
           <p style={{ fontSize: 11, letterSpacing: 1, color: '#999', margin: '0 0 8px' }}>ステータス変更</p>
-          {error && <p role="alert" style={ORDER_ERROR_BOX_STYLE}>{error}</p>}
+          {error && <p role="alert" style={errorBoxStyle}>{error}</p>}
           {isCancelled ? (
             <p style={{ fontSize: 13, color: 'var(--c-muted)', margin: 0 }}>キャンセル済みの注文は、状態を変更できません。</p>
           ) : (

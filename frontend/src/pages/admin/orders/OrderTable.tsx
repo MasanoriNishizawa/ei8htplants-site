@@ -1,7 +1,8 @@
 import { formatYen } from '../../../lib/format'
 import { formatJstDate } from '../../../lib/localDate'
 import type { Order } from '../../../lib/api/api'
-import { CHANGEABLE_STATUS_LABELS, ORDER_INPUT_STYLE, StatusBadge } from './orderPresentation'
+import { CHANGEABLE_STATUS_LABELS, StatusBadge } from './orderPresentation'
+import { compactControlStyle } from '../shared/adminStyles'
 
 /** 注文一覧を表示するために親から受け取る値と操作 */
 interface OrderTableProps {
@@ -24,7 +25,8 @@ interface OrderTableProps {
 export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDetail }: OrderTableProps) {
   return loading ? <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p> : (
     <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+      {/* スマホではカード状に縦に並べる（index.css の .admin-card-table） */}
+      <table className="admin-card-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr style={{ borderBottom: '2px solid #dddde8', textAlign: 'left' }}>
             {['日時', 'お名前', '都道府県', '合計', '状態', '操作'].map((heading) => (
@@ -35,14 +37,14 @@ export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDe
         <tbody>
           {orders.map((order) => (
             <tr key={order.id} style={{ borderBottom: '1px solid #f0f0f5' }}>
-              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: 'var(--c-muted)' }}>
+              <td data-label="日時" style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: 'var(--c-muted)' }}>
                 {formatJstDate(order.created_at, true)}
               </td>
-              <td style={{ padding: '10px 14px' }}>{order.customer_name}</td>
-              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{order.prefecture}</td>
-              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(order.total)}</td>
+              <td data-label="お名前" style={{ padding: '10px 14px' }}>{order.customer_name}</td>
+              <td data-label="都道府県" style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{order.prefecture}</td>
+              <td data-label="合計" style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(order.total)}</td>
               {/* 発送済みを選択した場合の入力モーダル制御は親へ委ねる */}
-              <td style={{ padding: '10px 14px' }}>
+              <td data-label="状態" style={{ padding: '10px 14px' }}>
                 {/* キャンセル済みの注文は状態を変えられないので、選択欄の代わりにバッジだけを出す。
                     キャンセルは選択肢に無い（詳細の専用ボタンで行う） */}
                 {order.status === 'cancelled' ? <StatusBadge status="cancelled" /> : (
@@ -51,7 +53,7 @@ export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDe
                     value={order.status}
                     disabled={updating}
                     onChange={(event) => onStatusChange(order.id, event.target.value)}
-                    style={ORDER_INPUT_STYLE}
+                    style={compactControlStyle}
                   >
                     {Object.entries(CHANGEABLE_STATUS_LABELS).map(([value, label]) => (
                       <option key={value} value={value}>{label}</option>
@@ -59,7 +61,7 @@ export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDe
                   </select>
                 )}
               </td>
-              <td style={{ padding: '10px 14px' }}>
+              <td data-label="" style={{ padding: '10px 14px' }}>
                 <button
                   onClick={() => onOpenDetail(order.id)}
                   style={{ padding: '5px 14px', border: '1px solid #dddde8', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}

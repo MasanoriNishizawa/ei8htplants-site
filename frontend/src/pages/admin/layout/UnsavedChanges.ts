@@ -144,7 +144,7 @@ export function useUnsavedChanges(isDirty: boolean, options?: UnsavedChangesOpti
     /**
      * 再読み込み・タブを閉じる直前に呼ばれ、ブラウザの確認ダイアログを出させる
      * @param e - ページを離れる直前のイベント
-     * @returns 戻り値なし。
+     * @returns なし
      */
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault()
@@ -202,9 +202,9 @@ export function useEscapeToClose(open: boolean, onEscape: () => void): void {
     // 1. 開いているときだけ聞く
     if (!open) return
     /**
-     *  Esc が押されたときの処理
+     * Esc が押されたときの処理
      * @param e - 押されたキーと入力変換状態を含むキーボードイベント
-     * @returns 戻り値なし。
+     * @returns なし
      */
     const onKeyDown = (e: KeyboardEvent) => {
       // 2. 変換中・受け取り済みの Esc は無視する

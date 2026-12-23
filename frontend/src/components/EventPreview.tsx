@@ -106,9 +106,10 @@ export default function EventPreview({ event, horizontal = false }: Props) {
       display: 'flex',
       flexDirection: 'column',
     }}>
-      {/* 写真の枠（写真があるときだけ。左右にスワイプすると前後の写真へ移る） */}
+      {/* 写真の枠（写真があるときだけ。左右にスワイプすると前後の写真へ移る。スマホでは写真の縦横比に合わせる: index.css の .ep-photo） */}
       {images.length > 0 && (
         <div
+          className="ep-photo"
           style={{ position: 'relative', background: 'var(--c-surface)', overflow: 'hidden', aspectRatio: '3/4' }}
           onTouchStart={e => { touchX.current = e.touches[0].clientX }}
           onTouchEnd={e => {

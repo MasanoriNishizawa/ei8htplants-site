@@ -8,12 +8,8 @@ import { buildReservationPrintHtml, type ReservationWithTime } from './reservati
 import ReservationsList from './ReservationsList'
 import ReservationDetailSheet from './ReservationDetailSheet'
 import WalkinReservationModal from './WalkinReservationModal'
+import { errorBoxStyle } from '../shared/adminStyles'
 
-/** 画面上部に表示する一覧読み込み・状態変更エラーの帯 */
-const errorBoxStyle: React.CSSProperties = {
-  color: '#c0392b', fontSize: 13, margin: '0 0 16px', padding: '8px 14px',
-  background: '#fdf0ee', borderRadius: 4, border: '1px solid #f5c6c0',
-}
 
 /**
  * 印刷用ウィンドウを開き、純粋なHTML生成関数の結果を表示する。
@@ -21,7 +17,7 @@ const errorBoxStyle: React.CSSProperties = {
  * @param eventName - 印刷タイトルに使うイベント名
  * @param sessionsData - セッションIDからセッション情報を引くマップ
  * @param event - 日付・時間枠で分類するイベント。nullならフラット表示
- * @returns 戻り値なし。ポップアップが開けない場合は何も書き込まない
+ * @returns なしポップアップが開けない場合は何も書き込まない
  */
 function printReservations(
   rows: ReservationWithTime[],
@@ -154,7 +150,7 @@ export default function AdminReservations() {
    * （満席で戻せない 409 は専用の文言にする）
    * @param id - 予約の id
    * @param status - 新しいステータス
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const updateStatus = async (id: string, status: string) => {
     // 1. 対象行を処理中にし、前回のエラーを消す。
@@ -179,7 +175,7 @@ export default function AdminReservations() {
 
   /**
    * 当日参加モーダルを開く。今日開催のイベントが1つだけなら自動で選択し、初期日とイベントを渡す。
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const openWalkin = () => {
     /** 今日の日付（日本時間。モーダルが参加日の初めの値を決めるのに使う） */
@@ -205,7 +201,7 @@ export default function AdminReservations() {
   /**
    * 追加に成功した当日参加を一覧へ反映し、モーダルを閉じる
    * @param created - サーバーが作成した予約（時間ラベル付き）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const onWalkinCreated = (created: ReservationWithTime) => {
     // 1. 成功応答だけ一覧へ追加し、2. モーダルを閉じる。
@@ -215,7 +211,7 @@ export default function AdminReservations() {
 
   /**
    * 当日参加モーダルを閉じる
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const closeWalkin = () => {
     setShowWalkin(false)
@@ -256,7 +252,7 @@ export default function AdminReservations() {
   /**
    * 「今後の開催」「過去の開催」のタブを切り替える（絞り込みと詳細は初期化）
    * @param past - 過去のタブにするか
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const switchTab = (past: boolean) => {
     // 1. タブを切り替え、2. タブ固有の絞り込みと詳細表示を初期化する。

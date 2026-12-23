@@ -7,6 +7,8 @@ import PointsPromo from '../../components/member/PointsPromo'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { MEMBERS_ENABLED } from '../../lib/member/memberConfig'
 import { useMemberSession } from '../../lib/member/memberAuth'
+import { orderNumberOf } from '../../lib/format'
+import { SERIF, SANS } from '../home/homeTypography'
 
 /** 注文のときのログイン状態のうち、ゲストを表す値（購入画面の GUEST_IDENTITY と同じ。会員ならその会員のユーザー ID） */
 const GUEST_IDENTITY = 'guest'
@@ -24,11 +26,6 @@ interface OrderCompleteState {
   /** 付与したポイント（会員が購入し、付与があったときだけ） */
   pointsAwarded?: number
 }
-
-/** 見出しに使う明朝体 */
-const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
-/** 本文に使うゴシック体 */
-const SANS = "'Noto Sans JP', sans-serif"
 
 /**
  * 決済完了後に表示される注文確認ページ。router state から注文番号・顧客名・メールを受け取る
@@ -96,20 +93,13 @@ export default function OrderComplete() {
   // 付与したポイント（注文のときと同じログイン状態のときだけ出す。無い・0 なら出さない）
   const pointsAwarded: number | undefined = showPersonal && personal.points && personal.points > 0 ? personal.points : undefined
   // 画面に出す注文番号（UUID の最初の区切りを大文字にしたもの）
-  const orderNo = orderId ? orderId.split('-')[0].toUpperCase() : null
+  const orderNo = orderId ? orderNumberOf(orderId) : null
 
   return (
     <>
       <PageMeta title={t('ご注文ありがとうございます', 'Thank You for Your Order')} description={t('ご注文を受け付けました。', 'Your order has been received.')} />
       <div style={{ background: '#faf9f7', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 24px' }}>
         <div style={{ maxWidth: 520, width: '100%', textAlign: 'center' }}>
-
-          {/* 丸い枠のチェックマーク */}
-          <div style={{ width: 64, height: 64, border: '1px solid #c8c0b0', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 36px' }}>
-            <svg width="24" height="17" viewBox="0 0 24 17" fill="none">
-              <path d="M1 8.5L8.5 16L23 1" stroke="#717171" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
 
           <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: 'var(--c-muted)', margin: '0 0 16px', textTransform: 'uppercase' }}>
             Order Confirmed

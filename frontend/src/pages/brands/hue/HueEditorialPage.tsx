@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import PageMeta from '../../../components/PageMeta'
 import { useT } from '../../../lib/lang/lang'
@@ -7,8 +6,9 @@ import { useHueImages } from './useHueImages'
 import { usePageImageEditMode } from '../../../lib/pageImages/pageImageEdit'
 import { HUE_PAGE_SLOTS } from '../../../lib/pageImages/pageImageSlots'
 import PageImageSlotTarget from '../../../components/PageImageSlotTarget'
-import { useHueCalmMotion } from './useHueCalmMotion'
-// HUE のページの見た目と穏やかな動き（クラス名は hue- で始まる。index.css の既存の .hue-* とは別の名前にしている）
+import { useHueStill } from './hueMotionState'
+import { HueMotionProvider, MaskPhoto, Reveal, RiseLines } from './hueReveal'
+// HUE のページの見た目（クラス名は hue- で始まる。index.css の既存の .hue-* とは別の名前にしている）
 import './hueMotion.css'
 
 /** HUE の編集ページ種別。ブランド紹介・一鉢の選び方・植物のある部屋を識別する */
@@ -83,10 +83,10 @@ const hueSlotKey = (index: number) => HUE_PAGE_SLOTS[index]?.key ?? `hue-color-$
 
 /**
  * 指定された HUE の読みものページ（HUEについて・一鉢の選び方・植物のある部屋）を表示する。
- * 構成: 1. 見出し・紹介文と、窓のようなアーチの枠に入れた写真（下に台の線と影） 2. 3 つの話（鉢のような丸みの枠の写真と文）
+ * 構成: 1. 見出し（行ごとに下から現れる）・紹介文と、窓のように開いて現れる写真 2. 3 つの話（写真と文）
  * 3. トップと次のページへの移動 4. Instagram への案内。
- * 装飾のアイコン（小さな線画・ピクトグラム）は使わない。写真の無い枠は釉薬のような面の色と質感だけを見せる。
- * 動き（hueMotion.css・useHueCalmMotion）: 画面に入った要素がゆっくり浮かび上がり、写真の下に影が落ちる。
+ * 絵・線画・アイコンは使わない。写真の無い枠は釉薬のような面の色と質感だけを見せる。
+ * 動き（Motion。hueReveal.tsx）: 画面に入った要素がゆっくり浮かび上がり、写真は clip-path の窓が開いてゆるい視差が付く。
  * OS の「動きを減らす」設定・管理画面のプレビューの編集モード・IntersectionObserver の無い環境では、動きを止めて最初から全部見せる。
  * 編集モードでは写真の上に枠（PageImageSlotTarget）を重ねる。見出しの写真と同じ写真を話でも使うとき（choose の 03・living の 04）は、
  * 話の枠を 2 つ目以降の枠にする。
@@ -98,8 +98,6 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
   const t = useT()
   // 管理画面で設定した HUE の 6 枚の写真（未登録は空文字）
   const images = useHueImages()
-  // 動きのクラスを付けるページのルート要素
-  const pageRef = useRef<HTMLDivElement>(null)
   // 現在のページ種別に対応する見出し・紹介文・話のデータ
   const content = PAGE_COPY[page]
   // 現在のページから次に読むページ
@@ -110,12 +108,13 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
   const heroIndex = HERO_IMAGE_INDEX[page]
   const heroImage = images[heroIndex]
 
-  // ページが変わったら監視をやり直す（同じ部品のまま別のページへ移るため）
-  useHueCalmMotion(pageRef, { editMode, resetKey: page })
+  // 動きを止めるか（編集モード・OS の「動きを減らす」設定・IntersectionObserver の無い環境）
+  const still = useHueStill(editMode)
 
   return (
-    // 編集モードでは最初の描画から hue-calm-still を付け、動きを止めた状態で表示する
-    <div className={`hue-editorial-page hue-calm hue-page${editMode ? ' hue-calm-still' : ''}`} ref={pageRef}>
+    // 動きを止めるときは hue-calm-still を付け、hover で位置が動く指定も止める
+    <HueMotionProvider>
+    <div key={page} className={`hue-editorial-page hue-calm hue-page${still ? ' hue-calm-still' : ''}`}>
       <PageMeta
         title={`${t(content.title[0], content.title[1])} | HUE by ei8ht plants`}
         description={t(content.intro[0], content.intro[1])}
@@ -123,45 +122,46 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
       />
       {/* ページの見出し・紹介文と、窓のようなアーチの枠に入れた写真 */}
       <header className="hue-page-hero">
-        <div className="hue-page-copy" data-hue-calm="rise">
-          <p className="hue-page-overline">HUE by ei8ht plants</p>
-          <h1 className="hue-page-title">{t(content.headline[0], content.headline[1]).split('\n').map((line, index) => <span key={index}>{line}</span>)}</h1>
-          <p className="hue-page-intro">{t(content.intro[0], content.intro[1])}</p>
-          <a className="hue-page-link" href="#hue-subpage-content">{t('ページを読む', 'EXPLORE')} <span aria-hidden="true">↓</span></a>
+        <div className="hue-page-copy">
+          <Reveal still={still} delay={0.1}><p className="hue-page-overline">HUE by ei8ht plants</p></Reveal>
+          {/* 見出しは行ごとに下から現れる（2 行目は土の色の強調） */}
+          <h1 className="hue-page-title"><RiseLines still={still} lines={t(content.headline[0], content.headline[1]).split('\n')} emphasisIndex={1} delay={0.2} /></h1>
+          <Reveal still={still} delay={0.7}>
+            <p className="hue-page-intro">{t(content.intro[0], content.intro[1])}</p>
+            <a className="hue-page-link" href="#hue-subpage-content">{t('ページを読む', 'EXPLORE')} <span aria-hidden="true">↓</span></a>
+          </Reveal>
         </div>
-        <figure className="hue-page-figure" data-hue-calm="lift">
+        <figure className="hue-page-figure">
           <div className="hue-page-frame" data-empty={heroImage ? undefined : 'true'}>
-            {/* 写真が無いときは何も置かず、枠の釉薬のような面（hueMotion.css の data-empty）だけを見せる */}
-            {heroImage && <img src={heroImage} alt={t('HUE by ei8ht plants の一鉢', 'A potted plant from HUE by ei8ht plants')} />}
+            {/* 写真は窓のように開いて現れる。写真が無いときは釉薬のような面（hueMotion.css の data-empty）だけを見せる */}
+            <MaskPhoto still={still} src={heroImage} alt={t('HUE by ei8ht plants の一鉢', 'A potted plant from HUE by ei8ht plants')} lazy={false} delay={0.15} />
             {/* 編集モードのときだけ、写真の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
             <PageImageSlotTarget slotKey={hueSlotKey(heroIndex)} empty={!heroImage} className="page-edit-target--center" />
           </div>
-          <span className="hue-page-ledge" aria-hidden="true" />
           <figcaption>{t('植物 / 鉢 / 暮らし', 'PLANT / POT / LIFE')}</figcaption>
         </figure>
       </header>
 
       {/* ページ種別ごとの 3 つの話 */}
       <section className="hue-page-notes" id="hue-subpage-content" aria-labelledby="hue-page-notes-title">
-        <p className="hue-quiet-label" id="hue-page-notes-title" data-hue-calm="rise">{t(content.sectionTitle[0], content.sectionTitle[1])}</p>
+        <Reveal still={still}><p className="hue-quiet-label" id="hue-page-notes-title">{t(content.sectionTitle[0], content.sectionTitle[1])}</p></Reveal>
         <div className="hue-page-note-list">
-          {content.entries.map((entry) => (
-            <article className="hue-page-note" key={entry.label[0]} data-hue-calm="rise">
+          {content.entries.map((entry, entryIndex) => (
+            <article className="hue-page-note" key={entry.label[0]}>
               <figure className="hue-page-note-image">
                 <span className="hue-page-note-frame" data-empty={images[entry.image] ? undefined : 'true'}>
                   {/* 写真は直後の見出し・本文が説明しているので、見出しと同じ文を読み上げないよう飾りとして alt を空にする。
-                      写真が無いときは何も置かず、枠の釉薬のような面だけを見せる */}
-                  {images[entry.image] && <img decoding="async" src={images[entry.image]} alt="" loading="lazy" />}
+                      写真が無いときは釉薬のような面だけを見せる */}
+                  <MaskPhoto still={still} src={images[entry.image]} alt="" />
                   {/* 編集モードのときだけ、写真の上に枠を重ねる。見出しの写真と同じなら 2 つ目以降の枠にする */}
                   <PageImageSlotTarget slotKey={hueSlotKey(entry.image)} empty={!images[entry.image]} secondary={entry.image === heroIndex} className="page-edit-target--center" />
                 </span>
-                <span className="hue-shelf-shadow" aria-hidden="true" />
               </figure>
-              <div className="hue-page-note-copy">
-                <p className="hue-page-note-label">{t(entry.label[0], entry.label[1])}</p>
+              <Reveal still={still} className="hue-page-note-copy" delay={0.1}>
+                <p className="hue-page-note-label"><span aria-hidden="true">{String(entryIndex + 1).padStart(2, '0')}</span>{t(entry.label[0], entry.label[1])}</p>
                 <h2>{t(entry.title[0], entry.title[1])}</h2>
                 <p>{t(entry.body[0], entry.body[1])}</p>
-              </div>
+              </Reveal>
             </article>
           ))}
         </div>
@@ -179,5 +179,6 @@ export default function HueEditorialPage({ page }: { page: HueEditorialPageKind 
         <a href={BRAND.hue.instagramUrl} target="_blank" rel="noreferrer">{BRAND.hue.instagramHandle} <span aria-hidden="true">↗</span></a>
       </section>
     </div>
+    </HueMotionProvider>
   )
 }

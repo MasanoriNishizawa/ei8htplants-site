@@ -30,9 +30,11 @@ export function FulfillmentDate({ orderId, isEvent, status }: FulfillmentDatePro
   const [reason, setReason] = useState('')
   /** 取得・保存中の状態 */
   const [loading, setLoading] = useState(true)
+  // 保存中か
   const [saving, setSaving] = useState(false)
   /** 失敗と保存後のお知らせ */
   const [error, setError] = useState('')
+  // 保存後のお知らせの文言
   const [notice, setNotice] = useState('')
   /** 結果不明の送信は同じ内容と識別子でしか再送しない */
   const [pending, setPending] = useState<{ date: string; expected_revision: number; operation_id: string; reason: string | null } | null>(null)

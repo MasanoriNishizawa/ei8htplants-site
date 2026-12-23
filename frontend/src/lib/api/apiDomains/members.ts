@@ -3,15 +3,13 @@ import type {
   MemberPoints, MemberPointHistory, AdminMemberPoints, AdminPointHistory, AdminPointAdjustBody, AdminPointAdjustResult,
   PointSettings, AdminPointsSummary, PointSettingsUpdate, PointSettingsUpdateResult, MemberCardToken, MemberCardTokenBody, MemberOrderDetail, MemberOrderList, MemberProfile, MemberProfilePatch, MemberWithdrawResult,
 } from '../apiTypes'
+import type { AuthJsonRequest } from './requestTypes'
 
 /**
  * 会員用の JSON API 呼び出しを受け取る型。
  * accessToken を渡すとそのトークンで送り、省略すると会員用クライアントの今のセッションのトークンで送る
  */
 type MemberJsonRequest = <T>(path: string, options?: RequestInit, accessToken?: string) => Promise<T>
-
-/** 管理用の認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
 
 /**
  * 会員（お客様）の API 操作を作成する。通信は api.ts の memberRequest（会員用クライアントのトークン）に委ねる。

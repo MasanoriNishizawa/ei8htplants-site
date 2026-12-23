@@ -1,10 +1,5 @@
 import type { FulfillmentDateEntry, FulfillmentDatePayload, FulfillmentDateResult, Order, OrderCancelResult, OrderCreateResult, OrderDetail, OrderPayload, OrderRecoverPayload } from '../apiTypes'
-
-/** 認証不要の JSON API 呼び出しを受け取る型 */
-type JsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
-
-/** 認証付き JSON API 呼び出しを受け取る型 */
-type AuthJsonRequest = <T>(path: string, options?: RequestInit) => Promise<T>
+import type { JsonRequest, AuthJsonRequest } from './requestTypes'
 
 /**
  * 注文領域の API 操作を作成する。通信と認証は api.ts の共通関数へ委ねる。
@@ -74,12 +69,12 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
     /**
      * 管理画面から注文の状態と配送情報を更新する。
      * 1. 受け取った注文 ID を encodeURIComponent して URL に入れる（区切り文字で別の API のパスにならないように）
-     * 2. status・carrier・tracking_number を既存どおり JSON 化して認証付き PATCH を送る
-     *    trackingNumber が undefined の場合は JSON.stringify により従来どおり本文から省かれる
+     * 2. status・carrier・tracking_numbers（複数口。1 個口ごとに 1 件）を JSON 化して認証付き PATCH を送る
+     *    trackingNumbers が undefined の場合は JSON.stringify により本文から省かれる
      * @param id - 更新する注文の ID
      * @param status - 更新後の注文状態
      * @param carrier - 配送業者（省略可）
-     * @param trackingNumber - 追跡番号（省略可）
+     * @param trackingNumbers - 追跡番号の配列（複数口。省略可。空欄は呼び出し側で除く）
      * @returns 更新された注文
      */
     /**
@@ -89,7 +84,7 @@ export function createOrdersApi(request: JsonRequest, authRequest: AuthJsonReque
      * @returns キャンセルの結果（取り消した付与ポイントと返却した使用ポイント）
      */
     cancel: (id: string) => authRequest<OrderCancelResult>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
-    updateStatus: (id: string, status: string, carrier?: string, trackingNumber?: string) =>
-      authRequest<Order>(`/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status, carrier, tracking_number: trackingNumber }) }),
+    updateStatus: (id: string, status: string, carrier?: string, trackingNumbers?: string[]) =>
+      authRequest<Order>(`/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status, carrier, tracking_numbers: trackingNumbers }) }),
   }
 }

@@ -5,6 +5,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { api, ApiError, MEMBER_NOT_SIGNED_IN, type MemberProfile } from '../api/api'
 import { memberErrorCode } from './memberErrors'
 import { MEMBER_SESSION_STORAGE_KEY } from './memberConfig'
+import { withRetry } from '../withRetry'
 
 /** 会員のログインのセッションから画面で使う値 */
 export interface MemberSessionInfo {
@@ -156,21 +157,12 @@ function isTransientMemberError(err: unknown): boolean {
  * @returns 会員情報
  */
 export async function loadMemberProfile(): Promise<MemberProfile> {
-  // 1. やり直した回数
-  let attempt = 0
-  for (;;) {
-    try {
-      // 2. 会員情報
-      return await api.members.me()
-    } catch (err) {
-      // 3. 未確定なら確定して続ける
-      if (memberErrorCode(err) === 'member_not_initialized') return api.members.initialize()
-      // 4. 一時的な失敗は、少し待ってやり直す。回数を使い切ったら、そのまま投げる
-      if (!isTransientMemberError(err) || attempt >= MEMBER_PROFILE_RETRY_DELAYS_MS.length) throw err
-      await new Promise<void>((resolve) => setTimeout(resolve, MEMBER_PROFILE_RETRY_DELAYS_MS[attempt]))
-      attempt += 1
-    }
-  }
+  // 1. 会員情報を読む。未確定（member_not_initialized）なら確定して続け、一時的な失敗は少し待って最大 2 回やり直す
+  return withRetry(() => api.members.me(), {
+    delaysMs: MEMBER_PROFILE_RETRY_DELAYS_MS,
+    isTransient: isTransientMemberError,
+    recover: (err) => (memberErrorCode(err) === 'member_not_initialized' ? api.members.initialize() : undefined),
+  })
 }
 
 /**
@@ -204,7 +196,7 @@ export function useMemberSession(enabled = true): MemberSessionState {
   const [attempt, setAttempt] = useState(0)
   /**
    * 最初の確認をやり直す（確認中に戻してから、効果をもう一度動かす）
-   * @returns 戻り値なし。
+   * @returns なし
    */
   const retry = useCallback(() => {
     setState({ status: 'loading', session: null })
