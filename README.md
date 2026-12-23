@@ -78,7 +78,7 @@ ei8htplants-site/
 │   │   ├── routes/           # 各 API（events・reserve・orders・products・articles・chat・site_assets など）。seo/ は検索エンジン向け情報
 │   │   ├── services/         # 予約の定員・方針・メール文面などの業務ロジック
 │   │   └── utils/            # 日付・ID・書式・キャッシュなどの共通関数
-│   ├── migrations/           # Supabase SQL マイグレーション（002〜024。手で SQL Editor に貼って実行する）
+│   ├── migrations/           # Supabase SQL マイグレーション（002〜043。手で SQL Editor に貼って実行する。一覧は backend/migrations/README.md）
 │   ├── tests/                # pytest（機能ごとのフォルダ: seo・spa・reservations・orders・chat・admin・security・content）
 │   └── requirements.txt
 │
@@ -180,7 +180,7 @@ npm run dev
 
 | ファイル | 内容 |
 |---|---|
-| `001_*.sql` | 初版スキーマ（events / event_images / gallery_images / stockists / workshop_reservations） |
+| （001 は無い） | 初版スキーマ（events / event_images / gallery_images / stockists / workshop_reservations）は `supabase/schema.sql` が 001 の代わり |
 | `002_admin_features.sql` | collaborations / contacts テーブル追加 |
 | `003_fix_rls.sql` | contacts の不要な anon INSERT ポリシーを削除 |
 | `004_site_assets.sql` | site_assets テーブル追加 |
@@ -194,6 +194,8 @@ npm run dev
 | `012_article_product_links.sql` | articles に product_ids (uuid[]) 追加 |
 | `013_increment_stock.sql` | increment_stock RPC（在庫ロールバック用） |
 | `014_order_shipping_info.sql` | orders に carrier / tracking_number カラム追加 |
+
+015〜043 を含む全ファイルの一覧（目的・置き換え関係・本番の適用状況）は `backend/migrations/README.md` を見てください。
 
 手動適用が必要な追加変更:
 

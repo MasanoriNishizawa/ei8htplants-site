@@ -7,7 +7,7 @@
 **場所**: `/admin/members` の上部の「ポイントの設定と概要」の欄（見出しを押すと開閉する。右に「開く」「閉じる」と出る）
 **昔の URL**: `/admin/points` は、`/admin/members?points=open`（欄を開いた状態の会員ページ）に自動で移る（ブックマーク用）
 **レイアウト**: `AdminLayout`（要認証。管理者だけが開ける）
-**実装ファイル**: `frontend/src/pages/admin/points/PointSettingsPanel.tsx`（欄の中身）・`frontend/src/pages/admin/members/Members.tsx`（開閉の見出し）
+**実装ファイル**: `frontend/src/pages/admin/members/PointSettingsPanel.tsx`（欄の中身）・`frontend/src/pages/admin/members/Members.tsx`（開閉の見出し）
 
 ## 開閉のしくみ
 

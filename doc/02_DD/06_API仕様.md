@@ -56,7 +56,7 @@
 | API | 上限 |
 |---|---|
 | `POST /api/orders` | 名前 1〜100 文字・電話 30・郵便番号 1〜10・都道府県 1〜10・市区町村 1〜100・番地 1〜200・建物名 200・備考 2,000・品目 1〜50・1品目の数量 1〜99・商品 ID 64・カードのトークン 1〜512 |
-| `PATCH /api/orders/{id}` | 配送会社 50・追跡番号 100 |
+| `PATCH /api/orders/{id}` | 配送会社 50・追跡番号 100（`tracking_number`）・追跡番号のリスト 10 件まで・1 件 30 文字まで・英数字とハイフンだけ・送るリストは空欄を含めて 50 件まで（`tracking_numbers`） |
 | `POST /api/reserve` | 名前 1〜100 文字・電話 30・備考 2,000・人数 1〜10・イベント ID と時間枠 ID 64・希望時間 100・言語 10・希望日は `YYYY-MM-DD` |
 | `POST /api/reserve/cancel` | キャンセル ID 1〜64 文字 |
 | `POST /api/contact` | 名前 1〜100 文字・本文 1〜5,000 文字 |
@@ -1834,11 +1834,14 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 {
   "status": "shipped",          // "paid" | "shipped" | "delivered"（"cancelled" は 400。下の説明）
   "carrier": "ヤマト運輸",       // optional。status が shipped のときだけ保存する
-  "tracking_number": "1234..."  // optional。status が shipped のときだけ保存する
+  "tracking_number": "1234...", // optional。status が shipped のときだけ保存する（1 件だけのとき。古い使い方）
+  "tracking_numbers": ["1234...", "5678..."]  // optional（2026-12-23 追加）。複数口。tracking_number より優先する
 }
 ```
 
-**副作用**: イベント受け取り以外の注文を `shipped` にしたとき、購入者に発送のお知らせを送る（配送会社・追跡番号があれば本文に入れ、ヤマト運輸・佐川急便・日本郵便は追跡ページの URL も入れる）。イベント受け取りの注文や、ほかの状態では発送メールを送らない。
+`tracking_numbers`（複数口。荷物ごとに 1 件）: 10 件まで・1 件 30 文字まで。前後の空白を除き、空の要素を捨て、同じ番号は 1 件にまとめる。11 件以上、31 文字以上の番号、英数字とハイフン（`-`）以外の文字（カンマ・読点・改行・空白・`&`・`#`・全角など）を含む番号があると `422`（「追跡番号は英数字とハイフン（-）だけで入力してください」）。空欄を除く前のリストが 51 件以上でも `422`。保存は `orders.tracking_number` に改行でつないで入れる（DB の変更は無い。空のリストは番号なし）。以前のカンマ・読点区切りで保存された値も、読むときに分けて扱う。
+
+**副作用**: イベント受け取り以外の注文を `shipped` にしたとき、購入者に発送のお知らせを送る（配送会社・追跡番号があれば本文の「配送情報」に入れる。番号が 1 件なら「お問い合わせ番号: …」、複数なら「お問い合わせ番号（n 個口）:」の下に 1. 2. … と並べる。佐川急便・日本郵便は番号入りの追跡 URL を番号ごとに入れる。ヤマト運輸は番号を URL で渡せないため、公式の検索ページ `https://toi.kuronekoyamato.co.jp/cgi-bin/tneko` を 1 回だけ「お問い合わせ番号検索ページ」として載せ、「上のページで、お問い合わせ番号を入力して検索してください」（複数のときは「複数の番号をまとめて検索できます」を足す）と案内する）。イベント受け取りの注文や、ほかの状態では発送メールを送らない。
 
 **レスポンス `200`**: 更新後の注文
 
@@ -1993,7 +1996,7 @@ Resend からの「メールの配信結果」の知らせ（Webhook）を受け
 
 本人の注文 1 件の詳細。注文 ID と本人のユーザー ID の**両方**で絞る。
 
-**認証**: 会員／**レスポンス `200`**: 上の一覧の 1 件の項目（`points_used`・`points_awarded` を含む）に、`pickup_code`（イベント受け取りの引換番号）・`cod_shipping_fee`（着払いの送料）・`carrier`・`tracking_number`・`tracking_url`（追跡ページの URL。ヤマト運輸・佐川急便・日本郵便のときだけ）・`customer_name`・`customer_email`・`customer_phone`・`postal_code`・`prefecture`・`city`・`address_line1`・`address_line2`・`note` を足したもの。購入手続きの識別子（`checkout_id`）・決済の ID・通知の内部状態は返さない。
+**認証**: 会員／**レスポンス `200`**: 上の一覧の 1 件の項目（`points_used`・`points_awarded` を含む）に、`pickup_code`（イベント受け取りの引換番号）・`cod_shipping_fee`（着払いの送料）・`carrier`・`tracking_number`・`tracking_url`（追跡ページの URL。ヤマト運輸・佐川急便・日本郵便のときだけ。ヤマト運輸は番号の入らない検索ページの URL。互換のために残している）・`tracking_numbers`（番号ごとのリスト。2026-12-23 追加）・`tracking_urls`（番号と同じ順の追跡ページの URL のリスト。追跡ページが無い配送会社は `null`。2026-12-23 追加）・`customer_name`・`customer_email`・`customer_phone`・`postal_code`・`prefecture`・`city`・`address_line1`・`address_line2`・`note` を足したもの。購入手続きの識別子（`checkout_id`）・決済の ID・通知の内部状態は返さない。
 
 | ステータス | 意味 |
 |---|---|

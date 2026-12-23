@@ -15,7 +15,7 @@
 
 - `frontend/src/pages/admin/members/Members.tsx`（一覧）
 - `frontend/src/pages/admin/members/MemberDetail.tsx`（詳細）
-- `frontend/src/pages/admin/points/PointSettingsPanel.tsx`（一覧の上部の折りたたみ欄「ポイントの設定と概要」の中身。2026-12-23）
+- `frontend/src/pages/admin/members/PointSettingsPanel.tsx`（一覧の上部の折りたたみ欄「ポイントの設定と概要」の中身。2026-12-23）
 
 ## 使用機能（FT紐付け）
 
