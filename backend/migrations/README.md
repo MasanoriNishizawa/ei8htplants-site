@@ -35,7 +35,7 @@ Supabase の SQL Editor で、人が番号順に貼り付けて実行する SQL 
 | 011 | `011_articles_and_tags.sql` | ジャーナル記事・タグの表 | - | 実行済み |
 | 012 | `012_article_product_links.sql` | 記事に関連商品の列 | - | 実行済み |
 | 013 | `013_increment_stock.sql` | 在庫を戻す DB 関数 | - | 実行済み |
-| 014 | `014_order_shipping_info.sql` | 注文に配送会社・追跡番号の列 | - | 実行済み |
+| 014 | `014_order_shipping_info.sql` | 注文に配送会社・追跡番号の列 | 本番では流れておらず、発送済みにできなかった。2026-12-23 に流し、`NOTIFY pgrst, 'reload schema';` で反映 | 2026-12-23 |
 | 015 | `015_product_category.sql` | 商品のカテゴリーの列 | - | 実行済み |
 | 016 | `016_event_admin_info.sql` | イベントの管理情報を専用の表へ（手順 1/2） | 017・018 とセット | 実行済み |
 | 017 | `017_drop_events_admin_info.sql` | events の管理情報の列を削除（手順 2/2） | 016・018 とセット | 実行済み |
