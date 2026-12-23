@@ -10,12 +10,12 @@
 
 | タブ | 選べるページ（選択欄に出る名前） | 枠の数 |
 |---|---|---|
-| ei8ht plants | トップページ（`ei8htplants.com/ei8htplants`）・About（`ei8htplants.com/ei8htplants/about`）（2026-12-06 から。それまでは `ei8htplants.com/`・`ei8htplants.com/about`） | トップ2枠・About2枠。文字ロゴは両方のページで同じ枠なので、ブランド全体では3枠 |
+| ei8ht plants | トップページ（`ei8htplants.com/ei8htplants`）・About（`ei8htplants.com/ei8htplants/about`）・植物のページ（`ei8htplants.com/ei8htplants/plants`。2026-12-23 追加）（2026-12-06 から。それまでは `ei8htplants.com/`・`ei8htplants.com/about`） | トップ2枠・About2枠・植物のページ4枠。文字ロゴは両方のページで同じ枠なので、ブランド全体では7枠 |
 | Habitat Oides | トップページ（`habitatoides.com/`）・Workshop（`habitatoides.com/workshop`） | トップ13枠・Workshop1枠。ブランド全体では14枠 |
 | HUE | トップページ（`huebyei8htplants.com/`）・About（HUEについて）（`/about`）・Choose（一鉢の選び方）（`/choose`）・Living（植物のある部屋）（`/living`） | トップ6枠・About4枠・Choose3枠・Living3枠。どれも「色の写真 01〜06」のどれかなので、ブランド全体では6枠 |
 | 公式サイト | トップページ（`ei8htplants.com/`。2026-12-06 から。それまでは `ei8htplants.com/official`）・Our Brands（`ei8htplants.com/official/brands`） | トップ4枠・Our Brands3枠。ブランドの写真3枚は両方のページで同じ枠なので、ブランド全体では4枠 |
 
-ei8ht plants の植物のライン（`/ei8htplants/plants`）は、差し替えられる画像がないのでページの選択欄に出さない。
+2026-12-23 から、ei8ht plants の植物のページ（`/ei8htplants/plants`）も、選択欄の「植物のページ」で選べる。アガベ・塊根植物・灌木・樹木・多肉植物の 4 種類それぞれの写真を登録でき、登録した種類だけ、写真と文章の 2 列で出る（登録していない種類は文章だけ）。
 
 ### ページごとの枠
 
@@ -24,6 +24,7 @@ ei8ht plants の植物のライン（`/ei8htplants/plants`）は、差し替え�
 | ei8ht plants | トップページ | メインの写真 | `ei8ht-hero` | 一番上の写真（PC では画面の左半分） | `/img/ei8htPlants/ei8htplants_hero.jpg` |
 | ei8ht plants | トップページ・About | ロゴ（文字） | `ei8ht-wordmark` | トップページの見出しの上、About の本文の下 | `/img/text-logo-ei8htplants.png` |
 | ei8ht plants | About | About のメインの写真 | `ei8ht-about-hero` | 一番上の右側（スマホでは文章の下）（2026-11-05 追加） | `/img/ei8htPlants/ei8htplants_hero.jpg` |
+| ei8ht plants | 植物のページ | 植物の種類の写真（アガベ・塊根植物・灌木・樹木・多肉植物） | `ei8ht-plant-01`〜`04` | 各種類の説明の横（スマホでは上）。縦長 4:5 で枠いっぱいに切り抜く（2026-12-23 追加） | なし（登録しない種類は文章だけを出す） |
 | Habitat Oides | トップページ | 一番上の画像 01〜05 | `habitat-hero-01`〜`05` | 一番上のスライダー | 01 だけ `/img/habitatOides/habitat_oides_hero.jpg`。02〜05 はなし |
 | Habitat Oides | トップページ | オブジェクト 01〜06 | `habitat-object-01`〜`06` | スクロールで動くオブジェクト（06 はスマホだけ） | なし |
 | Habitat Oides | トップページ | 考え方の写真 | `habitat-world` | 「私たちの考え方」の欄の左（2026-11-05 追加） | `/img/habitatOides/habitat_oides_workshop_main.jpg` |
@@ -53,7 +54,7 @@ ei8ht plants の植物のライン（`/ei8htplants/plants`）は、差し替え�
 
 | URL | 内容 |
 |---|---|
-| `/admin/page-editor/:brand/:page?` | 編集画面。`:brand` は `ei8htplants`・`habitat-oides`・`hue`・`official` のどれか。`:page` はページの識別子（ei8ht plants は `home`・`about`、Habitat Oides は `home`・`workshop`、HUE は `home`・`about`・`choose`・`living`、公式サイトは `home`・`brands`）。`:page` を省くとトップページ（`home`）を出す。そのブランドにないページなら `/admin/page-editor/:brand`（トップページ）に移る |
+| `/admin/page-editor/:brand/:page?` | 編集画面。`:brand` は `ei8htplants`・`habitat-oides`・`hue`・`official` のどれか。`:page` はページの識別子（ei8ht plants は `home`・`about`・`plants`、Habitat Oides は `home`・`workshop`、HUE は `home`・`about`・`choose`・`living`、公式サイトは `home`・`brands`）。`:page` を省くとトップページ（`home`）を出す。そのブランドにないページなら `/admin/page-editor/:brand`（トップページ）に移る |
 | `/admin/page-editor` | サイドメニューから開く URL。`/admin/page-editor/ei8htplants` に移る |
 | `/admin/page-editor/（上の4つ以外のブランド）` | `/admin/page-editor/ei8htplants` に移る |
 | `/admin/page-preview/:brand/:page?` | 編集画面の中に埋め込んで出すプレビュー（下の「プレビューのしくみ」）。単独で開くこともできるが、ふつうは使わない。`:page` を省くとトップページを出す。ブランド・ページが正しくないときは「プレビューできないページです。」と出る |
@@ -160,7 +161,7 @@ ei8ht plants の植物のライン（`/ei8htplants/plants`）は、差し替え�
 
 ブランドごとの違い:
 
-- **ei8ht plants**: トップページはメインの写真と、見出しの上のロゴ（文字）に枠が重なる。About は一番上のメインの写真と、本文の下のロゴ（文字）に枠が重なる
+- **ei8ht plants**: トップページはメインの写真と、見出しの上のロゴ（文字）に枠が重なる。About は一番上のメインの写真と、本文の下のロゴ（文字）に枠が重なる。植物のページは、4 つの種類それぞれの写真の場所に枠が重なる（写真が無い種類にも、平らな枠を出す）
 - **Habitat Oides**: 一番上の画像は、表示中の1枚に枠が重なる。右下のサインには枠が重ならず、押しても選べない（差し替えの対象ではない。`sign.svg` があれば公開ページと同じように出る）。動くオブジェクトの帯の見出しは、後ろのオブジェクトを押す邪魔をしない。「私たちの考え方」の写真とワークショップの欄の写真にも枠が重なる。Workshop のページは「ワークショップについて」の写真に枠が重なる
 - **HUE**: トップページは「一鉢から、暮らしに植物を。」の棚に並ぶ6枚の写真に枠が重なる（これが本体）。同じ写真を使う窓辺・棚・テーブルの3つの場面（01・03・05）と下の読みもののカード（02・04・06）にも枠が重なり、押すと同じ枠を選ぶ（キーボードの Tab ではこちらには移らない）。About・Choose・Living は、見出しの横の写真と3つの読みものの写真に枠が重なる。見出しの写真と同じ番号の読みもの（Choose の 03・Living の 04）は、押すと同じ枠を選ぶ（Tab では移らない）。枠は写真全体に重なる
 - **公式サイト**: トップページは一番上のメインの写真と、ブランドの帯の3枚のカードに枠が重なる。ブランドの帯は、公開ページではマウスを乗せたカードが広がるが、プレビューではマウスを乗せても広がらず、**選んでいる枠のカードが広がる**（ブランドの写真の枠を選んでいないときは先頭の ei8ht plants のカード）。Our Brands は3枚のカードに枠が重なる（マウスを乗せたときに写真が大きくなる動きは止める）
@@ -206,7 +207,7 @@ HUE の「枠の一覧」には、今のページに出ている写真だけが�
 
 1. この画面で保存した画像
 2. プロジェクト内に置いた画像（上の「ページごとの枠」の表。`pageImageSlots.ts` と `habitatMotionSlots.ts` の `localSrc`）
-3. どちらもないとき: Habitat Oides のトップページの動く画像は薄い点線の枠、HUE の色の写真は今までどおり色の面
+3. どちらもないとき: お客様の画面では、写真の枠は出さない（HUE・Habitat Oides・ei8ht plants の植物のページ。2026-12-23 変更）。このプレビューの中（編集モード）だけ、場所が分かる枠を出す（Habitat Oides は薄い点線の枠、HUE と ei8ht plants は平らな色の枠）
 
 公式サイトの「ブランド紹介の写真（HUE）」だけは、プロジェクト内の画像がないので、保存していないときは今までどおりの出し方になる。
 
@@ -253,4 +254,4 @@ HUE の「枠の一覧」には、今のページに出ている写真だけが�
 
 `frontend/src/pages/admin/pageEditor/__tests__/PageEditor.test.tsx`・`PagePreview.test.tsx`（画面）、`frontend/src/lib/pageImages/__tests__/pageImageSlots.test.ts`（枠の一覧と画像の決まり方）、`frontend/e2e/page-image-editor.spec.ts`（ブラウザでの操作）、`frontend/src/pages/admin/layout/__tests__/LegacyImageRoutes.test.tsx`（廃止した2つの URL から移ること）。テスト ID は [テストケース一覧](../../../04_TEST/07_テストケース一覧.md) を参照。
 
-*最終更新: 2026-12-18（HUE のトップの見せ方の変更に合わせ、丸い写真・3章の言い方を、棚に並ぶ写真・3つの場面に直した。枠のキーは変更なし。写真の無い枠は釉薬のような面の色だけを出し、場面と話の写真の alt は空にした）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（植物のページの URL を直した）／2026-12-06（公開時の URL の表示を、ei8ht plants は `/ei8htplants`・`/ei8htplants/about`、公式サイトのトップページは `/` に直した）／2026-11-10（ブラウザの「戻る」「進む」の制限を直したので、移る先ごとの動きの表に書き換えた。プレビューをページごとに作り直すことを追加）／2026-11-05（画像を変える管理画面をこの画面だけにし、旧 URL の転送を追加。ページの選択欄・ページごとの枠・複数のページで使う枠の案内・公式サイトのブランドの帯の広がり方・対象外の画像・ブラウザの「戻る」の制限を追加。画面図を直した）／2026-11-02（Habitat Oides の右下のサインを差し替えの対象から外した。枠は11個になり、プレビューのサインに枠を重ねないこと、「画像を外す」の下の説明が2種類になったことを反映）／2026-11-02（新規作成）*
+*最終更新: 2026-12-23（ei8ht plants に「植物のページ」を追加し、植物の種類ごとの写真の枠 4 つを足した。写真が無い枠は、お客様の画面では出さず、このプレビューの中だけ枠を出すように変更）／2026-12-18（HUE のトップの見せ方の変更に合わせ、丸い写真・3章の言い方を、棚に並ぶ写真・3つの場面に直した。枠のキーは変更なし。写真の無い枠は釉薬のような面の色だけを出し、場面と話の写真の alt は空にした）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（植物のページの URL を直した）／2026-12-06（公開時の URL の表示を、ei8ht plants は `/ei8htplants`・`/ei8htplants/about`、公式サイトのトップページは `/` に直した）／2026-11-10（ブラウザの「戻る」「進む」の制限を直したので、移る先ごとの動きの表に書き換えた。プレビューをページごとに作り直すことを追加）／2026-11-05（画像を変える管理画面をこの画面だけにし、旧 URL の転送を追加。ページの選択欄・ページごとの枠・複数のページで使う枠の案内・公式サイトのブランドの帯の広がり方・対象外の画像・ブラウザの「戻る」の制限を追加。画面図を直した）／2026-11-02（Habitat Oides の右下のサインを差し替えの対象から外した。枠は11個になり、プレビューのサインに枠を重ねないこと、「画像を外す」の下の説明が2種類になったことを反映）／2026-11-02（新規作成）*
