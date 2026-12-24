@@ -1,6 +1,8 @@
 /**
- * OrderDetailModal（注文詳細）の追跡番号の表示のテスト
+ * OrderDetailModal（注文詳細）の追跡番号の表示と、Square決済ID の欄のテスト
  * - 改行・カンマでつないだ番号が 1 件ずつ並び、複数なら「追跡番号 n（m 個口）」になる
+ * - 全額ポイント払い（支払い ID なし・合計 0・ポイント利用あり。044）の注文は、Square決済ID の欄に「ポイントのみ」と出す。
+ *   それ以外で支払い ID が無ければ今まで通り「-」
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -45,5 +47,50 @@ describe('OrderDetailModal の追跡番号', () => {
   it('追跡番号が無いときは行を出さない', () => {
     show(null)
     expect(screen.queryByText(/追跡番号/)).toBeNull()
+  })
+})
+
+/**
+ * 支払いまわりの値を変えた注文詳細を描画する
+ * @param patch - 上書きする項目（square_payment_id・total・points_used など）
+ */
+function showPayment(patch: Partial<OrderDetail>) {
+  const detail = {
+    id: 'order-2', customer_name: '山田 花子', customer_email: 'h@example.com', customer_phone: null, postal_code: '150-0001',
+    prefecture: '東京都', city: '渋谷区', address_line1: '1-1', address_line2: null, note: null, subtotal: 3800, shipping_fee: 0,
+    total: 3800, status: 'paid', square_payment_id: 'sq-pay-1', carrier: null, tracking_number: null, created_at: '2026-12-24T03:00:00Z',
+    delivery_method: 'combined', points_used: 0,
+    items: [{ id: 'i-1', order_id: 'order-2', product_id: 'p-1', product_name: '植木鉢 S', price: 3800, quantity: 1 }],
+    ...patch,
+  } as OrderDetail
+  render(<OrderDetailModal detail={detail} updating={false} error="" onClose={vi.fn()} onStatusChange={vi.fn()} cancelling={false} cancelResult={null} onCancel={vi.fn()} />)
+}
+
+/**
+ * Square決済ID の行の値の要素を返す
+ * @returns 値の span
+ */
+function paymentIdValue(): HTMLElement {
+  return screen.getByText('Square決済ID').nextElementSibling as HTMLElement
+}
+
+describe('OrderDetailModal の Square決済ID の欄', () => {
+  it('支払い ID が無く、合計 0 円でポイントを使った注文（全額ポイント払い）は「ポイントのみ」', () => {
+    showPayment({ square_payment_id: null, total: 0, points_used: 3800 })
+    expect(paymentIdValue()).toHaveTextContent('ポイントのみ')
+  })
+
+  it('支払い ID があれば、合計 0 円でもその ID を出す', () => {
+    showPayment({ square_payment_id: 'sq-pay-9', total: 0, points_used: 3800 })
+    expect(paymentIdValue()).toHaveTextContent('sq-pay-9')
+  })
+
+  it.each([
+    ['合計が 0 円でない', { square_payment_id: null, total: 100, points_used: 3700 }],
+    ['ポイントを使っていない', { square_payment_id: null, total: 0, points_used: 0 }],
+    ['ポイントの値が無い（古い注文）', { square_payment_id: null, total: 0, points_used: null }],
+  ])('支払い ID が無くても、%s なら今まで通り「-」', (_name, patch) => {
+    showPayment(patch as Partial<OrderDetail>)
+    expect(paymentIdValue()).toHaveTextContent(/^-$/)
   })
 })

@@ -953,10 +953,16 @@ class TestShippingUnavailableOnOrder:
 
 
 class TestZeroTotal:
-    """商品代金と送料の合計が 0 円の注文。"""
+    """商品代金と送料の合計が 0 円の注文。
+
+    044 から、checkout_id 付きの流れで条件（event・combined・送料 0・使用ポイント = 小計・会員・expected_* あり）を
+    すべて満たす全額ポイント払いだけは 0 円で受け付ける（tests/orders/test_orders_free_points.py）。
+    ここで見る「ポイントを使わない 0 円（0 円の商品だけ）」と、checkout_id の無い流れの 0 円は、今までどおり 400。
+    """
 
     def test_合計0円は400で在庫確保の前に断る_checkout_idなし(self):
-        """商品 0 円・送料 0 円の合計 0 円は 400 になり、在庫確保・Square に触らないこと。"""
+        """checkout_id の無い流れで、商品 0 円・送料 0 円（ポイントなし）の合計 0 円は 400 になり、在庫確保・Square に触らないこと。
+        （この流れではポイントを使えないので、044 の全額ポイント払いの対象にならない）"""
         sb = _sb_with_products(_products(('product-1', 60, 0)))
         http = _make_http_mock_success()
         with patch('app.routes.orders.get_shipping_rates', return_value={s: {'東京都': 0} for s in SIZES}):

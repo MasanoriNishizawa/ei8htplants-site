@@ -6,7 +6,7 @@
  * 会員用クライアント（本物の Supabase）には接続せず、memberAuth を偽物にして signUp の呼び出しを数える
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { LangProvider } from '../../../lib/lang/lang'
 import MemberRegister from '../MemberRegister'
@@ -37,9 +37,9 @@ function renderPage() {
  * @returns なし
  */
 function fillForm() {
-  fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'new@member.test' } })
+  fireEvent.change(screen.getByLabelText(/^メールアドレス/), { target: { value: 'new@member.test' } })
   fireEvent.change(screen.getByLabelText(/^パスワード（8文字以上）/), { target: { value: 'password-123' } })
-  fireEvent.change(screen.getByLabelText('パスワード（確認）'), { target: { value: 'password-123' } })
+  fireEvent.change(screen.getByLabelText(/^パスワード（確認）/), { target: { value: 'password-123' } })
 }
 
 beforeEach(() => {
@@ -112,12 +112,33 @@ describe('MemberRegister — 同意のチェック', () => {
 
   it('FE-MB-LG-25 パスワードが短いときは、同意していても signUp を呼ばずエラーを出す（既存の入力の確認が同意のあとも効く）', async () => {
     renderPage()
-    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'new@member.test' } })
+    fireEvent.change(screen.getByLabelText(/^メールアドレス/), { target: { value: 'new@member.test' } })
     fireEvent.change(screen.getByLabelText(/^パスワード（8文字以上）/), { target: { value: 'short' } })
-    fireEvent.change(screen.getByLabelText('パスワード（確認）'), { target: { value: 'short' } })
+    fireEvent.change(screen.getByLabelText(/^パスワード（確認）/), { target: { value: 'short' } })
     fireEvent.click(screen.getByLabelText(/に同意して登録する/))
     fireEvent.submit(screen.getByRole('button', { name: '登録する' }).closest('form') as HTMLFormElement)
     expect(await screen.findByRole('alert')).toHaveTextContent('パスワードは8文字以上にしてください。')
     expect(signUp).not.toHaveBeenCalled()
+  })
+})
+
+describe('MemberRegister — 必須の表示', () => {
+  it('FE-MB-LG-26 日本語表示では、メールアドレス・パスワード・パスワード（確認）の 3 項目に「必須」が出る', () => {
+    renderPage()
+    // 3 つの入力欄それぞれのラベルの中に「必須」がある（同意のチェックなどには出ない）
+    for (const name of [/^メールアドレス/, /^パスワード（8文字以上）/, /^パスワード（確認）/]) {
+      const input = screen.getByLabelText(name)
+      expect(input).toBeRequired()
+      const label = input.closest('div')?.querySelector('label') as HTMLElement
+      expect(within(label).getByText('必須')).toBeInTheDocument()
+    }
+    expect(screen.getAllByText('必須')).toHaveLength(3)
+  })
+
+  it('FE-MB-LG-27 英語表示では、3 項目に Required が出て「必須」は出ない', () => {
+    localStorage.setItem('site-lang', 'en')
+    renderPage()
+    expect(screen.getAllByText('Required')).toHaveLength(3)
+    expect(screen.queryByText('必須')).toBeNull()
   })
 })

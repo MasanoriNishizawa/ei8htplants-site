@@ -387,7 +387,11 @@ class FakeAttempts:
             return no('invalid_items')
         sub, ship, total = order['subtotal'], order['shipping_fee'], order['total']
         snap_points = order.get('points_used') or 0
-        if points < 0 or points % 100 or snap_points != points or points > sub or total != sub - points + ship or total < 1:
+        # （044）合計 0 円は、送料 0・使用 = 小計（1 以上）・受け取り方法が event か combined のときだけ通す
+        free_ok = (total == 0 and ship == 0 and points == sub and points > 0
+                   and (order.get('delivery_method') or 'standard') in ('event', 'combined'))
+        if points < 0 or points % 100 or snap_points != points or points > sub or total != sub - points + ship \
+                or (total < 1 and not free_ok):
             return no('invalid_points')
         # 3. 率と会員
         member = order.get('member_id') if order.get('member_id') in self.members else None
@@ -531,6 +535,20 @@ class FakeAttempts:
             # 3-0. （041）使用数は試行の行から読み、p_order と食い違えば例外
             if (p['p_order'].get('points_used') or 0) != (row.get('points_used') or 0):
                 raise Exception('points_used mismatch')
+            # 3-0-1. （044）合計 0 円の新規保存は、processing・Square の注文 ID と支払い ID が空・金額が全額ポイント払いの
+            #        条件に合うときだけ（合わなければ例外。何も変えない）
+            snap_order = (row.get('snapshot') or {}).get('order') or {}
+            order_total, snap_total = p['p_order'].get('total'), snap_order.get('total')
+            if order_total == 0 or snap_total == 0:
+                if row['status'] != 'processing' or row['square_order_id'] is not None \
+                        or row['square_payment_id'] is not None:
+                    raise Exception('free order attempt not processing')
+                used = row.get('points_used') or 0
+                if order_total != 0 or snap_total != 0 or p['p_order'].get('shipping_fee') != 0 or used <= 0 \
+                        or used != p['p_order'].get('subtotal') \
+                        or (p['p_order'].get('delivery_method') or 'standard') not in ('event', 'combined') \
+                        or p['p_order'].get('square_payment_id'):
+                    raise Exception('free order amounts invalid')
             order_id = f'order-saved-{len(self.orders) + 1}'
             self.orders[cid] = order_id
             self.saved.append((p['p_order'], p['p_items']))

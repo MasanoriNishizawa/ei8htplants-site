@@ -16,6 +16,8 @@ interface CheckoutPointsBoxProps {
   value: string
   /** 入力が規則（整数・100 単位・上限以下）に合っていないか */
   invalid: boolean
+  /** 入力したポイントが商品代金（小計）より大きいか（true のときだけ「商品代金以上のポイントは使用できません」を出す。省略は false） */
+  overSubtotal?: boolean
   /** 入力できない状態か（注文の送信中・送料が決まっていないとき） */
   disabled: boolean
   /** 値引き後のお支払い金額（送料込み。送料が決まっていなければ null） */
@@ -29,12 +31,16 @@ interface CheckoutPointsBoxProps {
 }
 
 /**
- * 購入画面の「ポイントを使う」枠。残高・有効期限・使うポイントの入力・値引き後のお支払い金額を出す。
- * ポイントは送料には使えない。入力は 100 ポイント単位で、残高と上限を超えられない
+ * 購入画面の「ポイントを使う」枠。残高・有効期限・使うポイントの入力・値引き後のお支払い金額と、ポイントの使い方の説明を出す。
+ * ポイントは送料には使えない。入力は 100 ポイント単位で、残高と上限を超えられない。
+ * 1. 見出し・残高と有効期限を出す
+ * 2. 使えるポイントがあれば入力欄・上限の案内・入力の誤りの案内・値引き後のお支払い金額を、無ければ使えない理由を出す
+ *    （入力の誤りは、商品代金より大きいときだけ「商品代金以上のポイントは使用できません」、それ以外は従来の案内）
+ * 3. お客様向けのポイントの使い方の説明を、いつも枠の最後に出す
  * @param props 残高・有効期限・上限・入力値・状態・翻訳関数・書体
  * @returns ポイントの枠
  */
-export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, value, invalid, disabled, payTotal, onChange, t, sans }: CheckoutPointsBoxProps) {
+export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, value, invalid, overSubtotal = false, disabled, payTotal, onChange, t, sans }: CheckoutPointsBoxProps) {
   /** 小さな案内文の見た目（灰色の小さめの文字） */
   const noteStyle: CSSProperties = { fontFamily: sans, fontSize: 12, color: '#717171', lineHeight: 1.8, margin: '4px 0 0' }
   return (
@@ -70,10 +76,12 @@ export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, va
               `In units of ${POINT_UNIT}, up to ${formatPoints(max)} (1 point = 1 yen). Points cannot be used for shipping.`,
             )}
           </p>
-          {/* 入力が規則に合わないときの案内 */}
+          {/* 入力が規則に合わないときの案内（赤字）。商品代金より大きいときだけ専用の文、それ以外（100 単位でない・残高や上限を超える・数字でない）は従来の文 */}
           {invalid && (
             <p role="alert" style={{ ...noteStyle, color: '#c0392b' }}>
-              {t(`半角の数字で、${POINT_UNIT} ポイント単位（${formatPoints(max)}まで）で入力してください。`, `Enter digits only, in units of ${POINT_UNIT} (up to ${formatPoints(max)}).`)}
+              {overSubtotal
+                ? t('商品代金以上のポイントは使用できません。', 'You cannot use more points than the item total.')
+                : t(`半角の数字で、${POINT_UNIT} ポイント単位（${formatPoints(max)}まで）で入力してください。`, `Enter digits only, in units of ${POINT_UNIT} (up to ${formatPoints(max)}).`)}
             </p>
           )}
           {/* 値引き後のお支払い金額 */}
@@ -92,6 +100,21 @@ export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, va
               : t('送料のみのご注文などでは、ポイントをご利用いただけません。', 'Points cannot be used for this order.')}
         </p>
       )}
+      {/* お客様向けのポイントの使い方の説明（灰色の小さめの文字。入力欄の有無に関係なく、いつも出す） */}
+      <div data-testid="points-guide" style={{ marginTop: 12 }}>
+        <p style={noteStyle}>
+          {t('ポイントは 100 ポイント単位で使えます（1 ポイント = 1 円）。送料にはポイントを使えません。', 'Points can be used in units of 100 (1 point = 1 yen). Points cannot be used for shipping.')}
+        </p>
+        <p style={noteStyle}>
+          {t('イベント受け取りとまとめて発送は送料がかからないため、商品代金の全額をポイントでお支払いいただけます。', 'Event pickup and combined shipping have no shipping fee at checkout, so you can pay the full item total with points.')}
+        </p>
+        <p style={noteStyle}>
+          {t(
+            '商品代金が 100 円単位でないときは、端数分をカードでお支払いいただきます。カードのご請求は「0 円か 100 円以上」になるため、使えるポイントが商品代金より少なくなることがあります。',
+            'If the item total is not a multiple of 100 yen, the remainder is paid by card. Card charges must be either 0 yen or at least 100 yen, so the points you can use may be less than the item total.',
+          )}
+        </p>
+      </div>
     </div>
   )
 }

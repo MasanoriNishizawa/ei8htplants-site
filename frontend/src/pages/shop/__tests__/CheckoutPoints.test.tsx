@@ -4,7 +4,11 @@
  * - ポイントの欄は「会員として購入していて、ポイント機能が有効（enabled: true）」のときだけ出る
  *   （ゲスト・「ログインせずに購入」・enabled false・残高の取得失敗では出ない）
  * - 未ログインのときは、公開のスイッチが ON のときだけ会員登録・ログインの案内（ポイントが貯まる旨と付与率）を出す
- * - 使える上限（min(残高, 小計, 合計 - 100) を 100 単位に切り下げ）・100 単位・数字だけ。外れると送信を止める
+ * - 使える上限（通常発送は min(残高, 小計, 合計 - 100) を 100 単位に切り下げ。イベント受け取り・まとめて発送で送料 0 円なら、
+ *   小計が 100 の倍数なら小計、そうでなければ floor100(小計 - 100)。どちらも残高で頭打ち。044）・100 単位・数字だけ。外れると送信を止める
+ * - 商品代金より大きいポイントを入れたときだけ「商品代金以上のポイントは使用できません」を出す
+ * - ポイントの使い方の説明を、ポイントの欄の中にいつも出す
+ * - 全額ポイント払い（支払い合計 0 円。044）: カード入力を求めず、トークンを取らずに source_id なしで送る
  * - ポイントを使うと、値引きの行と値引き後のお支払い金額を出し、リクエストに points_to_use・expected_points_used・expected_total を付ける。
  *   使わない（0・空）ときは従来のリクエスト（ポイントの項目なし）
  * - 409 の code ごとの案内。確定した失敗では購入 ID を作り直し、結果が分からない失敗（5xx・通信断）では同じ購入 ID で再送する
@@ -16,7 +20,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } 
 import { render, screen, fireEvent, waitFor, act, cleanup, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import type { ComponentType } from 'react'
-import { api, ApiError, type MemberProfile, type Product } from '../../../lib/api/api'
+import { api, ApiError, type Event, type MemberProfile, type Product } from '../../../lib/api/api'
 import { LangProvider } from '../../../lib/lang/lang'
 import { CartProvider } from '../../../lib/cart/cart'
 import { CART_STORAGE_KEY } from '../../../lib/cart/cartContext'
@@ -405,7 +409,7 @@ describe('使うポイントの入力と上限', () => {
     expect(screen.getByText(/最大 1,200 ptまで/)).toBeInTheDocument()
   })
 
-  it('送料が 0 円のとき、決済の最小額の 100 円を残すので、上限は合計 - 100 を 100 単位に切り下げた額（小計 3,800 なら 3,700）', async () => {
+  it('通常発送で送料が 0 円のとき、決済の最小額の 100 円を残すので、上限は合計 - 100 を 100 単位に切り下げた額（小計 3,800 なら 3,700。044 でも通常発送は今まで通り）', async () => {
     vi.mocked(api.shipping.getFees).mockResolvedValue({ prefecture: '東京都', fees: Object.fromEntries(Object.keys(FEES_TOKYO).map((k) => [k, 0])) })
     vi.mocked(api.members.points).mockResolvedValue({ ...POINTS_ON, balance: 9999 })
     memberAuthMock.setSession(A)
@@ -548,5 +552,205 @@ describe('409 の案内と購入 ID', () => {
     typePoints('500')
     await submit()
     expect(await screen.findByText(/ポイントの情報を読み込めませんでした/)).toBeInTheDocument()
+  })
+})
+
+
+/**
+ * お届け方法を選ぶ（ラジオボタンの見出しで探す）
+ * @param label - お届け方法の見出し（「まとめて発送（着払い）」「イベント受け取り」「通常発送」）
+ * @returns なし
+ */
+function chooseDelivery(label: string) {
+  fireEvent.click(screen.getByLabelText(label))
+}
+
+/** 受け取りに選べるイベント（公開中・開催予定） */
+const EVENT = {
+  id: 'ev-1', slug: null, name: '春の植物市', start_date: '2027-03-01', end_date: null, time: null, location: '代々木公園',
+  is_published: true, is_past: false,
+} as unknown as Event
+
+describe('上限の式（044。イベント受け取り・まとめて発送は全額を払える）', () => {
+  it('まとめて発送（送料 0）で小計が 100 の倍数なら、上限は小計の全額（小計 3,800・残高 5,000 なら 3,800）', async () => {
+    await openWithPoints({ ...POINTS_ON, balance: 5000 })
+    chooseDelivery('まとめて発送（着払い）')
+    expect(await screen.findByText(/最大 3,800 ptまで/)).toBeInTheDocument()
+    typePoints('3800')
+    expect(screen.getByLabelText('使うポイント')).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('イベント受け取り（送料 0）で小計が 100 の倍数なら、上限は小計の全額', async () => {
+    vi.mocked(api.events.list).mockResolvedValue([EVENT])
+    await openWithPoints({ ...POINTS_ON, balance: 5000 })
+    chooseDelivery('イベント受け取り')
+    expect(await screen.findByText(/最大 3,800 ptまで/)).toBeInTheDocument()
+  })
+
+  it('まとめて発送で小計が 100 の倍数でないなら、上限は floor100(小計 - 100)（小計 3,850 なら 3,700）', async () => {
+    const odd = { ...PRODUCT, price: 3850 } as Product
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: odd, quantity: 1 }]))
+    vi.mocked(api.products.get).mockResolvedValue(odd)
+    vi.mocked(api.members.points).mockResolvedValue({ ...POINTS_ON, balance: 9999 })
+    memberAuthMock.setSession(A)
+    openCheckout()
+    await loadSquare()
+    await waitFor(() => expect(field('name')).toHaveValue('会員 エー'))
+    chooseDelivery('まとめて発送（着払い）')
+    expect(await screen.findByText(/最大 3,700 ptまで/)).toBeInTheDocument()
+    typePoints('3800')
+    expect(screen.getByLabelText('使うポイント')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('通常発送（送料 800）は今まで通り（小計 3,850・残高 9,999 なら floor100(min(3,850, 4,550)) = 3,800）', async () => {
+    const odd = { ...PRODUCT, price: 3850 } as Product
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: odd, quantity: 1 }]))
+    vi.mocked(api.products.get).mockResolvedValue(odd)
+    await openWithPoints({ ...POINTS_ON, balance: 9999 })
+    expect(screen.getByText(/最大 3,800 ptまで/)).toBeInTheDocument()
+  })
+
+  it('まとめて発送でも残高で頭打ち（残高 1,000 なら 1,000）', async () => {
+    await openWithPoints()
+    chooseDelivery('まとめて発送（着払い）')
+    expect(await screen.findByText(/最大 1,000 ptまで/)).toBeInTheDocument()
+  })
+})
+
+describe('「商品代金以上のポイントは使用できません」と説明文', () => {
+  it('商品代金（小計 3,800）より大きいポイントを入れたときだけ出す', async () => {
+    await openWithPoints({ ...POINTS_ON, balance: 9999 })
+    typePoints('3900')
+    expect(screen.getByRole('alert')).toHaveTextContent('商品代金以上のポイントは使用できません。')
+    // 100 の倍数でない・数字でないものも、小計より大きければ同じ文
+    typePoints('3850')
+    expect(screen.getByRole('alert')).toHaveTextContent('商品代金以上のポイントは使用できません。')
+  })
+
+  it.each(['150', 'abc', '3800'])('小計以下の「%s」（100 単位でない・数字でない・上限超過）は従来の案内のまま', async (value) => {
+    // 通常発送・送料 800・小計 3,800・残高 9,999 → 上限 3,800。3800 は有効なので案内なし、150・abc は従来の案内
+    await openWithPoints({ ...POINTS_ON, balance: 9999 })
+    typePoints(value)
+    expect(screen.queryByText('商品代金以上のポイントは使用できません。')).not.toBeInTheDocument()
+    if (value !== '3800') expect(screen.getByRole('alert')).toHaveTextContent('半角の数字で、100 ポイント単位')
+  })
+
+  it('残高を超える（小計以下）ときも従来の案内のまま（残高 1,000 で 1,100）', async () => {
+    await openWithPoints()
+    typePoints('1100')
+    expect(screen.getByRole('alert')).toHaveTextContent('半角の数字で、100 ポイント単位（1,000 ptまで）で入力してください。')
+    expect(screen.queryByText('商品代金以上のポイントは使用できません。')).not.toBeInTheDocument()
+  })
+
+  it('ポイントの使い方の説明 3 文を、入力欄がある・無いのどちらでも欄の中に出す', async () => {
+    const guide = [
+      'ポイントは 100 ポイント単位で使えます（1 ポイント = 1 円）。送料にはポイントを使えません。',
+      'イベント受け取りとまとめて発送は送料がかからないため、商品代金の全額をポイントでお支払いいただけます。',
+      '商品代金が 100 円単位でないときは、端数分をカードでお支払いいただきます。カードのご請求は「0 円か 100 円以上」になるため、使えるポイントが商品代金より少なくなることがあります。',
+    ]
+    await openWithPoints()
+    for (const text of guide) expect(within(screen.getByTestId('points-guide')).getByText(text)).toBeInTheDocument()
+    cleanup()
+    // 残高が 100 未満で入力欄が出ないときも出す
+    vi.mocked(api.members.points).mockResolvedValue({ ...POINTS_ON, balance: 50 })
+    await openAsA()
+    await screen.findByText('ポイントは 100 ポイントからご利用いただけます。')
+    for (const text of guide) expect(within(screen.getByTestId('points-guide')).getByText(text)).toBeInTheDocument()
+  })
+
+  it('英語表示では説明文も英語になる', async () => {
+    localStorage.setItem('site-lang', 'en')
+    vi.mocked(api.members.points).mockResolvedValue(POINTS_ON)
+    memberAuthMock.setSession(A)
+    openCheckout()
+    expect(await screen.findByText(/Event pickup and combined shipping have no shipping fee at checkout/)).toBeInTheDocument()
+  })
+})
+
+describe('全額ポイント払い（支払い合計 0 円。044）', () => {
+  it('まとめて発送で小計の全額を使うと、カードの決済が無いことを出し、トークンを取らずに source_id なしで送る', async () => {
+    await openWithPoints({ ...POINTS_ON, balance: 5000 })
+    chooseDelivery('まとめて発送（着払い）')
+    await screen.findByText(/最大 3,800 ptまで/)
+    typePoints('3800')
+    // カード入力が不要なことと、カードの決済が無いことの案内
+    expect(screen.getByText('お支払い金額が 0 円のため、カード情報の入力は不要です。ポイントで全額お支払いいただきます。')).toBeInTheDocument()
+    expect(screen.getByText(/ポイントで全額お支払いのため、カードの決済は行われません。/)).toBeInTheDocument()
+    expect(screen.queryByText(/ご注文確定と同時に決済が行われます。/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /注文を確定する/ })).toHaveTextContent('¥0')
+    await submit()
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    const p = payloadOf()
+    expect(p).not.toHaveProperty('source_id')
+    expect(p).toMatchObject({
+      delivery_method: 'combined', points_to_use: 3800, expected_points_used: 3800, expected_total: 0, expected_shipping_fee: 0, expected_subtotal: 3800,
+    })
+    expect(p.event_id).toBeUndefined()
+    // カードのトークン化は呼ばれない
+    expect(cards.every((c) => c.tokenize.mock.calls.length === 0)).toBe(true)
+    expect(vi.mocked(api.orders.create).mock.calls[0][1]).toBe(A.accessToken)
+  })
+
+  it('イベント受け取りで小計の全額を使うと、event_id 付き・source_id なしで送る', async () => {
+    vi.mocked(api.events.list).mockResolvedValue([EVENT])
+    await openWithPoints({ ...POINTS_ON, balance: 5000 })
+    chooseDelivery('イベント受け取り')
+    const select = await screen.findByLabelText('受け取りイベント')
+    await waitFor(() => expect(select).toBeEnabled())
+    fireEvent.change(select, { target: { value: 'ev-1' } })
+    typePoints('3800')
+    await submit()
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    const p = payloadOf()
+    expect(p).not.toHaveProperty('source_id')
+    expect(p).toMatchObject({
+      delivery_method: 'event', event_id: 'ev-1', points_to_use: 3800, expected_points_used: 3800, expected_total: 0, expected_shipping_fee: 0, expected_subtotal: 3800,
+    })
+    expect(cards.every((c) => c.tokenize.mock.calls.length === 0)).toBe(true)
+  })
+
+  it('カード入力欄の準備ができていなくても（Square の読み込み前）、全額ポイント払いなら注文できる', async () => {
+    vi.mocked(api.members.points).mockResolvedValue({ ...POINTS_ON, balance: 5000 })
+    memberAuthMock.setSession(A)
+    openCheckout()
+    // Square の SDK の onload を呼ばない（カード入力欄が準備できていない）
+    await waitFor(() => expect(field('name')).toHaveValue('会員 エー'))
+    chooseDelivery('まとめて発送（着払い）')
+    await screen.findByLabelText('使うポイント')
+    typePoints('3800')
+    expect(screen.getByRole('button', { name: /注文を確定する/ })).toBeEnabled()
+    // 全額ポイント払いの間は「カード入力フォームを読み込み中...」を出さない
+    expect(screen.queryByText('カード入力フォームを読み込み中...')).not.toBeInTheDocument()
+    await submit()
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(payloadOf()).not.toHaveProperty('source_id')
+  })
+
+  it('まとめて発送でも全額を使わない（合計 1 円以上）ときは、今まで通りトークンを取って source_id 付きで送る', async () => {
+    await openWithPoints({ ...POINTS_ON, balance: 5000 })
+    chooseDelivery('まとめて発送（着払い）')
+    await screen.findByText(/最大 3,800 ptまで/)
+    typePoints('3700')
+    expect(screen.queryByText(/カード情報の入力は不要です/)).not.toBeInTheDocument()
+    expect(screen.getByText(/ご注文確定と同時に決済が行われます。/)).toBeInTheDocument()
+    await submit()
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(payloadOf()).toMatchObject({ source_id: 'tok-1', delivery_method: 'combined', points_to_use: 3700, expected_total: 100 })
+    expect(cards.some((c) => c.tokenize.mock.calls.length > 0)).toBe(true)
+  })
+
+  it('全額のポイントを入れたあとで通常発送に戻すと、カード払いの表示に戻り、送料ありの上限で確かめる', async () => {
+    await openWithPoints({ ...POINTS_ON, balance: 5000 })
+    chooseDelivery('まとめて発送（着払い）')
+    await screen.findByText(/最大 3,800 ptまで/)
+    typePoints('3800')
+    expect(screen.getByText(/カード情報の入力は不要です/)).toBeInTheDocument()
+    chooseDelivery('通常発送')
+    await waitFor(() => expect(screen.getByTestId('shipping-total')).toHaveTextContent('¥800'))
+    // 通常発送（送料 800）の上限は 3,800 のままだが、合計は 800 円なのでカード払い
+    expect(screen.queryByText(/カード情報の入力は不要です/)).not.toBeInTheDocument()
+    await submit()
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(payloadOf()).toMatchObject({ source_id: 'tok-1', delivery_method: 'standard', points_to_use: 3800, expected_total: 800 })
   })
 })

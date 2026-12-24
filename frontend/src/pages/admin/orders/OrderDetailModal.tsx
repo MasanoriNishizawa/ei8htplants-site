@@ -93,7 +93,9 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
           <Row label="受け取り方法" value={detail.delivery_method === 'combined' ? 'まとめて発送（着払い）' : detail.delivery_method === 'event' ? 'イベント受け取り' : '通常発送'} />
           {detail.event_name && <Row label="受け取りイベント" value={detail.event_name} />}
           {detail.pickup_code && <Row label="引換番号" value={detail.pickup_code} mono />}
-          <Row label="Square決済ID" value={detail.square_payment_id ?? '-'} mono />
+          {/* Square の支払い ID。全額ポイント払い（支払い ID が無く、合計 0 円で、ポイントを使った注文。044）は「ポイントのみ」、
+              それ以外で支払い ID が無ければ「-」 */}
+          <Row label="Square決済ID" value={paymentIdLabel(detail)} mono={paymentIdLabel(detail) !== 'ポイントのみ'} />
         </section>
 
         {/* お届け先。項目名は購入画面 Checkout.tsx の入力欄の見出しに合わせる */}
@@ -238,6 +240,20 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
       </div>
     </div>
   )
+}
+
+/**
+ * 注文詳細の「Square決済ID」の欄に出す文字列を決める。
+ * 1. 支払い ID があればそのまま
+ * 2. 支払い ID が無く、合計が 0 円で、ポイントを使った注文（全額ポイント払い。044）なら「ポイントのみ」
+ * 3. それ以外は「-」
+ * @param detail - 注文詳細（square_payment_id・total・points_used を使う）
+ * @returns 欄に出す文字列
+ */
+function paymentIdLabel(detail: Pick<OrderDetail, 'square_payment_id' | 'total' | 'points_used'>): string {
+  if (detail.square_payment_id) return detail.square_payment_id
+  if (detail.total === 0 && (detail.points_used ?? 0) > 0) return 'ポイントのみ'
+  return '-'
 }
 
 /** 注文詳細内のラベルと値を横並びで表示する行。

@@ -105,8 +105,11 @@ export interface OrderPayload {
   note?: string
   /** 注文する商品の ID と数量（金額はサーバーが最新の価格で計算する） */
   items: { product_id: string; quantity: number }[]
-  /** Square のカード情報のトークン */
-  source_id: string
+  /**
+   * Square のカード情報のトークン。全額ポイント払い（支払い合計 0 円。event・combined で送料 0・使うポイント = 小計）の注文では送らない（044）。
+   * 合計が 1 円以上なのに無いと 400（カード情報を確認できませんでした…）
+   */
+  source_id?: string
   /** 購入手続きごとの識別子（UUID）。押し直しの二重請求を防ぐため、サーバーが決済の冪等キーに使う */
   checkout_id: string
   /** 購入画面に表示した送料（円）。サーバーの送料と違うと 409（code: shipping_fee_changed）で止まる。送料未取得なら省略 */

@@ -16,6 +16,7 @@ import CheckoutCustomerFields, { type CheckoutCustomerFieldValues } from '../../
 import CheckoutPaymentSection from '../../components/checkout/CheckoutPaymentSection'
 import CheckoutPointsBox from '../../components/checkout/CheckoutPointsBox'
 import { floorToPointUnit, POINT_UNIT } from '../../lib/points/pointsLabels'
+import { isFreeOrder, maxPointsFor } from '../../lib/points/pointsLimit'
 import { formatYen, orderNumberOf } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
 import { calcShipping } from '../../lib/shop/shippingSizes'
@@ -912,9 +913,12 @@ export default function Checkout() {
   const pointsOn = pointsAsMember && pointsInfo !== null && pointsInfo.userId === memberState.session?.userId && pointsInfo.value.enabled === true
   // 残高（負の残高は 0 として扱い、使えない）
   const pointsBalance = pointsInfo?.value.balance ?? 0
-  // 使える上限 = min(残高, 小計, 合計 - 100) を 100 単位に切り下げ（送料が未確定なら 0。送料にはポイントを使えない。
-  // 最小の決済額の仮の値 100 円を残すため合計 - 100。上限はサーバーも確かめる）
-  const pointsMax = pointsOn && shippingFee !== null ? floorToPointUnit(Math.min(pointsBalance, subtotal, subtotal + shippingFee - POINT_UNIT)) : 0
+  // 使える上限 = min(残高, 注文ごとの上限) を 100 単位に切り下げ（送料が未確定なら 0。送料にはポイントを使えない）。
+  // 注文ごとの上限は maxPointsFor（バックエンドの _max_points_for と同じ式。044）:
+  // - イベント受け取り・まとめて発送で送料 0 円: 小計が 100 の倍数なら小計（全額ポイント払い）、そうでなければ floor100(小計 - 100)
+  // - 通常発送: 今までどおり floor100(min(小計, 小計 + 送料 - 100))
+  // カードの請求は「0 円か 100 円以上」になる。上限はサーバーも確かめる
+  const pointsMax = pointsOn && shippingFee !== null ? floorToPointUnit(Math.min(pointsBalance, maxPointsFor(subtotal, shippingFee, deliveryMethod))) : 0
   // 入力した文字列の数値（半角の数字だけ。空は 0。それ以外は null）
   const pointsParsed: number | null = pointsInput === '' ? 0 : /^\d{1,9}$/.test(pointsInput) ? Number(pointsInput) : null
   // 入力が規則（数字・100 単位・上限以下）に合っていないか
@@ -922,8 +926,12 @@ export default function Checkout() {
   // 実際に使うポイント（欄が出ていて入力が正しいときだけ。それ以外は 0）
   const pointsToUse = pointsOn && !pointsInvalid && pointsParsed !== null ? pointsParsed : 0
   pointsToUseRef.current = pointsToUse
+  // 入力したポイントが商品代金（小計）より大きいか（「商品代金以上のポイントは使用できません」を出す。数字でない入力は false）
+  const pointsOverSubtotal = pointsOn && pointsParsed !== null && pointsParsed > subtotal
   // ポイントを引いたあとのお支払い金額（送料込み）
   const payTotal = total - pointsToUse
+  // 今の内容が全額ポイント払い（支払い合計 0 円・カードの決済なし）か。true の間はカード入力を求めない（044）
+  const freeOrderNow = pointsToUse > 0 && isFreeOrder(subtotal, shippingFee, deliveryMethod, pointsToUse)
   // 現在のカート・都道府県・お届け方法・使うポイントを表す署名（送信済みの署名と比べて、内容が変わったかを判定する）
   const currentSignature = makeSignature(items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })), form.prefecture, deliveryMethod, eventId, pointsToUse)
 
@@ -1171,7 +1179,14 @@ export default function Checkout() {
       setErrorMsg(t(`使うポイントは、半角の数字で ${POINT_UNIT} ポイント単位（${pointsMax.toLocaleString()} ポイントまで）で入力してください。`, `Enter the points to use as digits only, in units of ${POINT_UNIT} (up to ${pointsMax.toLocaleString()} points).`))
       return
     }
-    if (!cardRef.current || !sdkReady) {
+    /**
+     * 押した時点の内容が全額ポイント払い（支払い合計 0 円・event か combined・送料 0・使うポイント = 小計）か（044）。
+     * true ならカード入力欄の準備の確認とカードのトークン化を飛ばし、source_id なしで送る。
+     * 使うポイント・お届け方法は署名に入っていて、ロックの中で押した時点の署名と同じかを確かめてから送るので、
+     * 送る内容もこの判定と同じものになる（変わっていれば formChanged で送らない）
+     */
+    const submittedFree = freeOrderNow
+    if (!submittedFree && (!cardRef.current || !sdkReady)) {
       setErrorMsg(t('カード入力フォームが準備できていません。', 'The card form is not ready yet.'))
       return
     }
@@ -1239,18 +1254,28 @@ export default function Checkout() {
         }
         clickedMemberId = clicked.userId
       }
-      // 2. カード情報を Square でトークンにする（時間がかかることがあるので、購入手続きのロックの外で先に行う）
-      const result = await cardRef.current.tokenize()
-      // 失敗したら Square の説明（無ければ共通の文）を出して止める
-      if (result.status !== 'OK' || !result.token) {
-        /** Square の詳細か共通文言を使うカード入力エラー */
-        const msg = result.errors?.map((er) => er.message).join(' ') || t('カード情報が正しくありません。', 'Your card details are invalid.')
-        setErrorMsg(msg)
-        setStatus('idle')
-        return
+      // 2. カード情報を Square でトークンにする（時間がかかることがあるので、購入手続きのロックの外で先に行う）。
+      //    全額ポイント払いならカードの決済が無いので、トークンは取らない（source_id を送らない）
+      /** Square が発行した決済用のトークン（全額ポイント払いなら undefined） */
+      let token: string | undefined
+      if (!submittedFree) {
+        // 2-1. 1. の確認のあとにカード入力欄が作り直された（会員の切り替わりなど）ときは、準備できていない案内を出して止める
+        if (!cardRef.current) {
+          setErrorMsg(t('カード入力フォームが準備できていません。', 'The card form is not ready yet.'))
+          setStatus('idle')
+          return
+        }
+        const result = await cardRef.current.tokenize()
+        // 2-2. 失敗したら Square の説明（無ければ共通の文）を出して止める
+        if (result.status !== 'OK' || !result.token) {
+          /** Square の詳細か共通文言を使うカード入力エラー */
+          const msg = result.errors?.map((er) => er.message).join(' ') || t('カード情報が正しくありません。', 'Your card details are invalid.')
+          setErrorMsg(msg)
+          setStatus('idle')
+          return
+        }
+        token = result.token
       }
-      /** Square が発行した決済用のトークン */
-      const token = result.token
       // 3. 注文を送る（金額はサーバーが商品の最新の価格で計算する）
       //    checkout_id はカートの中身と都道府県が同じ間は同じ値（押し直しても同じ購入として扱われる）
       // 送信した時点の都道府県を控える（遅れて届いた 409 が別の都道府県の送料を上書きしないため）
@@ -1337,13 +1362,15 @@ export default function Checkout() {
             address_line2: form.addressLine2 || undefined,
             note: form.note || undefined,
             items: cartLines,
-            source_id: token,
+            // カードのトークン（全額ポイント払いでは付けない。サーバーが DB の価格で合計 0 円かを決め直す）
+            ...(token !== undefined ? { source_id: token } : {}),
             checkout_id: checkoutId,
             // 画面に出している送料（サーバーの送料と違えば 409 で止まり、決済されない）
             expected_shipping_fee: shippingFee,
             // 画面に出している商品の小計（サーバーの最新の価格の小計と違えば 409 price_changed で止まり、決済されない）
             expected_subtotal: subtotal,
-            // ポイントを使うときだけ付ける（0 のときは従来どおりのリクエスト）。expected_total は小計 - 使用ポイント + 送料
+            // ポイントを使うときだけ付ける（0 のときは従来どおりのリクエスト）。expected_total は小計 - 使用ポイント + 送料。
+            // 全額ポイント払いでは、使うポイント = 小計・送料 0 なので expected_total は 0 になる（サーバーは 0 で送られたときだけ通す）
             ...(submittedPoints > 0 ? {
               points_to_use: submittedPoints,
               expected_points_used: submittedPoints,
@@ -1644,6 +1671,7 @@ export default function Checkout() {
                   max={pointsMax}
                   value={pointsInput}
                   invalid={pointsInvalid}
+                  overSubtotal={pointsOverSubtotal}
                   disabled={status === 'loading' || memberSessionPending || shippingFee === null}
                   payTotal={shippingFee === null ? null : payTotal}
                   onChange={setPointsInput}
@@ -1754,9 +1782,11 @@ export default function Checkout() {
               {recoverBox}
               {/* 別のタブの手続きを待っている間の案内（注文・前回の注文の確認のどちらでも出す） */}
               {lockNotice}
-              {/* 決済表示は子へ委ねる。フォーム・Square SDK・注文送信の制御はこの親に残す */}
+              {/* 決済表示は子へ委ねる。フォーム・Square SDK・注文送信の制御はこの親に残す。
+                  全額ポイント払い（cardNotRequired）の間は、カード入力欄を畳んでカードの決済が無いことを案内する */}
               <CheckoutPaymentSection
                 sdkReady={sdkReady}
+                cardNotRequired={freeOrderNow}
                 errorMsg={errorMsg}
                 status={status}
                 submitDisabled={refreshing || lockWaiting || (deliveryMethod === 'standard' && fetchStatus === 'loading') || (deliveryMethod === 'event' && eventsStatus !== 'idle')}

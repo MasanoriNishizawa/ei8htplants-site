@@ -11,6 +11,20 @@ import { memberInputStyle, memberLabelStyle, memberPanelStyle, memberPrimaryButt
 type RegisterStatus = 'idle' | 'loading' | 'sent' | 'error'
 
 /**
+ * 必須項目のラベルの横に付ける小さな赤い「必須」の文字（英語表示では Required）。
+ * 「*」ではなく文字で示す。絵・アイコン・飾り線は使わない。色はお問い合わせ画面の必須印と同じ赤（#c0392b）
+ * @returns 小さな赤い文字の span
+ */
+function RequiredMark() {
+  // 現在の表示言語に合わせて文言を選ぶ翻訳関数
+  const t = useT()
+  return (
+    // 設定: 左に余白、文字は小さく（11px）、赤、字間は詰める（ラベルの広い字間を打ち消す）
+    <span style={{ marginLeft: 8, fontSize: 11, letterSpacing: '0.04em', color: '#c0392b' }}>{t('必須', 'Required')}</span>
+  )
+}
+
+/**
  * 会員登録の画面（メールアドレスとパスワード）。
  * 登録済みのメールアドレスかどうかで文言を変えない（他人のメールアドレスが登録済みかを調べられないようにする）
  * @returns 会員登録のフォーム、または確認メールを送った旨の案内
@@ -107,21 +121,21 @@ export default function MemberRegister() {
           <PointsPromo variant="benefits" skipSessionCheck style={{ marginBottom: 24, paddingBottom: 20, borderBottom: '1px solid #f0f0f0' }} />
           {/* メールアドレス */}
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-email`} style={memberLabelStyle}>{t('メールアドレス', 'Email')}</label>
+            <label htmlFor={`${uid}-email`} style={memberLabelStyle}>{t('メールアドレス', 'Email')}<RequiredMark /></label>
             <input id={`${uid}-email`} required type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
               style={memberInputStyle} value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {/* パスワード（8 文字以上） */}
           <div style={{ marginBottom: 20 }}>
             <label htmlFor={`${uid}-password`} style={memberLabelStyle}>
-              {t(`パスワード（${MEMBER_PASSWORD_MIN_LENGTH}文字以上）`, `Password (at least ${MEMBER_PASSWORD_MIN_LENGTH} characters)`)}
+              {t(`パスワード（${MEMBER_PASSWORD_MIN_LENGTH}文字以上）`, `Password (at least ${MEMBER_PASSWORD_MIN_LENGTH} characters)`)}<RequiredMark />
             </label>
             <input id={`${uid}-password`} required type="password" autoComplete="new-password" minLength={MEMBER_PASSWORD_MIN_LENGTH}
               style={memberInputStyle} value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           {/* 確認用のパスワード */}
           <div style={{ marginBottom: 8 }}>
-            <label htmlFor={`${uid}-password2`} style={memberLabelStyle}>{t('パスワード（確認）', 'Confirm password')}</label>
+            <label htmlFor={`${uid}-password2`} style={memberLabelStyle}>{t('パスワード（確認）', 'Confirm password')}<RequiredMark /></label>
             <input id={`${uid}-password2`} required type="password" autoComplete="new-password" minLength={MEMBER_PASSWORD_MIN_LENGTH}
               style={memberInputStyle} value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
           </div>
