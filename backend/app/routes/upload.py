@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from ..auth import require_auth
 from ..db import admin_supabase
+from ..image_optimize import ImageTooLargeError, optimize_image, sniff_content_type
 
 # 変数の内容: logger: モジュール名を使って記録するロガー、router: この API 群のルーター。
 logger = logging.getLogger(__name__)
@@ -183,13 +184,27 @@ def _store(file: UploadFile, kind: _UploadKind) -> dict:
     # 3. 先頭のバイトで中身が申告どおりか確かめる
     if not _matches_signature(content_type, data[:16]):
         raise HTTPException(status_code=400, detail='ファイルの中身が形式と一致しません')
-    # 4. バケットが無ければ作る（プロセスで最初の 1 回だけ）
+    # 4. 画像なら保存の前に縮小・圧縮する（通信量の削減。動画は触らない）。
+    #    GIF・処理に失敗した画像は元のまま。ピクセル数が多すぎる画像は 400 で断る
+    if kind is _IMAGE:
+        try:
+            data = optimize_image(data)
+        except ImageTooLargeError:
+            raise HTTPException(status_code=400, detail='画像が大きすぎます（縦×横のピクセル数が多すぎます）')
+    # 5. バケットが無ければ作る（プロセスで最初の 1 回だけ）
     _ensure_bucket(kind.bucket)
-    # 5. 新しいファイル名で置き、公開 URL を返す
+    # 6. 新しいファイル名で置き、公開 URL を返す
     # 変数の内容: filename: Storage 内で一意にするファイル名、storage: 対象バケットの Storage クライアント。
     filename = f'{uuid.uuid4()}.{ext}'
     storage = admin_supabase.storage.from_(kind.bucket)
-    storage.upload(filename, data, {'contentType': content_type, 'cacheControl': _CACHE_CONTROL_SECONDS})
+    # storage3 0.12.1（supabase 2.16.0）の file_options は、ハイフン区切りの 'content-type'・'cache-control' を読む
+    # （キャメルケースの contentType・cacheControl は無視され、text/plain・no-cache で配信されてしまう）。
+    # Content-Type は、実際に保存するバイト列の形式に合わせる（判別できなければ申告のまま）。
+    # 辞書は storage3 が中身を取り出して書き換えるので、毎回新しく作る
+    storage.upload(filename, data, {
+        'content-type': sniff_content_type(data) or content_type,
+        'cache-control': _CACHE_CONTROL_SECONDS,
+    })
     return {'url': storage.get_public_url(filename)}
 
 
@@ -197,7 +212,8 @@ def _store(file: UploadFile, kind: _UploadKind) -> dict:
 def upload_image(file: UploadFile = File(...), _=Depends(require_auth)) -> dict:
     """画像ファイルをSupabaseストレージにアップロードし、公開URLを返す（管理者のみ）。
 
-    JPEG/PNG/WebP/GIF のみ対応、最大10MBまで。
+    JPEG/PNG/WebP/GIF のみ対応、最大10MBまで。保存の前に、長辺 2400px 以下への縮小と圧縮を行う
+    （GIF は触らない。詳しくは app/image_optimize.py）。
 
     Args:
         file: アップロードするファイル（multipart/form-data）
@@ -207,7 +223,7 @@ def upload_image(file: UploadFile = File(...), _=Depends(require_auth)) -> dict:
         {"url": "<public_url>"} の辞書
 
     Raises:
-        HTTPException(400): 非対応のファイル形式・中身が形式と違う・サイズ超過の場合
+        HTTPException(400): 非対応のファイル形式・中身が形式と違う・サイズ超過・ピクセル数が多すぎる場合
     """
     # 1. 画像用の設定（_IMAGE）で共通の保存処理 _store を呼ぶ。
     return _store(file, _IMAGE)

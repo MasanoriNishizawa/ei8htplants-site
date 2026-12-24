@@ -149,7 +149,7 @@ class TestUploadImage:
         name, data, opts = _uploaded(mock_admin_sb)
         assert re.match(_FILENAME_RE.replace('{ext}', 'jpg'), name)
         assert data == JPEG_BYTES
-        assert opts['contentType'] == 'image/jpeg'
+        assert opts == {'content-type': 'image/jpeg', 'cache-control': '31536000'}
 
     def test_画像アップロード_PNG_成功(self):
         """POST /api/upload で PNG をアップロードすると URL が返る。
@@ -332,7 +332,7 @@ class TestUploadImage:
         name, _, opts = _uploaded(mock_admin_sb)
         assert re.match(_FILENAME_RE.replace('{ext}', 'png'), name)
         assert 'html' not in name
-        assert opts['contentType'] == 'image/png'
+        assert opts['content-type'] == 'image/png'
 
     def test_上限ちょうどの大きさは通り上限を1バイト超えると400になる(self):
         """上限（MAX_SIZE）ちょうどは受け付け、1 バイト超えると 400 になること（上限を小さくして確かめる）。
@@ -406,6 +406,8 @@ class TestUploadVideo:
         assert resp.json()['url'] == 'https://example.com/video.mp4'
         mock_admin_sb.storage.from_.assert_called_with('videos')
         assert _uploaded(mock_admin_sb)[0].endswith('.mp4')
+        # 配信のヘッダー（storage3 0.12.1 が読むハイフン区切りのキー。動画は申告のまま）
+        assert _uploaded(mock_admin_sb)[2] == {'content-type': 'video/mp4', 'cache-control': '31536000'}
 
     def test_動画アップロード_認証なし_401(self):
         """POST /api/upload/video で Authorization ヘッダーがない場合 401 が返る。
