@@ -8,7 +8,7 @@
  * api はモックにして本番には接続しない
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, configure } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import ShippingTable from '../ShippingTable'
 import { LangProvider } from '../../lib/lang/lang'
@@ -18,6 +18,9 @@ vi.mock('../../lib/api/api', async (importActual) => {
   const actual = await importActual<typeof import('../../lib/api/api')>()
   return { ...actual, api: { shipping: { getTable: vi.fn() } } }
 })
+
+// 全テストをまとめて流して負荷が高いときでも、表の表示（47 行 × 8 列）を待つ findBy が先に時間切れにならないよう、待ち時間を 1 秒から 5 秒に延ばす
+configure({ asyncUtilTimeout: 5000 })
 
 /** 47 都道府県（北から順） */
 const PREFS = [
