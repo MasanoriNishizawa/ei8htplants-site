@@ -76,7 +76,7 @@ export default function Concept() {
 
         {/* Specialized Lines: 3 つのラインのカード（マウスを乗せると少し浮く） */}
         <div style={{ marginTop: 80, marginBottom: 100 }}>
-          <h2 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-subheading)', letterSpacing: '0.04em', color: 'var(--c-ink)', fontWeight: 400, margin: '0 0 0', paddingBottom: 16, borderBottom: '1px solid var(--c-border)' }}>{t('3つのブランド', 'Our three brands')}</h2>
+          <h2 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-subheading)', letterSpacing: '0.04em', color: 'var(--c-ink)', fontWeight: 400, margin: '0 0 0' }}>{t('3つのブランド', 'Three brands')}</h2>
           <div className="brand-line-grid" data-reveal>
             {LINES.map(({ name, subtitle, teaser, to }) => (
               <a

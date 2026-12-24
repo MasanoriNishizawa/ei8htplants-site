@@ -1237,6 +1237,57 @@ describe('Checkout の受け取り方法', () => {
     expect(api.shipping.getFees).not.toHaveBeenCalled()
   })
 
+  it('イベント受け取りでも住所の欄は出るが required が外れ「任意」と案内される。通常発送に戻すと required に戻る', async () => {
+    const { container } = await renderCheckout()
+    // 通常発送では住所の欄が必須で、案内は出ない
+    expect(container.querySelector('[id$="-postal"]')).toBeRequired()
+    expect(screen.queryByText('イベント受け取りのときは住所の入力は任意です。')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'イベント受け取り' }))
+    for (const suffix of ['postal', 'prefecture', 'city', 'address1']) {
+      const el = container.querySelector(`[id$="-${suffix}"]`)
+      expect(el).not.toBeNull()
+      expect(el).not.toBeRequired()
+    }
+    expect(screen.getByText('イベント受け取りのときは住所の入力は任意です。')).toBeInTheDocument()
+    expect(screen.getByText('郵便番号（任意）')).toBeInTheDocument()
+    // お名前・メールは必須のまま
+    expect(container.querySelector('[id$="-name"]')).toBeRequired()
+    expect(container.querySelector('[id$="-email"]')).toBeRequired()
+    fireEvent.click(screen.getByRole('radio', { name: '通常発送' }))
+    for (const suffix of ['postal', 'prefecture', 'city', 'address1']) {
+      expect(container.querySelector(`[id$="-${suffix}"]`)).toBeRequired()
+    }
+    expect(screen.queryByText('イベント受け取りのときは住所の入力は任意です。')).toBeNull()
+    expect(screen.getByText('郵便番号 *')).toBeInTheDocument()
+  })
+
+  it('イベント受け取りは住所なしで送れて、本文に住所のキーが入らない', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-event-noaddr' } as never)
+    const { container } = await renderCheckout()
+    fireEvent.click(screen.getByRole('radio', { name: 'イベント受け取り' }))
+    await screen.findByRole('option', { name: /植物イベント/ })
+    fireEvent.change(screen.getByLabelText('受け取りイベント'), { target: { value: 'event-1' } })
+    fireEvent.change(container.querySelector('[id$="-name"]')!, { target: { value: '山田 花子' } })
+    fireEvent.change(container.querySelector('[id$="-email"]')!, { target: { value: 'hanako@example.com' } })
+    await act(async () => {})
+    fireEvent.submit(container.querySelector('form')!)
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    const body = vi.mocked(api.orders.create).mock.calls[0][0]
+    expect(body).toMatchObject({ delivery_method: 'event', event_id: 'event-1' })
+    for (const key of ['postal_code', 'prefecture', 'city', 'address_line1']) {
+      expect(body).not.toHaveProperty(key)
+    }
+  })
+
+  it('イベント受け取りで住所を入力したときは、その住所を送る', async () => {
+    vi.mocked(api.orders.create).mockResolvedValue({ order_id: 'o-event-addr' } as never)
+    await fillAndSubmit(true, 'event')
+    expect(await screen.findByText('注文完了')).toBeInTheDocument()
+    expect(vi.mocked(api.orders.create).mock.calls[0][0]).toMatchObject({
+      delivery_method: 'event', postal_code: '150-0001', prefecture: '東京都', city: '渋谷区', address_line1: '神宮前1-1-1',
+    })
+  })
+
   it('イベントを選ばず送信すると注文しない', async () => {
     const { container } = await renderCheckout()
     fireEvent.click(screen.getByRole('radio', { name: 'イベント受け取り' }))

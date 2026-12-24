@@ -21,6 +21,8 @@ interface ReserveCustomerFieldsProps {
   bringPot: boolean
   /** 備考 */
   note: string
+  /** 会員情報から自動で入力した項目があるか（true なら「会員情報から入力しています」の案内を出す） */
+  memberFilled?: boolean
   /** イベントに時間枠があるか */
   expectsSessions: boolean
   /** 時間枠が未選択などの理由で参加人数欄を無効にするか */
@@ -78,6 +80,7 @@ export default function ReserveCustomerFields({
   bringPlant,
   bringPot,
   note,
+  memberFilled = false,
   expectsSessions,
   participantsDisabled,
   selectedSessionId,
@@ -135,6 +138,13 @@ export default function ReserveCustomerFields({
       </div>
 
       <p style={sectionLabel}>{t('お客様情報', 'Your Information')}</p>
+
+      {/* 会員情報から自動で入れた項目があるときの案内（変更もできる） */}
+      {memberFilled && (
+        <p role="status" style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.7, margin: '0 0 16px' }}>
+          {t('会員情報から入力しています。変更もできます。', 'Filled in from your member information. You can change it.')}
+        </p>
+      )}
 
       {/* 氏名・メールアドレスは必須、電話番号は任意 */}
       <div style={{ marginBottom: 20 }}>

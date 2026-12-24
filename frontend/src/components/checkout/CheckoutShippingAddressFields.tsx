@@ -20,6 +20,11 @@ interface CheckoutShippingAddressFieldsProps {
   t: (ja: string, en: string) => string
   /** 入力値の変更を親画面へ知らせる */
   onChange: (field: CheckoutShippingAddressFieldName, value: string) => void
+  /**
+   * 住所を任意にするか（省略時は false = 必須）。
+   * true（イベント受け取り）のときは欄を表示したまま required を外し、ラベルを「任意」にして案内の一文を出す
+   */
+  optional?: boolean
 }
 
 /** 都道府県の選択肢（北から順。会員情報の入力画面でも使う） */
@@ -45,6 +50,7 @@ export default function CheckoutShippingAddressFields({
   uid,
   t,
   onChange,
+  optional = false,
 }: CheckoutShippingAddressFieldsProps) {
   /** 配送先の区切り見出しの見た目 */
   const sectionTitle: CSSProperties = {
@@ -64,28 +70,44 @@ export default function CheckoutShippingAddressFields({
     color: 'var(--c-muted)', marginBottom: 7,
   }
 
+  /** 必須の欄の required 属性（任意のときは付けない） */
+  const req = !optional
+  /**
+   * 必須の欄のラベルを返す（必須は末尾に「 *」、任意は「（任意）」を付ける）
+   * @param ja 日本語のラベル（記号なし）
+   * @param en 英語のラベル（記号なし）
+   * @returns 表示するラベル
+   */
+  const mark = (ja: string, en: string) => (optional ? t(`${ja}（任意）`, `${en} (optional)`) : t(`${ja} *`, `${en} *`))
+
   return (
     <>
       {/* お届け先見出しから建物名・部屋番号までを従来の属性・順序で表示する */}
       <p style={sectionTitle}>{t('お届け先', 'Shipping Address')}</p>
+      {/* イベント受け取りのときだけ、住所が任意であることを欄の近くで案内する */}
+      {optional && (
+        <p role="note" style={{ margin: '0 0 16px', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 13, color: 'var(--c-body)' }}>
+          {t('イベント受け取りのときは住所の入力は任意です。', 'Your address is optional for event pickup.')}
+        </p>
+      )}
       <div style={{ marginBottom: 16 }}>
-        <label htmlFor={`${uid}-postal`} style={labelStyle}>{t('郵便番号 *', 'Postal Code *')}</label>
-        <input id={`${uid}-postal`} required autoComplete="postal-code" maxLength={INPUT_MAX_LENGTH.postalCode} style={{ ...inputStyle, maxWidth: 160 }} value={values.postalCode} onChange={(e) => onChange('postalCode', e.target.value)} placeholder="000-0000" />
+        <label htmlFor={`${uid}-postal`} style={labelStyle}>{mark('郵便番号', 'Postal Code')}</label>
+        <input id={`${uid}-postal`} required={req} autoComplete="postal-code" maxLength={INPUT_MAX_LENGTH.postalCode} style={{ ...inputStyle, maxWidth: 160 }} value={values.postalCode} onChange={(e) => onChange('postalCode', e.target.value)} placeholder="000-0000" />
       </div>
       <div style={{ marginBottom: 16 }}>
-        <label htmlFor={`${uid}-prefecture`} style={labelStyle}>{t('都道府県 *', 'Prefecture *')}</label>
-        <select id={`${uid}-prefecture`} required style={inputStyle} value={values.prefecture} onChange={(e) => onChange('prefecture', e.target.value)}>
+        <label htmlFor={`${uid}-prefecture`} style={labelStyle}>{mark('都道府県', 'Prefecture')}</label>
+        <select id={`${uid}-prefecture`} required={req} style={inputStyle} value={values.prefecture} onChange={(e) => onChange('prefecture', e.target.value)}>
           <option value="">{t('選択してください', 'Select a prefecture')}</option>
           {PREFECTURES.map((prefecture) => <option key={prefecture} value={prefecture}>{prefecture}</option>)}
         </select>
       </div>
       <div style={{ marginBottom: 16 }}>
-        <label htmlFor={`${uid}-city`} style={labelStyle}>{t('市区町村 *', 'City / Town *')}</label>
-        <input id={`${uid}-city`} required maxLength={INPUT_MAX_LENGTH.city} style={inputStyle} value={values.city} onChange={(e) => onChange('city', e.target.value)} />
+        <label htmlFor={`${uid}-city`} style={labelStyle}>{mark('市区町村', 'City / Town')}</label>
+        <input id={`${uid}-city`} required={req} maxLength={INPUT_MAX_LENGTH.city} style={inputStyle} value={values.city} onChange={(e) => onChange('city', e.target.value)} />
       </div>
       <div style={{ marginBottom: 16 }}>
-        <label htmlFor={`${uid}-address1`} style={labelStyle}>{t('番地・建物名 *', 'Street Address *')}</label>
-        <input id={`${uid}-address1`} required maxLength={INPUT_MAX_LENGTH.address} style={inputStyle} value={values.addressLine1} onChange={(e) => onChange('addressLine1', e.target.value)} />
+        <label htmlFor={`${uid}-address1`} style={labelStyle}>{mark('番地・建物名', 'Street Address')}</label>
+        <input id={`${uid}-address1`} required={req} maxLength={INPUT_MAX_LENGTH.address} style={inputStyle} value={values.addressLine1} onChange={(e) => onChange('addressLine1', e.target.value)} />
       </div>
       <div style={{ marginBottom: 32 }}>
         <label htmlFor={`${uid}-address2`} style={labelStyle}>{t('建物名・部屋番号', 'Building / Apt No.')}</label>

@@ -91,14 +91,14 @@ export interface OrderPayload {
   customer_email: string
   /** 電話番号（任意） */
   customer_phone?: string
-  /** 郵便番号 */
-  postal_code: string
-  /** 都道府県（送料の計算に使う） */
-  prefecture: string
-  /** 市区町村 */
-  city: string
-  /** 番地・建物名 */
-  address_line1: string
+  /** 郵便番号（イベント受け取りでは送らない） */
+  postal_code?: string
+  /** 都道府県（送料の計算に使う。イベント受け取りでは送らない） */
+  prefecture?: string
+  /** 市区町村（イベント受け取りでは送らない） */
+  city?: string
+  /** 番地・建物名（イベント受け取りでは送らない） */
+  address_line1?: string
   /** 建物名・部屋番号（任意） */
   address_line2?: string
   /** 備考（任意） */

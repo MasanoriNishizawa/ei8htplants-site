@@ -41,7 +41,7 @@ export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDe
                 {formatJstDate(order.created_at, true)}
               </td>
               <td data-label="お名前" style={{ padding: '10px 14px' }}>{order.customer_name}</td>
-              <td data-label="都道府県" style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{order.prefecture}</td>
+              <td data-label="都道府県" style={{ padding: '10px 14px' }}>{order.prefecture || (order.delivery_method === 'event' ? 'イベント受け取り（住所なし）' : '')}</td>
               <td data-label="合計" style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{formatYen(order.total)}</td>
               {/* 発送済みを選択した場合の入力モーダル制御は親へ委ねる */}
               <td data-label="状態" style={{ padding: '10px 14px' }}>

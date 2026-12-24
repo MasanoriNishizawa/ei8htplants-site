@@ -94,3 +94,24 @@ describe('OrderDetailModal の Square決済ID の欄', () => {
     expect(paymentIdValue()).toHaveTextContent(/^-$/)
   })
 })
+
+describe('OrderDetailModal のお届け先（イベント受け取り）', () => {
+  it('イベント受け取りで住所が空の注文は「イベント受け取り（住所なし）」と出し、空欄の住所の行は出さない', () => {
+    showPayment({ delivery_method: 'event', postal_code: '', prefecture: '', city: '', address_line1: '' })
+    expect(screen.getByText('イベント受け取り（住所なし）')).toBeInTheDocument()
+    expect(screen.queryByText('郵便番号')).toBeNull()
+  })
+
+  it('イベント受け取りでも住所が入力された注文は、住所を今まで通り出す', () => {
+    showPayment({ delivery_method: 'event' })
+    expect(screen.queryByText('イベント受け取り（住所なし）')).toBeNull()
+    expect(screen.getByText('郵便番号')).toBeInTheDocument()
+    expect(screen.getByText('東京都')).toBeInTheDocument()
+  })
+
+  it('通常発送の注文は住所を今まで通り出す', () => {
+    showPayment({ delivery_method: 'standard' })
+    expect(screen.queryByText('イベント受け取り（住所なし）')).toBeNull()
+    expect(screen.getByText('郵便番号')).toBeInTheDocument()
+  })
+})

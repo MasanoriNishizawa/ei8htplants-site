@@ -52,7 +52,7 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     // 1. PC幅で公式HOMEを開き、ブランド見出し・一覧リンク・3枚のカード順を確認する。
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/')
-    const heading = page.getByRole('heading', { name: '私たちのブランド' })
+    const heading = page.getByRole('heading', { name: 'ブランド', exact: true })
     const section = page.locator('section').filter({ has: heading })
     const cards = section.locator('.brand-strip-item')
     await expect(heading).toBeVisible()

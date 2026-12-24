@@ -97,6 +97,19 @@ describe('管理画面の注文一覧', () => {
     expect(orderStatusSelect()).toHaveValue('paid')
   })
 
+  it('イベント受け取りで住所が空の注文は、都道府県の列に「イベント受け取り（住所なし）」と出る', async () => {
+    vi.mocked(api.orders.list).mockResolvedValue([{ ...ORDER, delivery_method: 'event', postal_code: '', prefecture: '', city: '', address_line1: '' }])
+    await renderOrders()
+    expect(screen.getByText('イベント受け取り（住所なし）')).toBeInTheDocument()
+  })
+
+  it('イベント受け取りでも住所がある注文は、都道府県をそのまま出す', async () => {
+    vi.mocked(api.orders.list).mockResolvedValue([{ ...ORDER, delivery_method: 'event' }])
+    await renderOrders()
+    expect(screen.getByText('東京都')).toBeInTheDocument()
+    expect(screen.queryByText('イベント受け取り（住所なし）')).toBeNull()
+  })
+
   it('一覧が0件なら「注文がありません。」を表示する', async () => {
     vi.mocked(api.orders.list).mockResolvedValue([])
     render(<AdminOrders />)

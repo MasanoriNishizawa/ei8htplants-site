@@ -43,7 +43,7 @@ export default function OurBrands() {
       {/* 見出しは読める日本語・英語の 1 文にし、英語の小さなラベル・番号は付けない */}
       <section className="our-brands-hero">
         <div className="our-brands-hero-copy" data-reveal>
-          <h1>{t('3つのブランド', 'Our three brands')}</h1>
+          <h1>{t('3つのブランド', 'Three brands')}</h1>
           <p>{t('植物のかたちを集め、景色を仕立て、暮らしに迎える。植物とのさまざまな関係から生まれた3つのブランドです。', 'Collecting unusual forms, shaping living landscapes, and making room for plants at home. Three brands, each with its own way of seeing plants.')}</p>
           <a href="#brand-collection" className="site-link">{t('ブランドを知る', 'Meet the brands')}</a>
         </div>

@@ -1355,10 +1355,18 @@ export default function Checkout() {
             customer_name: form.name,
             customer_email: form.email,
             customer_phone: form.phone || undefined,
-            postal_code: form.postalCode,
-            prefecture: form.prefecture,
-            city: form.city,
-            address_line1: form.addressLine1,
+            // 住所は、イベント受け取りでは任意。入力があれば送り、空ならキーを省く（通常発送・まとめて発送は必須なので常に入っている）
+            ...(deliveryMethod === 'event' ? {
+              ...(form.postalCode ? { postal_code: form.postalCode } : {}),
+              ...(form.prefecture ? { prefecture: form.prefecture } : {}),
+              ...(form.city ? { city: form.city } : {}),
+              ...(form.addressLine1 ? { address_line1: form.addressLine1 } : {}),
+            } : {
+              postal_code: form.postalCode,
+              prefecture: form.prefecture,
+              city: form.city,
+              address_line1: form.addressLine1,
+            }),
             address_line2: form.addressLine2 || undefined,
             note: form.note || undefined,
             items: cartLines,
@@ -1694,6 +1702,7 @@ export default function Checkout() {
                   uid={uid}
                   t={t}
                   onChange={(field, value) => set(field, value)}
+                  addressOptional={deliveryMethod === 'event'}
                 />
               </fieldset>
 

@@ -41,7 +41,7 @@ function mockMatchMedia(matches: boolean) {
 function renderShowcase() {
   // LinkがRouterを参照できるよう、メモリ上のルート内で部品を描画する
   const result = render(<MemoryRouter><HomeBrandShowcase /></MemoryRouter>)
-  const section = screen.getByRole('heading', { name: '私たちのブランド' }).closest('section')
+  const section = screen.getByRole('heading', { name: 'ブランド' }).closest('section')
   if (!section) throw new Error('ブランド紹介sectionが見つかりません')
   return { ...result, section }
 }
@@ -58,7 +58,7 @@ describe('HomeBrandShowcase の表示と操作', () => {
     const { section } = renderShowcase()
 
     // 2. 見出しとブランド一覧への公式URLを確認する
-    expect(within(section).getByRole('heading', { name: '私たちのブランド' })).toBeInTheDocument()
+    expect(within(section).getByRole('heading', { name: 'ブランド' })).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: /すべてのブランド/ })).toHaveAttribute('href', '/official/brands')
 
     // 3. ブランドデータの順序どおりにリンクし、外部遷移の安全属性が付くことを確認する

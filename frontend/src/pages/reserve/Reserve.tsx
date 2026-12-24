@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { api, type WsSession } from '../../lib/api/api'
 import PageMeta from '../../components/PageMeta'
@@ -9,6 +9,8 @@ import { listDates, parseLocalDate, todayJst } from '../../lib/localDate'
 import { workshopDates } from '../../lib/reserve/wsDates'
 import { INPUT_MAX_LENGTH, RESERVE_MAX_PARTICIPANTS } from '../../lib/constants'
 import { reserve400Message } from '../../lib/reserve/errorMessage'
+import { MEMBERS_ENABLED } from '../../lib/member/memberConfig'
+import { getMemberSession, loadMemberProfile, useMemberSession } from '../../lib/member/memberAuth'
 import EventInfoPanel from './EventInfoPanel'
 import ReserveCustomerFields from './ReserveCustomerFields'
 import ReserveScheduleFields from './ReserveScheduleFields'
@@ -35,6 +37,9 @@ type FormState = {
   /** 予約日（YYYY-MM-DD。未選択は空文字） */
   preferred_date: string
 }
+
+/** 会員情報から自動で入れる項目の名前（お名前・メール・電話番号） */
+type AutoFillKey = 'name' | 'email' | 'phone'
 
 /** 予約フォームの初期値 */
 const BLANK: FormState = {
@@ -134,8 +139,82 @@ export default function Reserve() {
    * @param value - 新しい値
    * @returns なし
    */
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    // 1. 会員情報の自動入力の対象の項目なら、利用者が手で入力した項目として覚える（遅れて届く会員情報で上書きしない・会員が変わっても消さない）
+    if (key === 'name' || key === 'email' || key === 'phone') {
+      editedFieldsRef.current.add(key)
+      autoFilledRef.current.delete(key)
+    }
+    // 2. フォームの値を変える
     setForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  // 会員のログイン状態（会員機能の公開フラグが無ければ見ない。未ログインのまま）
+  const memberState = useMemberSession(MEMBERS_ENABLED)
+  // ログイン中の会員のユーザー ID（未ログイン・確認中・確認に失敗したときは null）
+  const memberUserId = MEMBERS_ENABLED && memberState.status === 'signedIn' ? memberState.session?.userId ?? null : null
+  // 会員情報を自動で入れた会員のユーザー ID（入れていなければ null。ref は効果の中で最新値を読むため、state は案内の表示用）
+  const filledUserIdRef = useRef<string | null>(null)
+  const [filledUserId, setFilledUserId] = useState<string | null>(null)
+  // 自動で入れた項目と入れた値（利用者が手で変えた項目は外す。会員が変わったとき、この値のままの項目だけを空に戻す）
+  const autoFilledRef = useRef<Map<AutoFillKey, string>>(new Map())
+  // 利用者が手で入力した項目の名前の集まり（遅れて届いた会員情報で上書きしないため）
+  const editedFieldsRef = useRef<Set<AutoFillKey>>(new Set())
+  // 会員情報の読み込みの番号（新しい読み込み・会員の切り替わり・画面を離れたあとに届いた古い応答を捨てるため）
+  const memberLoadSeqRef = useRef(0)
+
+  // 会員のログイン状態に合わせて、お名前・メール・電話番号を自動で入れる（予約は会員と結びつけず、入力欄の初期値を入れるだけ）。
+  // 1. 会員機能が無い・ログイン状態の確認中なら何もしない
+  // 2. ログイン中の会員が変わった・ログアウトしたら、前の会員の情報で自動入力した項目だけを空に戻す（手で入力した項目は残す）
+  // 3. ログイン中なら会員情報を読み、応答が届いた時点でまだ同じ会員で画面も開いたままなら、手で入力していない項目だけに入れる
+  // 4. 読み込みに失敗したら何もしない（エラー文は出さず、今まで通り手で入力できる）
+  useEffect(() => {
+    // 1. 何もしない場合
+    if (!MEMBERS_ENABLED || memberState.status === 'loading') return
+    // 2. 会員が変わった・ログアウトしたときの片付け
+    if (filledUserIdRef.current !== null && filledUserIdRef.current !== memberUserId) {
+      /** 自動で入れた項目と値の写し（setForm の関数が後で呼ばれても、この時点の記録で決めるため） */
+      const filled = new Map(autoFilledRef.current)
+      setForm((f) => {
+        const next = { ...f }
+        filled.forEach((value, key) => { if (next[key] === value) next[key] = '' })
+        return next
+      })
+      autoFilledRef.current.clear()
+      filledUserIdRef.current = null
+      setFilledUserId(null)
+    }
+    if (memberUserId === null || filledUserIdRef.current === memberUserId) return
+    // 3. 会員情報を読む
+    memberLoadSeqRef.current += 1
+    /** この読み込みの番号 */
+    const seq = memberLoadSeqRef.current
+    loadMemberProfile()
+      .then(async (p) => {
+        if (seq !== memberLoadSeqRef.current) return
+        // 応答が届いた時点でも同じ会員でログイン中か確かめる
+        const now = await getMemberSession()
+        if (seq !== memberLoadSeqRef.current || now?.userId !== memberUserId) return
+        /** 会員情報の値（空の項目は入れない） */
+        const values: Record<AutoFillKey, string> = { name: p.name ?? '', email: p.email ?? '', phone: p.phone ?? '' }
+        /** 実際に入れる項目（会員情報に値があり、利用者が手で入力していないもの） */
+        const keys = (Object.keys(values) as AutoFillKey[]).filter((k) => values[k] !== '' && !editedFieldsRef.current.has(k))
+        keys.forEach((k) => autoFilledRef.current.set(k, values[k]))
+        setForm((f) => {
+          const next = { ...f }
+          keys.forEach((k) => { next[k] = values[k] })
+          return next
+        })
+        filledUserIdRef.current = memberUserId
+        setFilledUserId(memberUserId)
+      })
+      .catch(() => {
+        // 4. 読めなかったときは何もしない
+      })
+  }, [memberState.status, memberUserId])
+
+  // 画面を離れたら、読み込み中の会員情報の応答を古いものにする（離れたあとに state を更新しない）
+  useEffect(() => () => { memberLoadSeqRef.current += 1 }, [])
 
   // 複数日のイベントか（そのときだけ日付を選ばせる。実施日が 1 日だけでも、どの日かが分かるよう選択肢として出す）
   const isMultiDay = !!event && listDates(event.start_date, event.end_date).length > 1
@@ -390,6 +469,7 @@ export default function Reserve() {
               bringPlant={form.bring_plant}
               bringPot={form.bring_pot}
               note={form.note}
+              memberFilled={filledUserId !== null && autoFilledRef.current.size > 0}
               expectsSessions={expectsSessions}
               participantsDisabled={participantsDisabled}
               selectedSessionId={form.session_id}

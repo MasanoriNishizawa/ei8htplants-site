@@ -109,6 +109,9 @@ MAX_ORDER_TOTAL = MAX_ORDER_SUBTOTAL + MAX_ORDER_SHIPPING
 SQUARE_MIN_CHARGE_JPY = 100
 # 送料が 0 円のとき、商品代金の全額をポイントで払える受け取り方法（044）。通常発送（standard）は含めない
 FREE_ORDER_DELIVERY_METHODS = ('event', 'combined')
+# 通常の発送・まとめて発送で住所の 4 列のどれかが無い・空・空白だけのときの 422 の文言（住所の値は入れない）。
+# pydantic の ValueError なので、応答の msg は「Value error, 」が前に付く
+_ADDRESS_REQUIRED_MESSAGE = 'お届け先の住所（郵便番号・都道府県・市区町村・番地）を入力してください'
 
 class CartItem(BaseModel):
     """カートの 1 行（商品と数）。"""
@@ -136,15 +139,20 @@ class OrderBody(BaseModel):
     customer_email: EmailStr
     # 電話番号（任意）
     customer_phone: Optional[str] = Field(default=None, max_length=30)
-    # 郵便番号
-    postal_code: str = Field(min_length=1, max_length=10)
-    # 都道府県（送料の表にあるもの。注文の処理で検証する）
-    prefecture: str = Field(min_length=1, max_length=10)
-    # 市区町村
-    city: str = Field(min_length=1, max_length=100)
-    # 番地
-    address_line1: str = Field(min_length=1, max_length=200)
-    # 建物名・部屋番号（任意）
+    # 住所の 4 列（postal_code・prefecture・city・address_line1）は、型の上では既定値 '' の任意項目にしている。
+    # 必須かどうかは受け取り方法で決まるので、_validate_delivery（model_validator）で検証済みの delivery_method を見て決める。
+    # - standard・combined: 4 列とも必須（strip したあと空なら 422。空白だけも拒否）
+    # - event: 住所は任意。入力された欄は strip した値を、入力されなかった欄は '' を保存する
+    #   （DB の列は NOT NULL のままなので None ではなく空文字を保存する）
+    # 郵便番号（standard・combined では必須。event では任意）
+    postal_code: str = Field(default='', max_length=10)
+    # 都道府県（standard では送料の表にあるもの。注文の処理で検証する。event では任意で、送料の表とは照合しない）
+    prefecture: str = Field(default='', max_length=10)
+    # 市区町村（standard・combined では必須。event では任意）
+    city: str = Field(default='', max_length=100)
+    # 番地（standard・combined では必須。event では任意）
+    address_line1: str = Field(default='', max_length=200)
+    # 建物名・部屋番号（どの受け取り方法でも任意）
     address_line2: Optional[str] = Field(default=None, max_length=200)
     # 備考（任意）
     note: Optional[str] = Field(default=None, max_length=2000)
@@ -184,22 +192,60 @@ class OrderBody(BaseModel):
 
     @model_validator(mode='after')
     def _validate_delivery(self):
-        """受け取り方法とイベント指定の組み合わせを検証する。
+        """受け取り方法とイベント指定・住所の組み合わせを検証する。
+
+        住所が必須かどうかは、検証済みの delivery_method だけで決める（event_id の有無では決めない）。
+        イベント受け取りでは住所は任意。入力された住所の 4 列は strip した値に、入力されなかった欄は '' にそろえる。
+        指紋（_checkout_fingerprint）はこの検証のあとで作るので、そろえた後の（保存する）値で作られる。
 
         Returns:
-            検証した自分自身（イベント受け取りのときは event_id を正規形の UUID にそろえたもの）
+            検証した自分自身（イベント受け取りのときは event_id を正規形の UUID にそろえ、住所の 4 列を strip したもの）
 
         Raises:
-            ValueError: イベント受け取りで event_id が無い・UUID でない、イベント受け取り以外で event_id が指定された場合（422 になる）
+            ValueError: イベント受け取りで event_id が無い・UUID でない、イベント受け取り以外で event_id が指定された、
+                通常の発送・まとめて発送で住所の 4 列のどれかが無い・空・空白だけの場合（422 になる）。
+                エラー文に住所の値は入れない
         """
-        # 1. イベント受け取りなら event_id を UUID として確かめて正規形にし、それ以外で event_id があれば不正にする。
+        # 1. イベント受け取りなら event_id を UUID として確かめて正規形にし、住所をサーバー側で空にする。
         if self.delivery_method == 'event':
             if not self.event_id or not is_uuid(self.event_id):
                 raise ValueError('イベントを選択してください')
             self.event_id = str(uuid.UUID(self.event_id))
-        elif self.event_id is not None:
+            # 住所は任意。入力された欄は前後の空白を除いた値を保存し、入力されなかった欄（キー無し・空・空白だけ）は ''
+            # になる（4 列は NOT NULL の列なので None は入れない。型が str なので None は 422 になる）。
+            # 指紋（_checkout_fingerprint）はこの検証のあとの body.prefecture で作るので、保存する値と指紋が食い違わない。
+            # 建物名（address_line2）は従来どおり任意で、そのまま保存する
+            self.postal_code = self.postal_code.strip()
+            self.prefecture = self.prefecture.strip()
+            self.city = self.city.strip()
+            self.address_line1 = self.address_line1.strip()
+            return self
+        # 2. イベント受け取り以外で event_id があれば不正にする。
+        if self.event_id is not None:
             raise ValueError('イベント受け取り以外ではイベントを指定できません')
+        # 3. 通常の発送・まとめて発送は住所の 4 列が必須。strip して空（空白だけを含む）なら 422 にする。
+        #    保存する値は従来どおり入力のまま（strip した値には置き換えない）
+        # 変数の内容: required_address: 必須の住所の 4 列の値（検証にだけ使い、エラー文には入れない）。
+        required_address = (self.postal_code, self.prefecture, self.city, self.address_line1)
+        if any(not value.strip() for value in required_address):
+            raise ValueError(_ADDRESS_REQUIRED_MESSAGE)
         return self
+
+    @field_validator('postal_code', 'prefecture', 'city', 'address_line1', mode='before')
+    @classmethod
+    def _address_null_to_empty(cls, v: object) -> object:
+        """住所の 4 列に null が送られたら '' に読み替える（4 列は NOT NULL なので None を保存に流さない）。
+
+        必須かどうかの判定は _validate_delivery で行うので、standard・combined で null を送ると、そこで 422 になる。
+
+        Args:
+            v: 入力された値
+
+        Returns:
+            None なら ''。それ以外は入力のまま（型と長さの検証はこのあと pydantic が行う）
+        """
+        # 1. None だけを '' にする
+        return '' if v is None else v
 
     @field_validator('checkout_id')
     @classmethod
@@ -467,7 +513,9 @@ def _existing_order_response(existing: dict, body: Optional['OrderBody'], expect
         items = None
     # 2. 明細があれば、内容の照合（指定時）をして成功応答
     if items:
-        if expected_fingerprint and existing.get('prefecture') and all(i.get('product_id') for i in items):
+        # イベント受け取りの注文は prefecture が ''（空文字）で保存されるので、真偽ではなく「None でないか」で判定する
+        # （空文字で照合を飛ばすと、同じ checkout_id で内容を変えた送信に既存の注文 ID を返してしまう）
+        if expected_fingerprint and existing.get('prefecture') is not None and all(i.get('product_id') for i in items):
             # 保存済みの注文の使用ポイント（041 の列。無い・数でなければ 0 = 使っていない）も指紋に入れる
             stored_points = existing.get('points_used')
             if not isinstance(stored_points, int) or isinstance(stored_points, bool):
@@ -1004,6 +1052,7 @@ def _send_confirmation(order: dict, body: OrderBody, product_map: dict, payment_
             if item.product_id in product_map
         )
         # 変数の内容: address_parts: 郵便番号・住所・建物名を順番に並べる配送先住所の要素。
+        # イベント受け取りでは住所が任意（'' のことがある）。下の 2. で event のときは住所の文字列を本文に使わない
         address_parts = [
             f'〒{body.postal_code}',
             f'{body.prefecture}{body.city}{body.address_line1}',
@@ -1076,6 +1125,13 @@ def _notify_admin(order: dict, body: OrderBody, product_map: dict) -> None:
             for item in body.items
             if item.product_id in product_map
         )
+        # 変数の内容: delivery_line: お届け先の行。イベント受け取りで住所の 4 列がすべて空なら「なし（イベント受け取り）」、
+        # 住所が入力されていれば（event でも）通常の「お届け先: …」と書く。
+        has_address = any((body.postal_code, body.prefecture, body.city, body.address_line1))
+        if body.delivery_method == 'event' and not has_address:
+            delivery_line = 'お届け先: なし（イベント受け取り）\n\n'
+        else:
+            delivery_line = f'お届け先: {body.prefecture}{body.city}{body.address_line1}\n\n'
         # 変数の内容: text: 注文番号・顧客・配送先・商品をまとめた管理者向け通知本文。
         text = (
             f'新しい注文が入りました。\n\n'
@@ -1086,8 +1142,8 @@ def _notify_admin(order: dict, body: OrderBody, product_map: dict) -> None:
             + ('支払い: ポイントのみ（カード決済なし）\n' if order.get('total') == 0 else '')
             + '\n'
             f'お客様: {body.customer_name}（{body.customer_email}）\n'
-            f'お届け先: {body.prefecture}{body.city}{body.address_line1}\n\n'
-            f'【商品】\n{items_lines}\n\n'
+            + delivery_line
+            + f'【商品】\n{items_lines}\n\n'
             f'管理画面で確認してください: {SITE_ORIGIN}/admin'
         )
         # 2. 通知メールを送信し、失敗時は秘密情報を含めずエラーを記録する。

@@ -67,7 +67,7 @@ export default function HomeBrandShowcase() {
       {/* 見出し行（画面に入るとふわっと表示する）。番号や英語の小さなラベルは付けない */}
       <div className="home-brands-heading" data-reveal>
         <div>
-          <h2>{t('私たちのブランド', 'Our brands')}</h2>
+          <h2>{t('ブランド', 'Brands')}</h2>
         </div>
         <div className="home-brands-intro">
           <p>{t('植物との向き合い方から生まれた、3つのブランド。それぞれの世界をご紹介します。', 'Three brands, each shaped by a different way of living with plants.')}</p>

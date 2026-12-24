@@ -129,7 +129,7 @@ export default function Home() {
           <h1>{t(<>育て、仕立て、<br />ともに暮らす。</>, <>Grow it. Style it.<br />Live with it.</>)}</h1>
           {/* 導線: 塗りの角ボタン（ブランド）と下線リンク（ショップ）の 2 種類 */}
           <div className="home-hero-actions">
-            <Link to="/official/brands" className="site-btn">{t('ブランドを見る', 'Our brands')}</Link>
+            <Link to="/official/brands" className="site-btn">{t('ブランドを見る', 'View brands')}</Link>
             <Link to="/official/shop" className="site-link">{t('ショップへ', 'Visit the shop')}</Link>
           </div>
         </div>

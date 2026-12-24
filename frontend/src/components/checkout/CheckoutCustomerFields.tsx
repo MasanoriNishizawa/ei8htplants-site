@@ -37,6 +37,8 @@ interface CheckoutCustomerFieldsProps {
   t: (ja: string, en: string) => string
   /** 入力値の変更を親画面へ知らせる */
   onChange: (field: CheckoutCustomerFieldName, value: string) => void
+  /** 住所を任意にするか（省略時は false = 必須。イベント受け取りでは true） */
+  addressOptional?: boolean
 }
 
 /**
@@ -46,7 +48,7 @@ interface CheckoutCustomerFieldsProps {
  * @param props 表示値、id の接頭辞、翻訳関数、入力変更通知
  * @returns 注文フォームに置くお客様情報・お届け先の要素
  */
-export default function CheckoutCustomerFields({ values, uid, t, onChange }: CheckoutCustomerFieldsProps) {
+export default function CheckoutCustomerFields({ values, uid, t, onChange, addressOptional = false }: CheckoutCustomerFieldsProps) {
   /** 入力欄（枠線のみの四角い欄）に共通する見た目 */
   const inputStyle: CSSProperties = {
     width: '100%', boxSizing: 'border-box', padding: '11px 14px',
@@ -88,6 +90,7 @@ export default function CheckoutCustomerFields({ values, uid, t, onChange }: Che
         uid={uid}
         t={t}
         onChange={onChange}
+        optional={addressOptional}
       />
       <div style={{ marginBottom: 32 }}>
         <label htmlFor={`${uid}-note`} style={labelStyle}>{t('備考', 'Notes')}</label>

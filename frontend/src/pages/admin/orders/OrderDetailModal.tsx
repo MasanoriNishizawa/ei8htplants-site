@@ -101,10 +101,17 @@ export function OrderDetailModal({ detail, updating, error, onClose, onStatusCha
         {/* お届け先。項目名は購入画面 Checkout.tsx の入力欄の見出しに合わせる */}
         <section style={{ marginBottom: 20 }}>
           <p style={{ fontSize: 11, letterSpacing: 1, color: '#999', margin: '0 0 10px' }}>お届け先</p>
-          <Row label="郵便番号" value={detail.postal_code} />
-          <Row label="都道府県" value={detail.prefecture} />
-          <Row label="市区町村" value={detail.city} />
-          <Row label="番地・建物名" value={detail.address_line1} />
+          {/* イベント受け取りで住所が空の注文は、空欄の代わりに受け取り方法を示す */}
+          {detail.delivery_method === 'event' && !detail.postal_code && !detail.prefecture && !detail.city && !detail.address_line1 ? (
+            <Row label="お届け先" value="イベント受け取り（住所なし）" />
+          ) : (
+            <>
+            <Row label="郵便番号" value={detail.postal_code} />
+            <Row label="都道府県" value={detail.prefecture} />
+            <Row label="市区町村" value={detail.city} />
+            <Row label="番地・建物名" value={detail.address_line1} />
+            </>
+          )}
           {detail.address_line2 && <Row label="建物名・部屋番号" value={detail.address_line2} />}
           {detail.note && <Row label="備考" value={detail.note} />}
         </section>
