@@ -1,15 +1,19 @@
 """配送方法の入力と購入 ID の照合を確認する。外部サービスには接続しない。"""
+import re
 from unittest.mock import MagicMock
 
 import pytest
 
 from app.routes.orders import OrderBody, _checkout_fingerprint
+from tests.orders._attempts_fake import attach_pickup_codes
 from tests.orders.test_orders import ORDER_REQUEST, _make_admin_sb_for_create, _make_http_mock_success
 from tests.orders.test_orders_hardening import _post_order
 
 
 EVENT_ID = '11111111-1111-4111-8111-111111111111'
 OTHER_EVENT_ID = '22222222-2222-4222-8222-222222222222'
+# 変数の内容: KEY: 引換番号の確保の鍵（checkout_id の代わりのダミー）。
+KEY = '99999999-9999-4999-8999-999999999999'
 
 
 @pytest.mark.parametrize('delivery', [
@@ -64,8 +68,8 @@ def test_まとめて発送で表示送料が違えば決済前に409になる()
     http.post.assert_not_called()
 
 
-def test_公開中のイベントなら送料0円と引換番号が確定する():
-    """イベント名と引換番号はサーバーが確定する。"""
+def test_公開中のイベントなら送料0円とイベント名が確定し引換番号は使わない():
+    """イベント名はサーバーが確定する。送料の照合（行を作る前の検査でも呼ばれる）では引換番号を確保しない。"""
     from unittest.mock import patch
     from app.routes.orders import _resolve_shipping_fee
     body = OrderBody(**{**ORDER_REQUEST, 'delivery_method': 'event', 'event_id': EVENT_ID, 'expected_shipping_fee': 0})
@@ -75,7 +79,74 @@ def test_公開中のイベントなら送料0円と引換番号が確定する(
         fee, _, _ = _resolve_shipping_fee(body)
     assert fee == 0
     assert body._event_name == '植物市'
-    assert len(body._pickup_code) == 16
+    assert body._pickup_code is None
+    sb.rpc.assert_not_called()
+
+
+def _番号を確保する(key=KEY, **state):
+    """偽の reserve_pickup_code で _reserve_pickup_code を 1 回呼ぶ。
+
+    Args:
+        key: 確保の鍵
+        state: FakePickupCodes に入れる状態（collisions・error・forced・codes）
+
+    Returns:
+        (番号（503 なら None）, 503 の HTTPException（成功なら None）, 台帳の再現)
+    """
+    from unittest.mock import patch
+    from fastapi import HTTPException
+    from app.routes.orders import _reserve_pickup_code
+    sb = MagicMock()
+    fake = attach_pickup_codes(sb)
+    for name, value in state.items():
+        setattr(fake, name, value)
+    with patch('app.routes.orders.admin_supabase', sb):
+        try:
+            return _reserve_pickup_code(EVENT_ID, key), None, fake
+        except HTTPException as e:
+            return None, e, fake
+
+
+def test_引換番号は読み間違えやすい文字を除いた6文字で確保される():
+    """DB 関数に鍵・イベント・候補を渡し、返った番号を使う。候補に 0・O・1・I・L は混ざらない。"""
+    for _ in range(300):
+        code, error, fake = _番号を確保する()
+        assert error is None
+        assert re.fullmatch(r'[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}', code)
+        assert fake.calls == [{'p_reservation_key': KEY, 'p_event_id': EVENT_ID, 'p_code': code}]
+
+
+def test_引換番号の候補が重なったら同じ鍵で作り直す():
+    """2 回重なったら 3 回目の候補を使い、鍵は変えない。"""
+    code, error, fake = _番号を確保する(collisions=2)
+    assert error is None
+    assert len(fake.calls) == 3
+    assert {c['p_reservation_key'] for c in fake.calls} == {KEY}
+    assert code == fake.calls[2]['p_code']
+
+
+def test_確保済みの鍵なら候補ではなくDBが返した番号を使う():
+    """同じ鍵の再送・次の試行では、前に確保した番号のままになる。"""
+    code, error, fake = _番号を確保する(codes={KEY: 'ABC234'})
+    assert error is None
+    assert code == 'ABC234'
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.parametrize('state,calls', [
+    ({'error': RuntimeError('Key (code)=(ABC234) db down')}, 1),
+    ({'collisions': 99}, 5),
+    ({'forced': ['ABC1234567890123']}, 1),
+    ({'forced': [[]]}, 1),
+], ids=['呼び出しの失敗', '5回とも重なる', '形が違う', '文字列でない'])
+def test_引換番号を確保できなければ503で番号をログに出さない(state, calls, caplog):
+    """確保できない番号では続けない。呼び出しの失敗は 1 回で打ち切り、作り直しは 5 回まで。"""
+    code, error, fake = _番号を確保する(**state)
+    assert code is None
+    assert error.status_code == 503
+    assert len(fake.calls) == calls
+    for secret in ('ABC234', 'ABC1234567890123', *(c['p_code'] for c in fake.calls)):
+        assert secret not in caplog.text and secret not in error.detail
 
 
 @pytest.mark.parametrize('event,published,past', [(None, True, False), ({'name': '非公開'}, False, False), ({'name': '終了'}, True, True)])

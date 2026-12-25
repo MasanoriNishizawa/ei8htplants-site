@@ -1,5 +1,5 @@
 """checkout_attempts 表と、在庫・注文保存の DB 関数（attempt_reserve_stock / attempt_reserve_v2 / attempt_release_stock /
-attempt_save_order）のモック。
+attempt_save_order）、引換番号の確保（reserve_pickup_code。045）のモック。
 
 attempt_reserve_v2（041）は、在庫とポイントを一緒に確保する振る舞い（理由コード・スイッチ・会員・残高）を再現する。
 ポイントの口座は balances（会員 ID → 残高）、有効な会員は members、設定は point_settings に持つ。
@@ -248,6 +248,8 @@ class FakeAttempts:
         self.members: set = set()
         self.balances: dict = {}
         self.ledger: list = []
+        # 変数の内容: pickup: 引換番号の確保（reserve_pickup_code）の再現。
+        self.pickup = FakePickupCodes()
 
     def table(self) -> _Query:
         """新しいクエリを返す。
@@ -570,11 +572,89 @@ class FakeAttempts:
         return [{'saved_order_id': order_id, 'created': created}]
 
 
+class FakePickupCodes:
+    """DB 関数 reserve_pickup_code（045）の再現。確保した引換番号の台帳をメモリに持つ。
+
+    本物と同じく、同じ鍵なら前と同じ番号を返し、候補がほかの鍵の番号と重なれば None を返す。
+    """
+
+    def __init__(self) -> None:
+        """空の台帳を作る。
+
+        Returns:
+            なし。
+        """
+        # 1. 状態の初期化
+        # 変数の内容: codes: 確保の鍵 → 番号、calls: 呼び出しの引数の記録（呼ばれた順）、
+        #   collisions: 残りの「重なった」と返す回数（1 回ごとに減る）、error: execute() で投げる例外（None なら成功）、
+        #   forced: 指定があれば、台帳を見ずにそのまま返す値を 1 つ入れたリスト（想定外の戻り値の再現）。
+        self.codes: dict = {}
+        self.calls: list = []
+        self.collisions = 0
+        self.error: Exception | None = None
+        self.forced: list = []
+
+    def rpc(self, params: dict) -> _Rpc:
+        """reserve_pickup_code を呼ぶ。
+
+        Args:
+            params: 引数（p_reservation_key・p_event_id・p_code）
+
+        Returns:
+            execute().data が確保した番号（重なったら None）の応答。error の指定があれば execute() で例外
+        """
+        # 1. 呼び出しを記録し、失敗・想定外の戻り値・重なりの指定があればそれに従う
+        self.calls.append(params)
+        if self.error is not None:
+            return _Rpc(None, self.error)
+        if self.forced:
+            return _Rpc(self.forced[0])
+        key, code = params['p_reservation_key'], params['p_code']
+        # 2. 同じ鍵で確保済みなら、候補に関係なく前の番号を返す
+        if key in self.codes:
+            return _Rpc(self.codes[key])
+        # 3. 重なりの指定が残っているか、候補がほかの鍵の番号と重なれば、何も登録せず None
+        if self.collisions > 0:
+            self.collisions -= 1
+            return _Rpc(None)
+        if code in self.codes.values():
+            return _Rpc(None)
+        # 4. 登録して返す
+        self.codes[key] = code
+        return _Rpc(code)
+
+
+def attach_pickup_codes(sb: MagicMock) -> FakePickupCodes:
+    """checkout_attempts を使わない DB モックに、reserve_pickup_code だけメモリのものを差し込む（ほかの RPC は元のまま）。
+
+    Args:
+        sb: admin_supabase のモック
+
+    Returns:
+        FakePickupCodes（sb.pickup にも入れる）
+    """
+    # 1. 元の振る舞い（side_effect があればそれ、無ければ return_value）を覚えて、名前で振り分ける
+    fake = FakePickupCodes()
+    original_rpc = sb.rpc.side_effect
+    base_rpc = sb.rpc.return_value
+
+    def pick_rpc(name: str, params: dict | None = None):
+        """reserve_pickup_code ならメモリの応答、それ以外は元のモックを返す。"""
+        if name == 'reserve_pickup_code':
+            return fake.rpc(params or {})
+        return original_rpc(name, params) if original_rpc else base_rpc
+
+    sb.rpc.side_effect = pick_rpc
+    sb.pickup = fake
+    return fake
+
+
 def attach_attempts(sb: MagicMock) -> FakeAttempts:
     """admin_supabase のモックに、checkout_attempts の表と attempt_* の DB 関数だけメモリのものを差し込む。
 
     手順: 1. 元の table / rpc の振る舞いを覚える。2. checkout_attempts の表と attempt_* の関数だけ差し替え、
     それ以外（orders・products・decrement_stock など）は元のモックに任せる。
+    引換番号の確保（reserve_pickup_code）は fake.pickup に任せる。
 
     Args:
         sb: 既存のモック（table の振り分けを持っていてもよい）
@@ -610,9 +690,11 @@ def attach_attempts(sb: MagicMock) -> FakeAttempts:
             params: 引数
 
         Returns:
-            attempt_* ならメモリの応答、それ以外は元のモック
+            attempt_* と reserve_pickup_code ならメモリの応答、それ以外は元のモック
         """
-        # 1. attempt_* だけ差し替える
+        # 1. attempt_* と、引換番号の確保だけ差し替える
+        if name == 'reserve_pickup_code':
+            return fake.pickup.rpc(params or {})
         if name.startswith('attempt_'):
             return fake.rpc(name, params or {})
         return base_rpc

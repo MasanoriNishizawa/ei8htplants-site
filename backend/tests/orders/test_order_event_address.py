@@ -27,6 +27,7 @@ from app.routes.orders import (
     _build_snapshot,
     _checkout_fingerprint,
 )
+from tests.orders._attempts_fake import attach_pickup_codes
 from tests.orders.test_orders import ORDER_REQUEST, _make_admin_sb_for_create, _make_http_mock_success
 from tests.orders.test_orders_attempts import _PAID_TENDER, _snap, _sq_order, _sq_payment
 from tests.orders.test_orders_attempts import _env as _attempts_env
@@ -75,15 +76,17 @@ def _event_payload(**extra) -> dict:
 
 
 def _event_sb() -> MagicMock:
-    """checkout_id の無い注文（従来の流れ）用の DB モックに、公開中のイベント 1 件を返す読み取りを足す。
+    """checkout_id の無い注文（従来の流れ）用の DB モックに、公開中のイベント 1 件を返す読み取りを足す。引換番号の確保（045）も再現する。
 
     Returns:
-        admin_supabase のモック（events の select.eq.limit.execute が植物市を返す）
+        admin_supabase のモック（events の select.eq.limit.execute が植物市を返す。sb.pickup が引換番号の台帳の再現）
     """
     # 1. 注文作成用のモックに、イベントの読み取り結果を入れる（表の振り分けが無いので共通のチェーンに入れる）
     sb = _make_admin_sb_for_create()
     sb.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = [
         {'id': EVENT_ID, 'name': '植物市'}]
+    # 2. 引換番号の確保（reserve_pickup_code）だけメモリの再現に差し替える（在庫の RPC は元のまま）
+    attach_pickup_codes(sb)
     return sb
 
 

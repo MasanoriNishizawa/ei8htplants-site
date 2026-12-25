@@ -2,7 +2,8 @@
 
 背景:
     backend/tests の一部（members/test_points_v2_postgres.py・test_venue_points_postgres.py・
-    test_venue_use_postgres.py、orders/test_fulfillment_postgres.py）は、環境変数でコンテナ名を受け取り、
+    test_venue_use_postgres.py・test_free_points_postgres.py、orders/test_pickup_code_postgres.py・
+    test_fulfillment_postgres.py）は、環境変数でコンテナ名を受け取り、
     `docker exec <名前> psql ...` で SQL を流して本物の DB 関数を確かめる。環境変数が無ければスキップされる。
 
 テストが前提にしているコンテナの形（テストのコードから読み取ったもの）:
@@ -10,7 +11,7 @@
     - ネットワークは none（HostConfig.NetworkMode が none。外に一切つながらない）
     - POSTGRES_HOST_AUTH_METHOD=trust（psql -U postgres でパスワードなしに入る）
     - コンテナ名は固定（テストが assert で確かめる）
-        * ポイント系 3 ファイル: claude-points-test-041（環境変数 POINTS_V2_TEST_CONTAINER）。DB はファイルごとに分けて作り直す
+        * ポイント系 5 ファイル（会員のポイント 4 つと、注文の引換番号 1 つ）: claude-points-test-041（環境変数 POINTS_V2_TEST_CONTAINER）。DB はファイルごとに分けて作り直す
         * 発送日（040）:        codex-fulfillment-test-040（環境変数 FULFILLMENT_TEST_CONTAINER）。
                                 postgres DB に直接ロールと表を作るので、毎回まっさらなコンテナが要る
     - Supabase の役割（anon など）や auth スキーマの代用品は、テスト自身が SQL で作る（コンテナ側の準備は不要）
@@ -68,6 +69,8 @@ SPECS: tuple[DbContainerSpec, ...] = (
             "tests/members/test_points_v2_postgres.py",
             "tests/members/test_venue_points_postgres.py",
             "tests/members/test_venue_use_postgres.py",
+            "tests/members/test_free_points_postgres.py",
+            "tests/orders/test_pickup_code_postgres.py",
         ),
     ),
     DbContainerSpec(

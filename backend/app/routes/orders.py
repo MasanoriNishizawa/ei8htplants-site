@@ -11,7 +11,8 @@ Square の注文には商品の行ごとに按分した値引きを付け、送�
 受け取り方法（OrderBody.delivery_method）は 3 種類。
 - standard: 通常の発送。送料は送料表（shipping.py）から計算する
 - combined（まとめて発送）: 決済時の送料は 0 円。発送後に、確定した着払い送料を POST /api/orders/{id}/cod-shipping-notification でメールで知らせる
-- event（イベント受け取り）: 決済時の送料は 0 円。公開中で終了前のイベントを受け取り場所にし、引換番号（pickup_code）を発行して注文に保存する
+- event（イベント受け取り）: 決済時の送料は 0 円。公開中で終了前のイベントを受け取り場所にし、引換番号（pickup_code。6 文字）を
+  DB 関数 reserve_pickup_code（045）で重ならないように確保して注文に保存する。確保できなければ、在庫・決済に進まず 503
 
 配達日・引渡日の記録（040）: 管理者が GET・PUT /api/orders/{id}/fulfillment-date で、記録の読み出しと追記（訂正の履歴を残す）をする。
 更新の競合は DB 関数 record_order_fulfillment_date が版（revision）で検出する。
@@ -27,7 +28,6 @@ import json
 import logging
 import re
 import secrets
-import string
 import time
 import uuid
 from datetime import date, datetime, timezone
@@ -187,7 +187,8 @@ class OrderBody(BaseModel):
     event_id: Optional[str] = Field(default=None, max_length=64)
     # 受け取りイベントの名前（入力ではなくサーバーが _resolve_shipping_fee で DB から確定して入れる。未確定は None）
     _event_name: Optional[str] = PrivateAttr(default=None)
-    # イベント受け取りの引換番号（入力ではなくサーバーが _resolve_shipping_fee で発行して入れる。未発行は None）
+    # イベント受け取りの引換番号（入力ではなくサーバーが _reserve_pickup_code で確保して入れる。未確保は None）。
+    # 045 より前の注文の snapshot から戻したときは、以前の 16 文字の番号が入ることもある（形の検査はしない）
     _pickup_code: Optional[str] = PrivateAttr(default=None)
 
     @model_validator(mode='after')
@@ -1996,7 +1997,7 @@ def _delivery_columns(body: OrderBody) -> dict:
     """注文に保存する受け取り方法と確定済みイベント情報を返す。
 
     Args:
-        body: 注文の入力（_resolve_shipping_fee を通したあとで、イベント名・引換番号が入っているもの）
+        body: 注文の入力（_resolve_shipping_fee と _reserve_pickup_code を通したあとで、イベント名・引換番号が入っているもの）
 
     Returns:
         orders の列（delivery_method・event_id・event_name・pickup_code）の dict
@@ -2186,6 +2187,7 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
             f'顧客: {body.customer_name} <{body.customer_email}>\n'
             f'金額: {fmt_yen(snapshot["order"]["total"])}\n'
             f'{points_note}\n'
+            f'{_pickup_note(body)}'
             'Squareダッシュボードで支払いを確認し、支払い済みなら、在庫を確認したうえで注文を手動で補ってください。'
             'なお、手動で在庫を戻す（attempt_release_stock）前には、Square で注文が取り消し済みで支払いが無いことを必ず確認してください。',
         )
@@ -2204,6 +2206,7 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
                 f'顧客: {body.customer_name} <{body.customer_email}>\n'
                 f'金額: {fmt_yen(snapshot["order"]["total"])}\n'
                 f'{points_note}\n'
+                f'{_pickup_note(body)}'
                 '手作業での確認が必要です。既存の注文と Square の支払いを確かめてください。'
                 'SQL エディタで attempt_settle_charged_points を実行すると order_exists が返ります。\n'
                 f'エラー: {error_summary(e)}',
@@ -2218,6 +2221,7 @@ def _finish_attempt(checkout_id: str, attempt_no: int, snapshot: dict, payment_i
             f'顧客: {body.customer_name} <{body.customer_email}>\n'
             f'金額: {fmt_yen(snapshot["order"]["total"])}\n'
             f'{points_note}\n'
+            f'{_pickup_note(body)}'
             f'Squareダッシュボードで確認してください。同じ購入の再送で自動的に保存されます。\n'
             f'エラー: {error_summary(e)}',
         )
@@ -2815,6 +2819,7 @@ def _uncertain_charge_response(body: 'OrderBody', square_order_id: Optional[str]
         f'Square 注文 ID: {square_order_id}\n'
         f'お客様: {body.customer_name} <{body.customer_email}>\n'
         f'金額: {fmt_yen(total)}\n'
+        f'{_pickup_note(body)}'
         f'{_points_note(points_used)}\n'
         'Squareダッシュボードで決済の有無を確認し、決済されていれば手動で注文を処理、'
         + stock_guide,
@@ -3005,16 +3010,90 @@ def _check_subtotal(body: 'OrderBody', product_map: dict[str, dict], subtotal: i
     raise _price_changed_error(subtotal, fee)
 
 
+# 変数の内容: _PICKUP_CODE_CHARS: イベント受け取りの引換番号に使う文字（読み間違えやすい 0・O・1・I・L を除いた英大文字 23 種と数字 8 種の 31 種）。
+#   045 の表 event_pickup_codes の CHECK と同じ文字にそろえる（変えるときは両方を変える）。
+_PICKUP_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+# 変数の内容: _PICKUP_CODE_LENGTH: 引換番号の長さ（会場で管理者が目で見て注文者の名前と照らすので 6 文字。31 の 6 乗で約 8.9 億通り）。
+_PICKUP_CODE_LENGTH = 6
+# 変数の内容: _PICKUP_CODE_MAX_TRIES: 候補を試す最大の回数（最初の 1 回を含む。作り直すのは、ほかの注文の番号と重なったときだけ）。
+_PICKUP_CODE_MAX_TRIES = 5
+# 変数の内容: _PICKUP_CODE_RE: DB 関数が返した番号の形の検査（新しく確保した番号だけに使う。以前の 16 文字の番号には使わない）。
+_PICKUP_CODE_RE = re.compile(f'[{_PICKUP_CODE_CHARS}]{{{_PICKUP_CODE_LENGTH}}}')
+# 変数の内容: _PICKUP_CODE_UNAVAILABLE_MESSAGE: 引換番号を確保できなかったときの 503 の文言（お客様に見せる。番号は入れない）。
+_PICKUP_CODE_UNAVAILABLE_MESSAGE = '注文の受付を確認できません。時間をおいてお試しください。'
+
+
+def _reserve_pickup_code(event_id: Optional[str], reservation_key: str) -> str:
+    """イベント受け取りの引換番号（6 文字）を、DB 関数 reserve_pickup_code（045）で重ならないように確保して返す。
+
+    重ならないことは DB の主キーが保証する。候補はここで乱数で作るが、使うのは必ず DB が返した番号
+    （同じ鍵ですでに確保済みなら、候補ではなく前の番号が返るため）。
+    在庫・ポイントの確保と Square の呼び出しより前に呼ぶ。確保できなければ 503 にして、番号なし・未確保の番号では続けない。
+    番号はログにもエラー文にも出さない。
+
+    Args:
+        event_id: 受け取りイベントの ID（DB には調査用の控えとして残る）
+        reservation_key: 確保の鍵（UUID）。checkout_id 付きの注文は checkout_id（再送・次の試行でも同じ番号になる）、
+            checkout_id の無い注文は要求ごとに 1 回だけ作った uuid4。作り直しの間も同じ鍵を使い回す
+
+    Returns:
+        確保した引換番号（_PICKUP_CODE_CHARS の文字 6 文字）
+
+    Raises:
+        HTTPException(503): DB 関数の呼び出しに失敗した・候補が最大回数とも重なった・戻り値が 6 文字の番号の形でない
+    """
+    # 1. 候補を乱数で作って確保を試みる。戻り値が None（候補がほかの番号と重なった）のときだけ作り直す
+    for _ in range(_PICKUP_CODE_MAX_TRIES):
+        # 変数の内容: candidate: 今回の候補の番号、code: DB が返した、この鍵で確保済みの番号（重なったら None）。
+        candidate = ''.join(secrets.choice(_PICKUP_CODE_CHARS) for _ in range(_PICKUP_CODE_LENGTH))
+        try:
+            code = admin_supabase.rpc('reserve_pickup_code', {
+                'p_reservation_key': reservation_key, 'p_event_id': event_id, 'p_code': candidate,
+            }).execute().data
+        except Exception as e:
+            # 1-1. 呼び出しの失敗は 1 回で打ち切る（例外の本文には番号が入りうるので、型名とコードだけを記録する）
+            logger.error('引換番号の確保（reserve_pickup_code）に失敗しました: %s', error_summary(e))
+            raise HTTPException(503, _PICKUP_CODE_UNAVAILABLE_MESSAGE)
+        if code is None:
+            continue
+        # 2. 6 文字の番号の形でなければ、DB とサーバーの食い違いなので使わない（値はログに出さない）
+        if not isinstance(code, str) or not _PICKUP_CODE_RE.fullmatch(code):
+            logger.error('reserve_pickup_code の戻り値の形が想定外です: %s', type(code).__name__)
+            raise HTTPException(503, _PICKUP_CODE_UNAVAILABLE_MESSAGE)
+        return code
+    # 3. 最大回数とも重なった（現実にはほぼ起きない。DB 関数の異常の可能性がある）
+    logger.error('引換番号の候補が %s 回とも重なり、確保できませんでした', _PICKUP_CODE_MAX_TRIES)
+    raise HTTPException(503, _PICKUP_CODE_UNAVAILABLE_MESSAGE)
+
+
+def _pickup_note(body: 'OrderBody') -> str:
+    """管理者への CRITICAL 通知に入れる、イベント受け取りのイベント名と引換番号の行を作る（お客様には出さない）。
+
+    注文が保存されていないと引換番号が管理画面に出ないので、手作業で注文を補うときのために本文に書く。
+
+    Args:
+        body: 注文の入力（イベント名・引換番号が入っているもの）
+
+    Returns:
+        イベント受け取りなら 1 行（末尾に改行）。それ以外は空文字
+    """
+    # 1. イベント受け取りのときだけ行を作る
+    if body.delivery_method != 'event':
+        return ''
+    return f'受け取りイベント: {body._event_name}／引換番号: {body._pickup_code}\n'
+
+
 def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict[int, dict[str, int]]]:
     """サーバーの送料表と商品の発送サイズから送料を計算し、購入画面で見た送料（expected_shipping_fee）と照合する。在庫・決済より前に呼ぶ。
 
     イベント受け取りのときは、先に受け取りイベントを DB で確かめる（読めなければ 503、非公開・終了済みなら 400）。
-    確かめたら body の _event_name にイベント名を、_pickup_code に引換番号（英大文字と数字 16 文字の乱数）を書き込む（body を変更する）。
+    確かめたら body の _event_name にイベント名を書き込む（body を変更する）。引換番号はここでは確保しない
+    （行を作る前の検査でも呼ばれるので、番号を無駄に使わないため。_reserve_pickup_code を在庫確保の直前に呼ぶ）。
     まとめて発送・イベント受け取りは決済時の送料が 0 円なので、送料表を読まずに (0, {}, {}) を返す
     （expected_shipping_fee が 0 以外なら 409）。
 
     Args:
-        body: 注文の入力（イベント受け取りのときは _event_name・_pickup_code が書き込まれる）
+        body: 注文の入力（イベント受け取りのときは _event_name が書き込まれる）
 
     Returns:
         (送料の合計（円）, 内訳 {発送サイズ: {"quantity", "amount"}}, 使った送料表) のタプル。
@@ -3026,7 +3105,7 @@ def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict
         HTTPException(409): expected_shipping_fee があり、サーバーの送料と違う（detail は code 付きの辞書）
         HTTPException(503): イベント・送料表・商品の発送サイズを確認できない（既定額で決済しない）
     """
-    # 1. イベント受け取りなら、公開中かつ終了前のイベントを決済前に確定し、イベント名と引換番号を body に入れる。
+    # 1. イベント受け取りなら、公開中かつ終了前のイベントを決済前に確定し、イベント名を body に入れる。
     if body.delivery_method == 'event':
         try:
             rows = admin_supabase.table('events').select('*').eq('id', body.event_id).limit(1).execute().data
@@ -3037,7 +3116,6 @@ def _resolve_shipping_fee(body: 'OrderBody') -> tuple[int, dict[int, dict], dict
         if not event or not is_event_published(event) or is_past_event(event):
             raise HTTPException(400, '選択されたイベントは受け付けていません。')
         body._event_name = event['name']
-        body._pickup_code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(16))
     # 2. まとめて発送とイベント受け取りは決済時の送料が 0 円（画面の送料が 0 円以外なら 409）。
     if body.delivery_method != 'standard':
         if body.expected_shipping_fee is not None and body.expected_shipping_fee != 0:
@@ -3326,7 +3404,8 @@ def _is_free_order(body: 'OrderBody', member_id: Optional[str], subtotal: int, s
 def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] = None) -> dict:
     """checkout_id 付きの注文の流れ。checkout_attempts を唯一の状態の源にして、在庫・決済・保存を進める。
 
-    1. 旧注文の照会 → 試行の振り分け（_begin_attempt）。2. 購入内容を snapshot に確定して保存し、在庫を原子的に確保。
+    1. 旧注文の照会 → 試行の振り分け（_begin_attempt）。2. イベント受け取りなら引換番号を確保し（045）、購入内容を
+    snapshot に確定して保存し、在庫を原子的に確保。
     3. 試行がまだ processing かを確かめてから Square の注文を作り、ID を（processing を条件に）保存して決済
     （recover が failed に確定した試行では、Square の注文作成・決済に進まない）。
     4. 決済成功（payment.status=COMPLETED）を記録し、snapshot から注文を保存。
@@ -3458,6 +3537,11 @@ def _create_order_with_attempts(body: 'OrderBody', authorization: Optional[str] 
         #        どちらも在庫とポイントの確保の前なので、下の except で試行を failed にするだけ（何も戻すものは無い）
         # 変数の内容: is_free: 全額ポイント払い（カードの決済なし）の注文なら True。
         is_free = _is_free_order(body, member_id, subtotal, shipping_fee, total)
+        # 2-4-2. （045）イベント受け取りなら、金額・トークンの照合がすべて済んだここで引換番号を確保する（snapshot に入れるため）。
+        #        鍵は checkout_id なので、失敗のあと次の試行に進んでも同じ番号になる。確保できなければ 503 で、
+        #        在庫・ポイントの確保にも Square にも進まない（下の except で試行を failed にする）
+        if body.delivery_method == 'event':
+            body._pickup_code = _reserve_pickup_code(body.event_id, cid)
         snapshot = _build_snapshot(body, product_map, subtotal, shipping_fee, total)
         # 2-5. ポイントを使うときは snapshot の order に points_used を入れる（DB の attempt_reserve_v2 が、合計の式と
         #      引数の使用ポイントと照合する）。使わないときはキー自体を入れない（従来の snapshot と同じ形のまま）
@@ -3565,6 +3649,10 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown
     # （044）合計が 1 円以上なのにカードのトークンが無ければ、在庫確保の前に断る
     if not body.source_id:
         raise HTTPException(400, _SOURCE_REQUIRED_MESSAGE)
+    # （045）イベント受け取りなら、在庫確保の前に引換番号を確保する（できなければ 503。まだ何も戻すものは無い）。
+    # 鍵はこの要求で 1 回だけ作る UUID（候補の作り直しの間は _reserve_pickup_code の中で使い回す）
+    if body.delivery_method == 'event':
+        body._pickup_code = _reserve_pickup_code(body.event_id, str(uuid.uuid4()))
     reserved = _reserve_stock(body, product_map)
 
     # 2. Square 決済（失敗したら在庫を戻す。時間切れのときは決済された可能性があるので戻さない）
@@ -3600,7 +3688,8 @@ def _create_order_plain(body: 'OrderBody', shipping_fee: int, shipping_breakdown
             f'課金が完了しましたが注文レコードの作成に失敗しました。\n\n'
             f'Square Payment ID: {payment_id}\n'
             f'顧客: {body.customer_name} <{body.customer_email}>\n'
-            f'金額: {fmt_yen(total)}\n\n'
+            f'金額: {fmt_yen(total)}\n'
+            f'{_pickup_note(body)}\n'
             f'Squareダッシュボードで確認し、手動で注文を処理してください。\n'
             f'エラー: {error_summary(e)}',
         )
@@ -3642,6 +3731,7 @@ def create_order(body: OrderBody, request: Request, authorization: Optional[str]
             member_unavailable・invalid_points・invalid_items（DB の確保での拒否）
         HTTPException(503): ポイントの設定・残高を読めない場合（code=points_unavailable）
         HTTPException(503): 送料表を確認できない場合（決済・在庫確保の前）
+        HTTPException(503): イベント受け取りの引換番号を確保できない場合（決済・在庫確保の前。045）
         HTTPException(402): Square 決済が失敗した場合
         HTTPException(404): 商品が存在しない場合
         HTTPException(409): 在庫不足・在庫競合、同じ checkout_id が別の購入内容に使われた場合、

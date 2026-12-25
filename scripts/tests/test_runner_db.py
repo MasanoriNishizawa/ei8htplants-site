@@ -240,7 +240,7 @@ class TestDbContainers(unittest.TestCase):
         """pytest の代わりの本体が例外を投げても、finally でコンテナを消し、例外は呼び出し元へ届く。"""
         docker = FakeDocker()
         with self.assertRaises(RuntimeError):
-            with _open(docker, ["tests/orders"]):
+            with _open(docker, ["tests/orders/test_fulfillment_postgres.py"]):
                 raise RuntimeError("pytest の起動に失敗")
         self.assertEqual(docker.commands("rm"), [["rm", "-f", "-v", "id-codex-fulfillment-test-040"]])
 
@@ -260,7 +260,7 @@ class TestDbContainers(unittest.TestCase):
         # clock: 呼ばれるたびに 10 秒進む時計（上限 90 秒をすぐに超える）。
         ticks = iter(range(0, 10_000, 10))
         docker = FakeDocker(ready_after=None)
-        with _open(docker, ["tests/orders"], monotonic=lambda: next(ticks)) as setup:
+        with _open(docker, ["tests/orders/test_fulfillment_postgres.py"], monotonic=lambda: next(ticks)) as setup:
             self.assertEqual(setup.env, {})
         self.assertIn("準備できませんでした", setup.skip_reason)
         self.assertEqual(len(docker.commands("rm")), 1)
@@ -268,11 +268,22 @@ class TestDbContainers(unittest.TestCase):
     def test_準備待ちの最中に中断の合図が立てば待ちをやめてコンテナを消す(self):
         """cancelled が True になったら準備確認をやめ、起動済みのコンテナを消す。"""
         docker = FakeDocker(ready_after=None)
-        with _open(docker, ["tests/orders"], cancelled=lambda: len(docker.commands("exec")) >= 2) as setup:
+        with _open(docker, ["tests/orders/test_fulfillment_postgres.py"], cancelled=lambda: len(docker.commands("exec")) >= 2) as setup:
             pass
         self.assertIn("中断の合図", setup.skip_reason)
         self.assertEqual(len(docker.commands("exec")), 2)
         self.assertEqual(len(docker.commands("rm")), 1)
+
+    def test_ordersフォルダを指定すると発送日と引換番号の2つのコンテナが要る(self):
+        """tests/orders には発送日（040）と引換番号（045）の DB テストがあるので、2 つのコンテナを用意して、どちらも消す。"""
+        docker = FakeDocker()
+        with _open(docker, ["tests/orders"]) as setup:
+            self.assertIn("FULFILLMENT_TEST_CONTAINER", setup.env)
+            self.assertIn("POINTS_V2_TEST_CONTAINER", setup.env)
+        self.assertEqual(
+            sorted(c[-1] for c in docker.commands("rm")),
+            ["id-claude-points-test-041", "id-codex-fulfillment-test-040"],
+        )
 
     def test_IDを受け取れなかったコンテナもラベルで見つけて消す(self):
         """docker run の途中で止まって ID が分からないものも、この実行のラベルで探して消す。"""
