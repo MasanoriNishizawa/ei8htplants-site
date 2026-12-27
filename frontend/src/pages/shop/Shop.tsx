@@ -24,8 +24,6 @@ const SORT_OPTIONS: { key: SortKey; ja: string; en: string }[] = [
   { key: 'priceAsc', ja: '価格の安い順', en: 'Price: Low to High' },
   { key: 'priceDesc', ja: '価格の高い順', en: 'Price: High to Low' },
 ]
-/** 「残りわずか」とみなす在庫数の上限（1 以上この数以下） */
-const LOW_STOCK_MAX = 3
 
 /** セクションの見出し（h2）の見た目: 明朝体・立体（斜体にしない）。英語の小さなラベルは付けない */
 const SECTION_TITLE: React.CSSProperties = {
@@ -341,8 +339,6 @@ function ArticleCard({ article }: { article: Article }) {
  * @returns 商品ページへのリンク（マウスを乗せると画像が少し拡大する）
  */
 function ProductCard({ product, favorite, onToggleFavorite }: { product: Product; favorite: boolean; onToggleFavorite: () => void }) {
-  // 現在の表示言語に合わせて文言を選ぶ翻訳関数
-  const t = useT()
   // 商品ページへのリンクの行き先を決めるショップのスコープ
   const scope = useShopScope()
   return (
@@ -366,12 +362,6 @@ function ProductCard({ product, favorite, onToggleFavorite }: { product: Product
             <img loading="lazy" decoding="async" src={product.image_urls[0]} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }} />
           ) : (
             <div style={{ width: '100%', height: '100%', background: '#e0dbd2' }} />
-          )}
-          {/* 在庫がわずか（1 〜 LOW_STOCK_MAX）のとき画像の左下に「残りわずか」を出す */}
-          {product.stock > 0 && product.stock <= LOW_STOCK_MAX && (
-            <span style={{ position: 'absolute', left: 8, bottom: 8, fontFamily: SANS, fontSize: 12, letterSpacing: '1px', color: '#fffdf9', background: 'rgba(192,57,43,0.9)', padding: '3px 10px' }}>
-              {t('残りわずか', 'Low stock')}
-            </span>
           )}
           {/* 在庫切れは画像を暗くして「SOLD OUT」を重ねる */}
           {product.stock === 0 && (

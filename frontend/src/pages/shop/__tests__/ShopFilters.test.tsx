@@ -1,5 +1,5 @@
 /**
- * pages/shop/Shop.tsx の並び替え・在庫ありのみ・お気に入りだけ・URL クエリ・残りわずか・0 件表示のテスト
+ * pages/shop/Shop.tsx の並び替え・在庫ありのみ・お気に入りだけ・URL クエリ・残りわずかを出さないこと・0 件表示のテスト
  * api はモックで、本番には接続しない。お気に入りは localStorage（useFavorites）をそのまま使う
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -240,17 +240,16 @@ describe('Shop の並び替え・絞り込み', () => {
     expect(await screen.findByText('現在販売中の商品はありません。')).toBeInTheDocument()
   })
 
-  it('在庫が 1〜3 の商品にだけ「残りわずか」が出る（0 と 4 以上には出ない）', async () => {
+  it('在庫が少ない商品（1〜3）にも「残りわずか」は出ない（売り切れの SOLD OUT だけが出る）', async () => {
     renderShop()
     await screen.findByText('鉢A')
-    // 鉢C（2）・鉢D（3）の 2 件だけ
-    expect(screen.getAllByText('残りわずか')).toHaveLength(2)
+    // 1. 鉢C（在庫 2）・鉢D（在庫 3）のカードを含め、一覧のどこにも「残りわずか」は出ない
+    expect(screen.queryByText('残りわずか')).toBeNull()
     const card = (name: string) => screen.getByRole('link', { name: new RegExp(name) })
-    expect(within(card('鉢C')).getByText('残りわずか')).toBeInTheDocument()
-    expect(within(card('鉢D')).getByText('残りわずか')).toBeInTheDocument()
-    expect(within(card('鉢B')).queryByText('残りわずか')).toBeNull()
-    expect(within(card('鉢E')).queryByText('残りわずか')).toBeNull()
-    expect(within(card('鉢A')).queryByText('残りわずか')).toBeNull()
+    expect(within(card('鉢C')).queryByText('残りわずか')).toBeNull()
+    expect(within(card('鉢D')).queryByText('残りわずか')).toBeNull()
+    // 2. 売り切れ（在庫 0）の鉢B には、これまでどおり SOLD OUT が出る
+    expect(within(card('鉢B')).getByText('SOLD OUT')).toBeInTheDocument()
   })
 
   it('売り切れの商品には金額が出ず、在庫がある商品には金額が出る', async () => {
@@ -272,14 +271,14 @@ describe('Shop の並び替え・絞り込み', () => {
     expect(screen.getAllByText('SOLD OUT')).toHaveLength(1)
   })
 
-  it('英語表示では並び替え・チェック・残りわずかが英語になる', async () => {
+  it('英語表示では並び替え・チェックが英語になり、Low stock は出ない', async () => {
     localStorage.setItem('site-lang', 'en')
     renderShop()
     await screen.findByText('鉢A')
     expect(screen.getByRole('checkbox', { name: 'In stock only' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Favorites only' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Price: Low to High' })).toBeInTheDocument()
-    expect(screen.getAllByText('Low stock')).toHaveLength(2)
+    expect(screen.queryByText('Low stock')).toBeNull()
   })
 })
 

@@ -19,9 +19,6 @@ import { trackEcommerce } from '../../lib/analytics'
 import { toEcommerceItem, trackAddToCart, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
 import { SERIF, SANS } from '../home/homeTypography'
 
-/** 「残りわずか」とみなす在庫数の上限（一覧と同じ） */
-const LOW_STOCK_MAX = 3
-
 /** ページの背景色（公式サイト共通のエクリュ。.site-theme の外で開いたときは今までの生成り） */
 const BG = 'var(--c-bg, #faf9f7)'
 /**
@@ -221,7 +218,6 @@ export default function ShopProduct() {
               {!soldOut && <span style={{ fontFamily: SERIF, fontSize: 28, color: 'var(--c-ink)' }}>{formatYen(product.price)}</span>}
               {!soldOut && <span style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>}
               {soldOut && <span style={{ fontFamily: SANS, fontSize: 13, color: '#b0362a' }}>{t('売り切れ', 'Sold out')}</span>}
-              {!soldOut && product.stock <= LOW_STOCK_MAX && <span style={{ fontFamily: SANS, fontSize: 13, color: '#b0362a' }}>{t('残りわずか', 'Low stock')}</span>}
               {/* お気に入りのハート（右端） */}
               <span style={{ marginLeft: 'auto', alignSelf: 'center' }}>
                 <FavoriteButton active={isFavorite(product.id)} onToggle={() => {
