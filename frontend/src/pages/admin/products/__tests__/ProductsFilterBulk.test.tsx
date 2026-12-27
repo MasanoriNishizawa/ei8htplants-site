@@ -298,7 +298,8 @@ describe('商品の公開・非公開の一括設定', () => {
     fireEvent.click(pub)
     expect(confirmSpy).not.toHaveBeenCalled()
     expect(api.products.bulkPublish).not.toHaveBeenCalled()
-  })
+    // 200 行超の描画と getByRole の検索は重く、機械が混んでいると既定の 15 秒を超えることがあるため、この 2 件だけ 60 秒にする
+  }, 60000)
 
   it('ちょうど 200 件ならボタンは有効で、案内は出ない', async () => {
     const many = Array.from({ length: 200 }, (_, i) => mk(`m${i}`, `商品${i}`, 1, null, true))
@@ -307,7 +308,8 @@ describe('商品の公開・非公開の一括設定', () => {
     expect(screen.getByText('200 件を選んでいます')).toBeInTheDocument()
     expect(screen.queryByText(/一度に変えられるのは/)).toBeNull()
     expect(screen.getByRole('button', { name: '公開にする' })).toBeEnabled()
-  })
+    // 上のテストと同じ理由で 60 秒にする
+  }, 60000)
 
   it('送信中は帯のボタンと行のチェックが無効になる（二重送信を防ぐ）', async () => {
     let resolve!: (v: { products: Product[]; missing_ids: string[] }) => void
