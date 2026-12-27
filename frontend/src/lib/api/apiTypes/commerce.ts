@@ -76,6 +76,14 @@ export interface ProductBody {
  */
 export type ProductUpdateBody = Omit<ProductBody, 'brands' | 'stock'> & Partial<Pick<ProductBody, 'brands' | 'stock'>>
 
+/** 商品の公開・非公開の一括設定（PATCH /products/bulk-publish）の結果 */
+export interface ProductBulkPublishResult {
+  /** 更新された商品の行（一覧と同じ形） */
+  products: Product[]
+  /** 見つからなかった商品 ID（無ければ空配列） */
+  missing_ids: string[]
+}
+
 /** 受け取り方法（standard: 通常配送、combined: 同梱、event: イベントでの受け取り） */
 export type DeliveryMethod = 'standard' | 'combined' | 'event'
 

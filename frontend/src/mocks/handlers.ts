@@ -801,6 +801,23 @@ export const handlers = [
     return HttpResponse.json({ ok: true })
   }),
 
+  // 商品の公開・非公開の一括設定（公開状態だけを変える。見つからない ID は missing_ids で返す）
+  http.patch('/api/products/bulk-publish', async ({ request }) => {
+    // 対象の ID と設定する公開状態
+    const { ids, is_published } = (await request.json()) as { ids: string[]; is_published: boolean }
+    // 更新した商品の行
+    const products: Product[] = []
+    // 見つからなかった ID
+    const missing_ids: string[] = []
+    for (const id of ids) {
+      const idx = store.products.findIndex((p) => p.id === id)
+      if (idx < 0) { missing_ids.push(id); continue }
+      store.products[idx] = { ...store.products[idx], is_published }
+      products.push(store.products[idx])
+    }
+    return HttpResponse.json({ products, missing_ids })
+  }),
+
   // 商品の在庫の変更（無ければ 404。更新後の行を返す）
   http.patch('/api/products/:id/stock', async ({ params, request }) => {
     // 在庫数を変更する商品が並んでいる位置

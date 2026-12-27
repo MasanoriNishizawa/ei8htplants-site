@@ -87,8 +87,8 @@ describe('ProductList の商品一覧表示と操作', () => {
     expect(within(publishedRow).getByText('0')).toBeInTheDocument()
     expect(within(publishedRow).getByRole('button', { name: /公開中/ })).toHaveTextContent('公開中')
     expect(within(draftRow).queryByRole('img')).not.toBeInTheDocument()
-    // 画像が無い場合は、画像セルに灰色の 48px プレースホルダーを表示する。
-    const placeholder = draftRow.querySelector('td:first-child > div')
+    // 画像が無い場合は、画像セルに灰色の 48px プレースホルダーを表示する（先頭は選択のチェックの列なので、画像は 2 番目のセル）。
+    const placeholder = draftRow.querySelector('td:nth-child(2) > div')
     expect(placeholder).not.toBeNull()
     expect(placeholder).toHaveStyle({ width: '48px', height: '48px', background: '#f5f5f8' })
     expect(within(draftRow).getByText('—')).toBeInTheDocument()
@@ -172,5 +172,53 @@ describe('ProductList の商品一覧表示と操作', () => {
     for (const row of screen.getAllByRole('row').slice(1)) {
       expect(row.querySelector('td.admin-sticky-col')).not.toBeNull()
     }
+  })
+})
+
+describe('ProductList の選択と絞り込みの表示（FE-GL）', () => {
+  it('商品が 0 件のとき、絞り込み中なら「該当する商品がありません。」、そうでなければ「商品がありません。」を出す', () => {
+    const { unmount } = render(<ProductList products={[]} loading={false} pageError="" busyId={null} onTogglePublish={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} filtered />)
+    expect(screen.getByText('該当する商品がありません。')).toBeInTheDocument()
+    unmount()
+    renderProductList({ products: [] })
+    expect(screen.getByText('商品がありません。')).toBeInTheDocument()
+  })
+
+  it('エラーがあるときは、0 件でも空一覧の案内を出さない', () => {
+    renderProductList({ products: [], pageError: '失敗しました', filtered: true })
+    expect(screen.queryByText('該当する商品がありません。')).toBeNull()
+    expect(screen.queryByText('商品がありません。')).toBeNull()
+  })
+
+  it('各行に「「商品名」を選ぶ」のチェックがあり、選んでいる ID のものだけがチェック済みになる', () => {
+    renderProductList({ selectedIds: new Set(['product-2']) })
+    expect(screen.getByRole('checkbox', { name: '「斑入りの鉢」を選ぶ' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '「素焼きの鉢」を選ぶ' })).toBeChecked()
+  })
+
+  it('行のチェックを押すと対象の商品を、見出しのチェックを押すと全選択の処理を親画面へ渡す', () => {
+    const onToggleSelect = vi.fn<(product: Product) => void>()
+    const onToggleSelectAll = vi.fn<() => void>()
+    renderProductList({ onToggleSelect, onToggleSelectAll })
+    fireEvent.click(screen.getByRole('checkbox', { name: '「斑入りの鉢」を選ぶ' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '表示中の商品をすべて選ぶ' }))
+    expect(onToggleSelect).toHaveBeenCalledExactlyOnceWith(publishedProduct)
+    expect(onToggleSelectAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('見出しのチェックは allSelected を反映し、商品が 0 件なら無効になる', () => {
+    const { unmount } = render(<ProductList products={[publishedProduct]} loading={false} pageError="" busyId={null} onTogglePublish={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} allSelected />)
+    expect(screen.getByRole('checkbox', { name: '表示中の商品をすべて選ぶ' })).toBeChecked()
+    unmount()
+    renderProductList({ products: [] })
+    expect(screen.getByRole('checkbox', { name: '表示中の商品をすべて選ぶ' })).toBeDisabled()
+  })
+
+  it('一括設定の送信中（bulkBusy）は、チェック・公開切り替え・削除が無効になる', () => {
+    renderProductList({ bulkBusy: true })
+    expect(screen.getByRole('checkbox', { name: '「斑入りの鉢」を選ぶ' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: '表示中の商品をすべて選ぶ' })).toBeDisabled()
+    for (const b of screen.getAllByRole('button', { name: /公開状態を切り替える/ })) expect(b).toBeDisabled()
+    for (const b of screen.getAllByRole('button', { name: '削除' })) expect(b).toBeDisabled()
   })
 })

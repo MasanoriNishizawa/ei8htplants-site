@@ -26,6 +26,7 @@ export type {
   Product,
   ProductBody,
   ProductUpdateBody,
+  ProductBulkPublishResult,
   FulfillmentDateEntry,
   FulfillmentDateResult,
   FulfillmentDatePayload,

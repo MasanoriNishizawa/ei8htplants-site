@@ -8,7 +8,9 @@ import { failMessage } from '../shared/errorMessage'
 import ProductList from './ProductList'
 import { MobileModalStyle, useMobileModal } from '../shared/useMobileModal'
 import { DEFAULT_SHIPPING_SIZE, SHIPPING_SIZES, shippingSizeLabel } from '../../../lib/shop/shippingSizes'
-import { errorBoxStyle } from '../shared/adminStyles'
+import { compactControlStyle, errorBoxStyle } from '../shared/adminStyles'
+import { BULK_PUBLISH_MAX, areAllSelected, bulkConfirmMessage, bulkResultMessage, pruneSelection, toggleAllVisible, toggleSelected } from './productBulk'
+import { CATEGORY_FILTER_OPTIONS, STOCK_FILTER_OPTIONS, filterProducts, type CategoryFilter, type StockFilter } from './productFilters'
 
 
 
@@ -63,6 +65,29 @@ export default function AdminProducts() {
   const [saveError, setSaveError] = useState('')
   /** 削除・公開切り替えを処理中の商品の id（二重押しを防ぐ） */
   const [busyId, setBusyId] = useState<string | null>(null)
+  /** 一覧の在庫の絞り込み（初期値はすべて） */
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all')
+  /** 一覧のカテゴリーの絞り込み（初期値はすべて） */
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
+  /** どちらかの絞り込みが「すべて」以外か */
+  const isFiltering = stockFilter !== 'all' || categoryFilter !== 'all'
+  /** 在庫・カテゴリーの両方に合う商品だけの一覧（絞り込みなしなら全件） */
+  const visibleProducts = filterProducts(products, stockFilter, categoryFilter)
+  /** 一括設定のために選んでいる商品 ID の集合 */
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
+  /** 一括設定を送信中か（二重送信と、1 件ずつの操作との衝突を防ぐ） */
+  const [bulkBusy, setBulkBusy] = useState(false)
+  /** 一括設定の成功の文言（一覧の上に出す。空なら出さない） */
+  const [bulkNotice, setBulkNotice] = useState('')
+  /** 選択のうち、いま一覧に出ているものだけ（絞り込みで消えた商品を一括操作しないため、描画ごとに求める） */
+  const selectedVisible = pruneSelection(selectedIds, visibleProducts)
+  /** 選んでいる件数 */
+  const selectedCount = selectedVisible.size
+  /** 選んだ件数が一度に変えられる上限を超えているか */
+  const overBulkLimit = selectedCount > BULK_PUBLISH_MAX
+
+  // 絞り込み・削除で一覧から消えた商品を、選択の state からも外す（変化が無ければ同じ集合なので再描画しない）
+  useEffect(() => { setSelectedIds((prev) => pruneSelection(prev, visibleProducts)) }, [visibleProducts])
 
   /** 編集モーダルに、開いたときから変更があるか */
   const isDirty = editing !== null && snapshotOf(form, blocks, tagInput) !== initialSnapshot
@@ -261,6 +286,43 @@ export default function AdminProducts() {
     }
   }
 
+  /**
+   * 選んだ商品の公開・非公開を一括で設定する（確認のあと）
+   * 1. 0 件・上限超え・送信中なら何もしない
+   * 2. 確認し、OK なら送信中にして API を呼ぶ
+   * 3. 成功: 返った行で一覧を置き換え、選択を解除し、成功の文言を出す。見つからなかった商品があれば一覧を読み直して外す
+   * 4. 失敗: エラーを出し、結果が分からないので一覧を読み直す（選択は残す）
+   * @param publish - true なら公開にする、false なら非公開にする
+   * @returns なし
+   */
+  const handleBulkPublish = async (publish: boolean) => {
+    // 1. 送れない状態なら止める
+    if (bulkBusy || selectedCount === 0 || overBulkLimit) return
+    // 2. 確認
+    if (!confirm(bulkConfirmMessage(selectedCount, publish))) return
+    /** 送る商品 ID（いま見えている選択だけ） */
+    const ids = [...selectedVisible]
+    setBulkBusy(true)
+    setPageError('')
+    setBulkNotice('')
+    try {
+      // 3. 成功
+      const res = await api.products.bulkPublish(ids, publish)
+      /** 返った行を ID で引く表 */
+      const updatedById = new Map(res.products.map((p) => [p.id, p]))
+      setProducts((prev) => prev.map((x) => updatedById.get(x.id) ?? x))
+      setSelectedIds(new Set())
+      setBulkNotice(bulkResultMessage(res.products.length, publish, res.missing_ids.length))
+      if (res.missing_ids.length > 0) load()
+    } catch (e) {
+      // 4. 失敗（結果が分からないことがあるので、今の状態を読み直す）
+      setPageError(failMessage('公開状態の一括設定に失敗しました', e))
+      load()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   /** 編集モーダルの入力欄（商品名・価格・在庫・タグ）の共通の見た目。横幅いっぱい */
   const inputStyle: React.CSSProperties = {
     width: '100%', boxSizing: 'border-box', padding: '9px 12px',
@@ -282,8 +344,48 @@ export default function AdminProducts() {
       {pageError && <p role="alert" style={errorBoxStyle}>{pageError}</p>}
 
       {/* 商品一覧の表示は専用コンポーネントへ渡し、操作処理はこの画面に残す */}
+      {/* 絞り込み（在庫・カテゴリー。両方に合う商品だけを出す。スマホでは折り返す） */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 20px', margin: '0 0 16px' }}>
+        <div>
+          <label htmlFor="product-filter-stock" style={{ display: 'block', fontSize: 13, color: 'var(--c-body)', marginBottom: 6 }}>在庫</label>
+          <select id="product-filter-stock" value={stockFilter} onChange={(e) => setStockFilter(e.target.value as StockFilter)} style={compactControlStyle}>
+            {STOCK_FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="product-filter-category" style={{ display: 'block', fontSize: 13, color: 'var(--c-body)', marginBottom: 6 }}>カテゴリー</label>
+          <select id="product-filter-category" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)} style={compactControlStyle}>
+            {CATEGORY_FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+      </div>
+      {/* 絞り込み中だけ、該当の件数と全体の件数を出す */}
+      {isFiltering && !loading && (
+        <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--c-muted)' }}>{visibleProducts.length} 件（全 {products.length} 件）</p>
+      )}
+
+      {/* 一括設定の成功の文言（緑の控えめな表示） */}
+      {bulkNotice && <p role="status" style={{ color: '#155724', fontSize: 13, margin: '0 0 16px', padding: '8px 14px', background: '#d4edda', borderRadius: 4, border: '1px solid #c3e6cb' }}>{bulkNotice}</p>}
+
+      {/* 一括操作の帯（1 件以上選んでいるときだけ） */}
+      {selectedCount > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', margin: '0 0 16px', padding: '10px 14px', background: 'var(--c-surface)', border: '1px solid var(--c-border)' }}>
+          <span style={{ fontSize: 13, color: 'var(--c-ink)' }}>{selectedCount} 件を選んでいます</span>
+          <button onClick={() => handleBulkPublish(true)} disabled={bulkBusy || overBulkLimit} style={{ padding: '5px 14px', border: '1px solid #dddde8', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>公開にする</button>
+          <button onClick={() => handleBulkPublish(false)} disabled={bulkBusy || overBulkLimit} style={{ padding: '5px 14px', border: '1px solid #dddde8', background: '#fff', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>非公開にする</button>
+          <button onClick={() => setSelectedIds(new Set())} disabled={bulkBusy} style={{ padding: '5px 14px', border: 'none', background: 'none', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', color: 'var(--c-muted)', textDecoration: 'underline' }}>選択を解除</button>
+          {overBulkLimit && <span role="alert" style={{ fontSize: 12, color: '#c0392b' }}>一度に変えられるのは {BULK_PUBLISH_MAX} 件までです。選びなおしてください</span>}
+        </div>
+      )}
+
       <ProductList
-        products={products}
+        selectedIds={selectedVisible}
+        allSelected={areAllSelected(selectedVisible, visibleProducts)}
+        bulkBusy={bulkBusy}
+        onToggleSelect={(p) => setSelectedIds(toggleSelected(selectedVisible, p.id))}
+        onToggleSelectAll={() => setSelectedIds(toggleAllVisible(selectedVisible, visibleProducts))}
+        products={visibleProducts}
+        filtered={isFiltering}
         loading={loading}
         pageError={pageError}
         busyId={busyId}

@@ -1,18 +1,23 @@
 """オンラインショップの商品の API。
 
 公開: 公開中の商品の一覧・1 件
-管理者: 非公開を含む一覧（?all=true）・非公開の商品の 1 件・作成・更新・削除・在庫数の変更
+管理者: 非公開を含む一覧（?all=true）・非公開の商品の 1 件・作成・更新・削除・在庫数の変更・公開状態の一括変更
 """
+import logging
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator
 
 from ..auth import optional_auth, require_auth
 from ..db import admin_supabase
 from ..db_utils import execute_or_404, fetch_one_or_404, first_or_404
 from ..services.restock_notify import notify_restock
 from .shipping import SIZES
+
+# 変数の内容: logger: モジュール名を使って記録するロガー。
+logger = logging.getLogger(__name__)
 
 # 変数の内容: router: この API 群のルーター。
 # main.py から登録する、このモジュールの FastAPI エンドポイントをまとめるルーター。
@@ -177,6 +182,21 @@ class StockPatch(BaseModel):
 
     # 新しい在庫数。0 以上
     stock: int = Field(ge=0)
+
+
+class BulkPublishBody(BaseModel):
+    """複数の商品の公開・非公開を一括で設定する入力。"""
+
+    # 対象の商品の ID（UUID の形）。1 件以上 200 件以下。重複は取り除かれる
+    ids: list[UUID] = Field(min_length=1, max_length=200)
+    # 設定する公開状態。True なら公開、False なら非公開。必須（省略・文字列などは 422）
+    is_published: StrictBool
+
+    @field_validator('ids')
+    @classmethod
+    def _dedupe_ids(cls, v: list[UUID]) -> list[UUID]:
+        """ids の重複を、先に出た順を保ったまま取り除く。"""
+        return list(dict.fromkeys(v))
 
 
 def _previous_stock(product_id: str) -> Optional[int]:
@@ -358,3 +378,40 @@ def update_stock(product_id: str, body: StockPatch, tasks: BackgroundTasks, _=De
     # 3. 在庫が 0 から 1 以上になったら再入荷通知を予約する。
     _schedule_restock_notice(tasks, product_id, before, body.stock)
     return row
+
+
+@router.patch('/bulk-publish')
+def bulk_publish_products(body: BulkPublishBody, _=Depends(require_auth)) -> dict:
+    """複数の商品の公開・非公開を一括で設定する（管理者のみ）。
+
+    is_published の列だけを 1 回の更新で書き換える。価格・在庫・名前など他の列には触れない
+    （一覧の古い値で別の変更を巻き戻さないため）。
+    ルートは '/{product_id}/stock' とは階層の数が違い、PUT・DELETE '/{product_id}' とは
+    メソッドが違うので衝突しない。
+
+    Args:
+        body: 対象の ids と設定する公開状態
+        _: 認証確認のために注入される値（この関数内では使用しません）。
+
+    Returns:
+        {"products": 更新された商品の行のリスト, "missing_ids": 見つからなかった ID のリスト}
+        全部見つからなくても 200 で返す。
+
+    Raises:
+        HTTPException(500): DB の更新に失敗した場合（内部の詳細は返さない）
+    """
+    # 1. UUID を文字列にして、DB に渡す ID の一覧を作る（重複は入力の検証で除去済み）。
+    # 変数の内容: ids: 対象の商品 ID の文字列のリスト。
+    ids = [str(i) for i in body.ids]
+    # 2. 1 回の更新で is_published だけを書き換える。
+    try:
+        rows = admin_supabase.table('products').update({'is_published': body.is_published}).in_('id', ids).execute().data
+    except Exception as e:
+        logger.error('bulk_publish_products: %s', e)
+        raise HTTPException(status_code=500, detail='公開状態の一括変更に失敗しました。時間をおいてもう一度お試しください')
+    # 3. 更新された行の ID と比べて、見つからなかった ID を求める。
+    rows = rows if isinstance(rows, list) else []
+    updated = {str(r.get('id')) for r in rows}
+    # 変数の内容: missing_ids: 更新対象に見つからなかった ID（入力の順）。
+    missing_ids = [i for i in ids if i not in updated]
+    return {'products': rows, 'missing_ids': missing_ids}

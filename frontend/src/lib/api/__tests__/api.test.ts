@@ -806,6 +806,24 @@ describe('api.products', () => {
     })
     expect(result).toEqual(response)
   })
+
+  it('FE-API-60b: bulkPublish(ids, isPublished) は認証付きPATCHで ids と is_published を送り、products と missing_ids を返す', async () => {
+    // 1. 一括設定の応答を用意する。
+    const response = { products: [{ id: 'prod-1', is_published: false }], missing_ids: ['prod-2'] }
+    mockFetch = makeMockFetch(response)
+    vi.stubGlobal('fetch', mockFetch)
+
+    // 2. 認証付きPATCHの宛先・本文・応答を確かめる。
+    const result = await api.products.bulkPublish(['prod-1', 'prod-2'], false)
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/products/bulk-publish')
+    expect(mockFetch.mock.calls[0][1]).toMatchObject({
+      method: 'PATCH', body: JSON.stringify({ ids: ['prod-1', 'prod-2'], is_published: false }),
+      headers: { Authorization: 'Bearer test-token' },
+    })
+    expect(result).toEqual(response)
+  })
 })
 
 describe('api.orders', () => {

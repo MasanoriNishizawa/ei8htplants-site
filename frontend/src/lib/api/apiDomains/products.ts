@@ -1,4 +1,4 @@
-import type { Product, ProductBody, ProductUpdateBody, ProductBrand } from '../apiTypes'
+import type { Product, ProductBulkPublishResult, ProductBody, ProductUpdateBody, ProductBrand } from '../apiTypes'
 import type { JsonRequest, AuthJsonRequest } from './requestTypes'
 
 /**
@@ -76,6 +76,16 @@ export function createProductsApi(request: JsonRequest, authRequest: AuthJsonReq
      */
     delete: (id: string) =>
       authRequest<{ ok: boolean }>(`/products/${id}`, { method: 'DELETE' }),
+    /**
+     * 複数の商品の公開・非公開を一括で設定する（管理者のみ。ids は 1〜200 件）。
+     * 1. { ids, is_published } を JSON 本文にする
+     * 2. 認証付きで PATCH /products/bulk-publish を呼ぶ
+     * @param ids - 対象の商品 ID
+     * @param isPublished - true なら公開、false なら非公開にする
+     * @returns 更新された商品の行と、見つからなかった ID
+     */
+    bulkPublish: (ids: string[], isPublished: boolean) =>
+      authRequest<ProductBulkPublishResult>('/products/bulk-publish', { method: 'PATCH', body: JSON.stringify({ ids, is_published: isPublished }) }),
     /**
      * 管理画面から商品の在庫数を変更する。
      * 1. 在庫数を既存どおり { stock } の JSON 本文にする
