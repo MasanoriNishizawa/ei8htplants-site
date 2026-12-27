@@ -38,3 +38,33 @@ export function StatusBadge({ status }: { status: string }) {
     </span>
   )
 }
+
+
+/**
+ * 引換番号の検索入力をそろえる（前後・途中の空白をすべて除き、英字を大文字にする）
+ * @param query - 管理者が入力した文字列
+ * @returns 比較に使う文字列（空欄なら空文字）
+ */
+export function normalizePickupQuery(query: string): string {
+  return query.replace(/\s+/g, '').toUpperCase()
+}
+
+/**
+ * 注文が引換番号の検索入力に合うかを判定する（部分一致。古い 16 文字の番号にも合う）
+ * 1. 入力をそろえる。空欄なら全件が合う
+ * 2. 引換番号が無い注文は、入力があるとき合わない
+ * 3. 引換番号（大文字にそろえる）に入力が含まれれば合う
+ * @param order - 判定する注文（pickup_code だけを見る）
+ * @param query - 管理者が入力した文字列
+ * @returns 一覧に出してよければ true
+ */
+export function matchesPickupCode(order: { pickup_code?: string | null }, query: string): boolean {
+  // 1. 入力をそろえる
+  /** そろえた検索語 */
+  const q = normalizePickupQuery(query)
+  if (q === '') return true
+  // 2. 番号が無い注文は出さない
+  if (!order.pickup_code) return false
+  // 3. 部分一致
+  return order.pickup_code.toUpperCase().includes(q)
+}

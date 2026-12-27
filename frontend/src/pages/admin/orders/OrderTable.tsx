@@ -8,6 +8,8 @@ import { compactControlStyle } from '../shared/adminStyles'
 interface OrderTableProps {
   /** 一覧に表示する注文 */
   orders: Order[]
+  /** 引換番号で絞り込み中か（0 件のときの文言を切り替える） */
+  filtered?: boolean
   /** 一覧データを読み込み中か */
   loading: boolean
   /** ステータス更新中か */
@@ -22,14 +24,14 @@ interface OrderTableProps {
  * @param props - 一覧データ、状態、ユーザー操作のcallback
  * @returns 注文一覧の表示
  */
-export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDetail }: OrderTableProps) {
+export function OrderTable({ orders, filtered = false, loading, updating, onStatusChange, onOpenDetail }: OrderTableProps) {
   return loading ? <p style={{ color: 'var(--c-muted)' }}>読み込み中...</p> : (
     <div style={{ overflowX: 'auto' }}>
       {/* スマホではカード状に縦に並べる（index.css の .admin-card-table） */}
       <table className="admin-card-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr style={{ borderBottom: '2px solid #dddde8', textAlign: 'left' }}>
-            {['日時', 'お名前', '都道府県', '合計', '状態', '操作'].map((heading) => (
+            {['日時', '引換番号', 'お名前', '都道府県', '合計', '状態', '操作'].map((heading) => (
               <th key={heading} style={{ padding: '10px 14px', fontWeight: 500, color: 'var(--c-body)', whiteSpace: 'nowrap' }}>{heading}</th>
             ))}
           </tr>
@@ -39,6 +41,10 @@ export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDe
             <tr key={order.id} style={{ borderBottom: '1px solid #f0f0f5' }}>
               <td data-label="日時" style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: 'var(--c-muted)' }}>
                 {formatJstDate(order.created_at, true)}
+              </td>
+              {/* 引換番号（イベント受け取りの注文だけ。等幅で出し、ほかは空欄） */}
+              <td data-label="引換番号" style={{ padding: '10px 14px', whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
+                {order.delivery_method === 'event' ? (order.pickup_code ?? '') : ''}
               </td>
               <td data-label="お名前" style={{ padding: '10px 14px' }}>{order.customer_name}</td>
               <td data-label="都道府県" style={{ padding: '10px 14px' }}>{order.prefecture || (order.delivery_method === 'event' ? 'イベント受け取り（住所なし）' : '')}</td>
@@ -75,7 +81,7 @@ export function OrderTable({ orders, loading, updating, onStatusChange, onOpenDe
       </table>
       {/* ロード失敗時も現在の親状態に従い空状態を表示する */}
       {orders.length === 0 && (
-        <p style={{ textAlign: 'center', padding: '40px 0', color: 'var(--c-muted)' }}>注文がありません。</p>
+        <p style={{ textAlign: 'center', padding: '40px 0', color: 'var(--c-muted)' }}>{filtered ? '該当する注文がありません。' : '注文がありません。'}</p>
       )}
     </div>
   )

@@ -4,8 +4,8 @@ import { failMessage } from '../shared/errorMessage'
 import { OrderTable } from './OrderTable'
 import { OrderDetailModal } from './OrderDetailModal'
 import { ShipInfoModal } from './ShipInfoModal'
-import { CARRIERS } from './orderPresentation'
-import { errorBoxStyle } from '../shared/adminStyles'
+import { CARRIERS, matchesPickupCode, normalizePickupQuery } from './orderPresentation'
+import { errorBoxStyle, inputStyle } from '../shared/adminStyles'
 
 /** URL の ?order= で受け付ける注文 ID の形（UUID。大文字・小文字どちらも可） */
 const ORDER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -25,6 +25,9 @@ export default function AdminOrders() {
   const [updating, setUpdating] = useState(false)
   /** 一覧の読み込み・ステータス変更・詳細の取得の失敗の文言（一覧の上か詳細モーダルの中に出す） */
   const [pageError, setPageError] = useState('')
+
+  /** 引換番号の検索欄の入力（そのままの文字列。絞り込みのときにそろえる） */
+  const [pickupQuery, setPickupQuery] = useState('')
 
   /** キャンセルを送信中か（詳細モーダルのボタンを無効にする） */
   const [cancelling, setCancelling] = useState(false)
@@ -190,6 +193,11 @@ export default function AdminOrders() {
     }
   }
 
+  /** 引換番号の検索語（そろえた後）。空なら絞り込まない */
+  const normalizedQuery = normalizePickupQuery(pickupQuery)
+  /** 検索欄の入力に合う注文だけの一覧（入力が空なら全件） */
+  const visibleOrders = orders.filter((o) => matchesPickupCode(o, pickupQuery))
+
   return (
     <div>
       <h2 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 28, fontWeight: 300, margin: '0 0 24px' }}>注文管理</h2>
@@ -197,9 +205,28 @@ export default function AdminOrders() {
       {/* 詳細モーダルを開いているときは、エラーはモーダルの中に出す */}
       {pageError && !detail && <p role="alert" style={errorBoxStyle}>{pageError}</p>}
 
+      {/* 引換番号で探す検索欄（幅は最大 320px。スマホでは幅いっぱい） */}
+      <div style={{ margin: '0 0 16px', maxWidth: 320 }}>
+        <label htmlFor="order-pickup-search" style={{ display: 'block', fontSize: 13, color: 'var(--c-body)', marginBottom: 6 }}>引換番号で探す</label>
+        <input
+          id="order-pickup-search"
+          type="search"
+          value={pickupQuery}
+          onChange={(e) => setPickupQuery(e.target.value)}
+          placeholder="例: K7M2QX"
+          autoComplete="off"
+          style={inputStyle}
+        />
+        {/* 入力があるときだけ、絞り込み後の件数を出す */}
+        {normalizedQuery !== '' && !loading && (
+          <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{visibleOrders.length} 件</p>
+        )}
+      </div>
+
       {/* 注文一覧の表示を委譲し、イベント処理は親に残す */}
       <OrderTable
-        orders={orders}
+        orders={visibleOrders}
+        filtered={normalizedQuery !== ''}
         loading={loading}
         updating={updating}
         onStatusChange={handleStatusChange}

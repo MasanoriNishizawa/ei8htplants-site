@@ -129,6 +129,90 @@ describe('管理画面の注文一覧', () => {
   })
 })
 
+/** 引換番号の検索用: イベント受け取り（新 6 文字）・イベント受け取り（古い 16 文字）・通常発送の 3 件 */
+const EVENT_ORDER: Order = { ...ORDER, id: 'order-ev', customer_name: '鈴木 一郎', delivery_method: 'event', pickup_code: 'K7M2QX' }
+const OLD_EVENT_ORDER: Order = { ...ORDER, id: 'order-old', customer_name: '佐藤 次郎', delivery_method: 'event', pickup_code: 'ABCD1234EFGH5678' }
+const SHIP_ORDER: Order = { ...ORDER, id: 'order-ship', customer_name: '山田 花子', delivery_method: 'standard', pickup_code: null }
+
+describe('管理画面の注文一覧: 引換番号で探す', () => {
+  beforeEach(() => {
+    vi.mocked(api.orders.list).mockResolvedValue([EVENT_ORDER, OLD_EVENT_ORDER, SHIP_ORDER])
+  })
+
+  it('FE-ADO-19: 入力がないときは全件が出て、件数は出ない', async () => {
+    await renderOrders()
+    expect(screen.getByText('鈴木 一郎')).toBeInTheDocument()
+    expect(screen.getByText('佐藤 次郎')).toBeInTheDocument()
+    expect(screen.getByText('山田 花子')).toBeInTheDocument()
+    expect(screen.queryByText(/^\d+ 件$/)).toBeNull()
+  })
+
+  it('FE-ADO-20: 番号を入力すると該当の注文だけが出て、件数が出る', async () => {
+    await renderOrders()
+    fireEvent.change(screen.getByLabelText('引換番号で探す'), { target: { value: 'K7M2QX' } })
+    expect(screen.getByText('鈴木 一郎')).toBeInTheDocument()
+    expect(screen.queryByText('佐藤 次郎')).toBeNull()
+    expect(screen.queryByText('山田 花子')).toBeNull()
+    expect(screen.getByText('1 件')).toBeInTheDocument()
+  })
+
+  it('FE-ADO-21: 小文字・途中の空白があっても合い、古い 16 文字の番号にも部分一致する', async () => {
+    await renderOrders()
+    const input = screen.getByLabelText('引換番号で探す')
+    fireEvent.change(input, { target: { value: ' k7 m2 ' } })
+    expect(screen.getByText('鈴木 一郎')).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'efgh56' } })
+    expect(screen.getByText('佐藤 次郎')).toBeInTheDocument()
+    expect(screen.queryByText('鈴木 一郎')).toBeNull()
+  })
+
+  it('FE-ADO-22: 該当がないときは「該当する注文がありません。」と 0 件が出る', async () => {
+    await renderOrders()
+    fireEvent.change(screen.getByLabelText('引換番号で探す'), { target: { value: 'ZZZZZZ' } })
+    expect(screen.getByText('該当する注文がありません。')).toBeInTheDocument()
+    expect(screen.queryByText('注文がありません。')).toBeNull()
+    expect(screen.getByText('0 件')).toBeInTheDocument()
+  })
+
+  it('FE-ADO-23: 入力を消すと全件に戻り、件数も消える', async () => {
+    await renderOrders()
+    const input = screen.getByLabelText('引換番号で探す')
+    fireEvent.change(input, { target: { value: 'ZZZZZZ' } })
+    fireEvent.change(input, { target: { value: '' } })
+    expect(screen.getByText('鈴木 一郎')).toBeInTheDocument()
+    expect(screen.getByText('佐藤 次郎')).toBeInTheDocument()
+    expect(screen.getByText('山田 花子')).toBeInTheDocument()
+    expect(screen.queryByText(/^\d+ 件$/)).toBeNull()
+    expect(screen.queryByText('該当する注文がありません。')).toBeNull()
+  })
+
+  it('FE-ADO-24: 注文が 0 件で検索していないときは、従来どおり「注文がありません。」が出る', async () => {
+    vi.mocked(api.orders.list).mockResolvedValue([])
+    render(<AdminOrders />)
+    expect(await screen.findByText('注文がありません。')).toBeInTheDocument()
+    expect(screen.queryByText('該当する注文がありません。')).toBeNull()
+  })
+
+  it('FE-ADO-25: 「引換番号」の列に、イベント受け取りの注文だけ番号が出て、通常発送は空欄になる', async () => {
+    await renderOrders()
+    expect(screen.getByRole('columnheader', { name: '引換番号' })).toBeInTheDocument()
+    const cell = (name: string) => screen.getByText(name).closest('tr')!.querySelector('td[data-label="引換番号"]')!
+    expect(cell('鈴木 一郎')).toHaveTextContent('K7M2QX')
+    expect(cell('佐藤 次郎')).toHaveTextContent('ABCD1234EFGH5678')
+    expect(cell('山田 花子').textContent).toBe('')
+  })
+
+  it('FE-ADO-26: 絞り込んだ状態でも、詳細モーダルが開き該当の注文を取得する', async () => {
+    vi.mocked(api.orders.get).mockResolvedValue({ ...EVENT_ORDER, items: [] } as OrderDetail)
+    await renderOrders()
+    fireEvent.change(screen.getByLabelText('引換番号で探す'), { target: { value: 'k7m2qx' } })
+    // 詳細: 絞り込み後の 1 件だけに「詳細」ボタンがある
+    fireEvent.click(await screen.findByRole('button', { name: '詳細' }))
+    await screen.findByRole('dialog', { name: '注文詳細' })
+    expect(api.orders.get).toHaveBeenCalledWith('order-ev')
+  })
+})
+
 describe('管理画面の注文詳細', () => {
   it('詳細の取得に成功すると顧客情報・注文内容・金額を表示し、閉じると一覧に戻る', async () => {
     const dialog = await openOrderDetail()
