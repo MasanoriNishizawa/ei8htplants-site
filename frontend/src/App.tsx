@@ -42,7 +42,6 @@ const Ei8htPlants = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlants'))
 const Ei8htPlantsAbout = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlantsAbout'))
 const Ei8htPlantsPlants = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlantsPlants'))
 const OurBrands = lazy(() => import('./pages/OurBrands'))
-const Hue = lazy(() => import('./pages/brands/hue/Hue'))
 const Reserve = lazy(() => import('./pages/reserve/Reserve'))
 const CancelReservation = lazy(() => import('./pages/reserve/CancelReservation'))
 const Shop = lazy(() => import('./pages/shop/Shop'))
@@ -134,21 +133,22 @@ function AdminDomainRedirect() {
 }
 
 /**
- * ei8htplants.com 上で開かれた Habitat Oides のページを、専用ドメイン habitatoides.com へ転送する。
+ * ei8htplants.com 上で開かれた Habitat Oides・HUE のページを、それぞれの専用ドメイン（habitatoides.com・huebyei8htplants.com）へ転送する。
  * サーバー側の 301 を通らない場合（PWA のサービスワーカー・サイト内の遷移）でも公式ドメインに残さないための保険。
  * クエリとハッシュは引き継ぐ。
- * @param props.toPath - habitatoides.com 上の転送先パス（トップは '/'、ワークショップは '/workshop'）
+ * @param props.brand - 転送先のブランド（'habitat-oides' か 'hue'）。省略すると Habitat Oides
+ * @param props.toPath - 専用ドメイン上の転送先パス（トップは '/'、Habitat Oides のワークショップは '/workshop'）
  * @returns 転送中の読み込み表示
  */
-function MovedToBrandSiteRedirect({ toPath }: { toPath: string }) {
+function MovedToBrandSiteRedirect({ toPath, brand = 'habitat-oides' }: { toPath: string; brand?: 'habitat-oides' | 'hue' }) {
   /** 転送時に引き継ぐクエリ・ハッシュ */
   const { search, hash } = useLocation()
   useEffect(() => {
     // 1. 専用ドメインの URL（末尾スラッシュ無しのオリジン + パス）を組み立てる
     // 2. 履歴を残さず置き換えて転送する
-    const target = `${BRAND_SITE_URLS['habitat-oides'].replace(/\/$/, '')}${toPath}${search}${hash}`
+    const target = `${BRAND_SITE_URLS[brand].replace(/\/$/, '')}${toPath}${search}${hash}`
     window.location.replace(target)
-  }, [toPath, search, hash])
+  }, [brand, toPath, search, hash])
   return <PageLoading />
 }
 
@@ -234,7 +234,7 @@ export default function App() {
               <Route path="/habitatoides/shop/order/complete" element={<OrderComplete />} />
               <Route path="/habitatoides/shop/:id" element={<ShopProduct />} />
             </Route>
-            <Route path="/hue" element={<Hue />} />
+            <Route path="/hue" element={<MovedToBrandSiteRedirect brand="hue" toPath="/" />} />
             {/* HUE のショップ（Habitat Oides と同じ作り） */}
             <Route element={<ShopScopeRoute scope={HUE_SHOP_SCOPE} />}>
               <Route path="/hue/shop" element={<Shop />} />

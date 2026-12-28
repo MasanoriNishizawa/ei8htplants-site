@@ -29,7 +29,7 @@ const routes = [
   '/about',
   '/plants',
   // /habitatoides・/habitatoides/workshop は専用ドメインへ転送するのでここには含めない（e2e/habitat-home.spec.ts）
-  '/hue',
+  // /hue も専用ドメイン（huebyei8htplants.com）へ転送するのでここには含めない（e2e/habitat-home.spec.ts の E2E-AE-04）
 ]
 
 // スモークテストで順番に開く公開ページの URL。

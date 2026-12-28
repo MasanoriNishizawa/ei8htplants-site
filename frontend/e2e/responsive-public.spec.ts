@@ -88,7 +88,7 @@ test.describe('ヘッダーの言語切り替えボタン', () => {
 })
 
 test.describe('ブランドホームの見出し（スマホ幅）', () => {
-  test('3ブランドのトップ見出しが画面内に収まり、過度な折り返しや横スクロールがない', /**
+  test('ei8ht plants のトップ見出しが画面内に収まり、過度な折り返しや横スクロールがない', /**
      * 390×844px幅で表示する、ページ幅が表示領域を超えないことを確認する。
      * @param page 操作・検証対象の Playwright ページ。
      * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
@@ -99,7 +99,7 @@ test.describe('ブランドホームの見出し（スマホ幅）', () => {
     // 1. ブランドごとのトップを開き、見出しが描画されるまで待つ
     const pages = [
       { path: '/ei8htplants', heading: '.ep-home-copy h1' },
-      { path: '/hue', heading: '.hue-hero-copy h1' },
+      // /hue は専用ドメイン（huebyei8htplants.com）へ転送するので、ここでは開かない（開くと外部へ実通信してしまう）
     ]
     // 見出しを確認するブランドページの URL と見出しセレクター。
     for (const brandPage of pages) {

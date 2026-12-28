@@ -362,8 +362,8 @@ test.describe('ブランド別ショップ（ei8htplants.com 上の /habitatoide
       await expect(page.getByText(name).first()).toBeVisible()
       await expect(chat).toHaveCount(0)
     }
-    // 比較用: ブランドのホーム（/hue）には出る
-    await page.goto('/hue')
+    // 比較用: ブランドのホーム（/ei8htplants）には出る（/hue は専用ドメインへ転送するようになったため使わない）
+    await page.goto('/ei8htplants')
     await expect(chat).toHaveCount(1)
   })
 })

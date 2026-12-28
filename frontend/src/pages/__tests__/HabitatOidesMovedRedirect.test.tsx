@@ -60,3 +60,21 @@ describe('公式ドメインの Habitat Oides ページの専用ドメインへ�
     expect(replaceMock).not.toHaveBeenCalled()
   })
 })
+
+describe('公式ドメインの HUE ページの専用ドメインへの転送', () => {
+  it.each([
+    ['/hue', 'https://huebyei8htplants.com/'],
+    ['/hue?ref=mail', 'https://huebyei8htplants.com/?ref=mail'],
+    ['/hue?ref=mail#top', 'https://huebyei8htplants.com/?ref=mail#top'],
+  ])('FE-GM-03 %s を開くと %s へ転送される（クエリ・ハッシュを保つ）', async (from, to) => {
+    openApp(from)
+    await vi.waitFor(() => expect(replaceMock).toHaveBeenCalledWith(to), { timeout: 5000 })
+    expect(replaceMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('FE-GM-04 /hue/shop は転送されず、公式ドメインのショップが開く', async () => {
+    openApp('/hue/shop')
+    expect(await screen.findByRole('banner', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(replaceMock).not.toHaveBeenCalled()
+  })
+})

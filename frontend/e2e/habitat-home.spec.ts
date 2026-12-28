@@ -22,6 +22,21 @@ async function captureBrandSite(page: Page) {
 }
 
 /**
+ * huebyei8htplants.com へのリクエストを実通信させず、スタブの HTML を返しながら URL を記録する。
+ * @param page 操作対象の Playwright ページ
+ * @returns {Promise<string[]>} 記録した URL の配列
+ */
+async function captureHueSite(page: Page) {
+  /** HUE の専用ドメインへ向かったリクエストの URL */
+  const visited: string[] = []
+  await page.context().route('https://huebyei8htplants.com/**', (route) => {
+    visited.push(route.request().url())
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>stub</body></html>' })
+  })
+  return visited
+}
+
+/**
  * 公式ドメインのアプリを開いたあと、画面の中の移動（pushState + popstate）で指定の URL へ移る。
  * page.goto は転送で文書が置き換わると「アプリの準備」の待ちが終わらず失敗するので、転送するページへは画面の中から移る。
  * @param page 操作対象の Playwright ページ
@@ -69,5 +84,16 @@ test.describe('公式ドメインの Habitat Oides ページは専用ドメイ�
     await page.goto('/habitatoides/shop')
     await expect(page.getByText('Habitat Style Pot S').first()).toBeVisible()
     expect(page.url()).toContain('/habitatoides/shop')
+  })
+
+  test('E2E-AE-04: /hue を開くと、クエリを保ったまま https://huebyei8htplants.com/ へ転送される', /**
+     * huebyei8htplants.com への遷移をスタブで受け、/hue?ref=mail を開くと https://huebyei8htplants.com/?ref=mail へ向かうことを確かめる。
+     * @param page 操作・検証対象の Playwright ページ
+     * @returns {Promise<void>} すべての確認が終わったら解決する
+     */
+    async ({ page }) => {
+    const visited = await captureHueSite(page)
+    await openInApp(page, '/hue?ref=mail')
+    await expect.poll(() => visited[0]).toBe('https://huebyei8htplants.com/?ref=mail')
   })
 })
