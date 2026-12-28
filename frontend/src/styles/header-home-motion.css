@@ -6,13 +6,13 @@
 /* ---- Header: 言語切り替えボタン（EN / JA）。ホバー・キーボード選択で文字と枠線を濃くする ---- */
 .header-lang-btn {
   font-size: 12px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: 0.14em;
   background: none;
   border: 1px solid var(--c-border);
   color: var(--c-muted);
   cursor: pointer;
-  padding: 4px 10px;
+  padding: 8px 8px;
   transition: color 0.2s, border-color 0.2s;
 }
 .header-lang-btn:hover,

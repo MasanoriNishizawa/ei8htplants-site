@@ -149,13 +149,13 @@ export default function Chat() {
         )}
       />
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '48px 20px 80px' }}>
+      <div style={{ maxWidth: 720, margin: '0 auto', padding: '48px 24px 80px' }}>
         {/* ページの見出しと説明 */}
         <h1 style={{
-          fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif",
+          fontFamily: "var(--font-heading)",
           fontSize: 'clamp(24px, 4vw, 36px)',
-          fontWeight: 300,
-          letterSpacing: '0.06em',
+          fontWeight: 'var(--font-heading-weight)',
+          letterSpacing: 'var(--font-heading-tracking)',
           margin: '0 0 8px',
           color: 'var(--c-ink)',
         }}>
@@ -175,10 +175,10 @@ export default function Chat() {
           minHeight: 400,
           maxHeight: 560,
           overflowY: 'auto',
-          padding: '24px 20px',
+          padding: '24px 24px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 20,
+          gap: 24,
           background: '#fafafa',
         }}>
           {/* 歓迎メッセージとやりとり。利用者は右寄せの濃い緑、AI は左寄せの白い吹き出し */}
@@ -189,7 +189,7 @@ export default function Chat() {
             }}>
               <div style={{
                 maxWidth: '80%',
-                padding: '12px 16px',
+                padding: '16px 16px',
                 borderRadius: msg.role === 'user' ? '12px 12px 2px 12px' : '12px 12px 12px 2px',
                 background: msg.role === 'user' ? '#2d3a24' : '#ffffff',
                 color: msg.role === 'user' ? '#ffffff' : 'var(--c-body)',
@@ -207,7 +207,7 @@ export default function Chat() {
           {loading && (
             <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
               <div style={{
-                padding: '12px 16px',
+                padding: '16px 16px',
                 borderRadius: '12px 12px 12px 2px',
                 background: '#ffffff',
                 border: '1px solid #eee',
@@ -222,7 +222,7 @@ export default function Chat() {
         </div>
 
         {/* 入力エリア（入力欄と送信ボタン。空・返事待ちのときは押せない） */}
-        <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+        <div style={{ marginTop: 16, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -232,7 +232,7 @@ export default function Chat() {
             rows={3}
             style={{
               flex: 1,
-              padding: '12px 14px',
+              padding: '16px 16px',
               border: '1px solid var(--c-border)',
               borderRadius: 4,
               fontSize: 14,
@@ -248,7 +248,7 @@ export default function Chat() {
             onClick={send}
             disabled={!input.trim() || loading}
             style={{
-              padding: '12px 20px',
+              padding: '16px 24px',
               background: input.trim() && !loading ? '#2d3a24' : '#ccc',
               color: '#fff',
               border: 'none',

@@ -67,14 +67,14 @@ function RestockConfirmBody({ token }: { token: string }) {
       {/* 検索エンジンに登録させない（token 付きの個別リンクのため） */}
       <meta name="robots" content="noindex" />
       <PageMeta title={t('再入荷通知の確認', 'Restock notification')} description={t('再入荷通知の登録を確認します。', 'Confirming your restock notification.')} />
-      <div style={{ background: '#faf9f7', minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 24px' }}>
+      <div style={{ background: 'var(--c-bg, #faf9f7)', minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '64px 24px' }}>
         <div style={{ maxWidth: 520, width: '100%', textAlign: 'center' }}>
           {(state === 'ready' || state === 'loading') && (
             <>
               <p style={{ fontFamily: SERIF, fontSize: 'clamp(18px, 3vw, 24px)', color: '#1c1c1c', lineHeight: 1.8, margin: '0 0 24px' }}>
                 {t('この内容で再入荷通知を登録しますか', 'Register for restock notifications?')}
               </p>
-              <button type="button" onClick={confirm} disabled={state === 'loading'} style={{ padding: '14px 36px', border: '1px solid #1c1c1c', background: '#1c1c1c', color: '#fff', fontFamily: SANS, fontSize: 13, letterSpacing: '2px', cursor: state === 'loading' ? 'default' : 'pointer', opacity: state === 'loading' ? 0.6 : 1 }}>
+              <button type="button" onClick={confirm} disabled={state === 'loading'} style={{ padding: '16px 40px', border: '1px solid var(--c-accent, #1c1c1c)', background: 'var(--c-accent, #1c1c1c)', color: '#FFFFFF', fontFamily: SANS, fontSize: 13, letterSpacing: '2px', cursor: state === 'loading' ? 'default' : 'pointer', opacity: state === 'loading' ? 0.6 : 1 }}>
                 {state === 'loading' ? t('登録しています...', 'Registering...') : t('再入荷通知を登録する', 'Register for notifications')}
               </button>
             </>
@@ -94,7 +94,7 @@ function RestockConfirmBody({ token }: { token: string }) {
               <p role="alert" style={{ fontFamily: SANS, fontSize: 14, color: '#c0392b', lineHeight: 2, margin: '0 0 16px' }}>
                 {t('通信に失敗しました。もう一度お試しください。', 'Communication failed. Please try again.')}
               </p>
-              <button type="button" onClick={confirm} style={{ padding: '12px 32px', border: '1px solid #1c1c1c', background: 'transparent', color: '#1c1c1c', fontFamily: SANS, fontSize: 13, letterSpacing: '2px', cursor: 'pointer' }}>
+              <button type="button" onClick={confirm} style={{ padding: '16px 32px', border: '1px solid #1c1c1c', background: 'transparent', color: '#1c1c1c', fontFamily: SANS, fontSize: 13, letterSpacing: '2px', cursor: 'pointer' }}>
                 {t('もう一度試す', 'Try again')}
               </button>
             </>

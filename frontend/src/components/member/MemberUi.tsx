@@ -61,7 +61,7 @@ export function MemberMessage({ kind, children }: MemberMessageProps) {
       ? { background: '#eef2ea', border: '1px solid #c5d2bd', color: 'var(--c-green)' }
       : { background: 'transparent', border: '1px solid var(--c-border)', color: 'var(--c-body)' }
   return (
-    <div role={kind === 'error' ? 'alert' : 'status'} style={{ ...colors, padding: '14px 18px', borderRadius: 0, fontSize: 14, lineHeight: 1.8, marginBottom: 20 }}>
+    <div role={kind === 'error' ? 'alert' : 'status'} style={{ ...colors, padding: '16px 16px', borderRadius: 0, fontSize: 14, lineHeight: 1.8, marginBottom: 24 }}>
       {children}
     </div>
   )

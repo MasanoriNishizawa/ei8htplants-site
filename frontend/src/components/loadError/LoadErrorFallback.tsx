@@ -21,7 +21,7 @@ export default function LoadErrorFallback() {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        style={{ padding: '10px 24px', background: 'none', border: '1px solid var(--c-border)', borderRadius: 4, fontSize: 13, letterSpacing: 1, color: 'var(--c-ink)', cursor: 'pointer', fontFamily: 'inherit' }}
+        style={{ padding: '8px 24px', background: 'none', border: '1px solid var(--c-border)', borderRadius: 4, fontSize: 13, letterSpacing: 1, color: 'var(--c-ink)', cursor: 'pointer', fontFamily: 'inherit' }}
       >
         {t('再読み込み', 'Reload')}
       </button>

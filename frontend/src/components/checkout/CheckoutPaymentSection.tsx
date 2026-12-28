@@ -54,8 +54,8 @@ export default function CheckoutPaymentSection({
 }: CheckoutPaymentSectionProps) {
   /** 「お支払い」の区切り見出しの見た目 */
   const paymentSectionTitle: CSSProperties = {
-    fontFamily: serif, fontSize: 16, fontWeight: 400, color: '#1c1c1c',
-    borderBottom: '1px solid #e8e3da', paddingBottom: 12, marginBottom: 20, letterSpacing: '0.05em',
+    fontFamily: serif, fontSize: 16, fontWeight: 'var(--font-heading-weight)', color: '#1c1c1c',
+    borderBottom: '1px solid #e8e3da', paddingBottom: 16, marginBottom: 24, letterSpacing: '0.05em',
   }
 
   return (
@@ -78,7 +78,7 @@ export default function CheckoutPaymentSection({
         inert={cardNotRequired || undefined}
         style={cardNotRequired
           ? { height: 0, minHeight: 0, overflow: 'hidden', border: 'none', padding: 0, margin: 0 }
-          : { border: '1px solid #ddd', padding: '14px 12px', marginBottom: 8, minHeight: 60, background: '#fff' }}
+          : { border: '1px solid #ddd', padding: '16px 16px', marginBottom: 8, minHeight: 60, background: '#fff' }}
       />
       {/* カード入力欄の読み込み中の案内と、エラー文（全額ポイント払いの間は読み込み中の案内を出さない） */}
       {!cardNotRequired && !sdkReady && !errorMsg && (
@@ -89,7 +89,7 @@ export default function CheckoutPaymentSection({
       )}
 
       {/* キャンセル不可の案内 */}
-      <div style={{ background: '#f9f9f7', border: '1px solid #e8e3da', padding: '14px 18px', marginBottom: 16 }}>
+      <div style={{ background: '#f9f9f7', border: '1px solid #e8e3da', padding: '16px 16px', marginBottom: 16 }}>
         <p style={{ fontFamily: sans, fontSize: 12, color: '#555', margin: 0, lineHeight: 2 }}>
           {t(
             <>ご注文確定後のキャンセル・返品はお承りしておりません。<br />商品の不良・破損があった場合のみ、到着後7日以内に<ContactLink style={{ color: '#1c1c1c' }}>お問い合わせページ</ContactLink>よりご連絡ください。</>,
@@ -103,16 +103,16 @@ export default function CheckoutPaymentSection({
         type="submit"
         disabled={status === 'loading' || (!sdkReady && !cardNotRequired) || submitDisabled}
         style={{
-          width: '100%', padding: '16px 0', border: 'none', marginTop: 4,
-          background: status === 'loading' ? '#a0a098' : '#1c1c1c',
-          color: '#fff', fontFamily: sans, fontSize: 13, letterSpacing: '2px',
+          width: '100%', padding: '16px 0', border: 'none', marginTop: 8,
+          background: status === 'loading' ? '#a0a098' : 'var(--c-accent, #1c1c1c)',
+          color: '#FFFFFF', fontFamily: sans, fontSize: 13, letterSpacing: '2px',
           cursor: status === 'loading' ? 'default' : 'pointer',
         }}
       >
         {status === 'loading' ? t('処理中...', 'Processing...') : t(`注文を確定する  ${formatYen(total)}`, `Place Order  ${formatYen(total)}`)}
       </button>
       {/* ボタンの下の注意書き（灰色・中央寄せ）。全額ポイント払いならカードの決済が無いことを、そうでなければ従来の決済の案内を出す */}
-      <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', marginTop: 12, textAlign: 'center', lineHeight: 1.9 }}>
+      <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', marginTop: 16, textAlign: 'center', lineHeight: 1.9 }}>
         {cardNotRequired
           ? t(
             <>ポイントで全額お支払いのため、カードの決済は行われません。<br />ご注文確定と同時にポイントが使われます。</>,

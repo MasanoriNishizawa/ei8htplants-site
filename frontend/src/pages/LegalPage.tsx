@@ -4,7 +4,7 @@ import PageMeta from '../components/PageMeta'
 import { SERIF, SANS } from './home/homeTypography'
 
 /** ページの背景色（生成り） */
-const BG = '#faf9f7'
+const BG = 'var(--c-bg, #faf9f7)'
 
 /**
  * 表に並べる項目（label / labelEn: 項目名の日英、value / valueEn: 内容の日英。
@@ -88,15 +88,15 @@ export default function LegalPage() {
       <div style={{ background: BG, minHeight: '100vh' }}>
         {/* ページの見出し（白い帯） */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
-          <div style={{ maxWidth: 800, margin: '0 auto', padding: '52px 24px 44px' }}>
-            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 3.5vw, 32px)', fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.04em', lineHeight: 1.4 }}>
+          <div style={{ maxWidth: 800, margin: '0 auto', padding: '56px 24px 48px' }}>
+            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 3.5vw, 32px)', fontWeight: 'var(--font-heading-weight)', margin: 0, color: '#1c1c1c', letterSpacing: 'var(--font-heading-tracking)', lineHeight: 1.4 }}>
               {t('特定商取引法に基づく表示', 'Specified Commercial Transaction Act')}
             </h1>
           </div>
         </div>
 
         {/* 項目名と内容の表 */}
-        <div style={{ maxWidth: 800, margin: '0 auto', padding: '56px 24px 100px' }}>
+        <div style={{ maxWidth: 800, margin: '0 auto', padding: '56px 24px 104px' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>
               {rows.map((row) => {
@@ -116,7 +116,7 @@ export default function LegalPage() {
                     <th style={{
                       fontFamily: SANS, fontSize: 13, fontWeight: 500, color: '#1c1c1c',
                       textAlign: 'left', verticalAlign: 'top',
-                      padding: '22px 24px 22px 0',
+                      padding: '24px 24px 24px 0',
                       // 狭い画面では見出しも折り返す（nowrap だと「返品・キャンセルについて」で横にはみ出す）
                       width: '30%',
                     }}>
@@ -124,7 +124,7 @@ export default function LegalPage() {
                     </th>
                     <td style={{
                       fontFamily: SANS, fontSize: 14, color: '#3a3a3a',
-                      lineHeight: 2, padding: '22px 0',
+                      lineHeight: 2, padding: '24px 0',
                       // URL・メールアドレスのような区切りの無い長い文字列も、枠の幅で折り返す
                       overflowWrap: 'anywhere',
                     }}>

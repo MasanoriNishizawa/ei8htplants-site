@@ -81,7 +81,7 @@ export default function ReserveScheduleFields({
    * @returns 状態を反映したラジオカード用の CSS スタイル
    */
   const radioCard = (selected: boolean, disabled = false): CSSProperties => ({
-    display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
+    display: 'flex', alignItems: 'center', gap: 16, padding: '16px 16px',
     border: `1px solid ${selected ? '#4a6741' : '#ddd'}`,
     borderRadius: 2, cursor: disabled ? 'not-allowed' : 'pointer',
     background: disabled ? '#f8f8f8' : selected ? '#f0f5ee' : '#fff',
@@ -92,8 +92,8 @@ export default function ReserveScheduleFields({
     <>
       {/* 予約日（複数日のイベントだけ。選択肢はワークショップの実施日のうち今日以降の日。選び直すと時間枠と人数を戻す） */}
       {isMultiDay && (
-        <div style={{ marginBottom: 20 }}>
-          <p id={`${uid}-date`} style={{ ...labelStyle, margin: '0 0 6px' }}>{t('予約日', 'Date')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span></p>
+        <div style={{ marginBottom: 24 }}>
+          <p id={`${uid}-date`} style={{ ...labelStyle, margin: '0 0 8px' }}>{t('予約日', 'Date')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span></p>
           <div role="radiogroup" aria-labelledby={`${uid}-date`} aria-required="true" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {dates.map((date) => (
               <label key={date} style={radioCard(preferredDate === date)}>
@@ -114,8 +114,8 @@ export default function ReserveScheduleFields({
 
       {/* 予約時間（WS ありのイベントだけ。満席の枠は選べない） */}
       {hasWorkshop && (
-        <div style={{ marginBottom: 20, opacity: sessionsDisabled ? 0.4 : 1, pointerEvents: sessionsDisabled ? 'none' : 'auto', transition: 'opacity 0.2s' }}>
-          <p id={`${uid}-time`} style={{ ...labelStyle, margin: '0 0 6px' }}>
+        <div style={{ marginBottom: 24, opacity: sessionsDisabled ? 0.4 : 1, pointerEvents: sessionsDisabled ? 'none' : 'auto', transition: 'opacity 0.2s' }}>
+          <p id={`${uid}-time`} style={{ ...labelStyle, margin: '0 0 8px' }}>
             {t('予約時間', 'Time')}
             {/* 枠が 0 件の日は時間を選ばないので、必須の印を出さない */}
             {!noSessionsForDate && <> <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span></>}
@@ -131,7 +131,7 @@ export default function ReserveScheduleFields({
           ) : sessionsStatus === 'error' ? (
             <div role="alert">
               <p style={{ fontSize: 14, color: '#c0392b', margin: '0 0 8px' }}>{t('予約枠を読み込めませんでした。', 'Could not load the time slots.')}</p>
-              <button type="button" onClick={onRetrySessions} style={{ padding: '6px 16px', border: '1px solid var(--c-border)', borderRadius: 4, background: 'none', cursor: 'pointer', fontSize: 13 }}>
+              <button type="button" onClick={onRetrySessions} style={{ padding: '8px 16px', border: '1px solid var(--c-border)', borderRadius: 4, background: 'none', cursor: 'pointer', fontSize: 13 }}>
                 {t('再読み込み', 'Retry')}
               </button>
             </div>

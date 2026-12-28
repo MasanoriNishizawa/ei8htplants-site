@@ -151,7 +151,7 @@ export default function HomeBrandShowcase() {
                 writingMode: 'vertical-rl',
                 fontSize: 'var(--brand-type-meta)', letterSpacing: '0.1em',
                 color: 'rgba(255,255,255,0.75)',
-                textTransform: 'none', fontWeight: 300,
+                textTransform: 'none', fontWeight: 400,
                 whiteSpace: 'nowrap',
               }}>
                 {card.shortName}
@@ -191,7 +191,7 @@ export default function HomeBrandShowcase() {
               <span style={{
                 fontSize: 'var(--brand-type-label)', letterSpacing: '0.06em',
                 color: '#ffffff', fontWeight: 400, fontFamily: SANS,
-                borderBottom: '1px solid rgba(255,255,255,0.7)', paddingBottom: 3,
+                borderBottom: '1px solid rgba(255,255,255,0.7)', paddingBottom: 0,
               }}>
                 {t('ブランドサイトへ', 'Visit the brand')}
               </span>

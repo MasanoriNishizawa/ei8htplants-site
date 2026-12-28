@@ -47,14 +47,14 @@ export default function Concept() {
     <>
       <PageMeta title="Concept" description={t('ei8ht plants のブランドコンセプト。植物の提供・仕立てる楽しさの提案・暮らしに添える一鉢の3ラインをご紹介します。', 'The brand concept of ei8ht plants: three lines offering distinctive plants, the joy of composing your own landscape, and a single potted plant to bring into everyday life.')} />
       {/* ページの見出し */}
-      <div style={{ textAlign: 'center', padding: '80px 20px', background: 'var(--c-bg)', borderBottom: '1px solid var(--c-border)' }}>
-        <h1 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0 }}>{t('コンセプト', 'Concept')}</h1>
+      <div style={{ textAlign: 'center', padding: '80px 24px', background: 'var(--c-bg)', borderBottom: '1px solid var(--c-border)' }}>
+        <h1 data-reveal style={{ fontFamily: "var(--font-heading)", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0 }}>{t('コンセプト', 'Concept')}</h1>
       </div>
 
-      <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 20px' }}>
+      <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px' }}>
         {/* 植物との付き合い方（見出しと本文） */}
         <div style={{ marginTop: 80 }}>
-          <h2 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-subheading)', letterSpacing: '0.04em', color: 'var(--c-ink)', fontWeight: 400, margin: '0 0 40px' }}>{t('植物との付き合い方', 'Living with plants')}</h2>
+          <h2 data-reveal style={{ fontFamily: "var(--font-heading)", fontSize: 'var(--brand-type-subheading)', letterSpacing: 'var(--font-heading-tracking)', color: 'var(--c-ink)', fontWeight: 'var(--font-heading-weight)', margin: '0 0 40px' }}>{t('植物との付き合い方', 'Living with plants')}</h2>
           <div data-reveal style={{ maxWidth: 750, margin: 0, lineHeight: 2, fontSize: 16, color: 'var(--c-body)', textAlign: 'left' }}>
             {t(
               <>
@@ -75,8 +75,8 @@ export default function Concept() {
         </div>
 
         {/* Specialized Lines: 3 つのラインのカード（マウスを乗せると少し浮く） */}
-        <div style={{ marginTop: 80, marginBottom: 100 }}>
-          <h2 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-subheading)', letterSpacing: '0.04em', color: 'var(--c-ink)', fontWeight: 400, margin: '0 0 0' }}>{t('3つのブランド', 'Three brands')}</h2>
+        <div style={{ marginTop: 80, marginBottom: 104 }}>
+          <h2 data-reveal style={{ fontFamily: "var(--font-heading)", fontSize: 'var(--brand-type-subheading)', letterSpacing: 'var(--font-heading-tracking)', color: 'var(--c-ink)', fontWeight: 'var(--font-heading-weight)', margin: '0 0 0' }}>{t('3つのブランド', 'Three brands')}</h2>
           <div className="brand-line-grid" data-reveal>
             {LINES.map(({ name, subtitle, teaser, to }) => (
               <a
@@ -91,11 +91,11 @@ export default function Concept() {
                   onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-5px)')}
                   onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
                 >
-                  <span style={{ display: 'block', fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 20, fontWeight: 500, letterSpacing: '0.04em', marginBottom: 6, borderBottom: '1px solid var(--c-border)', paddingBottom: 10 }}>{name}</span>
+                  <span style={{ display: 'block', fontFamily: "var(--font-heading)", fontSize: 20, fontWeight: 500, letterSpacing: '0.04em', marginBottom: 8, borderBottom: '1px solid var(--c-border)', paddingBottom: 8 }}>{name}</span>
                   <span style={{ display: 'block', fontSize: 13, letterSpacing: '0.06em', color: 'var(--c-muted)', marginBottom: 16 }}>{t(subtitle.ja, subtitle.en)}</span>
-                  <p style={{ fontSize: 16, lineHeight: 1.8, color: 'var(--c-body)', margin: '0 0 20px' }}>{t(teaser.ja, teaser.en)}</p>
+                  <p style={{ fontSize: 16, lineHeight: 1.8, color: 'var(--c-body)', margin: '0 0 24px' }}>{t(teaser.ja, teaser.en)}</p>
                   {/* ブランドサイトへの案内（下線リンクの見た目。カード全体がリンクなので、ここは文字だけ） */}
-                  <span style={{ fontSize: 14, letterSpacing: '0.06em', color: 'var(--c-ink)', borderBottom: '1px solid currentColor', paddingBottom: 3 }}>{t('ブランドサイトへ', 'Visit the brand')}</span>
+                  <span style={{ fontSize: 14, letterSpacing: '0.06em', color: 'var(--c-ink)', borderBottom: '1px solid currentColor', paddingBottom: 0 }}>{t('ブランドサイトへ', 'Visit the brand')}</span>
                 </div>
               </a>
             ))}

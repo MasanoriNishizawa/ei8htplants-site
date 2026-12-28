@@ -24,7 +24,7 @@
   justify-content: center;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 24px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -36,7 +36,7 @@
   text-transform: uppercase;
   color: #8a9a7e;
   text-decoration: none;
-  padding: 15px 18px;
+  padding: 16px 16px;
   white-space: nowrap;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -55,7 +55,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 80px 20px 60px;
+  padding: 80px 24px 64px;
   position: relative;
   overflow: hidden;
 }
@@ -86,7 +86,7 @@
 .brand-line-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 30px;
+  gap: 32px;
   margin-top: 40px;
 }
 
@@ -94,7 +94,7 @@
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 15px;
+  gap: 16px;
 }
 /* 写真 1 枚の枠（正方形・角丸・押すと拡大表示） */
 .gallery-item {
@@ -143,5 +143,5 @@ button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightne
   .brand-line-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 }
 @media (max-width: 600px) {
-  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 }

@@ -10,7 +10,7 @@ import { MAX_SIDE_CM, MAX_SIDE_CM_FRAGILE } from '../lib/shop/shippingSizes'
 import { SERIF, SANS } from './home/homeTypography'
 
 /** ページの背景色（生成り） */
-const BG = '#faf9f7'
+const BG = 'var(--c-bg, #faf9f7)'
 
 /**
  * 公開ページ「送料表」。発送サイズ（列）× 都道府県（行）の送料を表にして見せる
@@ -42,15 +42,15 @@ export default function ShippingTable() {
       <div style={{ background: BG, minHeight: '100vh' }}>
         {/* ページの見出し（白い帯。特定商取引法のページと同じ作り） */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
-          <div style={{ maxWidth: 960, margin: '0 auto', padding: '52px 24px 44px' }}>
-            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 3.5vw, 32px)', fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.04em', lineHeight: 1.4 }}>
+          <div style={{ maxWidth: 960, margin: '0 auto', padding: '56px 24px 48px' }}>
+            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 3.5vw, 32px)', fontWeight: 'var(--font-heading-weight)', margin: 0, color: '#1c1c1c', letterSpacing: 'var(--font-heading-tracking)', lineHeight: 1.4 }}>
               {t('送料表', 'Shipping Rates')}
             </h1>
           </div>
         </div>
 
         {/* 本文の枠 */}
-        <div style={{ maxWidth: 960, margin: '0 auto', padding: '48px 24px 100px' }}>
+        <div style={{ maxWidth: 960, margin: '0 auto', padding: '48px 24px 104px' }}>
           {loading && !data && <PageLoading />}
           {!loading && error && <LoadError onRetry={reload} />}
 
@@ -72,17 +72,17 @@ export default function ShippingTable() {
               {/* 表の外枠。横にはみ出す分は横スクロールにする */}
               <div style={{ overflowX: 'auto', border: '1px solid #e8e3da', background: '#fff' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: SANS, fontSize: 13, minWidth: 560 }}>
-                  <caption style={{ captionSide: 'top', textAlign: 'left', padding: '12px 14px', fontSize: 12, color: '#717171' }}>
+                  <caption style={{ captionSide: 'top', textAlign: 'left', padding: '16px 16px', fontSize: 12, color: '#717171' }}>
                     {t('金額は税込・円です（1 個あたり）', 'Amounts are in yen, tax included (per item)')}
                   </caption>
                   <thead>
                     <tr style={{ borderBottom: '2px solid #e8e3da' }}>
                       {/* 左上の角。横スクロールしても左に固定する */}
-                      <th scope="col" style={{ position: 'sticky', left: 0, background: '#fff', textAlign: 'left', padding: '10px 14px', fontWeight: 500, color: '#1c1c1c', whiteSpace: 'nowrap' }}>
+                      <th scope="col" style={{ position: 'sticky', left: 0, background: '#fff', textAlign: 'left', padding: '8px 16px', fontWeight: 500, color: '#1c1c1c', whiteSpace: 'nowrap' }}>
                         {t('都道府県', 'Prefecture')}
                       </th>
                       {data.sizes.map((size) => (
-                        <th key={size} scope="col" style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 500, color: '#1c1c1c', whiteSpace: 'nowrap' }}>
+                        <th key={size} scope="col" style={{ textAlign: 'right', padding: '8px 16px', fontWeight: 500, color: '#1c1c1c', whiteSpace: 'nowrap' }}>
                           {t(`${size} サイズ`, `Size ${size}`)}
                         </th>
                       ))}
@@ -92,12 +92,12 @@ export default function ShippingTable() {
                     {prefectures.map((pref) => (
                       <tr key={pref} style={{ borderBottom: '1px solid #f0ede8' }}>
                         {/* 都道府県名（左に固定） */}
-                        <th scope="row" style={{ position: 'sticky', left: 0, background: '#fff', textAlign: 'left', padding: '10px 14px', fontWeight: 400, color: '#1c1c1c', whiteSpace: 'nowrap' }}>{pref}</th>
+                        <th scope="row" style={{ position: 'sticky', left: 0, background: '#fff', textAlign: 'left', padding: '8px 16px', fontWeight: 400, color: '#1c1c1c', whiteSpace: 'nowrap' }}>{pref}</th>
                         {data.sizes.map((size) => {
                           /** この都道府県・サイズの送料 */
                           const fee = feeOf.get(`${size}/${pref}`)
                           return (
-                            <td key={size} style={{ textAlign: 'right', padding: '10px 14px', color: '#3a3a3a', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                            <td key={size} style={{ textAlign: 'right', padding: '8px 16px', color: '#3a3a3a', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                               {fee !== undefined ? formatYen(fee) : '—'}
                             </td>
                           )
@@ -109,7 +109,7 @@ export default function ShippingTable() {
               </div>
 
               {/* 表の下のサイズの説明（3 辺の合計と重さの目安） */}
-              <ul style={{ listStyle: 'none', margin: '28px 0 0', padding: 0, fontFamily: SANS, fontSize: 13, color: '#3a3a3a', lineHeight: 2 }}>
+              <ul style={{ listStyle: 'none', margin: '32px 0 0', padding: 0, fontFamily: SANS, fontSize: 13, color: '#3a3a3a', lineHeight: 2 }}>
                 {data.size_info.map((info) => (
                   <li key={info.size}>
                     {t(
@@ -120,7 +120,7 @@ export default function ShippingTable() {
                 ))}
               </ul>
               {/* ヤマト運輸の規格の注記（一辺の長さの上限）。小さな補足文字 */}
-              <p style={{ fontFamily: SANS, fontSize: 12, color: '#777', lineHeight: 1.9, margin: '12px 0 0' }}>
+              <p style={{ fontFamily: SANS, fontSize: 12, color: '#777', lineHeight: 1.9, margin: '16px 0 0' }}>
                 {t(
                   `一辺の長さは ${MAX_SIDE_CM}cm までです。上下逆さまにできないなど輸送状態に定めがある荷物は、一辺 ${MAX_SIDE_CM_FRAGILE}cm までです。`,
                   `Each side must be ${MAX_SIDE_CM}cm or less. For parcels that must be kept upright or have other handling conditions, each side must be ${MAX_SIDE_CM_FRAGILE}cm or less.`,

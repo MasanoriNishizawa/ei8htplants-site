@@ -15,7 +15,7 @@ const navItemStyle = (isActive: boolean): React.CSSProperties => ({
   textDecoration: 'none', whiteSpace: 'nowrap',
   color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
   borderBottom: isActive ? '1px solid var(--c-ink)' : '1px solid transparent',
-  padding: '4px 0',
+  padding: '8px 0',
 })
 
 /**
@@ -47,7 +47,7 @@ export default function StoreHeader() {
       padding: '0 clamp(16px, 4vw, 48px)', boxSizing: 'border-box', height: 64,
     }}>
       {/* 左: ロゴ（トップページへ）+ Shop / Journal の切り替え */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px, 3vw, 20px)', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(16px, 3vw, 24px)', minWidth: 0 }}>
         {/* ロゴは縮めない（右側の部品が増えても潰れないように） */}
         <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
           <img
@@ -57,7 +57,7 @@ export default function StoreHeader() {
           />
         </Link>
         {/* ショップとジャーナルの切り替え（表示中のほうに下線） */}
-        <nav style={{ display: 'flex', gap: 'clamp(14px, 3vw, 28px)', alignItems: 'center' }}>
+        <nav style={{ display: 'flex', gap: 'clamp(16px, 3vw, 32px)', alignItems: 'center' }}>
           {[{ to: '/official/shop', label: 'Shop' }, { to: '/official/journal', label: 'Journal' }].map(({ to, label }) => (
             <NavLink
               key={to}
@@ -71,7 +71,7 @@ export default function StoreHeader() {
       </div>
 
       {/* 右: ブランドサイトへ戻る + 言語の切り替え + カート */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 2.5vw, 20px)', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 2.5vw, 24px)', flexShrink: 0 }}>
         {/* 公式サイト（トップページ）へ戻る文字リンク。ほかのナビ項目と同じ見た目（狭い画面では index.css で隠す。ロゴからも戻れる） */}
         <Link
           to="/"
@@ -100,7 +100,7 @@ export default function StoreHeader() {
         {!isCheckout && cartCount > 0 && (
           <Link
             to="/official/cart"
-            style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '1px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6, background: 'var(--c-ink)', color: '#f8f7f3', padding: '7px clamp(10px, 2.5vw, 16px)', whiteSpace: 'nowrap' }}
+            style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '1px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--c-accent, var(--c-ink))', color: '#FFFFFF', padding: '8px clamp(8px, 2.5vw, 16px)', whiteSpace: 'nowrap' }}
           >
             Cart &nbsp;<span style={{ fontVariantNumeric: 'tabular-nums' }}>{cartCount}</span>
           </Link>

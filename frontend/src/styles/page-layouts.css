@@ -10,7 +10,7 @@
   cursor: pointer;
   background: none;
   border: none;
-  padding: 5px;
+  padding: 8px;
   z-index: 1100;
 }
 
@@ -83,24 +83,24 @@
 @media (min-width: 700px) {
   .event-site-layout {
     grid-template-columns: 2fr 3fr;
-    gap: 36px;
+    gap: 40px;
   }
 }
 
 /* ---- イベントフィルター PC/モバイル切り替え（Events。719px 以下はボタンの行を隠してプルダウンを出す） ---- */
-.filter-pc     { display: flex; flex-direction: column; gap: 10px; }
+.filter-pc     { display: flex; flex-direction: column; gap: 8px; }
 .filter-mobile { display: none; }
 
 @media (max-width: 719px) {
   .filter-pc     { display: none; }
-  .filter-mobile { display: flex; flex-direction: column; gap: 12px; }
+  .filter-mobile { display: flex; flex-direction: column; gap: 16px; }
 }
 
 /* ---- イベントグリッド（Events のカードの一覧。1 列 → 600px 以上で 2 列 → 900px 以上で 3 列） ---- */
 .events-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 20px;
+  gap: 24px;
   align-items: start;
 }
 

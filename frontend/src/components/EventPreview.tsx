@@ -137,7 +137,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
           </button>
           {/* WS を開くイベントは右上に「Workshop」の印 */}
           {event.has_workshop && (
-            <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 10, background: 'var(--c-blue)', color: '#fff', fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 20, letterSpacing: 0.5 }}>
+            <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 10, background: 'var(--c-blue)', color: '#fff', fontSize: 12, fontWeight: 600, padding: '0px 8px', borderRadius: 20, letterSpacing: 0.5 }}>
               Workshop
             </div>
           )}
@@ -157,7 +157,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
                 style={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', right: 6, background: 'rgba(0,0,0,0.45)', color: '#fff', width: 26, height: 26, borderRadius: '50%', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}
               >&#10095;</button>
               {/* 何枚目かを示す点（飾りなので読み上げない） */}
-              <div aria-hidden="true" style={{ position: 'absolute', bottom: 6, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 4, pointerEvents: 'none' }}>
+              <div aria-hidden="true" style={{ position: 'absolute', bottom: 6, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 8, pointerEvents: 'none' }}>
                 {images.map((_, i) => (
                   <div key={i} style={{ width: 5, height: 5, borderRadius: '50%', background: i === imgIdx ? '#fff' : 'rgba(255,255,255,0.5)' }} />
                 ))}
@@ -168,17 +168,17 @@ export default function EventPreview({ event, horizontal = false }: Props) {
       )}
 
       {/* 文字の部分 */}
-      <div style={{ padding: '16px 18px 20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+      <div style={{ padding: '16px 16px 24px', display: 'flex', flexDirection: 'column', flex: 1 }}>
         {/* ブランドのラベル（押すとそのブランドの Instagram を開く） */}
         {event.brands.length > 0 && (
-          <div style={{ marginBottom: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ marginBottom: 8, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {event.brands.map((brand) => (
               <a
                 key={brand}
                 href={BRAND_INSTAGRAM[brand] ?? '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ fontSize: 12, background: 'var(--c-ink)', color: '#fff', padding: '4px 10px', borderRadius: 20, letterSpacing: 0.8, textDecoration: 'none', fontWeight: 500 }}
+                style={{ fontSize: 12, background: 'var(--c-ink)', color: '#fff', padding: '8px 8px', borderRadius: 20, letterSpacing: 0.8, textDecoration: 'none', fontWeight: 500 }}
               >
                 {brand}
               </a>
@@ -186,12 +186,12 @@ export default function EventPreview({ event, horizontal = false }: Props) {
           </div>
         )}
 
-        <h3 style={{ fontSize: 17, margin: '0 0 12px', fontWeight: 500, lineHeight: 1.5, color: 'var(--c-ink)' }}>
+        <h3 style={{ fontSize: 17, margin: '0 0 16px', fontWeight: 500, lineHeight: 1.5, color: 'var(--c-ink)' }}>
           {event.name}
         </h3>
 
         {/* 日時・会場・ブース・住所（地図へのリンク）・公式サイトの枠 */}
-        <div style={{ fontSize: 14, color: 'var(--c-body)', background: 'var(--c-bg)', padding: '12px 14px', border: '1px solid var(--c-border)', lineHeight: 1.75 }}>
+        <div style={{ fontSize: 14, color: 'var(--c-body)', background: 'var(--c-bg)', padding: '16px 16px', border: '1px solid var(--c-border)', lineHeight: 1.75 }}>
           <div>{dateLabel}</div>
           {/* time または daily_times のどちらかを表示する。daily_times は改行区切りなので pre-line で折り返す */}
           {(event.time || formatDailyTimes(event.daily_times, lang)) && (
@@ -217,7 +217,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
           )}
           {/* 公式サイトURLが設定されている場合のみ外部リンクを表示する */}
           {event.official_url && (
-            <div style={{ marginTop: 4 }}>
+            <div style={{ marginTop: 8 }}>
               <a
                 href={event.official_url}
                 target="_blank"
@@ -232,7 +232,7 @@ export default function EventPreview({ event, horizontal = false }: Props) {
 
         {/* WS の案内（終了したイベントはお礼の文、予約制なら予約ページへのリンク） */}
         {event.has_workshop && (
-          <div style={{ marginTop: 14 }}>
+          <div style={{ marginTop: 16 }}>
             {/* 一部の日だけ実施するときは実施日を出す（例: ワークショップ実施日: 11/3（日）・11/5（火）） */}
             {isPartialWorkshopSchedule(event) && (
               <p style={{ fontSize: 12, color: 'var(--c-body)', margin: '0 0 8px', lineHeight: 1.7 }}>

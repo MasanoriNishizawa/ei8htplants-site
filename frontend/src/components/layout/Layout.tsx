@@ -26,6 +26,24 @@ function usesSiteTheme(pathname: string): boolean {
 }
 
 /**
+ * ページの本文（main）に当てる、ブランドごとの書体の枠（index.css の .font-scope-*）を選ぶ。
+ * 公式サイトのヘッダー・フッターには付けず、本文だけを各ブランドの書体にする。
+ * ルーターの照合は大文字小文字を区別しないので、パスを小文字にして比べる
+ * @param pathname - 今のページのパス
+ * @returns 枠のクラス名（ei8ht plants は 'font-scope-ep'）。公式サイトのページは undefined（公式の書体のまま）
+ */
+function fontScopeClass(pathname: string): string | undefined {
+  // 1. 大文字小文字の違いと末尾のスラッシュをなくす
+  const lowerPath = pathname.toLowerCase().replace(/\/+$/, '')
+  // 2. ブランドごとに、そのブランドのページ（ショップ・カートなどを含む）なら対応する書体の枠を返す
+  if (lowerPath === '/ei8htplants' || lowerPath.startsWith('/ei8htplants/')) return 'font-scope-ep'
+  if (lowerPath === '/habitatoides' || lowerPath.startsWith('/habitatoides/')) return 'font-scope-habitat-oides'
+  if (lowerPath === '/hue' || lowerPath.startsWith('/hue/')) return 'font-scope-hue'
+  // 3. それ以外は公式サイト（書体の枠は付けない）
+  return undefined
+}
+
+/**
  * チャットページ以外の全ページに表示する右下固定のAIチャットボタン
  * 次の場合は null を返してボタンを出さない。
  * - チャットページ（/official/chat）
@@ -72,7 +90,7 @@ export default function Layout() {
       <Analytics />
       {isEi8htPlantsBrandPage ? <Ei8htPlantsHeader /> : <Header />}
       {/* paddingTop: 64 は固定ヘッダーの高さ分。縦並びの flex にして、短いページでもフッターが画面下に来るようにする */}
-      <main className="site-main" style={{ paddingTop: 64, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <main className={['site-main', fontScopeClass(pathname)].filter(Boolean).join(' ')} style={{ paddingTop: 64, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         {/* ページは画面ごとに別ファイルで読み込む（App.tsx の lazy）。読み込み中は中身の部分にだけ控えめな表示を出す。
             遷移は startTransition で行われるので、一度表示したあとは読み込みが終わるまで前のページが残り、ちらつかない */}
         <Suspense fallback={<PageLoading />}>

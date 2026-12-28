@@ -54,20 +54,20 @@ export default function CheckoutShippingAddressFields({
 }: CheckoutShippingAddressFieldsProps) {
   /** 配送先の区切り見出しの見た目 */
   const sectionTitle: CSSProperties = {
-    fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 16, fontWeight: 400, color: '#1c1c1c',
-    borderBottom: '1px solid #e8e3da', paddingBottom: 12, marginBottom: 20, letterSpacing: '0.05em',
+    fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 'var(--font-heading-weight)', color: '#1c1c1c',
+    borderBottom: '1px solid #e8e3da', paddingBottom: 16, marginBottom: 24, letterSpacing: '0.05em',
   }
   /** 入力欄（枠線のみの四角い欄）に共通する見た目 */
   const inputStyle: CSSProperties = {
-    width: '100%', boxSizing: 'border-box', padding: '11px 14px',
-    border: '1px solid #ddd', fontSize: 14, fontFamily: "'Noto Sans JP', sans-serif",
+    width: '100%', boxSizing: 'border-box', padding: '8px 16px',
+    border: '1px solid #ddd', fontSize: 14, fontFamily: "var(--font-body)",
     color: '#1c1c1c', background: '#fff', outline: 'none', borderRadius: 0,
     WebkitAppearance: 'none', appearance: 'none',
   }
   /** 入力欄の上に表示する小さなラベルの見た目 */
   const labelStyle: CSSProperties = {
-    display: 'block', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 12, letterSpacing: '1.5px',
-    color: 'var(--c-muted)', marginBottom: 7,
+    display: 'block', fontFamily: "var(--font-body)", fontSize: 12, letterSpacing: '1.5px',
+    color: 'var(--c-muted)', marginBottom: 8,
   }
 
   /** 必須の欄の required 属性（任意のときは付けない） */
@@ -86,7 +86,7 @@ export default function CheckoutShippingAddressFields({
       <p style={sectionTitle}>{t('お届け先', 'Shipping Address')}</p>
       {/* イベント受け取りのときだけ、住所が任意であることを欄の近くで案内する */}
       {optional && (
-        <p role="note" style={{ margin: '0 0 16px', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 13, color: 'var(--c-body)' }}>
+        <p role="note" style={{ margin: '0 0 16px', fontFamily: "var(--font-body)", fontSize: 13, color: 'var(--c-body)' }}>
           {t('イベント受け取りのときは住所の入力は任意です。', 'Your address is optional for event pickup.')}
         </p>
       )}

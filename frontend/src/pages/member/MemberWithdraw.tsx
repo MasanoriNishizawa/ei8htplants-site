@@ -173,13 +173,13 @@ export default function MemberWithdraw() {
           <li>{t('会員証', 'Your member card')}</li>
           <li>{t('マイページの購入履歴（注文と会員のつながり）', 'The order history on your account page (the link between orders and your account)')}</li>
         </ul>
-        <h2 style={{ ...memberSectionTitleStyle, marginTop: 28 }}>{t('取引の記録として残る情報', 'Information kept as transaction records')}</h2>
+        <h2 style={{ ...memberSectionTitleStyle, marginTop: 32 }}>{t('取引の記録として残る情報', 'Information kept as transaction records')}</h2>
         <ul style={listStyle}>
           <li>{t('これまでのご注文の内容（注文のときのお名前・メールアドレス・電話番号・お届け先・商品・金額）', 'Details of past orders (the name, email address, phone number, shipping address, items and amounts at the time of the order)')}</li>
           <li>{t('お支払いの記録（決済会社の取引の記録を含む）', 'Payment records (including records held by the payment provider)')}</li>
           <li>{t('お送りした注文確認などのメール', 'Emails we have sent, such as order confirmations')}</li>
         </ul>
-        <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.8, margin: '12px 0 0' }}>
+        <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.8, margin: '16px 0 0' }}>
           {t(
             '取引の記録は、法令で定められた期間、保管します。退会したあとは、同じメールアドレスで新しく会員登録できます（これまでの購入履歴は引き継がれません）。',
             'Transaction records are kept for the period required by law. After closing your account, you can register again with the same email address (your past order history will not be carried over).',
@@ -190,14 +190,14 @@ export default function MemberWithdraw() {
       {/* パスワードの入れ直しと確認（退会が済んだあとのログアウトのやり直し中は出さない） */}
       {signOutRetryUserId === null && (
       <form onSubmit={submit} style={memberPanelStyle}>
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: 24 }}>
           <label htmlFor={`${uid}-password`} style={memberLabelStyle}>{t('パスワード', 'Password')}</label>
           <input id={`${uid}-password`} required type="password" autoComplete="current-password"
             style={memberInputStyle} value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {/* 内容を確かめたかのチェック（入れるまで退会のボタンを押せない） */}
-        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.7, color: 'var(--c-body)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 5 }} />
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.7, color: 'var(--c-body)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 8 }} />
           {t('上の内容を確認し、退会します。', 'I have read the above and want to close my account.')}
         </label>
         {/* 失敗の文言 */}

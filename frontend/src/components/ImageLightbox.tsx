@@ -115,7 +115,7 @@ export default function ImageLightbox({ images, index, onClose, onChange, alt = 
         type="button"
         aria-label={t('閉じる', 'Close')}
         onClick={e => { e.stopPropagation(); onClose() }}
-        style={{ position: 'absolute', top: 14, right: 14, background: 'none', border: 'none', color: '#fff', fontSize: 28, cursor: 'pointer', padding: '6px 10px', lineHeight: 1, opacity: 0.7 }}
+        style={{ position: 'absolute', top: 14, right: 14, background: 'none', border: 'none', color: '#fff', fontSize: 28, cursor: 'pointer', padding: '8px 8px', lineHeight: 1, opacity: 0.7 }}
       >✕</button>
 
       {/* 拡大した画像。押しても閉じないよう伝播を止める。左右にスワイプすると前後の画像へ移る */}
@@ -146,7 +146,7 @@ export default function ImageLightbox({ images, index, onClose, onChange, alt = 
 
       {n > 1 && (
         // 下部の点（押すとその画像へ移る）
-        <div style={{ position: 'absolute', bottom: 20, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 6 }}>
+        <div style={{ position: 'absolute', bottom: 20, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 8 }}>
           {images.map((_, i) => (
             <button
               key={i}

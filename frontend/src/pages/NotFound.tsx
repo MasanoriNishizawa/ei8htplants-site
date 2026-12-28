@@ -20,12 +20,12 @@ export default function NotFound() {
       <PageMeta title={t('ページが見つかりません', 'Page Not Found')} description={t('お探しのページは見つかりませんでした。', 'The page you are looking for could not be found.')} />
       <meta name="robots" content="noindex" />
       {/* 案内の枠。中身の領域いっぱいに広げて中央に置く */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '96px 20px' }}>
-        <p style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(48px, 10vw, 88px)', fontWeight: 300, letterSpacing: '0.08em', color: 'var(--c-muted)', margin: '0 0 8px', lineHeight: 1 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '96px 24px' }}>
+        <p style={{ fontFamily: "var(--font-heading)", fontSize: 'clamp(48px, 10vw, 88px)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--c-muted)', margin: '0 0 8px', lineHeight: 1 }}>
           404
         </p>
         {/* 案内は 1 文だけにする */}
-        <h1 style={{ fontSize: 'clamp(20px, 3vw, 26px)', fontWeight: 400, letterSpacing: '0.04em', color: 'var(--c-ink)', margin: '0 0 32px', lineHeight: 1.6 }}>
+        <h1 style={{ fontSize: 'clamp(20px, 3vw, 26px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', color: 'var(--c-ink)', margin: '0 0 32px', lineHeight: 1.6 }}>
           {t('お探しのページは見つかりませんでした。', 'This page could not be found.')}
         </h1>
         {/* トップへ戻るリンク（塗りの角ボタン。index.css の .site-btn） */}

@@ -25,20 +25,20 @@ export default function Collaborations() {
     <>
       <PageMeta title="Collaborations" description={t('コラボレーションの作品と活動の記録。', 'Collaborative works and projects.')} ogImage="/img/habitatOides/habitat_oides_hero.jpg" />
       {/* ページの見出し（公式サイト共通の地の色。ブランド名の小さなラベルは付けない） */}
-      <div style={{ textAlign: 'center', padding: '72px 20px 48px', background: 'var(--c-bg)' }}>
-        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(32px, 6vw, 56px)', fontWeight: 300, letterSpacing: '0.06em', margin: 0 }}>
+      <div style={{ textAlign: 'center', padding: '72px 24px 48px', background: 'var(--c-bg)' }}>
+        <h1 style={{ fontFamily: "var(--font-heading)", fontSize: 'clamp(32px, 6vw, 56px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0 }}>
           {t('コラボレーション', 'Collaborations')}
         </h1>
       </div>
 
-      <div style={{ maxWidth: 900, margin: '0 auto', padding: '56px 20px 100px' }}>
-        {loading && <p role="status" style={{ textAlign: 'center', padding: '60px 0', color: 'var(--c-muted)' }}>{t('読み込み中...', 'Loading...')}</p>}
+      <div style={{ maxWidth: 900, margin: '0 auto', padding: '56px 24px 104px' }}>
+        {loading && <p role="status" style={{ textAlign: 'center', padding: '64px 0', color: 'var(--c-muted)' }}>{t('読み込み中...', 'Loading...')}</p>}
 
         {/* 通信の失敗は「近日公開予定」と分けて案内する */}
         {!loading && error && <LoadError onRetry={reload} />}
 
         {!loading && !error && items.length === 0 && (
-          <p style={{ textAlign: 'center', padding: '100px 0', color: 'var(--c-muted)', fontSize: 16 }}>
+          <p style={{ textAlign: 'center', padding: '104px 0', color: 'var(--c-muted)', fontSize: 16 }}>
             {t('掲載情報は準備中です。', 'Coming soon.')}
           </p>
         )}
@@ -78,8 +78,8 @@ export default function Collaborations() {
               )}
 
               {/* 相手先・日付・タイトル・説明・シェアボタン */}
-              <div style={{ padding: '28px 32px' }}>
-                <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 12 }}>
+              <div style={{ padding: '32px 32px' }}>
+                <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 16 }}>
                   {item.partner_name && (
                     <span style={{ fontSize: 'var(--brand-type-caption)', letterSpacing: '0.04em', color: 'var(--c-muted)' }}>
                       {item.partner_name}
@@ -91,11 +91,11 @@ export default function Collaborations() {
                     </span>
                   )}
                 </div>
-                <h2 style={{ fontSize: 'clamp(18px, 2.5vw, 24px)', fontWeight: 300, letterSpacing: '0.06em', color: 'var(--c-ink)', margin: '0 0 16px', lineHeight: 1.4 }}>
+                <h2 style={{ fontSize: 'clamp(18px, 2.5vw, 24px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', color: 'var(--c-ink)', margin: '0 0 16px', lineHeight: 1.4 }}>
                   {item.title}
                 </h2>
                 {item.description && (
-                  <p style={{ fontSize: 16, color: 'var(--c-body)', lineHeight: 1.9, margin: '0 0 20px', whiteSpace: 'pre-wrap' }}>
+                  <p style={{ fontSize: 16, color: 'var(--c-body)', lineHeight: 1.9, margin: '0 0 24px', whiteSpace: 'pre-wrap' }}>
                     {item.description}
                   </p>
                 )}

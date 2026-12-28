@@ -27,7 +27,7 @@ const SORT_OPTIONS: { key: SortKey; ja: string; en: string }[] = [
 
 /** セクションの見出し（h2）の見た目: 明朝体・立体（斜体にしない）。英語の小さなラベルは付けない */
 const SECTION_TITLE: React.CSSProperties = {
-  fontFamily: SERIF, fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 400, letterSpacing: '0.04em', margin: 0, color: 'var(--c-ink)',
+  fontFamily: SERIF, fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)',
 }
 
 /**
@@ -156,7 +156,7 @@ export default function Shop() {
               {/* ── Journal ──（記事が 1 件以上あるときだけ） */}
               {articles.length > 0 && (
                 <section style={{ marginBottom: 'clamp(40px, 6vw, 64px)' }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
                     <h2 style={SECTION_TITLE}>
                       {t('ジャーナル', 'From the journal')}
                     </h2>
@@ -177,7 +177,7 @@ export default function Shop() {
                   {backlogArticles.length > 0 && (
                     <>
                       {backlogOpen && (
-                        <div className="shop-journal-grid" style={{ marginTop: 12 }}>
+                        <div className="shop-journal-grid" style={{ marginTop: 16 }}>
                           {backlogArticles.map((a) => (
                             <ArticleCard key={a.id} article={a} />
                           ))}
@@ -211,10 +211,10 @@ export default function Shop() {
 
                 {/* カテゴリーフィルター（選んでいるタブに下線。横にスクロールできる） */}
                 {usedCategories.length > 0 && (
-                  <div style={{ display: 'flex', gap: 0, overflowX: 'auto', borderBottom: '1px solid var(--c-border)', marginBottom: 28, scrollbarWidth: 'none' }}>
+                  <div style={{ display: 'flex', gap: 0, overflowX: 'auto', borderBottom: '1px solid var(--c-border)', marginBottom: 32, scrollbarWidth: 'none' }}>
                     <button
                       onClick={() => setActiveCategory(null)}
-                      style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '10px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === null ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === null ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
+                      style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '8px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === null ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === null ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
                     >
                       {t('すべて', 'All')}
                     </button>
@@ -222,7 +222,7 @@ export default function Shop() {
                       <button
                         key={cat}
                         onClick={() => setActiveCategory(cat)}
-                        style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '10px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === cat ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === cat ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
+                        style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', whiteSpace: 'nowrap', padding: '8px 16px', background: 'none', border: 'none', cursor: 'pointer', color: activeCategory === cat ? 'var(--c-ink)' : 'var(--c-faint)', borderBottom: activeCategory === cat ? '2px solid var(--c-ink)' : '2px solid transparent', marginBottom: -1 }}
                       >
                         {cat}
                       </button>
@@ -231,22 +231,22 @@ export default function Shop() {
                 )}
 
                 {/* 並び替えと絞り込み（選択は URL クエリに反映） */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 20px', marginBottom: 24, fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px 24px', marginBottom: 24, fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {t('並び替え', 'Sort')}
                     <select
                       value={sort}
                       onChange={(e) => setParam('sort', e.target.value === 'recommended' ? null : e.target.value)}
-                      style={{ fontFamily: SANS, fontSize: 12, padding: '6px 8px', border: '1px solid var(--c-border)', background: 'transparent', color: 'var(--c-ink)' }}
+                      style={{ fontFamily: SANS, fontSize: 12, padding: '8px 8px', border: '1px solid var(--c-border)', background: 'transparent', color: 'var(--c-ink)' }}
                     >
                       {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{t(o.ja, o.en)}</option>)}
                     </select>
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <input type="checkbox" checked={inStockOnly} onChange={(e) => setParam('instock', e.target.checked ? '1' : null)} />
                     {t('在庫ありのみ表示', 'In stock only')}
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <input type="checkbox" checked={favOnly} onChange={(e) => setParam('fav', e.target.checked ? '1' : null)} />
                     {t('お気に入りだけ表示', 'Favorites only')}
                   </label>
@@ -289,7 +289,7 @@ export default function Shop() {
         <div style={{ position: 'fixed', bottom: 28, right: 28, zIndex: 100 }}>
           <Link
             to={scope.cartPath}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '11px 22px', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', boxShadow: '0 4px 20px rgba(0,0,0,0.18)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--c-accent, var(--c-ink))', color: '#FFFFFF', textDecoration: 'none', padding: '8px 24px', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', boxShadow: '0 4px 20px rgba(0,0,0,0.18)' }}
           >
             Cart &nbsp;{cartCount}
           </Link>
@@ -319,7 +319,7 @@ function ArticleCard({ article }: { article: Article }) {
           if (img) img.style.transform = 'scale(1)'
         }}
       >
-        <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '3/2', marginBottom: 10 }}>
+        <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '3/2', marginBottom: 8 }}>
           {article.image_urls[0] ? (
             <img loading="lazy" decoding="async" src={article.image_urls[0]} alt={article.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }} />
           ) : (
@@ -360,7 +360,7 @@ function ProductCard({ product, favorite, onToggleFavorite }: { product: Product
           if (img) img.style.transform = 'scale(1)'
         }}
       >
-        <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '1/1', marginBottom: 12, position: 'relative' }}>
+        <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '1/1', marginBottom: 16, position: 'relative' }}>
           {product.image_urls[0] ? (
             <img loading="lazy" decoding="async" src={product.image_urls[0]} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }} />
           ) : (
@@ -369,11 +369,11 @@ function ProductCard({ product, favorite, onToggleFavorite }: { product: Product
           {/* 在庫切れは画像を暗くして「SOLD OUT」を重ねる */}
           {product.stock === 0 && (
             <div style={{ position: 'absolute', inset: 0, background: 'rgba(26,26,24,0.36)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: '#fffdf9', border: '1px solid rgba(255,253,249,0.6)', padding: '5px 14px' }}>SOLD OUT</span>
+              <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: '#fffdf9', border: '1px solid rgba(255,253,249,0.6)', padding: '8px 16px' }}>SOLD OUT</span>
             </div>
           )}
         </div>
-        <p style={{ fontFamily: SERIF, fontSize: 'clamp(15px, 1.4vw, 16px)', color: 'var(--c-ink)', margin: '0 0 5px', lineHeight: 1.5 }}>
+        <p style={{ fontFamily: SERIF, fontSize: 'clamp(15px, 1.4vw, 16px)', color: 'var(--c-ink)', margin: '0 0 8px', lineHeight: 1.5 }}>
           {product.name}
         </p>
         {/* 金額: 売り切れの商品は公開サイトに金額を出さない（在庫があるときだけ出す） */}

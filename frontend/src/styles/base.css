@@ -66,6 +66,14 @@
   --font-serif: 'Cormorant Garamond', 'Noto Serif JP', serif;
   /* 本文用のゴシック体 */
   --font-sans: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  /* 見出し用の書体の既定値（管理画面など、下のどの書体の枠にも入らない所は今までの書体のまま） */
+  --font-heading: var(--font-serif);
+  /* 本文用の書体の既定値（同上） */
+  --font-body: var(--font-sans);
+  /* 見出し（h1〜h3）の太さの既定値 */
+  --font-heading-weight: 600;
+  /* 見出し（h1〜h3）の字間の既定値 */
+  --font-heading-tracking: 0.04em;
 }
 
 /*
@@ -76,34 +84,129 @@
  */
 .site-theme {
   display: contents;
-  /* 地の色: 1 色のエクリュ（生成り）にそろえる */
-  --c-bg:      #f8f7f3;
-  /* 見出し・強調の文字（エクリュの地で読みやすい、少し緑みの墨色） */
-  --c-ink:     #2f312b;
+  /* 地の色: 写真の青灰色の背景を薄めた色 */
+  --c-bg:      #E8ECEA;
+  /* 薄い面の色（白よりやや落ち着いた面が要る所用） */
+  --c-surface: #F6F7F5;
+  /* 見出し・強調の文字（青灰の地で読みやすい濃い墨色） */
+  --c-ink:     #1E2528;
   /* 本文の文字 */
-  --c-body:    #3d3f39;
-  /* 補足の文字: エクリュの地とのコントラスト比が約 5:1（4.5:1 以上）になる濃さ */
-  --c-muted:   #6b6b63;
-  /* さらに控えめな文字も、読める濃さ（コントラスト比 4.5:1 以上）にそろえる */
-  --c-faint:   #6f6f67;
-  /* 枠線・区切り線（エクリュに合わせた温かみのある灰色） */
-  --c-border:  #dedbd1;
+  --c-body:    #2B3437;
+  /* 補足の文字: 地の #E8ECEA とのコントラスト比が 4.5:1 以上 */
+  --c-muted:   #5B6A6B;
+  /* さらに控えめな文字も、補足と同じ濃さ（コントラスト比 4.5:1 以上）にそろえる */
+  --c-faint:   #5B6A6B;
+  /* 枠線・区切り線（青灰に合わせた灰色） */
+  --c-border:  #C3CDCB;
   /* 写真が無いときの下地など、文字以外に使う薄い色 */
-  --c-placeholder: #e9e7df;
+  --c-placeholder: #DCE3E1;
+  /* アクセント: コバルトブルー（塗りのボタンの地・リンクの下線）。白い文字とのコントラスト比 4.5:1 以上 */
+  --c-accent:  #2F58A0;
+  /* アクセントのホバー色（少し濃い） */
+  --c-accent-hover: #24467F;
+  /* 書体（公式サイト）: 見出しも本文も Zen Kaku Gothic New。明朝体は使わない。
+     ei8ht plants・Habitat Oides・HUE のページは、下の .font-scope-* の枠が別の書体に上書きする */
+  --font-heading: 'Zen Kaku Gothic New', 'Noto Sans JP', sans-serif;
+  --font-body: 'Zen Kaku Gothic New', 'Noto Sans JP', sans-serif;
+  /* 見出しの太さ: ゴシック体は 700 */
+  --font-heading-weight: 700;
+  /* 見出しの字間: ゴシック体は 0.02em */
+  --font-heading-tracking: 0.02em;
+  /* 古い名前（--font-serif・--font-sans）で書いた所も、この枠の書体にそろえる */
+  --font-serif: var(--font-heading);
+  --font-sans: var(--font-body);
   /* 本文: 16px・行間 1.75 を基準にする（各ページの個別指定があればそちらが優先） */
   font-size: 16px;
   line-height: 1.75;
+  /* 本文は 400・字間 0.02em（body の細字・広い字間を、公式サイト側だけ上書きする） */
+  font-family: var(--font-body);
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 /* 公式サイト側を開いているあいだは、ページの外側（スクロールの端など）に見える body の地もエクリュにする */
 body:has(.site-theme) {
-  background-color: #f8f7f3;
+  background-color: #E8ECEA;
 }
-/* 公式サイト側の見出し（h1・h2）: 個別に書体を指定していないものは明朝体にする。
-   後ろに書いたクラスごとの指定（.home-brands-heading h2 など）があればそちらが優先される */
+/* 見出し（h1・h2・h3）の書体・太さ・字間: 公式サイト側・ブランドサイト・各ブランドの枠で共通のルール。
+   書体・太さ・字間は枠ごとの変数（--font-heading・--font-heading-weight・--font-heading-tracking）で決まる。
+   個別に書体を指定していないものだけに効く。後ろに書いたクラスごとの指定（.home-brands-heading h2 など）があればそちらが優先される */
 .site-theme h1,
-.site-theme h2 {
-  font-family: var(--font-serif);
+.site-theme h2,
+.site-theme h3,
+.brand-site h1,
+.brand-site h2,
+.brand-site h3,
+.font-scope-ep h1,
+.font-scope-ep h2,
+.font-scope-ep h3,
+.font-scope-habitat-oides h1,
+.font-scope-habitat-oides h2,
+.font-scope-habitat-oides h3,
+.font-scope-hue h1,
+.font-scope-hue h2,
+.font-scope-hue h3 {
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  letter-spacing: var(--font-heading-tracking);
+  /* 見出しの折り返し: 行の長さをそろえ（balance）、日本語は文節の切れ目で折り返す（auto-phrase）。
+     「景色を仕立て／る。」のように 1〜2 文字だけが次の行に残る崩れを防ぐ。
+     auto-phrase に未対応のブラウザは通常の折り返しのまま（見た目が少し劣るだけで崩れはしない） */
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+/*
+ * ブランドごとの書体の枠。公式サイトの書体（上の .site-theme）を、それぞれのブランドの世界観に合わせて上書きする。
+ * - .font-scope-ep: ei8ht plants のページ（Layout が /ei8htplants 配下の main に付ける）と、ei8ht plants 専用ヘッダー
+ * - .font-scope-habitat-oides・.font-scope-hue: ブランド別ショップ（/habitatoides/shop・/hue/shop）の main
+ * - .brand-site-habitat-oides・.brand-site-hue: 独立ドメインのサイト全体（BrandSiteLayout の外枠）
+ * 公式サイトのヘッダー・フッターには付けないので、それらは公式の書体のまま。
+ */
+/* ei8ht plants: 見出しは Shippori Mincho B1（600・字間 0.04em）、本文は Zen Kaku Gothic Antique（400。強調は 500） */
+.font-scope-ep,
+.ep-brand-header {
+  --font-heading: 'Shippori Mincho B1', 'Noto Serif JP', serif;
+  --font-body: 'Zen Kaku Gothic Antique', 'Noto Sans JP', sans-serif;
+  --font-heading-weight: 600;
+  --font-heading-tracking: 0.04em;
+  --font-serif: var(--font-heading);
+  --font-sans: var(--font-body);
+}
+/* Habitat Oides: 見出しも本文も Zen Maru Gothic（見出し 700・字間 0.02em、本文 400〜500） */
+.font-scope-habitat-oides,
+.brand-site-habitat-oides {
+  --font-heading: 'Zen Maru Gothic', 'Noto Sans JP', sans-serif;
+  --font-body: 'Zen Maru Gothic', 'Noto Sans JP', sans-serif;
+  --font-heading-weight: 700;
+  --font-heading-tracking: 0.02em;
+  --font-serif: var(--font-heading);
+  --font-sans: var(--font-body);
+}
+/* HUE: 英字の見出しは Cormorant Garamond、和文の見出しは Zen Old Mincho（500・字間 0.04em）、本文は Noto Sans JP（400） */
+.font-scope-hue,
+.brand-site-hue {
+  --font-heading: 'Cormorant Garamond', 'Zen Old Mincho', serif;
+  --font-body: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font-heading-weight: 500;
+  --font-heading-tracking: 0.04em;
+  --font-serif: var(--font-heading);
+  --font-sans: var(--font-body);
+}
+/* 枠の要素そのものに本文の書体を当てる（.site-theme の本文の書体は、中の枠まで計算済みの値で届くため、枠ごとにここで掛け直す）。
+   ei8ht plants・各ブランドの枠は本文 400、字間は公式サイト側と同じ 0.02em */
+.font-scope-ep,
+.font-scope-habitat-oides,
+.font-scope-hue,
+.brand-site-habitat-oides,
+.brand-site-hue {
+  font-family: var(--font-body);
   font-weight: 400;
+}
+/* ブランドサイトの見出し内の em: 斜体にせず立体のまま（色や太さで強調する） */
+.brand-site h1 em,
+.brand-site h2 em,
+.brand-site h3 em {
+  font-style: normal;
 }
 /* 公式サイト側の em（日本語の見出しの強調）: 和文に偽の斜体が掛からないよう、立体のまま色だけで強調する */
 .site-theme h1 em,
@@ -112,19 +215,19 @@ body:has(.site-theme) {
 }
 
 /* ---- 公式サイト側のボタン（2 種類だけ使う） ---- */
-/* 1. 塗りの角ボタン（.site-btn）: 濃い墨色の地に生成りの文字。角は丸めない */
+/* 1. 塗りの角ボタン（.site-btn）: アクセントの地に白い文字。角は丸めない */
 .site-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   min-height: 48px;
-  padding: 0 28px;
-  border: 1px solid var(--c-ink);
+  padding: 0 32px;
+  border: 1px solid var(--c-accent);
   border-radius: 0;
-  background: var(--c-ink);
-  color: #f8f7f3;
-  font-family: var(--font-sans);
+  background: var(--c-accent);
+  color: #FFFFFF;
+  font-family: var(--font-body);
   font-size: var(--brand-type-navigation);
   font-weight: 400;
   letter-spacing: .1em;
@@ -133,23 +236,23 @@ body:has(.site-theme) {
   cursor: pointer;
   transition: background .2s, border-color .2s;
 }
-/* 塗りの角ボタン: マウスを乗せた・キーボードで選んだときは少し明るい墨色にする */
+/* 塗りの角ボタン: マウスを乗せた・キーボードで選んだときは少し濃いアクセント色にする */
 .site-btn:hover,
 .site-btn:focus-visible {
-  background: #4a4d44;
-  border-color: #4a4d44;
+  background: var(--c-accent-hover);
+  border-color: var(--c-accent-hover);
 }
 /* 2. 下線リンク（.site-link）: 文字と細い下線だけ。矢印などの記号は後ろに付ける */
 .site-link {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 0;
+  gap: 8px;
+  padding: 8px 0;
   border: 0;
-  border-bottom: 1px solid currentColor;
+  border-bottom: 1px solid var(--c-accent);
   background: none;
   color: var(--c-ink);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: var(--brand-type-navigation);
   font-weight: 400;
   letter-spacing: .08em;

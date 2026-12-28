@@ -1,5 +1,5 @@
-/** 公式HOMEの見出し・強調表示に使う明朝体 */
-export const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
+/** 見出し・強調表示に使う書体（枠ごとの --font-heading。公式はゴシック、ei8ht plants は明朝など） */
+export const SERIF = "var(--font-heading)"
 
-/** 公式HOMEの本文・操作案内に使うゴシック体 */
-export const SANS = "'Noto Sans JP', sans-serif"
+/** 本文・操作案内に使う書体（枠ごとの --font-body） */
+export const SANS = "var(--font-body)"

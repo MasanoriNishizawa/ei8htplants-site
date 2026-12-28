@@ -104,7 +104,7 @@ export default function MemberOrderDetail() {
                   })}
                   {/* ヤマトのように全部が同じ検索ページなら、リンクは 1 つだけ出して案内を添える */}
                   {sharedUrl && <>
-                    <a href={sharedUrl} target="_blank" rel="noopener noreferrer" style={{ ...memberTextLinkStyle, color: 'var(--c-ink)', display: 'inline-block', marginTop: 6 }}>
+                    <a href={sharedUrl} target="_blank" rel="noopener noreferrer" style={{ ...memberTextLinkStyle, color: 'var(--c-ink)', display: 'inline-block', marginTop: 8 }}>
                       {t('ヤマト運輸の荷物お問い合わせページ', 'Yamato Transport shipment tracking page')}
                     </a>
                     <span className="member-note">{t('上のページで番号を入力して検索してください', 'Enter the number above on that page to search.')}</span>
@@ -126,7 +126,7 @@ export default function MemberOrderDetail() {
               ))}
             </ul>
             {/* 小計・送料・合計 */}
-            <dl className="member-dl" style={{ marginTop: 12 }}>
+            <dl className="member-dl" style={{ marginTop: 16 }}>
               <dt>{t('小計', 'Subtotal')}</dt>
               <dd className="member-dl-right">{formatYen(order.subtotal)}</dd>
               <dt>{t('送料', 'Shipping')}</dt>

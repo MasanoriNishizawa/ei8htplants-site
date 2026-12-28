@@ -48,7 +48,7 @@ export default function Contact() {
   // 入力欄（枠線のみの四角い欄）
   const inputStyle: React.CSSProperties = {
     width: '100%',
-    padding: '10px 12px',
+    padding: '8px 16px',
     border: '1px solid #ddd',
     fontSize: 16,
     fontFamily: 'inherit',
@@ -64,10 +64,10 @@ export default function Contact() {
   return (
     <>
     <PageMeta title="Contact" description="ei8ht plants へのお問い合わせはこちらから。" />
-    <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 20px 80px' }}>
+    <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px 80px' }}>
       {/* ページの見出しと案内 */}
       <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-        <h1 style={{ fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: '0 0 12px', color: 'var(--c-ink)' }}>{t('お問い合わせ', 'Contact')}</h1>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: '0 0 16px', color: 'var(--c-ink)' }}>{t('お問い合わせ', 'Contact')}</h1>
         <p style={{ fontSize: 16, color: 'var(--c-muted)', lineHeight: 1.8, margin: 0 }}>
           {t(
             <>ご質問・ご依頼など、お気軽にお問い合わせください。<br />通常 2〜3 営業日以内にご返信いたします。</>,
@@ -78,7 +78,7 @@ export default function Contact() {
 
       {/* 送信が済んだらフォームの代わりに完了の案内を出す */}
       {status === 'done' ? (
-        <div role="status" style={{ background: '#e8f5e9', border: '1px solid #a5d6a7', color: '#2e7d32', padding: '20px 24px', borderRadius: 4, textAlign: 'center', fontSize: 16, lineHeight: 1.8 }}>
+        <div role="status" style={{ background: '#e8f5e9', border: '1px solid #a5d6a7', color: '#2e7d32', padding: '24px 24px', borderRadius: 4, textAlign: 'center', fontSize: 16, lineHeight: 1.8 }}>
           {t(
             <>お問い合わせを受け付けました。<br />内容を確認次第、ご連絡いたします。</>,
             <>Your message has been received.<br />We'll get back to you shortly.</>
@@ -91,8 +91,8 @@ export default function Contact() {
           </p>
 
           {/* お名前（必須） */}
-          <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-name`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 6 }}>
+          <div style={{ marginBottom: 24 }}>
+            <label htmlFor={`${uid}-name`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 8 }}>
               {t('お名前', 'Name')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <input id={`${uid}-name`} required type="text" autoComplete="name" maxLength={NAME_MAX} style={inputStyle}
@@ -101,8 +101,8 @@ export default function Contact() {
           </div>
 
           {/* メールアドレス（必須） */}
-          <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-email`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 6 }}>
+          <div style={{ marginBottom: 24 }}>
+            <label htmlFor={`${uid}-email`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 8 }}>
               {t('メールアドレス', 'Email')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <input id={`${uid}-email`} required type="email" autoComplete="email" style={inputStyle} placeholder="yourname@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
@@ -113,8 +113,8 @@ export default function Contact() {
           </p>
 
           {/* お問い合わせ内容（必須） */}
-          <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-message`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 6 }}>
+          <div style={{ marginBottom: 24 }}>
+            <label htmlFor={`${uid}-message`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 8 }}>
               {t('内容', 'Message')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <textarea
@@ -145,7 +145,7 @@ export default function Contact() {
           <button
             type="submit"
             disabled={status === 'loading'}
-            style={{ width: '100%', padding: 16, background: 'var(--c-ink)', color: '#fff', border: 'none', fontSize: 16, letterSpacing: '0.04em', cursor: 'pointer', fontFamily: 'inherit', marginTop: 32, borderRadius: 4 }}
+            style={{ width: '100%', padding: 16, background: 'var(--c-accent, var(--c-ink))', color: '#FFFFFF', border: 'none', fontSize: 16, letterSpacing: '0.04em', cursor: 'pointer', fontFamily: 'inherit', marginTop: 32, borderRadius: 4 }}
           >
             {status === 'loading' ? t('送信中...', 'Sending...') : t('送信する', 'Send')}
           </button>

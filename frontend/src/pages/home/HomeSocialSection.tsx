@@ -33,10 +33,10 @@ export default function HomeSocialSection() {
   // 1. ブランド順を維持したInstagramリンクと各ロゴを表示する。
   // 2. セクション下部に公式HOMEのURLと固定文言を使ったシェアボタンを表示する。
   return (
-    <section style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px)', textAlign: 'center' }}>
+    <section style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(24px, 4vw, 48px)', textAlign: 'center' }}>
       {/* 見出し: 明朝体・立体（斜体にしない）。小さな補足ラベルは付けず、1 行で役割が分かる文にする。画面に入るとふわっと表示する */}
-      <h2 data-reveal style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 clamp(28px, 4vw, 44px)', letterSpacing: '0.04em' }}>{t('Instagram をフォロー', 'Follow us on Instagram')}</h2>
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 'clamp(24px, 5vw, 60px)', flexWrap: 'wrap' }}>
+      <h2 data-reveal style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 'var(--font-heading-weight)', color: 'var(--c-ink)', margin: '0 0 clamp(32px, 4vw, 48px)', letterSpacing: 'var(--font-heading-tracking)' }}>{t('Instagram をフォロー', 'Follow us on Instagram')}</h2>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 'clamp(24px, 5vw, 64px)', flexWrap: 'wrap' }}>
         {IG_LINKS.map(({ href, src, cls, brand }) => (
           <a
             key={href}

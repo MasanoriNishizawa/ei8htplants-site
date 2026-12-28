@@ -163,7 +163,7 @@ export default function MemberProfileEdit() {
       <form onSubmit={submit} style={memberPanelStyle}>
         <h2 style={memberSectionTitleStyle}>{t('お客様情報・お届け先', 'Your details and address')}</h2>
         {FIELDS.map(({ key, max, type, autoComplete }) => (
-          <div key={key} style={{ marginBottom: 20 }}>
+          <div key={key} style={{ marginBottom: 24 }}>
             <label htmlFor={`${uid}-${key}`} style={memberLabelStyle}>{labels[key]}</label>
             {key === 'prefecture' ? (
               // 都道府県は選択式（購入画面と同じ一覧）

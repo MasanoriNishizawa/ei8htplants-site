@@ -72,10 +72,10 @@ export default function Journal() {
 
         {/* マストヘッド */}
         <div style={{ borderBottom: '1px solid var(--c-border)', background: 'var(--c-bg)' }}>
-          <div style={{ maxWidth: 1200, margin: '0 auto', padding: '44px 32px 36px' }}>
+          <div style={{ maxWidth: 1200, margin: '0 auto', padding: '48px 32px 40px' }}>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
               <div>
-                <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(36px, 5vw, 56px)', fontWeight: 400, letterSpacing: '0.02em', margin: 0, color: 'var(--c-ink)', lineHeight: 1.2 }}>
+                <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(36px, 5vw, 56px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)', lineHeight: 1.2 }}>
                   {t('ジャーナル', 'Journal')}
                 </h1>
               </div>
@@ -87,7 +87,7 @@ export default function Journal() {
             <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 32px', display: 'flex', gap: 0, overflowX: 'auto', flexWrap: 'nowrap', borderTop: '1px solid #f0ece6' }}>
               <button
                 onClick={() => setActiveTag(null)}
-                style={{ padding: '13px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', whiteSpace: 'nowrap', color: activeTag === null ? '#1c1c1c' : '#aaa', borderBottom: activeTag === null ? '2px solid #1c1c1c' : '2px solid transparent', transition: 'all 0.15s' }}
+                style={{ padding: '16px 16px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', whiteSpace: 'nowrap', color: activeTag === null ? '#1c1c1c' : '#aaa', borderBottom: activeTag === null ? '2px solid #1c1c1c' : '2px solid transparent', transition: 'all 0.15s' }}
               >
                 All
               </button>
@@ -95,7 +95,7 @@ export default function Journal() {
                 <button
                   key={tag}
                   onClick={() => setActiveTag(tag)}
-                  style={{ padding: '13px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', whiteSpace: 'nowrap', color: activeTag === tag ? '#1c1c1c' : '#aaa', borderBottom: activeTag === tag ? '2px solid #1c1c1c' : '2px solid transparent', transition: 'all 0.15s' }}
+                  style={{ padding: '16px 16px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', whiteSpace: 'nowrap', color: activeTag === tag ? '#1c1c1c' : '#aaa', borderBottom: activeTag === tag ? '2px solid #1c1c1c' : '2px solid transparent', transition: 'all 0.15s' }}
                 >
                   {tag}
                 </button>
@@ -106,20 +106,20 @@ export default function Journal() {
 
         {/* 読み込み中・失敗・0 件・記事の一覧のどれか 1 つを出す */}
         {loading ? (
-          <div role="status" style={{ textAlign: 'center', padding: '100px 0' }}>
+          <div role="status" style={{ textAlign: 'center', padding: '104px 0' }}>
             <p style={{ fontFamily: SANS, color: 'var(--c-muted)', fontSize: 12, letterSpacing: 3 }}>{t('読み込み中...', 'Loading...')}</p>
           </div>
         ) : error ? (
           <LoadError onRetry={reload} />
         ) : filtered.length === 0 ? (
           // 0 件の案内: タグで絞り込んでいるときはそのタグに記事が無いこと、絞り込んでいないときは準備中であることを伝える
-          <p style={{ fontFamily: SERIF, fontSize: 18, color: 'var(--c-muted)', textAlign: 'center', padding: '80px 0', fontWeight: 400 }}>
+          <p style={{ fontFamily: SERIF, fontSize: 18, color: 'var(--c-muted)', textAlign: 'center', padding: '80px 0', fontWeight: 500 }}>
             {activeTag
               ? t('このタグの記事は準備中です。', 'No articles with this tag yet.')
               : t('記事は準備中です。', 'Coming soon.')}
           </p>
         ) : (
-          <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 32px 100px' }}>
+          <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 32px 104px' }}>
 
             {/* フィーチャー記事（1番目・大きく） */}
             {featured && (
@@ -143,7 +143,7 @@ export default function Journal() {
                       )}
                       {featured.tags.length > 0 && (
                         <div style={{ position: 'absolute', top: 20, left: 20 }}>
-                          <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', background: '#fff', color: '#3a3a3a', padding: '5px 12px' }}>
+                          <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', background: '#fff', color: '#3a3a3a', padding: '8px 16px' }}>
                             {featured.tags[0]}
                           </span>
                         </div>
@@ -151,19 +151,19 @@ export default function Journal() {
                     </div>
 
                     {/* テキスト */}
-                    <div style={{ padding: '36px 0 8px' }} className="journal-featured-text">
+                    <div style={{ padding: '40px 0 8px' }} className="journal-featured-text">
                       <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 16px' }}>
                         {featured.published_at ? fmtDate(featured.published_at) : 'Featured'}
                       </p>
-                      <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(26px, 3.5vw, 44px)', fontWeight: 300, color: '#1c1c1c', margin: '0 0 20px', lineHeight: 1.3, letterSpacing: '0.02em' }}>
+                      <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(26px, 3.5vw, 44px)', fontWeight: 'var(--font-heading-weight)', color: '#1c1c1c', margin: '0 0 24px', lineHeight: 1.3, letterSpacing: 'var(--font-heading-tracking)' }}>
                         {featured.title}
                       </h2>
                       {featured.content && (
-                        <p style={{ fontFamily: SANS, fontSize: 14, color: '#717171', lineHeight: 2.2, margin: '0 0 28px', maxWidth: 680 }}>
+                        <p style={{ fontFamily: SANS, fontSize: 14, color: '#717171', lineHeight: 2.2, margin: '0 0 32px', maxWidth: 680 }}>
                           {excerpt(featured.content, 160)}
                         </p>
                       )}
-                      <span style={{ fontFamily: SANS, fontSize: 12, color: '#1c1c1c', letterSpacing: '0.04em', borderBottom: '1px solid #1c1c1c', paddingBottom: 3 }}>
+                      <span style={{ fontFamily: SANS, fontSize: 12, color: '#1c1c1c', letterSpacing: '0.04em', borderBottom: '1px solid #1c1c1c', paddingBottom: 0 }}>
                         Read Article
                       </span>
                     </div>
@@ -180,7 +180,7 @@ export default function Journal() {
                     <article key={article.id}>
                       <Link to={`/official/journal/${article.id}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
                         {/* 画像 */}
-                        <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '3/2', marginBottom: 20, position: 'relative' }}>
+                        <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '3/2', marginBottom: 24, position: 'relative' }}>
                           {article.image_urls[0] ? (
                             <img loading="lazy" decoding="async"
                               src={article.image_urls[0]}
@@ -196,7 +196,7 @@ export default function Journal() {
                           )}
                           {article.tags.length > 0 && (
                             <div style={{ position: 'absolute', top: 14, left: 14 }}>
-                              <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', background: '#fff', color: '#3a3a3a', padding: '4px 10px' }}>
+                              <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', background: '#fff', color: '#3a3a3a', padding: '8px 8px' }}>
                                 {article.tags[0]}
                               </span>
                             </div>
@@ -205,11 +205,11 @@ export default function Journal() {
 
                         {/* テキスト */}
                         {article.published_at && (
-                          <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 10px' }}>
+                          <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 8px' }}>
                             {fmtDate(article.published_at)}
                           </p>
                         )}
-                        <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(17px, 1.6vw, 20px)', fontWeight: 400, color: '#1c1c1c', margin: '0 0 12px', lineHeight: 1.5, letterSpacing: '0.03em' }}>
+                        <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(17px, 1.6vw, 20px)', fontWeight: 'var(--font-heading-weight)', color: '#1c1c1c', margin: '0 0 16px', lineHeight: 1.5, letterSpacing: 'var(--font-heading-tracking)' }}>
                           {article.title}
                         </h2>
                         {article.content && (

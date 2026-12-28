@@ -25,17 +25,17 @@ export default function EventInfoPanel({ event, t }: { event: Event; t: Translat
   // 2. 予約ページ内の詳細・問い合わせリンクは既存の遷移先を維持する
   return (
     <div style={{ color: 'var(--c-body)' }}>
-      <p style={{ fontSize: 17, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', lineHeight: 1.5 }}>{event.name}</p>
-      <div style={{ fontSize: 14, color: 'var(--c-body)', lineHeight: 2.1, background: 'var(--c-surface)', border: '1px solid var(--c-border)', padding: '16px 20px', borderRadius: 4 }}>
+      <p style={{ fontSize: 17, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 16px', lineHeight: 1.5 }}>{event.name}</p>
+      <div style={{ fontSize: 14, color: 'var(--c-body)', lineHeight: 2.1, background: 'var(--c-surface)', border: '1px solid var(--c-border)', padding: '16px 24px', borderRadius: 4 }}>
         <div>{event.start_date}{event.end_date && event.end_date !== event.start_date ? ` 〜 ${event.end_date}` : ''}</div>
         {event.time && <div>{event.time}</div>}
         <div style={{ fontWeight: 500 }}>{event.location}</div>
       </div>
-      <div style={{ marginTop: 24, padding: '20px 24px', background: '#f0f5ee', borderRadius: 4, border: '1px solid #c8dcc4' }}>
-        <p style={{ fontSize: 12, letterSpacing: '0.04em', color: '#6a8a64', margin: '0 0 12px' }}>{t('ワークショップ', 'Workshop')}</p>
+      <div style={{ marginTop: 24, padding: '24px 24px', background: '#f0f5ee', borderRadius: 4, border: '1px solid #c8dcc4' }}>
+        <p style={{ fontSize: 12, letterSpacing: '0.04em', color: '#6a8a64', margin: '0 0 16px' }}>{t('ワークショップ', 'Workshop')}</p>
         {/* 一部の日だけ実施するときは、実施日を説明の上に出す */}
         {wsDatesLabel && (
-          <p style={{ fontSize: 14, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', lineHeight: 1.7 }}>
+          <p style={{ fontSize: 14, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 16px', lineHeight: 1.7 }}>
             {t('ワークショップ実施日: ', 'Workshop dates: ')}{wsDatesLabel}
           </p>
         )}
@@ -45,9 +45,9 @@ export default function EventInfoPanel({ event, t }: { event: Event; t: Translat
             <>A habitat-style workshop where you recreate a plant's natural environment in a pot.<br />Combine stone, sand, and plants — perfect for first-timers.<br />Feel free to bring your own plants or pots.</>
           )}
         </p>
-        <div style={{ paddingTop: 14, borderTop: '1px solid #c8dcc4' }}>
+        <div style={{ paddingTop: 16, borderTop: '1px solid #c8dcc4' }}>
           <span style={{ fontSize: 12, letterSpacing: 1, color: '#6a8a64' }}>{t('参加費', 'Fee')}</span>
-          <p style={{ fontSize: 20, fontWeight: 600, color: 'var(--c-ink)', letterSpacing: '0.02em', margin: '4px 0 2px' }}>{t(formatYen(WS_FEE_YEN, 'suffix'), formatYen(WS_FEE_YEN))}</p>
+          <p style={{ fontSize: 20, fontWeight: 600, color: 'var(--c-ink)', letterSpacing: '0.02em', margin: '8px 0 0px' }}>{t(formatYen(WS_FEE_YEN, 'suffix'), formatYen(WS_FEE_YEN))}</p>
           <p style={{ fontSize: 12, color: 'var(--c-muted)', margin: 0 }}>{t('鉢・資材含む / 植物別', 'Pot & materials included / Plants extra')}</p>
         </div>
         {/* Habitat Oides 専用ドメインの詳細ページを別タブで開き、入力途中の予約内容を保てるようにする */}
@@ -55,12 +55,12 @@ export default function EventInfoPanel({ event, t }: { event: Event; t: Translat
           href={`${BRAND_SITE_URLS['habitat-oides']}/workshop`}
           target="_blank"
           rel="noopener noreferrer"
-          style={{ display: 'inline-block', marginTop: 14, fontSize: 13, color: '#4a6741', textDecoration: 'underline', textUnderlineOffset: 3 }}
+          style={{ display: 'inline-block', marginTop: 16, fontSize: 13, color: '#4a6741', textDecoration: 'underline', textUnderlineOffset: 3 }}
         >
           {t('詳しくはこちら', 'Learn more')}
         </a>
       </div>
-      <div style={{ marginTop: 16, padding: '16px 20px', background: 'var(--c-bg)', borderRadius: 4, border: '1px solid var(--c-border)' }}>
+      <div style={{ marginTop: 16, padding: '16px 24px', background: 'var(--c-bg)', borderRadius: 4, border: '1px solid var(--c-border)' }}>
         <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.9, margin: 0 }}>
           {t(
             <>ご記入いただいた内容を確認後、メールにて予約確認をお送りします。<br />ご不明な点は <Link to="/official/contact" style={{ color: 'var(--c-green)', textDecoration: 'underline', textUnderlineOffset: 3 }}>お問い合わせ</Link> ください。</>,

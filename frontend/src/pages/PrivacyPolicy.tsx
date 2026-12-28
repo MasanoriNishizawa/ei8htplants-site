@@ -3,7 +3,7 @@ import PageMeta from '../components/PageMeta'
 import { SERIF, SANS } from './home/homeTypography'
 
 // ページ背景色
-const BG = '#faf9f7'
+const BG = 'var(--c-bg, #faf9f7)'
 
 /** 制定日（改定したら更新する） */
 const PRIVACY_POLICY_DATE = { ja: '2026年10月16日 制定・2026年12月23日 改定', en: 'Established October 16, 2026 / Revised December 23, 2026' }
@@ -227,7 +227,7 @@ const sections: Section[] = [
  */
 function renderLine(line: Line, key: number) {
   // 段落の共通スタイル（行間を広めにして読みやすくする）
-  const p: React.CSSProperties = { margin: '0 0 10px', lineHeight: 2, fontSize: 14, color: '#444' }
+  const p: React.CSSProperties = { margin: '0 0 8px', lineHeight: 2, fontSize: 14, color: '#444' }
   if (typeof line === 'string') return <p key={key} style={p}>{line}</p>
   // http で始まる外部のリンクか（サイト内のリンクは同じタブで開く）
   const external = line.href.startsWith('http')
@@ -261,18 +261,18 @@ export default function PrivacyPolicy() {
       <div style={{ background: BG, minHeight: '100vh' }}>
         {/* 見出しの帯（白背景・下線） */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
-          <div style={{ maxWidth: 800, margin: '0 auto', padding: '52px 24px 44px' }}>
-            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 3.5vw, 32px)', fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.04em', lineHeight: 1.4 }}>
+          <div style={{ maxWidth: 800, margin: '0 auto', padding: '56px 24px 48px' }}>
+            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 3.5vw, 32px)', fontWeight: 'var(--font-heading-weight)', margin: 0, color: '#1c1c1c', letterSpacing: 'var(--font-heading-tracking)', lineHeight: 1.4 }}>
               {t('プライバシーポリシー', 'Privacy Policy')}
             </h1>
           </div>
         </div>
 
         {/* 本文（各節を順に並べる） */}
-        <div style={{ maxWidth: 800, margin: '0 auto', padding: '48px 24px 100px', fontFamily: SANS }}>
+        <div style={{ maxWidth: 800, margin: '0 auto', padding: '48px 24px 104px', fontFamily: SANS }}>
           {sections.map((s) => (
-            <section key={s.title} style={{ marginBottom: 44 }}>
-              <h2 style={{ fontFamily: SERIF, fontSize: 19, fontWeight: 400, color: '#1c1c1c', margin: '0 0 16px', paddingBottom: 10, borderBottom: '1px solid #e8e3da', letterSpacing: '0.03em' }}>
+            <section key={s.title} style={{ marginBottom: 48 }}>
+              <h2 style={{ fontFamily: SERIF, fontSize: 19, fontWeight: 'var(--font-heading-weight)', color: '#1c1c1c', margin: '0 0 16px', paddingBottom: 8, borderBottom: '1px solid #e8e3da', letterSpacing: 'var(--font-heading-tracking)' }}>
                 {t(s.title, s.titleEn)}
               </h2>
               {t(s.body, s.bodyEn).map(renderLine)}

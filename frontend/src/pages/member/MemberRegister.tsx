@@ -118,15 +118,15 @@ export default function MemberRegister() {
       ) : (
         <form onSubmit={submit} style={memberPanelStyle}>
           {/* 会員の特典（ポイントが貯まる・使える・有効期限）。ポイント機能が ON のときだけ */}
-          <PointsPromo variant="benefits" skipSessionCheck style={{ marginBottom: 24, paddingBottom: 20, borderBottom: '1px solid #f0f0f0' }} />
+          <PointsPromo variant="benefits" skipSessionCheck style={{ marginBottom: 24, paddingBottom: 24, borderBottom: '1px solid #f0f0f0' }} />
           {/* メールアドレス */}
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: 24 }}>
             <label htmlFor={`${uid}-email`} style={memberLabelStyle}>{t('メールアドレス', 'Email')}<RequiredMark /></label>
             <input id={`${uid}-email`} required type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
               style={memberInputStyle} value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {/* パスワード（8 文字以上） */}
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: 24 }}>
             <label htmlFor={`${uid}-password`} style={memberLabelStyle}>
               {t(`パスワード（${MEMBER_PASSWORD_MIN_LENGTH}文字以上）`, `Password (at least ${MEMBER_PASSWORD_MIN_LENGTH} characters)`)}<RequiredMark />
             </label>
@@ -141,9 +141,9 @@ export default function MemberRegister() {
           </div>
           {/* 同意のチェック（会員規約とプライバシーポリシーへのリンクは新しいタブで開く） */}
           <div style={{ margin: '16px 0 0' }}>
-            <label htmlFor={`${uid}-agree`} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: 'var(--c-body)', lineHeight: 1.8, cursor: 'pointer' }}>
+            <label htmlFor={`${uid}-agree`} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--c-body)', lineHeight: 1.8, cursor: 'pointer' }}>
               <input id={`${uid}-agree`} type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)}
-                style={{ marginTop: 6, flexShrink: 0 }} />
+                style={{ marginTop: 8, flexShrink: 0 }} />
               <span>
                 <a href="/official/member-terms" target="_blank" rel="noopener noreferrer" style={memberTextLinkStyle}>{t('会員規約', 'Member Terms')}</a>
                 {t('と', ' and ')}
@@ -153,7 +153,7 @@ export default function MemberRegister() {
             </label>
             {/* チェックが無いときの理由（登録ボタンが無効な理由） */}
             {!agreed && (
-              <p style={{ fontSize: 12, color: 'var(--c-muted)', margin: '6px 0 0' }}>
+              <p style={{ fontSize: 12, color: 'var(--c-muted)', margin: '8px 0 0' }}>
                 {t('登録するには、同意のチェックが必要です。', 'Please check the box to agree before registering.')}
               </p>
             )}

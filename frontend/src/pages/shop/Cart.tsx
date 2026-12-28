@@ -11,7 +11,7 @@ import PointsPromo from '../../components/member/PointsPromo'
 import { SERIF, SANS } from '../home/homeTypography'
 
 /** ページの背景色（生成り） */
-const BG = '#faf9f7'
+const BG = 'var(--c-bg, #faf9f7)'
 
 /** 数量の増減ボタン（＋ / −）の見た目。小さな枠付きの四角 */
 const QTY_BTN: React.CSSProperties = {
@@ -91,7 +91,7 @@ export default function Cart() {
 
   // お知らせの枠（黄色の背景でカートの変更を目立たせる）
   const noticeBox = notices.length > 0 && (
-    <div role="status" style={{ background: '#fff8e1', border: '1px solid #f0c040', padding: '16px 20px', marginBottom: 28, fontFamily: SANS }}>
+    <div role="status" style={{ background: '#fff8e1', border: '1px solid #f0c040', padding: '16px 24px', marginBottom: 32, fontFamily: SANS }}>
       {notices.map((n, i) => (
         <p key={i} style={{ fontSize: 13, color: '#856404', margin: i === 0 ? 0 : '8px 0 0' }}>{noticeText(n)}</p>
       ))}
@@ -106,7 +106,7 @@ export default function Cart() {
         <div style={{ padding: '80px 24px', textAlign: 'center' }}>
           {/* 全部が売り切れで空になったときも、理由が分かるようにお知らせを出す */}
           {noticeBox && <div style={{ maxWidth: 560, margin: '0 auto', textAlign: 'left' }}>{noticeBox}</div>}
-          <p style={{ color: 'var(--c-muted)', marginBottom: 20 }}>{t('カートに商品がありません。', 'Your cart is empty.')}</p>
+          <p style={{ color: 'var(--c-muted)', marginBottom: 24 }}>{t('カートに商品がありません。', 'Your cart is empty.')}</p>
           <Link to={scope.shopPath} style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
         </div>
       </>
@@ -120,7 +120,7 @@ export default function Cart() {
         {/* ヘッダー（Checkout と同じ見出しの作り） */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
           <div style={{ maxWidth: 720, margin: '0 auto', padding: '32px 24px' }}>
-            <h1 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.06em' }}>{t('カート', 'Cart')}</h1>
+            <h1 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 'var(--font-heading-weight)', margin: 0, color: '#1c1c1c', letterSpacing: 'var(--font-heading-tracking)' }}>{t('カート', 'Cart')}</h1>
           </div>
         </div>
 
@@ -129,7 +129,7 @@ export default function Cart() {
           {noticeBox}
 
           {/* 商品の一覧（白い面）。1 行ごとに画像・商品名・単価・数量の増減・小計・削除 */}
-          <ul style={{ listStyle: 'none', margin: 0, padding: 28, background: '#fff', border: '1px solid #e8e3da' }}>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 32, background: '#fff', border: '1px solid #e8e3da' }}>
             {items.map((i, idx) => (
               <li
                 key={i.product.id}
@@ -144,8 +144,8 @@ export default function Cart() {
                 </div>
                 {/* 商品名・単価・数量の増減 */}
                 <div style={{ flex: 1, minWidth: 160 }}>
-                  <p style={{ fontFamily: SANS, fontSize: 14, color: '#1c1c1c', margin: '0 0 4px', lineHeight: 1.5 }}>{i.product.name}</p>
-                  <p style={{ fontFamily: SANS, fontSize: 12, color: '#717171', margin: '0 0 10px' }}>{formatYen(i.product.price)}</p>
+                  <p style={{ fontFamily: SANS, fontSize: 14, color: '#1c1c1c', margin: '0 0 8px', lineHeight: 1.5 }}>{i.product.name}</p>
+                  <p style={{ fontFamily: SANS, fontSize: 12, color: '#717171', margin: '0 0 8px' }}>{formatYen(i.product.price)}</p>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <button
                       type="button"
@@ -170,7 +170,7 @@ export default function Cart() {
                 </div>
                 {/* 小計と削除ボタン（右寄せ） */}
                 <div style={{ textAlign: 'right', marginLeft: 'auto' }}>
-                  <p style={{ fontFamily: SERIF, fontSize: 15, color: '#1c1c1c', margin: '0 0 10px', whiteSpace: 'nowrap' }}>{formatYen(i.product.price * i.quantity)}</p>
+                  <p style={{ fontFamily: SERIF, fontSize: 15, color: '#1c1c1c', margin: '0 0 8px', whiteSpace: 'nowrap' }}>{formatYen(i.product.price * i.quantity)}</p>
                   <button
                     type="button"
                     aria-label={t(`${i.product.name} をカートから削除`, `Remove ${i.product.name} from cart`)}
@@ -185,23 +185,23 @@ export default function Cart() {
           </ul>
 
           {/* 商品小計と、購入手続き・買い物を続けるへの導線 */}
-          <div style={{ background: '#fff', border: '1px solid #e8e3da', borderTop: 'none', padding: 28 }}>
+          <div style={{ background: '#fff', border: '1px solid #e8e3da', borderTop: 'none', padding: 32 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: SERIF, fontSize: 19, color: '#1c1c1c' }}>
               <span>{t('商品小計', 'Subtotal')}</span>
               <span data-testid="cart-subtotal">{formatYen(subtotal)}</span>
             </div>
-            <p style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', margin: '6px 0 24px', textAlign: 'right' }}>
+            <p style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', margin: '8px 0 24px', textAlign: 'right' }}>
               {t('送料はご注文手続きで都道府県を選ぶと確定します', 'Shipping is determined at checkout after selecting your prefecture')}
             </p>
             {/* 未ログインのときだけ、会員登録するとポイントが貯まる案内（ポイント機能が ON のときのみ） */}
             <PointsPromo variant="short" style={{ fontFamily: SANS, fontSize: 12, textAlign: 'right', margin: '-12px 0 24px' }} />
             <Link
               to={scope.checkoutPath}
-              style={{ display: 'block', textAlign: 'center', background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '14px 24px', fontFamily: SANS, fontSize: 13, letterSpacing: '1px' }}
+              style={{ display: 'block', textAlign: 'center', background: 'var(--c-accent, var(--c-ink))', color: '#FFFFFF', textDecoration: 'none', padding: '16px 24px', fontFamily: SANS, fontSize: 13, letterSpacing: '1px' }}
             >
               {t('購入手続きへ進む', 'Proceed to Checkout')}
             </Link>
-            <p style={{ textAlign: 'center', margin: '18px 0 0' }}>
+            <p style={{ textAlign: 'center', margin: '16px 0 0' }}>
               <Link to={scope.shopPath} style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '1px' }}>
                 {t('買い物を続ける', 'Continue Shopping')}
               </Link>

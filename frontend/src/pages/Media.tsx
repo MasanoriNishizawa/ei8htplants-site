@@ -83,7 +83,7 @@ function VideoCard({ item }: { item: MediaAppearance }) {
         }}>
           {/* 写真の上に出す文字だけの再生の表示（飾りのアイコンは使わない） */}
           <span style={{
-            padding: '8px 18px', background: 'rgba(0,0,0,0.55)', color: '#fff',
+            padding: '8px 16px', background: 'rgba(0,0,0,0.55)', color: '#fff',
             fontSize: 12, letterSpacing: '0.04em',
           }}>
             {t('再生', 'Play')}
@@ -91,13 +91,13 @@ function VideoCard({ item }: { item: MediaAppearance }) {
         </div>
       </div>
       {/* 公開日・タイトル・説明の余白と文字表現 */}
-      <div style={{ padding: '14px 0 0' }}>
+      <div style={{ padding: '16px 0 0' }}>
         {item.published_at && (
-          <p style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 6px' }}>
+          <p style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 8px' }}>
             {fmtDate(item.published_at, lang)}
           </p>
         )}
-        <p style={{ fontSize: 15, fontWeight: 400, margin: '0 0 6px', color: 'var(--c-ink)', lineHeight: 1.5, letterSpacing: '0.02em' }}>
+        <p style={{ fontSize: 15, fontWeight: 400, margin: '0 0 8px', color: 'var(--c-ink)', lineHeight: 1.5, letterSpacing: '0.02em' }}>
           {item.title}
         </p>
         {item.description && (
@@ -126,10 +126,10 @@ export default function Media() {
     <>
       <PageMeta title="Media" description="ei8ht plants のメディア出演情報をまとめています。" />
 
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(48px, 8vw, 96px) clamp(20px, 4vw, 48px)' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(48px, 8vw, 96px) clamp(24px, 4vw, 48px)' }}>
         {/* ページの見出し */}
         <header style={{ marginBottom: 'clamp(40px, 6vw, 72px)' }}>
-          <h1 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 300, letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)', lineHeight: 1.3 }}>
+          <h1 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)', lineHeight: 1.3 }}>
             {t('出演情報', 'Appearances')}
           </h1>
         </header>
@@ -145,7 +145,7 @@ export default function Media() {
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))',
-            gap: 'clamp(32px, 4vw, 48px) clamp(20px, 3vw, 36px)',
+            gap: 'clamp(32px, 4vw, 48px) clamp(24px, 3vw, 40px)',
           }}>
             {items.map((item) => (
               <VideoCard key={item.id} item={item} />

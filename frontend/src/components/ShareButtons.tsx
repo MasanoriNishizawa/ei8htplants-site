@@ -15,10 +15,10 @@ interface Props {
  * 枠線だけの小さなボタンとして表示し、マウスを乗せると文字色と枠線色を濃くする。
  */
 const btnStyle: React.CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
+  display: 'inline-flex', alignItems: 'center', gap: 8,
   fontFamily: SANS, fontSize: 12, letterSpacing: '0.02em',
   textDecoration: 'none', color: 'var(--c-muted)',
-  border: '1px solid var(--c-border)', padding: '6px 12px',
+  border: '1px solid var(--c-border)', padding: '8px 16px',
   background: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
   transition: 'color 0.15s, border-color 0.15s',
 }

@@ -192,7 +192,7 @@ export default function MemberAuthResetPassword() {
       {stage === 'ready' && (
         <form onSubmit={submit} style={memberPanelStyle}>
           {/* 新しいパスワード（8 文字以上） */}
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: 24 }}>
             <label htmlFor={`${uid}-password`} style={memberLabelStyle}>
               {t(`新しいパスワード（${MEMBER_PASSWORD_MIN_LENGTH}文字以上）`, `New password (at least ${MEMBER_PASSWORD_MIN_LENGTH} characters)`)}
             </label>

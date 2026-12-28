@@ -98,24 +98,24 @@ export default function OrderComplete() {
   return (
     <>
       <PageMeta title={t('ご注文ありがとうございます', 'Thank You for Your Order')} description={t('ご注文を受け付けました。', 'Your order has been received.')} />
-      <div style={{ background: '#faf9f7', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 24px' }}>
+      <div style={{ background: 'var(--c-bg, #faf9f7)', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '64px 24px' }}>
         <div style={{ maxWidth: 520, width: '100%', textAlign: 'center' }}>
 
-          <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 4vw, 32px)', fontWeight: 300, letterSpacing: '0.06em', margin: '0 0 28px', color: '#1c1c1c', lineHeight: 1.4 }}>
+          <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 4vw, 32px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: '0 0 32px', color: '#1c1c1c', lineHeight: 1.4 }}>
             {customerName
               ? t(`${customerName} 様、ご注文ありがとうございます`, `Thank you for your order, ${customerName}`)
               : t('ご注文ありがとうございます', 'Thank you for your order')}
           </h1>
 
           {/* 注文番号と確認メール・発送の案内 */}
-          <div style={{ background: '#fff', border: '1px solid #e8e3da', padding: '28px 32px', marginBottom: 36, textAlign: 'left' }}>
+          <div style={{ background: '#fff', border: '1px solid #e8e3da', padding: '32px 32px', marginBottom: 40, textAlign: 'left' }}>
             {orderNo && (
               <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: '1px solid #f0ece6' }}>
-                <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 6px' }}>{t('注文番号', 'Order Number')}</p>
-                <p style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 20, color: '#1c1c1c', margin: 0, letterSpacing: '0.1em' }}>{orderNo}</p>
+                <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 8px' }}>{t('注文番号', 'Order Number')}</p>
+                <p style={{ fontFamily: "var(--font-body)", fontSize: 20, color: '#1c1c1c', margin: 0, letterSpacing: '0.1em' }}>{orderNo}</p>
               </div>
             )}
-            <p style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 12px' }}>
+            <p style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 16px' }}>
               {t('ご注文を受け付けました。', 'Your order has been received.')}
               {customerEmail && (
                 t(
@@ -130,12 +130,12 @@ export default function OrderComplete() {
             </p>
             {/* ポイントを付与したときの一文 */}
             {pointsAwarded !== undefined && (
-              <p style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 12px' }}>
+              <p style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 16px' }}>
                 {t(`${pointsAwarded.toLocaleString('ja-JP')} ポイントを付与しました。`, `${pointsAwarded.toLocaleString('en-US')} points have been added to your account.`)}
               </p>
             )}
             {/* ゲストで購入した（未ログインの）人に、会員登録するとポイントが貯まる案内（付与を受けた会員には出さない） */}
-            {pointsAwarded === undefined && <PointsPromo variant="afterOrder" style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 12px' }} />}
+            {pointsAwarded === undefined && <PointsPromo variant="afterOrder" style={{ fontFamily: SANS, fontSize: 14, color: '#3a3a3a', lineHeight: 2, margin: '0 0 16px' }} />}
             <p style={{ fontFamily: SANS, fontSize: 13, color: '#717171', lineHeight: 2, margin: 0 }}>
               {t(
                 <>発送が完了しましたら、改めてメールでお知らせいたします。<br />ご不明な点は <ContactLink style={{ color: '#717171' }}>お問い合わせフォーム</ContactLink> よりご連絡ください。</>,
@@ -145,11 +145,11 @@ export default function OrderComplete() {
           </div>
 
           {/* ショップ・トップへ戻るボタン */}
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link
               to={scope.shopPath}
               style={{
-                padding: '13px 32px', background: '#1c1c1c', color: '#fff',
+                padding: '16px 32px', background: 'var(--c-accent, #1c1c1c)', color: '#FFFFFF',
                 textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
               }}
             >
@@ -160,7 +160,7 @@ export default function OrderComplete() {
               <a
                 href={scope.homePath}
                 style={{
-                padding: '13px 32px', border: '1px solid #e8e3da', color: '#717171',
+                padding: '16px 32px', border: '1px solid #e8e3da', color: '#717171',
                 textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
                 background: '#fff',
               }}
@@ -171,7 +171,7 @@ export default function OrderComplete() {
               <Link
                 to={scope.homePath}
                 style={{
-                padding: '13px 32px', border: '1px solid #e8e3da', color: '#717171',
+                padding: '16px 32px', border: '1px solid #e8e3da', color: '#717171',
                 textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
                 background: '#fff',
               }}

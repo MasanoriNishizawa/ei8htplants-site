@@ -67,7 +67,7 @@ export default function RestockForm({ productId }: { productId: string }) {
 
   if (done) {
     return (
-      <p role="status" style={{ fontFamily: "'Noto Sans JP', sans-serif", fontSize: 13, color: 'var(--c-green)', margin: 0 }}>
+      <p role="status" style={{ fontFamily: "var(--font-body)", fontSize: 13, color: 'var(--c-green)', margin: 0 }}>
         {t('確認メールを送りました。メール内のリンクを押すと登録が完了します。', 'We have sent you a confirmation email. Click the link in it to complete your registration.')}
       </p>
     )
@@ -75,7 +75,7 @@ export default function RestockForm({ productId }: { productId: string }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <p style={{ fontFamily: "'Noto Sans JP', sans-serif", fontSize: 12, color: '#717171', margin: '0 0 10px' }}>
+      <p style={{ fontFamily: "var(--font-body)", fontSize: 12, color: '#717171', margin: '0 0 8px' }}>
         {t('再入荷をメールでお知らせします。', 'We will email you when it is back in stock.')}
       </p>
       <input
@@ -85,13 +85,13 @@ export default function RestockForm({ productId }: { productId: string }) {
         aria-label={t('メールアドレス', 'Email address')}
         placeholder="name@example.com"
         autoComplete="email"
-        style={{ width: '100%', boxSizing: 'border-box', padding: '12px 14px', border: '1px solid #ddd', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 14, marginBottom: 10 }}
+        style={{ width: '100%', boxSizing: 'border-box', padding: '16px 16px', border: '1px solid #ddd', fontFamily: "var(--font-body)", fontSize: 14, marginBottom: 8 }}
       />
-      {error && <p role="alert" style={{ fontFamily: "'Noto Sans JP', sans-serif", fontSize: 12, color: '#c0392b', margin: '0 0 10px' }}>{error}</p>}
+      {error && <p role="alert" style={{ fontFamily: "var(--font-body)", fontSize: 12, color: '#c0392b', margin: '0 0 8px' }}>{error}</p>}
       <button
         type="submit"
         disabled={sending}
-        style={{ width: '100%', padding: '14px 0', border: '1px solid #1c1c1c', background: 'transparent', color: '#1c1c1c', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 13, letterSpacing: '2px', cursor: sending ? 'default' : 'pointer' }}
+        style={{ width: '100%', padding: '16px 0', border: '1px solid #1c1c1c', background: 'transparent', color: '#1c1c1c', fontFamily: "var(--font-body)", fontSize: 13, letterSpacing: '2px', cursor: sending ? 'default' : 'pointer' }}
       >
         {sending ? t('送信中...', 'Sending...') : t('再入荷を知らせる', 'Notify me')}
       </button>

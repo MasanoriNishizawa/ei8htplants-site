@@ -42,10 +42,10 @@ interface CheckoutPointsBoxProps {
  */
 export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, value, invalid, overSubtotal = false, disabled, payTotal, onChange, t, sans }: CheckoutPointsBoxProps) {
   /** 小さな案内文の見た目（灰色の小さめの文字） */
-  const noteStyle: CSSProperties = { fontFamily: sans, fontSize: 12, color: '#717171', lineHeight: 1.8, margin: '4px 0 0' }
+  const noteStyle: CSSProperties = { fontFamily: sans, fontSize: 12, color: '#717171', lineHeight: 1.8, margin: '8px 0 0' }
   return (
     // 白地に薄い枠線の枠（会員の案内の枠と同じ見た目）
-    <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 20px', margin: '0 0 24px', fontFamily: sans }}>
+    <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 24px', margin: '0 0 24px', fontFamily: sans }}>
       <p style={{ fontSize: 14, color: '#1c1c1c', margin: '0 0 8px' }}>{t('ポイントを使う', 'Use points')}</p>
       {/* 残高と有効期限 */}
       <p style={{ ...noteStyle, margin: 0 }}>
@@ -55,7 +55,7 @@ export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, va
       {max > 0 ? (
         <>
           {/* 使うポイントの入力（半角数字・100 ポイント単位） */}
-          <label htmlFor={inputId} style={{ display: 'block', fontSize: 13, color: '#1c1c1c', margin: '12px 0 6px' }}>{t('使うポイント', 'Points to use')}</label>
+          <label htmlFor={inputId} style={{ display: 'block', fontSize: 13, color: '#1c1c1c', margin: '16px 0 8px' }}>{t('使うポイント', 'Points to use')}</label>
           <input
             id={inputId}
             type="text"
@@ -67,7 +67,7 @@ export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, va
             aria-describedby={`${inputId}-note`}
             placeholder="0"
             onChange={(e) => onChange(e.target.value.trim())}
-            style={{ width: 160, padding: 10, border: `1px solid ${invalid ? '#c0392b' : '#ddd'}`, fontSize: 15 }}
+            style={{ width: 160, padding: 8, border: `1px solid ${invalid ? '#c0392b' : '#ddd'}`, fontSize: 15 }}
           />
           <span style={{ fontSize: 13, color: '#717171', marginLeft: 8 }}>pt</span>
           <p id={`${inputId}-note`} style={noteStyle}>
@@ -86,7 +86,7 @@ export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, va
           )}
           {/* 値引き後のお支払い金額 */}
           {payTotal !== null && (
-            <p style={{ fontSize: 13, color: '#1c1c1c', margin: '10px 0 0' }}>{t('ポイント利用後のお支払い金額', 'Amount to pay after using points')}: {formatYen(payTotal)}</p>
+            <p style={{ fontSize: 13, color: '#1c1c1c', margin: '8px 0 0' }}>{t('ポイント利用後のお支払い金額', 'Amount to pay after using points')}: {formatYen(payTotal)}</p>
           )}
         </>
       ) : (
@@ -101,7 +101,7 @@ export default function CheckoutPointsBox({ inputId, balance, expiresAt, max, va
         </p>
       )}
       {/* お客様向けのポイントの使い方の説明（灰色の小さめの文字。入力欄の有無に関係なく、いつも出す） */}
-      <div data-testid="points-guide" style={{ marginTop: 12 }}>
+      <div data-testid="points-guide" style={{ marginTop: 16 }}>
         <p style={noteStyle}>
           {t('ポイントは 100 ポイント単位で使えます（1 ポイント = 1 円）。送料にはポイントを使えません。', 'Points can be used in units of 100 (1 point = 1 yen). Points cannot be used for shipping.')}
         </p>

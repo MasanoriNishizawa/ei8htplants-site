@@ -74,7 +74,7 @@ export default function MemberHome() {
                   <div className="member-points-card">
                     <dl>
                       <dt>{t('保有ポイント', 'Balance')}</dt>
-                      <dd className="member-points-balance" style={{ margin: '6px 0 0' }}>{formatPoints(points.value.balance)}</dd>
+                      <dd className="member-points-balance" style={{ margin: '8px 0 0' }}>{formatPoints(points.value.balance)}</dd>
                     </dl>
                     <dl className="member-points-expiry">
                       <dt>{t('有効期限', 'Expires')}</dt>
@@ -83,7 +83,7 @@ export default function MemberHome() {
                   </div>
                   {/* 残高がマイナスのときの注意 */}
                   {points.value.balance < 0 && (
-                    <p role="status" style={{ fontSize: 13, color: '#a8332a', margin: '12px 0 0', lineHeight: 1.8 }}>
+                    <p role="status" style={{ fontSize: 13, color: '#a8332a', margin: '16px 0 0', lineHeight: 1.8 }}>
                       {t('ポイントの残高がマイナスです（キャンセルなどで、すでに使われたポイントの付与を取り消したため）。残高がプラスに戻るまで、ポイントはご利用いただけません。ご不明な点はお問い合わせください。',
                         'Your points balance is negative (points that were already used had to be revoked, for example because of a cancellation). Points cannot be used until the balance is positive again. Please contact us if you have questions.')}
                     </p>

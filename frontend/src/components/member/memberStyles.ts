@@ -1,5 +1,5 @@
 // 会員の画面（/member/...）で共通に使う見た目の値（インラインスタイル）。
-// サイトの書体・色の変数（--font-serif・--c-ink・--c-border・--c-green）に合わせた、落ち着いた雑誌風の値。角は丸めない
+// サイトの書体・色の変数（--font-heading・--c-ink・--c-border・--c-green）に合わせた、落ち着いた雑誌風の値。角は丸めない
 
 /** 入力欄（枠線だけの四角い欄。お問い合わせ画面と同じ） */
 export const memberInputStyle: React.CSSProperties = {
@@ -27,12 +27,12 @@ export const memberPanelStyle: React.CSSProperties = {
 
 /** 枠の中の小見出し（小さめの大文字・下に薄い線） */
 export const memberSectionTitleStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 400, letterSpacing: '0.1em', color: 'var(--c-ink)', margin: '0 0 16px',
+  fontFamily: 'var(--font-heading)', fontSize: 20, fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', color: 'var(--c-ink)', margin: '0 0 16px',
 }
 
 /** 主のボタン（濃い塗り。お問い合わせ画面の送信ボタンと同じ） */
 export const memberPrimaryButtonStyle: React.CSSProperties = {
-  width: '100%', padding: 16, background: 'var(--c-green)', color: '#fff', border: 'none', fontSize: 15, letterSpacing: '0.16em',
+  width: '100%', padding: 16, background: 'var(--c-accent, var(--c-green))', color: '#FFFFFF', border: 'none', fontSize: 15, letterSpacing: '0.16em',
   cursor: 'pointer', fontFamily: 'inherit', marginTop: 24, borderRadius: 0,
 }
 

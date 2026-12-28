@@ -295,7 +295,7 @@ export default function Reserve() {
 
   // 入力欄（枠線のみの四角い欄）
   const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '10px 12px', border: '1px solid #ddd',
+    width: '100%', padding: '8px 16px', border: '1px solid #ddd',
     fontSize: 16, fontFamily: 'inherit', outline: 'none', background: '#fff',
     boxSizing: 'border-box', color: 'var(--c-ink)', borderRadius: 0,
     WebkitAppearance: 'none', appearance: 'none',
@@ -304,7 +304,7 @@ export default function Reserve() {
   // 入力欄の上の小さなラベル
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: 12, letterSpacing: '1.5px',
-    color: 'var(--c-muted)', marginBottom: 6,
+    color: 'var(--c-muted)', marginBottom: 8,
   }
 
   // 「予約内容」などの区切りの見出し
@@ -339,7 +339,7 @@ export default function Reserve() {
   // ページの見出し（イベントが見つからないとき・読み込み中も同じものを出す）
   const pageHeader = (
     <div style={{ marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-      <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
+      <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)' }}>
         {t('Workshop 予約', 'Workshop Reservation')}
       </h1>
     </div>
@@ -349,7 +349,7 @@ export default function Reserve() {
     <PageMeta title={t('Workshop 予約', 'Workshop Reservation')} description={t('Habitat Style Workshop へのご予約はこちらから。', 'Reserve your spot at a Habitat Style Workshop.')} />
   )
   // ページ全体の外枠の余白
-  const wrapStyle: React.CSSProperties = { maxWidth: 1000, margin: '0 auto', padding: 'clamp(40px, 6vw, 72px) clamp(20px, 4vw, 48px) 80px' }
+  const wrapStyle: React.CSSProperties = { maxWidth: 1000, margin: '0 auto', padding: 'clamp(40px, 6vw, 72px) clamp(24px, 4vw, 48px) 80px' }
 
   // イベントを読み込み中
   if (eventLoading) {
@@ -358,7 +358,7 @@ export default function Reserve() {
         {pageMeta}
         <div style={wrapStyle}>
           {pageHeader}
-          <p role="status" style={{ textAlign: 'center', padding: '60px 0', color: 'var(--c-muted)' }}>{t('読み込み中...', 'Loading...')}</p>
+          <p role="status" style={{ textAlign: 'center', padding: '64px 0', color: 'var(--c-muted)' }}>{t('読み込み中...', 'Loading...')}</p>
         </div>
       </>
     )
@@ -373,13 +373,13 @@ export default function Reserve() {
         {pageMeta}
         <div style={wrapStyle}>
           {pageHeader}
-          <div role="alert" style={{ textAlign: 'center', padding: '48px 20px' }}>
-            <p style={{ fontSize: 18, fontWeight: 300, letterSpacing: '0.05em', color: 'var(--c-ink)', marginBottom: 12 }}>
+          <div role="alert" style={{ textAlign: 'center', padding: '48px 24px' }}>
+            <p style={{ fontSize: 18, fontWeight: 400, letterSpacing: '0.05em', color: 'var(--c-ink)', marginBottom: 16 }}>
               {loadFailed
                 ? t('イベントを読み込めませんでした', 'Could not load the event')
                 : t('イベントが見つかりません', 'Event not found')}
             </p>
-            <p style={{ fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.8, marginBottom: 28 }}>
+            <p style={{ fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.8, marginBottom: 32 }}>
               {loadFailed
                 ? t('通信状況をご確認のうえ、ページを再読み込みしてください。', 'Please check your connection and reload the page.')
                 : t('予約するイベントをイベント一覧からお選びください。', 'Please choose an event from the event list.')}
@@ -398,10 +398,10 @@ export default function Reserve() {
   return (
     <>
       <PageMeta title={t('Workshop 予約', 'Workshop Reservation')} description={t('Habitat Style Workshop へのご予約はこちらから。', 'Reserve your spot at a Habitat Style Workshop.')} />
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: 'clamp(40px, 6vw, 72px) clamp(20px, 4vw, 48px) 80px' }}>
+      <div style={{ maxWidth: 1000, margin: '0 auto', padding: 'clamp(40px, 6vw, 72px) clamp(24px, 4vw, 48px) 80px' }}>
 
         <div style={{ marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-          <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0, color: 'var(--c-ink)' }}>
+          <h1 style={{ fontSize: 'clamp(24px, 4vw, 38px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)' }}>
             {t('Workshop 予約', 'Workshop Reservation')}
           </h1>
         </div>
@@ -417,7 +417,7 @@ export default function Reserve() {
             {event.has_workshop && !event.ws_requires_reservation && !event.is_past ? (
               // 予約不要のワークショップは入力欄を出さず、当日会場へ来てもらう案内だけにする
               <div role="status" style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '40px', textAlign: 'center' }}>
-                <p style={{ fontSize: 17, fontWeight: 300, letterSpacing: '0.05em', color: 'var(--c-ink)', margin: '0 0 12px' }}>
+                <p style={{ fontSize: 17, fontWeight: 400, letterSpacing: '0.05em', color: 'var(--c-ink)', margin: '0 0 16px' }}>
                   {t('このワークショップは予約不要です。', 'No reservation is needed for this workshop.')}
                 </p>
                 <p style={{ fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.8, margin: 0 }}>

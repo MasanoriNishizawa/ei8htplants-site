@@ -70,7 +70,7 @@ export default function Footer() {
     // marginTop: 'auto' で、中身が短いページでもフッターを画面の下端に寄せる
     <footer style={{ background: 'var(--c-bg)', borderTop: '1px solid var(--c-border)', marginTop: 'auto' }}>
       {/* 横幅を制限し、画面幅に応じた余白を設けるフッター内部のラッパー */}
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(48px, 7vw, 80px) clamp(20px, 4vw, 48px) 40px' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(48px, 7vw, 80px) clamp(24px, 4vw, 48px) 40px' }}>
 
         {/* 上段: 左にロゴと Instagram、右に Pages・Brand のリンクの列 */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '48px 64px', marginBottom: 56 }}>
@@ -79,7 +79,7 @@ export default function Footer() {
             <Link to="/">
               <img loading="lazy" decoding="async" src={TEXT_LOGO} alt="ei8ht plants" style={{ height: 22, display: 'block', marginBottom: 24, opacity: 0.85 }} />
             </Link>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {IG_LINKS.map(({ href, label }) => (
                 <a key={href} href={href} target="_blank" rel="noopener noreferrer"
                   style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)' }}
@@ -96,7 +96,7 @@ export default function Footer() {
             {/* Pages: サイト内のページへのリンク */}
             <div>
               <p style={columnHeadingStyle}>{t('ページ', 'Pages')}</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {NAV_LINKS.map(({ to, label }) => (
                   <Link key={to} to={to} style={linkStyle}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
@@ -111,7 +111,7 @@ export default function Footer() {
             {/* More: ヘッダーのナビから外したページ（Gallery・Collaborations・Media・Journal。会員機能の公開時は Account も）へのリンク */}
             <div>
               <p style={columnHeadingStyle}>{t('その他', 'More')}</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {MORE_LINKS.map(({ to, label }) => (
                   <Link key={to} to={to} style={linkStyle}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
@@ -126,7 +126,7 @@ export default function Footer() {
             {/* Brands: ブランドページへのリンク */}
             <div>
               <p style={columnHeadingStyle}>{t('ブランド', 'Brands')}</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {BRAND_LINKS.map(({ href, label }) => (
                   <a key={href} href={href} target="_blank" rel="noopener noreferrer" style={linkStyle}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
@@ -141,7 +141,7 @@ export default function Footer() {
         </div>
 
         {/* 下段: 商標の注記と、プライバシーポリシー・特定商取引法・著作権表示 */}
-        <div style={{ borderTop: '1px solid var(--c-border)', paddingTop: 28, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <div style={{ borderTop: '1px solid var(--c-border)', paddingTop: 32, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
           <p style={{ fontSize: 'var(--brand-type-meta)', color: 'var(--c-muted)', margin: 0, letterSpacing: '0.02em', lineHeight: 1.7 }}>
             {t('※「HABITATSTYLE / ハビタットスタイル」は Shabomaniac! (およびTHE SUCCULENTIST)の登録商標です。', '※ "HABITATSTYLE" is a registered trademark of Shabomaniac! (and THE SUCCULENTIST).')}
           </p>

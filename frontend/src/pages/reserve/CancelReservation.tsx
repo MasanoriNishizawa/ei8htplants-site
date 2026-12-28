@@ -64,7 +64,7 @@ export default function CancelReservation() {
 
   // キャンセル ID の入力欄（大きめの等幅の文字）
   const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '12px 14px', border: '1px solid #ddd',
+    width: '100%', padding: '16px 16px', border: '1px solid #ddd',
     fontSize: 16, fontFamily: 'monospace', outline: 'none', background: '#fff',
     boxSizing: 'border-box', color: 'var(--c-ink)', borderRadius: 0,
     letterSpacing: '0.05em',
@@ -74,10 +74,10 @@ export default function CancelReservation() {
   return (
     <>
       <PageMeta title={t('予約キャンセル', 'Cancel Reservation')} description={t('ワークショップ予約のキャンセルはこちらから。', 'Cancel your workshop reservation here.')} />
-      <div style={{ maxWidth: 480, margin: '0 auto', padding: '60px 20px 80px' }}>
+      <div style={{ maxWidth: 480, margin: '0 auto', padding: '64px 24px 80px' }}>
         {/* ページの見出し */}
         <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-          <h1 style={{ fontSize: 'clamp(22px, 5vw, 32px)', fontWeight: 200, letterSpacing: '0.04em', margin: 0, color: 'var(--c-ink)' }}>
+          <h1 style={{ fontSize: 'clamp(22px, 5vw, 32px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)' }}>
             {t('予約キャンセル', 'Cancel Reservation')}
           </h1>
         </div>
@@ -85,8 +85,8 @@ export default function CancelReservation() {
         {/* キャンセルが済んだら完了の案内とイベント一覧へのリンク、それまでは入力フォームを出す */}
         {status === 'done' ? (
           <div style={{ textAlign: 'center' }}>
-            <div style={{ background: '#f5f5f8', border: '1px solid var(--c-border)', borderRadius: 4, padding: '36px 28px', marginBottom: 32 }}>
-              <p style={{ fontSize: 18, fontWeight: 300, color: 'var(--c-ink)', margin: '0 0 12px' }}>{t('キャンセルが完了しました', 'Cancellation complete')}</p>
+            <div style={{ background: '#f5f5f8', border: '1px solid var(--c-border)', borderRadius: 4, padding: '40px 32px', marginBottom: 32 }}>
+              <p style={{ fontSize: 18, fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 16px' }}>{t('キャンセルが完了しました', 'Cancellation complete')}</p>
               <p style={{ fontSize: 14, color: 'var(--c-muted)', lineHeight: 1.8, margin: 0 }}>
                 {t(
                   <>ご予約のキャンセルを受け付けました。<br />またのご参加をお待ちしております。</>,
@@ -94,13 +94,13 @@ export default function CancelReservation() {
                 )}
               </p>
             </div>
-            <Link to="/official/events" style={{ display: 'inline-block', padding: '12px 28px', border: '1px solid var(--c-border)', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
+            <Link to="/official/events" style={{ display: 'inline-block', padding: '16px 32px', border: '1px solid var(--c-border)', borderRadius: 4, color: 'var(--c-muted)', textDecoration: 'none', fontSize: 14 }}>
               {t('イベント一覧へ戻る', 'Back to Events')}
             </Link>
           </div>
         ) : (
-          <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '36px' }}>
-            <p style={{ fontSize: 14, color: 'var(--c-body)', lineHeight: 1.8, margin: '0 0 28px' }}>
+          <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '40px' }}>
+            <p style={{ fontSize: 14, color: 'var(--c-body)', lineHeight: 1.8, margin: '0 0 32px' }}>
               {t('確定メールに記載のキャンセルIDを入力してください。', 'Enter the cancellation ID from your confirmation email.')}
             </p>
 
@@ -151,7 +151,7 @@ export default function CancelReservation() {
               type="submit"
               disabled={status === 'loading' || !token.trim()}
               style={{
-                width: '100%', padding: 14, background: '#c0392b', color: '#fff',
+                width: '100%', padding: 16, background: '#c0392b', color: '#fff',
                 border: 'none', fontSize: 15, letterSpacing: '1px', cursor: 'pointer',
                 fontFamily: 'inherit', borderRadius: 4,
                 opacity: !token.trim() ? 0.5 : 1,

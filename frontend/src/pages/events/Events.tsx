@@ -74,7 +74,7 @@ export default function Events() {
    * @returns 選択状態を反映した絞り込みボタン用 CSSProperties
    */
   const filterBtnStyle = (active: boolean): React.CSSProperties => ({
-    padding: '7px 16px', border: '1px solid var(--c-border)', borderRadius: 20, fontSize: 12,
+    padding: '8px 16px', border: '1px solid var(--c-border)', borderRadius: 20, fontSize: 12,
     letterSpacing: 1, cursor: 'pointer', fontFamily: 'inherit',
     background: active ? '#1c2417' : '#ffffff',
     color: active ? '#fff' : '#8a9a7e',
@@ -83,13 +83,13 @@ export default function Events() {
 
   // スマホ表示の絞り込みのプルダウン
   const selectStyle: React.CSSProperties = {
-    flex: 1, padding: '8px 10px', border: '1px solid var(--c-border)', borderRadius: 4,
+    flex: 1, padding: '8px 8px', border: '1px solid var(--c-border)', borderRadius: 4,
     fontSize: 13, fontFamily: 'inherit', background: '#ffffff', color: 'var(--c-body)', cursor: 'pointer',
   }
 
   // 「フィルターをリセット」ボタン（赤い文字だけ）
   const resetBtn: React.CSSProperties = {
-    padding: '5px 12px', border: 'none', background: 'none', fontSize: 12,
+    padding: '8px 16px', border: 'none', background: 'none', fontSize: 12,
     color: '#c0392b', cursor: 'pointer', fontFamily: 'inherit',
   }
 
@@ -100,15 +100,15 @@ export default function Events() {
     <>
       <PageMeta title={isPast ? 'Past Events' : 'Events'} description="ei8ht plants のイベント・出展情報。ワークショップ予約も受け付けています。" />
       {/* ページの見出し */}
-      <div style={{ textAlign: 'center', padding: '50px 20px', background: 'var(--c-bg)' }}>
-        <h1 style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 400, letterSpacing: '0.06em', margin: 0 }}>
+      <div style={{ textAlign: 'center', padding: '48px 24px', background: 'var(--c-bg)' }}>
+        <h1 style={{ fontFamily: "var(--font-heading)", fontSize: 'clamp(26px, 5vw, 40px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0 }}>
           {isPast ? t('過去のイベント', 'Past events') : t('イベント', 'Events')}
         </h1>
       </div>
 
       {/* 絞り込み（イベントが 1 件以上あるときだけ出す。PC はボタン、スマホはプルダウン。どちらを出すかは index.css で切り替える） */}
       {!loading && sorted.length > 0 && (
-        <div style={{ background: 'var(--c-bg)', borderBottom: '1px solid var(--c-border)', padding: '14px 20px' }}>
+        <div style={{ background: 'var(--c-bg)', borderBottom: '1px solid var(--c-border)', padding: '16px 24px' }}>
           <div style={{ maxWidth: 1280, margin: '0 auto' }}>
 
             {/* PC 用の絞り込み: ブランド・月・WS のボタンの行（同じボタンをもう一度押すと解除） */}
@@ -136,7 +136,7 @@ export default function Events() {
               </div>
               {/* 絞り込み中だけ「リセット」を出す */}
               {hasFilter && (
-                <div style={{ paddingTop: 4 }}>
+                <div style={{ paddingTop: 8 }}>
                   <button onClick={() => { setBrandFilter(null); setMonthFilter(null); setWorkshopFilter(null) }} style={resetBtn}>
                     {t('フィルターをリセット ×', 'Reset filters ×')}
                   </button>
@@ -146,7 +146,7 @@ export default function Events() {
 
             {/* スマホ用の絞り込み: ブランド・月のプルダウンと WS のチェックボックス */}
             <div className="filter-mobile">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ブランド', 'Brand')}</span>
                 <select aria-label={t('ブランドで絞り込む', 'Filter by brand')} value={brandFilter ?? ''} onChange={(e) => setBrandFilter(e.target.value || null)} style={selectStyle}>
                   <option value="">{t('すべてのブランド', 'All Brands')}</option>
@@ -154,7 +154,7 @@ export default function Events() {
                 </select>
               </div>
               {months.length > 1 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('開催月', 'Month')}</span>
                   <select aria-label={t('月で絞り込む', 'Filter by month')} value={monthFilter ?? ''} onChange={(e) => setMonthFilter(e.target.value || null)} style={selectStyle}>
                     <option value="">{t('すべての月', 'All Months')}</option>
@@ -162,7 +162,7 @@ export default function Events() {
                   </select>
                 </div>
               )}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', paddingTop: 2 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', paddingTop: 0 }}>
                 <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ワークショップ', 'Workshop')}</span>
                 <input
                   type="checkbox"
@@ -183,15 +183,15 @@ export default function Events() {
         </div>
       )}
 
-      <div style={{ maxWidth: 1200, margin: '40px auto', padding: '0 20px', width: '100%', boxSizing: 'border-box' }}>
-        {loading && <p role="status" style={{ textAlign: 'center', padding: '100px 0', color: 'var(--c-muted)' }}>{t('読み込み中...', 'Loading...')}</p>}
+      <div style={{ maxWidth: 1200, margin: '40px auto', padding: '0 24px', width: '100%', boxSizing: 'border-box' }}>
+        {loading && <p role="status" style={{ textAlign: 'center', padding: '104px 0', color: 'var(--c-muted)' }}>{t('読み込み中...', 'Loading...')}</p>}
 
         {/* 通信の失敗は「予定されているイベントはありません」と分けて案内する */}
         {!loading && error && <LoadError onRetry={reload} />}
 
         {/* 0 件のときの案内（絞り込み中・過去・今後で文を変える） */}
         {!loading && !error && filtered.length === 0 && (
-          <p style={{ textAlign: 'center', padding: '100px 0', color: 'var(--c-muted)' }}>
+          <p style={{ textAlign: 'center', padding: '104px 0', color: 'var(--c-muted)' }}>
             {hasFilter
               ? t('条件に一致するイベントはありません。', 'No events match the filter.')
               : isPast
@@ -210,10 +210,10 @@ export default function Events() {
         )}
 
         {/* 今後と過去の切り替えリンク */}
-        <div style={{ textAlign: 'center', marginTop: 60 }}>
+        <div style={{ textAlign: 'center', marginTop: 64 }}>
           <Link
             to={isPast ? '/official/events' : '/official/events?page=past'}
-            style={{ display: 'inline-block', padding: '12px 30px', background: '#ffffff', border: '1px solid var(--c-border)', color: 'var(--c-muted)', textDecoration: 'none', borderRadius: 4, fontSize: 16, letterSpacing: 2 }}
+            style={{ display: 'inline-block', padding: '16px 32px', background: '#ffffff', border: '1px solid var(--c-border)', color: 'var(--c-muted)', textDecoration: 'none', borderRadius: 4, fontSize: 16, letterSpacing: 2 }}
           >
             {isPast ? t('現在のイベントを見る', 'View upcoming events') : t('過去のイベントを見る', 'View past events')}
           </Link>

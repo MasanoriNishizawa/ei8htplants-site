@@ -88,7 +88,7 @@ export default function JournalArticle() {
   if (!article) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        <p style={{ fontFamily: SERIF, fontSize: 20, color: '#8c8478', fontWeight: 300 }}>{t('記事が見つかりません。', 'Article not found.')}</p>
+        <p style={{ fontFamily: SERIF, fontSize: 20, color: '#8c8478', fontWeight: 500 }}>{t('記事が見つかりません。', 'Article not found.')}</p>
         <Link to="/official/journal" style={{ fontFamily: SANS, color: '#1a1a18', fontSize: 12, letterSpacing: '0.04em' }}>← Journal</Link>
       </div>
     )
@@ -126,20 +126,20 @@ export default function JournalArticle() {
         <div style={{
           position: heroUrl ? 'absolute' : 'relative',
           bottom: 0, left: 0, right: 0,
-          padding: 'clamp(24px, 4vw, 60px)',
+          padding: 'clamp(24px, 4vw, 64px)',
           background: heroUrl ? 'linear-gradient(to top, rgba(20,20,18,0.86) 0%, rgba(20,20,18,0.3) 70%, transparent 100%)' : 'transparent',
         }}>
           <div style={{ maxWidth: 800, margin: '0 auto' }}>
             {article.tags.length > 0 && (
               <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
                 {article.tags.map((tag) => (
-                  <span key={tag} style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: '#c8c0b4', border: '1px solid rgba(200,192,180,0.4)', padding: '4px 12px' }}>
+                  <span key={tag} style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: '#c8c0b4', border: '1px solid rgba(200,192,180,0.4)', padding: '8px 16px' }}>
                     {tag}
                   </span>
                 ))}
               </div>
             )}
-            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(28px, 5vw, 56px)', fontWeight: 300, color: heroUrl ? '#fffdf9' : '#1a1a18', margin: '0 0 16px', lineHeight: 1.25, letterSpacing: '0.02em' }}>
+            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(28px, 5vw, 56px)', fontWeight: 'var(--font-heading-weight)', color: heroUrl ? '#fffdf9' : '#1a1a18', margin: '0 0 16px', lineHeight: 1.25, letterSpacing: 'var(--font-heading-tracking)' }}>
               {article.title}
             </h1>
             {article.published_at && (
@@ -153,7 +153,7 @@ export default function JournalArticle() {
 
       {/* パンくず */}
       <div style={{ background: 'var(--c-surface)', borderBottom: '1px solid var(--c-border)' }}>
-        <div style={{ maxWidth: 800, margin: '0 auto', padding: '12px 24px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '1px' }}>
+        <div style={{ maxWidth: 800, margin: '0 auto', padding: '16px 24px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '1px' }}>
           <Link to="/official/journal" style={{ color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '0.04em', fontSize: 12 }}>Journal</Link>
           <span style={{ color: 'var(--c-muted)' }}>/</span>
           <span style={{ color: 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{article.title}</span>
@@ -161,7 +161,7 @@ export default function JournalArticle() {
       </div>
 
       {/* 本文 */}
-      <article style={{ maxWidth: 740, margin: '0 auto', padding: 'clamp(40px, 6vw, 72px) 24px clamp(60px, 8vw, 100px)' }}>
+      <article style={{ maxWidth: 740, margin: '0 auto', padding: 'clamp(40px, 6vw, 72px) 24px clamp(64px, 8vw, 104px)' }}>
 
         {/* 本文ブロック */}
         <div>
@@ -170,13 +170,13 @@ export default function JournalArticle() {
               // 大きな写真に使った画像は本文では繰り返さない。URL の無い画像ブロックも出さない
               if (i === heroImgIdx) return null
               return block.url ? (
-                <figure key={i} style={{ margin: '44px -24px', background: '#e8e3da', overflow: 'hidden' }}>
+                <figure key={i} style={{ margin: '48px -24px', background: '#e8e3da', overflow: 'hidden' }}>
                   <img loading="lazy" decoding="async" src={block.url} alt={article.title} style={{ width: '100%', display: 'block', maxHeight: 520, objectFit: 'cover' }} />
                 </figure>
               ) : null
             }
             if (block.type === 'heading') return (
-              <h2 key={i} style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.4vw, 28px)', fontWeight: 400, color: 'var(--c-ink)', margin: '48px 0 20px', letterSpacing: '0.03em', lineHeight: 1.5 }}>
+              <h2 key={i} style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.4vw, 28px)', fontWeight: 'var(--font-heading-weight)', color: 'var(--c-ink)', margin: '48px 0 24px', letterSpacing: 'var(--font-heading-tracking)', lineHeight: 1.5 }}>
                 {block.value}
               </h2>
             )
@@ -190,7 +190,7 @@ export default function JournalArticle() {
 
           {/* 本文が空の古い記事は、2 枚目以降の画像を 2 列で並べる（1 枚目は上の大きな写真に使っている） */}
           {allBlocks.length === 0 && article.image_urls.length > 1 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginTop: 32 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginTop: 32 }}>
               {article.image_urls.slice(1).map((url, i) => (
                 <div key={i} style={{ background: '#e8e3da', overflow: 'hidden', aspectRatio: '1/1' }}>
                   <img loading="lazy" decoding="async" src={url} alt={`${article.title} ${i + 2}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -203,13 +203,13 @@ export default function JournalArticle() {
         {/* 関連商品 */}
         {linkedProducts.length > 0 && (
           <div style={{ borderTop: '1px solid var(--c-border)', marginTop: 64, paddingTop: 56 }}>
-            <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.2vw, 26px)', fontWeight: 300, color: 'var(--c-ink)', margin: '0 0 36px' }}>
+            <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(22px, 2.2vw, 26px)', fontWeight: 'var(--font-heading-weight)', color: 'var(--c-ink)', margin: '0 0 40px' }}>
               {t('記事で紹介した商品', 'Featured Products')}
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 28 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 32 }}>
               {linkedProducts.map((p) => (
                 <div key={p.id}>
-                  <Link to={`/official/shop/${p.id}`} style={{ display: 'block', overflow: 'hidden', aspectRatio: '1/1', background: '#e8e3da', marginBottom: 14 }}>
+                  <Link to={`/official/shop/${p.id}`} style={{ display: 'block', overflow: 'hidden', aspectRatio: '1/1', background: '#e8e3da', marginBottom: 16 }}>
                     {p.image_urls[0] ? (
                       <img loading="lazy" decoding="async" src={p.image_urls[0]} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }}
                         onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.04)' }}
@@ -220,20 +220,20 @@ export default function JournalArticle() {
                     )}
                   </Link>
                   <Link to={`/official/shop/${p.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-                    <p style={{ fontFamily: SERIF, fontSize: 15, fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 6px', lineHeight: 1.5 }}>{p.name}</p>
+                    <p style={{ fontFamily: SERIF, fontSize: 15, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 8px', lineHeight: 1.5 }}>{p.name}</p>
                   </Link>
                   {/* 金額と税の注記: 売り切れの商品は出さない（下の「売り切れ」の表示だけにする） */}
                   {p.stock > 0 && (
-                    <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: '0 0 12px' }}>
+                    <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: '0 0 16px' }}>
                       {formatYen(p.price)}
-                      <span style={{ fontSize: 12, color: 'var(--c-muted)', marginLeft: 5 }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
+                      <span style={{ fontSize: 12, color: 'var(--c-muted)', marginLeft: 8 }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>
                     </p>
                   )}
                   {/* 在庫があればカートに入れるボタン、無ければ「売り切れ」 */}
                   {p.stock > 0 ? (
                     <button
                       onClick={() => handleAddLinked(p)}
-                      style={{ padding: '9px 18px', background: 'var(--c-ink)', color: '#fffdf9', border: 'none', fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', cursor: 'pointer' }}
+                      style={{ padding: '8px 16px', background: 'var(--c-accent, var(--c-ink))', color: '#FFFFFF', border: 'none', fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', cursor: 'pointer' }}
                     >
                       {t('カートに入れる', 'Add to Cart')}
                     </button>
@@ -247,7 +247,7 @@ export default function JournalArticle() {
         )}
 
         {/* シェアボタンと一覧へ戻るリンク */}
-        <div style={{ borderTop: '1px solid var(--c-border)', paddingTop: 36, marginTop: linkedProducts.length > 0 ? 56 : 24 }}>
+        <div style={{ borderTop: '1px solid var(--c-border)', paddingTop: 40, marginTop: linkedProducts.length > 0 ? 56 : 24 }}>
           <div style={{ marginBottom: 24 }}>
             <ShareButtons url={`${window.location.origin}/official/journal/${id}`} text={article.title} />
           </div>
@@ -262,7 +262,7 @@ export default function JournalArticle() {
         <div style={{ position: 'fixed', bottom: 32, right: 32, zIndex: 100 }}>
           <Link
             to="/official/cart"
-            style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--c-ink)', color: '#fffdf9', textDecoration: 'none', padding: '13px 26px', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', boxShadow: '0 4px 24px rgba(0,0,0,0.2)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 16, background: 'var(--c-accent, var(--c-ink))', color: '#FFFFFF', textDecoration: 'none', padding: '16px 24px', fontFamily: SANS, fontSize: 12, letterSpacing: '1px', boxShadow: '0 4px 24px rgba(0,0,0,0.2)' }}
           >
             {t(`カート (${cartCount})`, `Cart (${cartCount})`)}
           </Link>

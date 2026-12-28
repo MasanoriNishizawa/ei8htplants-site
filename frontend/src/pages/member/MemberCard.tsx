@@ -242,7 +242,7 @@ export default function MemberCard() {
       // 3. 発行して QR にする
       const r = await api.members.issueCardToken(requested)
       /** QR の画像 */
-      const dataUrl = await QRCode.toDataURL(r.token, { errorCorrectionLevel: 'M', margin: 1, width: QR_SIZE })
+      const dataUrl = await QRCode.toDataURL(r.token, { errorCorrectionLevel: 'M', margin: 0, width: QR_SIZE })
       if (!activeRef.current) return
       // 4. 途中で量が変わった: この結果は使わない
       if (gen !== selectionGenRef.current) { rerun = true; return }
@@ -457,7 +457,7 @@ export default function MemberCard() {
                 ))}
               </select>
               {/* 残高と単位の説明。100 未満なら使えない旨 */}
-              <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.7, margin: '6px 0 0' }}>
+              <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.7, margin: '8px 0 0' }}>
                 {useOptions.length === 0
                   ? t(`残高 ${cardPoints.balance.toLocaleString('ja-JP')} ポイント。100 ポイント未満のため、ポイントは使えません。`, `Balance: ${cardPoints.balance.toLocaleString('en-US')} points. Points can be used from 100 points.`)
                   : t(`残高 ${cardPoints.balance.toLocaleString('ja-JP')} ポイント。100 ポイント単位で使えます。`, `Balance: ${cardPoints.balance.toLocaleString('en-US')} points. Points can be used in units of 100.`)}
@@ -466,7 +466,7 @@ export default function MemberCard() {
           )}
           {/* 使用つきの QR のとき、QR の上に使う量を大きく出す（会場の方にも見せられるように） */}
           {stage === 'shown' && card && card.usePoints > 0 && (
-            <p data-testid="card-use-heading" style={{ fontSize: 20, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 12px', lineHeight: 1.5 }}>
+            <p data-testid="card-use-heading" style={{ fontSize: 20, fontWeight: 500, color: 'var(--c-ink)', margin: '0 0 16px', lineHeight: 1.5 }}>
               {t(
                 `${card.usePoints.toLocaleString('ja-JP')} ポイント使用の QR（有効 ${Math.round(card.ttlSeconds / 60)} 分）`,
                 `QR to use ${card.usePoints.toLocaleString('en-US')} points (valid for ${Math.round(card.ttlSeconds / 60)} min)`,
@@ -483,7 +483,7 @@ export default function MemberCard() {
           </div>
           {/* 有効期限（使用つきは残り秒数も出す） */}
           {stage === 'shown' && card && (
-            <p style={{ fontSize: 13, color: 'var(--c-muted)', margin: '12px 0 0' }}>
+            <p style={{ fontSize: 13, color: 'var(--c-muted)', margin: '16px 0 0' }}>
               {card.usePoints > 0
                 ? t(`有効期限 ${expiresText} まで（残り ${remainingSec} 秒）`, `Valid until ${expiresText} (${remainingSec} seconds left)`)
                 : t(`有効期限 ${expiresText} まで`, `Valid until ${expiresText}`)}

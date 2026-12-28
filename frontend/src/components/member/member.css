@@ -1,6 +1,6 @@
 /* 会員の画面（/member 以下）の見た目をまとめたファイル。
    雑誌風・植物のギャラリーのような落ち着いた見た目にする。
-   書体と色は index.css の変数（--font-serif・--font-sans・--c-ink・--c-muted・--c-border・--c-green）を使う。
+   書体と色は index.css の変数（--font-heading・--font-body・--c-ink・--c-muted・--c-border・--c-accent）を使う。
    アイコン・SVG・絵文字は使わず、文字・色・罫線・余白と、軽い transition だけで見せる */
 
 /* ---- 1. ページの外枠 ---- */
@@ -9,9 +9,9 @@
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 56px 20px 96px;
+  padding: 56px 24px 96px;
   box-sizing: border-box;
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   color: var(--c-body);
   /* 画面に入るときの軽いフェードイン（動きを減らす設定のときは下で止める） */
   animation: member-fade-in 0.6s ease both;
@@ -20,23 +20,23 @@
 .member-head {
   text-align: center;
   margin-bottom: 40px;
-  padding-bottom: 28px;
+  padding-bottom: 32px;
   border-bottom: 1px solid var(--c-border);
 }
-/* ページの見出し（h1）: 明朝体で字間を広げる */
+/* ページの見出し（h1）: 見出しの書体（枠ごとの --font-heading）・太さ・字間 */
 .member-title {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: clamp(26px, 5vw, 36px);
-  font-weight: 400;
-  letter-spacing: 0.1em;
+  font-weight: var(--font-heading-weight);
+  letter-spacing: var(--font-heading-tracking);
   line-height: 1.4;
   color: var(--c-ink);
 }
 /* 見出し下の挨拶（「お名前 様」）: 明朝体のやや大きめの文字 */
 .member-greeting {
-  margin: 14px 0 0;
-  font-family: var(--font-serif);
+  margin: 16px 0 0;
+  font-family: var(--font-heading);
   font-size: clamp(17px, 3.4vw, 20px);
   letter-spacing: 0.12em;
   color: var(--c-ink);
@@ -44,7 +44,7 @@
 }
 /* 見出し下の説明文 */
 .member-lead {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   font-size: 14px;
   line-height: 1.9;
   color: var(--c-muted);
@@ -57,17 +57,17 @@
 }
 /* 区画の見出しの行: 下に細い罫線 */
 .member-section-head {
-  margin: 0 0 20px;
-  padding-bottom: 10px;
+  margin: 0 0 24px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--c-border);
 }
 /* 区画の小見出し（h2）: 明朝体の大きめの文字 */
 .member-section-title {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: 20px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
+  font-weight: var(--font-heading-weight);
+  letter-spacing: var(--font-heading-tracking);
   color: var(--c-ink);
 }
 
@@ -80,7 +80,7 @@
 }
 /* 項目名: 小さめの薄い文字。行の下に罫線 */
 .member-dl dt {
-  padding: 14px 16px 14px 0;
+  padding: 16px 16px 16px 0;
   font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--c-muted);
@@ -89,7 +89,7 @@
 /* 値: 通常の文字。行の下に罫線。長い文字列は折り返す */
 .member-dl dd {
   margin: 0;
-  padding: 12px 0;
+  padding: 16px 0;
   font-size: 15px;
   line-height: 1.8;
   color: var(--c-ink);
@@ -111,24 +111,24 @@
 /* 狭い画面: 項目名を値の上に積む */
 @media (max-width: 520px) {
   .member-dl { grid-template-columns: 1fr; }
-  .member-dl dt { padding: 12px 0 0; border-bottom: none; }
-  .member-dl dd { padding: 2px 0 12px; }
+  .member-dl dt { padding: 16px 0 0; border-bottom: none; }
+  .member-dl dd { padding: 0px 0 16px; }
 }
 
 /* ---- 4. ポイントのカード ---- */
-/* ポイントのカード: 深い緑の地に白い文字。角は丸めない */
+/* ポイントのカード: アクセント（コバルトブルー）の地に白い文字。角は丸めない */
 .member-points-card {
-  background: var(--c-green);
-  color: #f8f7f3;
-  padding: 32px clamp(20px, 5vw, 40px);
+  background: var(--c-accent, var(--c-green));
+  color: #FFFFFF;
+  padding: 32px clamp(24px, 5vw, 40px);
   margin-bottom: 8px;
 }
 /* カードの項目名（保有ポイント）: 小さい字間広めの文字 */
 .member-points-card dt {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: 12px;
   letter-spacing: 0.08em;
-  color: rgba(248, 247, 243, 0.7);
+  color: rgba(255, 255, 255, 0.85);
 }
 /* カードの dl: 余白なしで縦に並べる */
 .member-points-card dl {
@@ -136,12 +136,13 @@
 }
 /* 残高（dd）: 大きな明朝体の数字 */
 .member-points-balance {
-  margin: 6px 0 0;
-  font-family: var(--font-serif);
+  margin: 8px 0 0;
+  font-family: var(--font-heading);
   font-size: clamp(44px, 11vw, 64px);
   line-height: 1.1;
   letter-spacing: 0.02em;
   font-variant-numeric: lining-nums;
+  font-weight: 500;
   color: #fff;
   overflow-wrap: anywhere;
 }
@@ -151,8 +152,8 @@
   gap: 16px;
   align-items: baseline;
   margin: 24px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid rgba(248, 247, 243, 0.25);
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
 }
 /* 有効期限の項目名 */
 .member-points-expiry dt {
@@ -163,12 +164,12 @@
   margin: 0;
   font-size: 14px;
   letter-spacing: 0.08em;
-  color: rgba(248, 247, 243, 0.92);
+  color: rgba(255, 255, 255, 0.92);
 }
 /* ポイントの案内（準備中・読み込み中・エラー）: 罫線で囲った静かな枠 */
 .member-quiet {
   margin: 0;
-  padding: 20px 0;
+  padding: 24px 0;
   font-size: 14px;
   line-height: 1.9;
   color: var(--c-muted);
@@ -179,15 +180,15 @@
 /* ---- 5. ポイント履歴 ---- */
 /* 履歴の入れ物: カードの下に余白 */
 .member-history {
-  margin-top: 28px;
+  margin-top: 32px;
 }
 /* 履歴の見出し（h3）: 明朝体の小さい見出し */
 .member-history h3 {
   margin: 0 0 8px;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: 16px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
+  font-weight: var(--font-heading-weight);
+  letter-spacing: var(--font-heading-tracking);
   color: var(--c-ink);
 }
 /* 履歴の表: 細い罫線だけの上品な一覧。数字は桁を揃える */
@@ -199,7 +200,7 @@
 }
 /* 履歴の表の見出しセル: 小さく薄い文字、上下に罫線 */
 .member-history th {
-  padding: 10px 8px;
+  padding: 8px 8px;
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.12em;
@@ -209,14 +210,14 @@
 }
 /* 履歴の表のデータセル: 行の下に薄い罫線 */
 .member-history td {
-  padding: 12px 8px;
+  padding: 16px 8px;
   color: var(--c-ink);
   border-bottom: 1px solid var(--c-border);
 }
 /* 履歴の読み込み中・エラー・空の文言 */
 .member-history-msg {
   margin: 0;
-  padding: 14px 0;
+  padding: 16px 0;
   font-size: 14px;
   color: var(--c-muted);
 }
@@ -226,8 +227,8 @@
 .member-tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 16px;
+  margin-bottom: 24px;
 }
 /* タイル 1 枚: 大きめのリンク。枠線と背景を、ホバー・フォーカスでゆっくり変える */
 .member-tile {
@@ -235,7 +236,7 @@
   flex-direction: column;
   justify-content: flex-end;
   min-height: 104px;
-  padding: 20px 18px;
+  padding: 24px 16px;
   box-sizing: border-box;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
@@ -246,14 +247,14 @@
 /* タイルのホバー・キーボードフォーカス: 枠を緑に、背景を薄い緑がかった色にする */
 .member-tile:hover,
 .member-tile:focus-visible {
-  border-color: var(--c-green);
+  border-color: var(--c-accent, var(--c-green));
   background: #eef2ea;
-  outline: 2px solid var(--c-green);
+  outline: 2px solid var(--c-accent, var(--c-green));
   outline-offset: 2px;
 }
 /* タイルの日本語の名前: 明朝体 */
 .member-tile-name {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: 18px;
   letter-spacing: 0.08em;
   line-height: 1.5;
@@ -286,11 +287,11 @@
 /* ページ下部の中央寄せの行（ログアウト・戻るリンク） */
 .member-foot {
   text-align: center;
-  margin: 28px 0 0;
+  margin: 32px 0 0;
 }
 /* 副ボタン（ログアウト・前へ・次へ・もっと見る）: 細い枠だけ。ホバーで墨色に反転 */
 .member-btn-sub {
-  padding: 11px 28px;
+  padding: 8px 32px;
   background: transparent;
   color: var(--c-ink);
   border: 1px solid var(--c-border);
@@ -326,7 +327,7 @@
 /* 注文のリンク: 行全体が押せる。ホバーで背景をゆっくり変える */
 .member-order-link {
   display: block;
-  padding: 20px 8px;
+  padding: 24px 8px;
   color: var(--c-ink);
   text-decoration: none;
   transition: background-color 0.5s ease;
@@ -334,14 +335,14 @@
 .member-order-link:hover,
 .member-order-link:focus-visible {
   background: #eef2ea;
-  outline: 2px solid var(--c-green);
+  outline: 2px solid var(--c-accent, var(--c-green));
   outline-offset: 2px;
 }
 /* 注文の 1 行（日時と状態・番号と合計）: 両端揃え */
 .member-order-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   align-items: baseline;
 }
 /* 日時・状態の行: 小さく薄い文字 */
@@ -352,8 +353,8 @@
 }
 /* 注文番号と合計の行: 番号は明朝体、金額は大きめの明朝体の数字 */
 .member-order-main {
-  margin: 6px 0;
-  font-family: var(--font-serif);
+  margin: 8px 0;
+  font-family: var(--font-heading);
   font-size: 16px;
   letter-spacing: 0.06em;
 }
@@ -373,9 +374,9 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
   margin-bottom: 24px;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   color: var(--c-muted);
 }
 
@@ -390,14 +391,14 @@
 .member-lines li {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 0;
+  gap: 16px;
+  padding: 16px 0;
   font-size: 15px;
   border-bottom: 1px solid var(--c-border);
 }
 /* 合計の行: 値を大きな明朝体にする */
 .member-dl dd.member-dl-total {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: 22px;
   text-align: right;
 }
@@ -407,14 +408,14 @@
 .member-card-sheet {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
-  padding: clamp(28px, 6vw, 48px) clamp(16px, 5vw, 40px);
+  padding: clamp(32px, 6vw, 48px) clamp(16px, 5vw, 40px);
   margin-bottom: 24px;
   text-align: center;
 }
 /* 会員証の名前: 明朝体 */
 .member-card-name {
-  margin: 0 0 20px;
-  font-family: var(--font-serif);
+  margin: 0 0 24px;
+  font-family: var(--font-heading);
   font-size: 20px;
   letter-spacing: 0.14em;
   color: var(--c-ink);

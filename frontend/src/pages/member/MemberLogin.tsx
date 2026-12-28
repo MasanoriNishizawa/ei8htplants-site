@@ -99,7 +99,7 @@ export default function MemberLogin() {
       )}
       <form onSubmit={submit} style={memberPanelStyle}>
         {/* メールアドレス */}
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: 24 }}>
           <label htmlFor={`${uid}-email`} style={memberLabelStyle}>{t('メールアドレス', 'Email')}</label>
           <input id={`${uid}-email`} required type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
             style={memberInputStyle} value={email} onChange={(e) => setEmail(e.target.value)} />

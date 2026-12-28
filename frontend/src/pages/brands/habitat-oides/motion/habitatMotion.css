@@ -22,7 +22,7 @@
 .habitat-splash-curtain { position: absolute; inset: 0; background: #fff; transform-origin: bottom; }
 .habitat-splash--leaving .habitat-splash-curtain { animation: habitat-splash-curtain 1.8s cubic-bezier(0.39, 0.575, 0.565, 1) forwards; }
 /* ロゴの2段を縦に重ねる枠（白い幕の上に出す） */
-.habitat-splash-logo { position: relative; z-index: 1; display: grid; justify-items: center; gap: 14px; }
+.habitat-splash-logo { position: relative; z-index: 1; display: grid; justify-items: center; gap: 16px; }
 /* ロゴの1段: overflow:hidden の窓。中身が窓の下から上がってきて、上へ抜ける */
 .habitat-splash-line { display: block; overflow: hidden; }
 /* 窓の中身: 最初は窓の下（上段 110%・下段 120%）に隠しておく */
@@ -69,11 +69,11 @@
 /* 動きを減らす設定のとき: フェードせずに切り替える */
 .habitat-hero-slides--static .habitat-hero-slide { transition: none; }
 /* 右下の操作部分「Prev Next」: 文言と右下のサイン（z-index 40）より手前に重ね、横に並べる */
-.habitat-hero-controls { position: absolute; z-index: 45; right: 5vw; bottom: 24px; display: flex; align-items: center; gap: 14px; color: #e6d7bd; font: 400 var(--brand-type-caption)/1 'M PLUS 1 Code', monospace; letter-spacing: .15em; }
+.habitat-hero-controls { position: absolute; z-index: 45; right: 5vw; bottom: 24px; display: flex; align-items: center; gap: 16px; color: #e6d7bd; font: 400 var(--brand-type-caption)/1 'M PLUS 1 Code', monospace; letter-spacing: .15em; }
 /* 読み上げ専用の文字（画面には出さない）: 1px の領域に切り詰め、見えない位置に置く */
 .habitat-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* 前後のボタン: 枠や背景をなくし、文字だけのボタンにする（押しやすいよう上下に余白を取る） */
-.habitat-hero-arrow { padding: 10px 4px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: uppercase; cursor: pointer; transition: opacity .2s; }
+.habitat-hero-arrow { padding: 8px 8px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: uppercase; cursor: pointer; transition: opacity .2s; }
 .habitat-hero-arrow:hover { opacity: .64; }
 .habitat-hero-arrow:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 
@@ -122,13 +122,13 @@
 /* ======== 6. 縦書きの見出し ======== */
 
 /* 世界観のセクション: 左に縦書き見出しの列、右に本文の列を並べる */
-.habitat-world--motion { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(20px, 3vw, 48px); }
+.habitat-world--motion { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(24px, 3vw, 48px); }
 /* 本文の列: 縦書き見出しより手前に出す */
 .habitat-world-body { position: relative; z-index: 1; min-width: 0; }
 /* 縦書き見出しのレール: セクションの高さいっぱいに伸びる列（この中で見出しが貼りつく） */
 .habitat-vertical-rail { position: relative; pointer-events: none; }
 /* 縦書きの大きな見出し: ヘッダーの下に貼りつき、セクションをスクロールする間ずっと見えている */
-.habitat-vertical-title { position: sticky; top: calc(var(--brand-site-header-height, 82px) + 24px); margin: 0; color: rgba(154, 104, 71, .26); font: 300 clamp(56px, 7.6vw, 104px)/1 'Noto Sans JP', sans-serif; letter-spacing: .08em; white-space: nowrap; writing-mode: vertical-rl; }
+.habitat-vertical-title { position: sticky; top: calc(var(--brand-site-header-height, 82px) + 24px); margin: 0; color: rgba(154, 104, 71, .26); font: 700 clamp(56px, 7.6vw, 104px)/1 var(--font-heading); letter-spacing: .02em; white-space: nowrap; writing-mode: vertical-rl; }
 
 /* ======== 7. 浮かぶオブジェクト（素材のセクション） ======== */
 
@@ -143,7 +143,7 @@
 /* 中央の見出し: 帯の中でヘッダーの下に貼りつき、オブジェクトより手前に出す */
 .habitat-floating-heading { position: sticky; z-index: 2; top: var(--brand-site-header-height, 82px); display: grid; place-items: center; height: min(calc(100svh - var(--brand-site-header-height, 82px)), 560px); padding: 0 8vw; text-align: center; }
 /* 見出しの文字: 元の素材の見出しと同じ書体・大きさ。重なったオブジェクトの上でも読めるよう、薄い影をつける */
-.habitat-floating-heading h2 { max-width: 14em; margin: 0; font: 400 var(--brand-type-title)/1.3 'Noto Sans JP', sans-serif; letter-spacing: .015em; text-shadow: 0 1px 18px rgba(23, 37, 50, .65); }
+.habitat-floating-heading h2 { max-width: 14em; margin: 0; font: 700 var(--brand-type-title)/1.3 var(--font-heading); letter-spacing: .015em; text-shadow: 0 1px 18px rgba(23, 37, 50, .65); }
 /* オブジェクト1つ: パララックスで動かすので transform を先に準備しておく */
 .habitat-floating-item { position: absolute; z-index: 1; will-change: transform; }
 /* オブジェクトの画像: 縦横比を保って、枠の幅いっぱいに出す */
@@ -189,7 +189,7 @@
 }
 /* セクションの左右の余白が 24px になる幅（index.css と同じ 680px）では、帯の打ち消しも 24px にする */
 @media (max-width: 680px) {
-  .habitat-floating { margin: 28px -24px 56px; }
+  .habitat-floating { margin: 32px -24px 56px; }
 }
 
 /* ======== 8.5 公式サイトの中（/habitatoides）だけの位置 ======== */

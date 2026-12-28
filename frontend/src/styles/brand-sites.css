@@ -5,30 +5,30 @@
  */
 
 /* ---- ブランド専用サイト共通: 本文のヘッダー下余白、ロゴ・ナビの横並び、フッターの列とリンク表示を整える ---- */
-.brand-site-main { min-height: 100vh; display: flex; flex-direction: column; padding-top: 82px; }
+.brand-site-main { min-height: 100vh; display: flex; flex-direction: column; padding-top: 80px; }
 .brand-site-header {
   position: fixed; z-index: 1000; inset: 0 0 auto; min-height: 82px;
-  display: flex; align-items: center; gap: 28px; padding: 12px clamp(18px, 5vw, 72px);
+  display: flex; align-items: center; gap: 32px; padding: 16px clamp(16px, 5vw, 72px);
 }
-.brand-site-wordmark { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; text-decoration: none; }
+.brand-site-wordmark { display: flex; align-items: center; gap: 16px; flex: 0 0 auto; text-decoration: none; }
 .brand-site-wordmark img { width: 46px; height: 46px; object-fit: contain; }
-.brand-site-wordmark span { display: flex; flex-direction: column; gap: 4px; }
+.brand-site-wordmark span { display: flex; flex-direction: column; gap: 8px; }
 .brand-site-wordmark strong { font-size: var(--brand-type-brand-name); font-weight: 500; letter-spacing: .14em; white-space: nowrap; }
 .brand-site-wordmark small { font-size: var(--brand-type-meta); letter-spacing: .16em; text-transform: uppercase; }
-.brand-site-nav, .brand-site-switcher { display: flex; align-items: center; gap: clamp(12px, 2vw, 26px); }
+.brand-site-nav, .brand-site-switcher { display: flex; align-items: center; gap: clamp(16px, 2vw, 24px); }
 .brand-site-nav { margin-left: auto; }
 .brand-site-nav a, .brand-site-switcher a { text-decoration: none; white-space: nowrap; transition: opacity .2s, color .2s, background .2s; }
 .brand-site-nav a { font-size: var(--brand-type-navigation); font-weight: 500; letter-spacing: .1em; text-transform: uppercase; }
-.brand-site-switcher { border-left: 1px solid currentColor; padding-left: 22px; }
+.brand-site-switcher { border-left: 1px solid currentColor; padding-left: 24px; }
 .brand-site-switcher a { font-size: var(--brand-type-navigation); font-weight: 500; letter-spacing: .05em; }
 .brand-site-lang { border: 0; background: transparent; color: inherit; font-size: var(--brand-type-navigation); letter-spacing: .12em; cursor: pointer; padding: 8px; }
 .brand-site-header a:hover, .brand-site-footer a:hover { opacity: .64; }
-.brand-site-footer { padding: 40px clamp(20px, 6vw, 84px); }
+.brand-site-footer { padding: 40px clamp(24px, 6vw, 88px); }
 .brand-site-footer-inner { max-width: 1360px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; }
-.brand-site-footer-title { font-family: 'Cormorant Garamond', serif; font-size: var(--brand-type-emphasis); letter-spacing: .1em; text-decoration: none; }
-.brand-site-footer nav, .brand-site-footer-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 22px; }
+.brand-site-footer-title { font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: var(--brand-type-emphasis); letter-spacing: .1em; text-decoration: none; }
+.brand-site-footer nav, .brand-site-footer-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
 .brand-site-footer nav a, .brand-site-footer-meta a { color: inherit; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .08em; }
-.brand-site-footer-meta { grid-column: 1 / -1; justify-content: space-between; border-top: 1px solid currentColor; padding-top: 18px; opacity: .78; }
+.brand-site-footer-meta { grid-column: 1 / -1; justify-content: space-between; border-top: 1px solid currentColor; padding-top: 16px; opacity: .78; }
 .brand-site-footer-meta span { font-size: var(--brand-type-meta); letter-spacing: .08em; }
 
 /* Habitat Oides: 紺色のヘッダー・フッター、写真付きヒーロー、世界観・素材・ワークショップ各セクションの配置と書体を設定する */
@@ -51,65 +51,65 @@
 .habitat-hero { min-height: calc(100svh - var(--brand-site-header-height, 82px)); position: relative; display: flex; align-items: center; color: #fffaf1; background: #172532; overflow: hidden; }
 .habitat-hero-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 54%; }
 .habitat-hero-overlay { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12, 26, 38, .82), rgba(16, 29, 38, .42) 54%, rgba(16, 29, 38, .08)), linear-gradient(0deg, rgba(12, 26, 38, .28), transparent 40%); }
-.habitat-hero-copy { z-index: 1; position: relative; width: min(780px, 78vw); margin: 0 auto 0 10vw; padding: 100px 0 120px; }
-.habitat-hero h1 { max-width: 860px; margin: 0; font-family: 'Noto Sans JP', sans-serif; font-size: var(--brand-type-display); font-weight: 400; line-height: 1.28; letter-spacing: .015em; }
-.habitat-hero-jp { margin: 28px 0 0; color: #eee4d5; font-size: var(--brand-type-body-small); letter-spacing: .13em; }
-.habitat-hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 38px; }
-.habitat-button { display: inline-flex; align-items: center; justify-content: center; gap: 32px; min-width: 188px; padding: 14px 18px; text-decoration: none; text-transform: uppercase; font-size: var(--brand-type-navigation); letter-spacing: .13em; transition: transform .2s, background .2s; }
+.habitat-hero-copy { z-index: 1; position: relative; width: min(780px, 78vw); margin: 0 auto 0 10vw; padding: 104px 0 120px; }
+.habitat-hero h1 { max-width: 860px; margin: 0; font-family: var(--font-heading); font-size: var(--brand-type-display); font-weight: 700; line-height: 1.28; letter-spacing: .015em; }
+.habitat-hero-jp { margin: 32px 0 0; color: #eee4d5; font-size: var(--brand-type-body-small); letter-spacing: .13em; }
+.habitat-hero-actions { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 40px; }
+.habitat-button { display: inline-flex; align-items: center; justify-content: center; gap: 32px; min-width: 188px; padding: 16px 16px; text-decoration: none; text-transform: uppercase; font-size: var(--brand-type-navigation); letter-spacing: .13em; transition: transform .2s, background .2s; }
 .habitat-button:hover { transform: translateY(-2px); }
 .habitat-button--light { color: #172532; background: #f3e8d5; }
 .habitat-button--outline { color: #fffaf1; border: 1px solid rgba(255,255,255,.65); }
-.habitat-button--navy { color: #fffaf1; background: #172532; margin-top: 20px; }
-.habitat-world { max-width: 1320px; margin: 0 auto; padding: 116px 6vw 110px; }
-.habitat-world-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); grid-template-rows: auto 1fr; gap: 24px 7vw; align-items: start; padding: 54px 0 70px; }
+.habitat-button--navy { color: #fffaf1; background: #172532; margin-top: 24px; }
+.habitat-world { max-width: 1320px; margin: 0 auto; padding: 120px 6vw 112px; }
+.habitat-world-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); grid-template-rows: auto 1fr; gap: 24px 7vw; align-items: start; padding: 56px 0 72px; }
 .habitat-world-grid .habitat-world-image { grid-column: 1; grid-row: 1 / span 2; height: clamp(440px, 46vw, 660px); }
 .habitat-world-heading { grid-column: 2; grid-row: 1; align-self: end; }
 .habitat-world-copy { grid-column: 2; grid-row: 2; align-self: start; padding-top: 0; max-width: 520px; }
-.habitat-world-heading h2, .habitat-collaboration h2 { margin: 0; font: 400 var(--brand-type-title)/1.28 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
+.habitat-world-heading h2, .habitat-collaboration h2 { margin: 0; font: 700 var(--brand-type-title)/1.28 var(--font-heading); letter-spacing: .015em; }
 .habitat-world-heading h2 em, .habitat-collaboration h2 em { color: #9a6847; font-weight: 500; font-style: normal; }
-.habitat-world-jp, .habitat-workshop-jp { margin: 18px 0 0; font-size: var(--brand-type-label); letter-spacing: .2em; line-height: 2; }
+.habitat-world-jp, .habitat-workshop-jp { margin: 16px 0 0; font-size: var(--brand-type-label); letter-spacing: .2em; line-height: 2; }
 .habitat-world-copy p, .habitat-workshop-copy > p:not(.habitat-workshop-jp), .habitat-collaboration-grid > div > p { color: #58615f; font-size: var(--brand-type-body); line-height: 2; }
 .habitat-world-image { margin: 0; position: relative; overflow: hidden; background: #172532; }
 .habitat-world-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.habitat-text-link { display: inline-flex; gap: 24px; color: #172532; border-bottom: 1px solid #a99a86; padding: 7px 0; margin-top: 16px; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .13em; text-transform: uppercase; }
-.habitat-elements { padding: 90px 8vw 106px; color: #f3f0e8; background: #172532; }
-.habitat-elements > h2 { max-width: 1280px; margin: 58px auto 54px; font: 400 var(--brand-type-title)/1.3 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
+.habitat-text-link { display: inline-flex; gap: 24px; color: #172532; border-bottom: 1px solid #a99a86; padding: 8px 0; margin-top: 16px; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .13em; text-transform: uppercase; }
+.habitat-elements { padding: 88px 8vw 104px; color: #f3f0e8; background: #172532; }
+.habitat-elements > h2 { max-width: 1280px; margin: 56px auto 56px; font: 700 var(--brand-type-title)/1.3 var(--font-heading); letter-spacing: .015em; }
 .habitat-elements-grid { max-width: 1280px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3vw; margin: 0 auto; }
-.habitat-elements-grid article { border-top: 1px solid rgba(230, 215, 189, .42); padding-top: 20px; }
-.habitat-elements-grid h3 { margin: 34px 0 16px; font-size: var(--brand-type-label); font-weight: 400; letter-spacing: .2em; }
+.habitat-elements-grid article { border-top: 1px solid rgba(230, 215, 189, .42); padding-top: 24px; }
+.habitat-elements-grid h3 { margin: 32px 0 16px; font-size: var(--brand-type-label); font-weight: 700; letter-spacing: .02em; }
 .habitat-elements-grid p { max-width: 320px; color: #c8c5bc; font-size: var(--brand-type-body); line-height: 2; }
 .habitat-workshop { position: relative; min-height: 560px; display: grid; grid-template-columns: 1fr 1fr; background: #e3d9c7; }
 .habitat-workshop-image { min-height: 560px; overflow: hidden; }
 .habitat-workshop-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.habitat-workshop-copy { align-self: center; max-width: 760px; padding: 80px 9vw 90px 7vw; }
-.habitat-workshop-copy h2 { margin: 0; color: #172532; font: 400 var(--brand-type-title)/1.3 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
+.habitat-workshop-copy { align-self: center; max-width: 760px; padding: 80px 9vw 88px 7vw; }
+.habitat-workshop-copy h2 { margin: 0; color: #172532; font: 700 var(--brand-type-title)/1.3 var(--font-heading); letter-spacing: .015em; }
 .habitat-workshop-copy > p:not(.habitat-workshop-jp) { max-width: 470px; }
-.habitat-collaboration { color: #f3f0e8; background: #263d4a; padding: 86px 8vw 100px; }
-.habitat-collaboration-grid { max-width: 1280px; margin: 60px auto 0; display: grid; grid-template-columns: 1fr minmax(240px, .65fr); align-items: center; gap: 8vw; }
+.habitat-collaboration { color: #f3f0e8; background: #263d4a; padding: 88px 8vw 104px; }
+.habitat-collaboration-grid { max-width: 1280px; margin: 64px auto 0; display: grid; grid-template-columns: 1fr minmax(240px, .65fr); align-items: center; gap: 8vw; }
 .habitat-collaboration h2 em { color: #d09a6e; }
 .habitat-collaboration-grid > div > p { color: #d6d2c7; max-width: 460px; }
 .habitat-text-link--light { color: #f3f0e8; border-color: #9a8068; }
 .habitat-collaboration-grid video { width: 100%; max-height: 570px; object-fit: cover; background: #101b21; }
-.habitat-follow { text-align: center; padding: 92px 20px; color: #172532; background: #e9e2d5; }
-.habitat-follow h2 { margin: 0 0 24px; font: 400 var(--brand-type-title)/1.3 'Noto Sans JP', sans-serif; letter-spacing: .015em; }
-.habitat-follow > a { display: inline-block; color: #172532; border-bottom: 1px solid #9a6847; padding: 10px; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .14em; }
+.habitat-follow { text-align: center; padding: 96px 24px; color: #172532; background: #e9e2d5; }
+.habitat-follow h2 { margin: 0 0 24px; font: 700 var(--brand-type-title)/1.3 var(--font-heading); letter-spacing: .015em; }
+.habitat-follow > a { display: inline-block; color: #172532; border-bottom: 1px solid #9a6847; padding: 8px; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .14em; }
 
 /* HUE: 明るいヘッダー・フッター、植物の色面を使ったヒーロー、考え方と写真一覧の余白・配置を設定する */
 .brand-site-hue { background: #f8f5ef; color: #28241f; --hue-ink: #28241f; --hue-pink: #d9a6a7; }
 .brand-site-header--hue { min-height: 78px; color: #28241f; background: rgba(248, 245, 239, .96); border-bottom: 1px solid #e4ded5; }
 .brand-site-header--hue .brand-site-wordmark img { width: 38px; height: 38px; }
-.brand-site-header--hue .brand-site-wordmark strong { font: 400 var(--brand-type-brand-name)/1 'Cormorant Garamond', 'Noto Serif JP', serif; letter-spacing: .22em; }
+.brand-site-header--hue .brand-site-wordmark strong { font: 500 var(--brand-type-brand-name)/1 var(--font-heading); letter-spacing: .22em; }
 .brand-site-header--hue .brand-site-wordmark small { color: #8d837a; }
 .brand-site-header--hue .brand-site-switcher { border-left: 0; padding-left: 0; }
-.brand-site-header--hue .brand-site-switcher a { border: 1px solid #d9d1c5; border-radius: 999px; padding: 9px 13px; }
+.brand-site-header--hue .brand-site-switcher a { border: 1px solid #d9d1c5; border-radius: 999px; padding: 8px 16px; }
 .brand-site-footer--hue { color: #453a38; background: #eee7df; }
 .hue-home { overflow: clip; }
 .hue-hero-copy { position: relative; z-index: 1; max-width: 560px; transform: translate3d(0, calc(var(--hue-hero-progress, 0) * -28px), 0); opacity: calc(1 - var(--hue-hero-progress, 0) * .45); }
-.hue-hero-copy h1 { margin: 35px 0 0; color: #302c29; font: 300 var(--brand-type-display)/1 'Cormorant Garamond', 'Noto Serif JP', serif; letter-spacing: -.07em; }
-.hue-hero-copy h1 em { color: #b9897e; font-weight: 300; }
-.hue-color-study { padding: 94px 9vw 110px; background: #fbfaf6; }
-.hue-color-study > h2 { max-width: 1280px; margin: 56px auto 8px; font: 300 var(--brand-type-display)/1 'Cormorant Garamond', serif; }
-.hue-photo-grid { max-width: 1280px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; margin: 0 auto 76px; }
+.hue-hero-copy h1 { margin: 32px 0 0; color: #302c29; font: 500 var(--brand-type-display)/1 var(--font-heading); letter-spacing: .04em; }
+.hue-hero-copy h1 em { color: #b9897e; font-weight: 500; font-style: normal; }
+.hue-color-study { padding: 96px 9vw 112px; background: #fbfaf6; }
+.hue-color-study > h2 { max-width: 1280px; margin: 56px auto 8px; font: 500 var(--brand-type-display)/1 var(--font-heading); letter-spacing: .04em; }
+.hue-photo-grid { max-width: 1280px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin: 0 auto 80px; }
 .hue-photo-shape { width: 100%; aspect-ratio: 1 / .76; overflow: hidden; border-radius: 48% 52% 44% 56% / 48% 42% 58% 52%; transform: rotate(calc(var(--photo-index) * 4deg)); background: #eee9e0; }
 .hue-photo-shape img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* 管理画面「ページ画像の編集」のプレビュー（編集モード）だけ: 重ねる枠（.page-edit-target・position:absolute）が

@@ -51,17 +51,17 @@ const divider: React.CSSProperties = {
 
 /** 各セクション（次のイベント・新着・ジャーナル）の外枠: 最大幅 1200px・画面幅に応じた上下左右の余白 */
 const sectionStyle: React.CSSProperties = {
-  maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px)',
+  maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(24px, 4vw, 48px)',
 }
 
 /** セクションの見出し行: 左に見出し、右に一覧への下線リンクを下揃えで並べる */
 const sectionHeadStyle: React.CSSProperties = {
-  display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 28, gap: 16, flexWrap: 'wrap',
+  display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 32, gap: 16, flexWrap: 'wrap',
 }
 
 /** セクションの見出し（h2）: 明朝体・立体（斜体にしない）・中見出しの大きさ */
 const sectionTitleStyle: React.CSSProperties = {
-  fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 400, letterSpacing: '0.04em', margin: 0, color: 'var(--c-ink)',
+  fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)',
 }
 
 /**
@@ -193,11 +193,11 @@ export default function Home() {
                     {a.published_at && (
                       <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', color: 'var(--c-muted)', margin: '0 0 8px', letterSpacing: '0.06em' }}>{fmtDate(a.published_at)}</p>
                     )}
-                    <p style={{ fontFamily: SERIF, fontSize: idx === 0 ? 'var(--brand-type-emphasis)' : 'var(--brand-type-body-small)', color: 'var(--c-ink)', margin: '0 0 10px', lineHeight: 1.5, letterSpacing: '0.02em' }}>
+                    <p style={{ fontFamily: SERIF, fontSize: idx === 0 ? 'var(--brand-type-emphasis)' : 'var(--brand-type-body-small)', color: 'var(--c-ink)', margin: '0 0 8px', lineHeight: 1.5, letterSpacing: '0.02em' }}>
                       {a.title}
                     </p>
                     {idx === 0 && articleExcerpt(a.content) && (
-                      <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-body-small)', color: 'var(--c-muted)', margin: '0 0 14px', lineHeight: 1.75 }}>
+                      <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-body-small)', color: 'var(--c-muted)', margin: '0 0 16px', lineHeight: 1.75 }}>
                         {articleExcerpt(a.content)}
                       </p>
                     )}

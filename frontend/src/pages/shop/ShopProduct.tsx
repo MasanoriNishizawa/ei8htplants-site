@@ -137,7 +137,7 @@ export default function ShopProduct() {
   if (!product) {
     return (
       <div style={{ background: BG, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        <p style={{ fontFamily: SERIF, fontSize: 18, color: 'var(--c-muted)', fontWeight: 400 }}>{t('商品が見つかりません。', 'Product not found.')}</p>
+        <p style={{ fontFamily: SERIF, fontSize: 18, color: 'var(--c-muted)', fontWeight: 500 }}>{t('商品が見つかりません。', 'Product not found.')}</p>
         <Link to={scope.shopPath} className="site-link">{t('ショップに戻る', 'Back to Shop')}</Link>
       </div>
     )
@@ -174,14 +174,14 @@ export default function ShopProduct() {
 
         {/* 非公開の商品を管理者が見ているときだけ、画面上部に出すプレビューの帯 */}
         {unpublished && (
-          <div role="status" data-testid="preview-banner" style={{ background: '#c0392b', color: '#fff', textAlign: 'center', padding: '10px 16px', fontFamily: SANS, fontSize: 12, letterSpacing: 1 }}>
+          <div role="status" data-testid="preview-banner" style={{ background: '#c0392b', color: '#fff', textAlign: 'center', padding: '8px 16px', fontFamily: SANS, fontSize: 12, letterSpacing: 1 }}>
             {t('プレビュー（非公開の商品です。お客様には表示されません）', 'Preview (this product is unpublished and not visible to customers)')}
           </div>
         )}
 
         {/* パンくず（ショップ一覧 / 商品名） */}
         <div style={{ borderBottom: '1px solid var(--c-border)' }}>
-          <div style={{ maxWidth: 1200, margin: '0 auto', padding: '14px clamp(20px, 4vw, 48px)', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>
+          <div style={{ maxWidth: 1200, margin: '0 auto', padding: '16px clamp(24px, 4vw, 48px)', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>
             <Link to={scope.shopPath} style={{ color: 'var(--c-muted)', textDecoration: 'none' }}>Shop</Link>
             <span aria-hidden="true">/</span>
             <span style={{ color: 'var(--c-body)' }}>{product.name}</span>
@@ -205,15 +205,15 @@ export default function ShopProduct() {
 
           {/* 右（スマホは写真の次）: 購入ボックス。名前・ブランド・価格はここに 1 回だけ出す。PC ではスクロールしても上に留まる */}
           <aside className="shop-product-buy" aria-label={t('購入', 'Purchase')}>
-            <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '0.1em', color: 'var(--c-muted)', margin: '0 0 10px' }}>
+            <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '0.1em', color: 'var(--c-muted)', margin: '0 0 8px' }}>
               {scope.shopName}
             </p>
-            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 20px', lineHeight: 1.5, letterSpacing: '0.03em' }}>
+            <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 'var(--font-heading-weight)', color: 'var(--c-ink)', margin: '0 0 24px', lineHeight: 1.5, letterSpacing: 'var(--font-heading-tracking)' }}>
               {product.name}
             </h1>
 
             {/* 価格・税の注記・在庫の状態・お気に入り */}
-            <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '6px 12px', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '8px 16px', marginBottom: 8 }}>
               {/* 金額と税の注記: 売り切れのときは出さない（「売り切れ」の表示だけにする） */}
               {!soldOut && <span style={{ fontFamily: SERIF, fontSize: 28, color: 'var(--c-ink)' }}>{formatYen(product.price)}</span>}
               {!soldOut && <span style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>{t('税込・送料別', 'Tax incl. · Shipping extra')}</span>}
@@ -232,7 +232,7 @@ export default function ShopProduct() {
             {/* 未ログインのときだけ、会員登録するとポイントが貯まる案内（ポイント機能が ON のときのみ） */}
             <PointsPromo variant="short" style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', margin: '0 0 8px' }} />
             {/* 在庫の残り（カートに入れている数も添える） */}
-            <p style={{ fontFamily: SANS, fontSize: 13, color: soldOut ? '#b0362a' : 'var(--c-muted)', margin: '0 0 28px' }}>
+            <p style={{ fontFamily: SANS, fontSize: 13, color: soldOut ? '#b0362a' : 'var(--c-muted)', margin: '0 0 32px' }}>
               {soldOut
                 ? t('現在売り切れです', 'Out of stock')
                 : t(`残り ${product.stock} 点${cartQty > 0 ? `（カート: ${cartQty}）` : ''}`,
@@ -244,7 +244,7 @@ export default function ShopProduct() {
             {!soldOut && maxQty > 0 && !unpublished && (
               <>
                 {/* 数量（1 〜 maxQty の範囲で増減） */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24 }}>
                   <span style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-body)', letterSpacing: 1 }}>{t('数量', 'Qty')}</span>
                   <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--c-border)', background: 'var(--c-surface)' }}>
                     <button type="button" aria-label={t('数量を減らす', 'Decrease quantity')} onClick={() => setQty((q) => Math.max(1, q - 1))} style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--c-ink)' }}>−</button>
@@ -254,13 +254,13 @@ export default function ShopProduct() {
                 </div>
 
                 {/* カートに入れる（塗りの角ボタン。追加直後は少しのあいだ押せない）・すぐに購入する（枠線の角ボタン） */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <button
                     onClick={handleAdd}
                     disabled={added}
                     style={{
-                      width: '100%', padding: '15px 0', border: '1px solid var(--c-ink)',
-                      background: added ? '#6b6b63' : 'var(--c-ink)', color: '#f8f7f3',
+                      width: '100%', padding: '16px 0', border: '1px solid var(--c-accent, var(--c-ink))',
+                      background: added ? '#5B6A6B' : 'var(--c-accent, var(--c-ink))', color: '#FFFFFF',
                       fontFamily: SANS, fontSize: 14, letterSpacing: '0.1em',
                       cursor: added ? 'default' : 'pointer', transition: 'background 0.2s',
                     }}
@@ -270,7 +270,7 @@ export default function ShopProduct() {
                   <button
                     onClick={handleBuyNow}
                     style={{
-                      width: '100%', padding: '14px 0',
+                      width: '100%', padding: '16px 0',
                       border: '1px solid var(--c-ink)', background: 'transparent', color: 'var(--c-ink)',
                       fontFamily: SANS, fontSize: 14, letterSpacing: '0.1em', cursor: 'pointer',
                     }}
@@ -285,7 +285,7 @@ export default function ShopProduct() {
             {soldOut && <RestockForm productId={product.id} />}
 
             {/* 配送説明（文は削らない） */}
-            <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--c-border)' }}>
+            <div style={{ marginTop: 24, paddingTop: 24, borderTop: '1px solid var(--c-border)' }}>
               <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: 0, lineHeight: 1.8 }}>
                 {/* 商品の発送サイズ（サイズが入っている商品だけ） */}
                 {typeof product.shipping_size === 'number' && (
@@ -322,12 +322,12 @@ export default function ShopProduct() {
                 ) : null
               }
               if (block.type === 'heading') return (
-                <h2 key={i} style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 400, color: 'var(--c-ink)', margin: '0 0 16px', letterSpacing: '0.04em', lineHeight: 1.6 }}>
+                <h2 key={i} style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 'var(--font-heading-weight)', color: 'var(--c-ink)', margin: '0 0 16px', letterSpacing: 'var(--font-heading-tracking)', lineHeight: 1.6 }}>
                   {block.value}
                 </h2>
               )
               if (block.type === 'text') return (
-                <p key={i} style={{ fontFamily: SANS, fontSize: 16, color: 'var(--c-body)', lineHeight: 1.8, margin: '0 0 28px', whiteSpace: 'pre-wrap' }}>
+                <p key={i} style={{ fontFamily: SANS, fontSize: 16, color: 'var(--c-body)', lineHeight: 1.8, margin: '0 0 32px', whiteSpace: 'pre-wrap' }}>
                   {block.value}
                 </p>
               )
@@ -336,7 +336,7 @@ export default function ShopProduct() {
 
             {/* ブロックなし・複数画像の場合グリッド表示（2 枚目以降。1 枚目は上の大きな写真に使っている） */}
             {allBlocks.length === 0 && product.image_urls.length > 1 && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 16 }}>
                 {product.image_urls.slice(1).map((url, i) => (
                   <div key={i} style={{ background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: '1/1' }}>
                     <img loading="lazy" decoding="async" src={url} alt={t(`${product.name} の写真 ${i + 2}`, `Photo ${i + 2} of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -348,7 +348,7 @@ export default function ShopProduct() {
             {/* 写真まとめ: 商品の写真を小さく並べ、押すと拡大表示する（2 枚以上あるときだけ） */}
             {allPhotos.length >= 2 && (
               <section aria-label={t('写真まとめ', 'All photos')} data-testid="photo-summary" style={{ marginTop: 32 }}>
-                <h2 style={{ fontFamily: SANS, fontSize: 13, fontWeight: 500, letterSpacing: '0.06em', color: 'var(--c-muted)', margin: '0 0 14px' }}>
+                <h2 style={{ fontFamily: SANS, fontSize: 13, fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', color: 'var(--c-muted)', margin: '0 0 16px' }}>
                   {t('写真まとめ', 'All photos')}
                 </h2>
                 {/* サムネイルを並べるグリッド（幅 96px 以上で折り返す） */}
@@ -371,7 +371,7 @@ export default function ShopProduct() {
         </article>
 
         {/* ショップ一覧に戻る下線リンク */}
-        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 clamp(20px, 4vw, 48px) 80px' }}>
+        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 clamp(24px, 4vw, 48px) 80px' }}>
           <Link to={scope.shopPath} className="site-link">
             {t('← Shop 一覧に戻る', '← Back to Shop')}
           </Link>
@@ -394,9 +394,9 @@ export default function ShopProduct() {
             <Link
               to={scope.cartPath}
               style={{
-                display: 'flex', alignItems: 'center', gap: 12,
-                background: '#1c1c1c', color: '#fff', textDecoration: 'none',
-                padding: '14px 28px', fontFamily: SANS, fontSize: 13, letterSpacing: '1px',
+                display: 'flex', alignItems: 'center', gap: 16,
+                background: 'var(--c-accent, #1c1c1c)', color: '#FFFFFF', textDecoration: 'none',
+                padding: '16px 32px', fontFamily: SANS, fontSize: 13, letterSpacing: '1px',
                 boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
               }}
             >

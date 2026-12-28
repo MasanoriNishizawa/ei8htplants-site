@@ -674,7 +674,7 @@ export default function Checkout() {
 
   // お知らせの枠。黄色の背景で、カートの変更を目立たせる
   const noticeBox = notices.length > 0 && (
-    <div role="status" style={{ background: '#fff8e1', border: '1px solid #f0c040', padding: '16px 20px', marginBottom: 28, fontFamily: "'Noto Sans JP', sans-serif" }}>
+    <div role="status" style={{ background: '#fff8e1', border: '1px solid #f0c040', padding: '16px 24px', marginBottom: 32, fontFamily: "var(--font-body)" }}>
       {notices.map((n, i) => (
         <p key={i} style={{ fontSize: 13, color: '#856404', margin: i === 0 ? 0 : '8px 0 0' }}>{noticeText(n)}</p>
       ))}
@@ -682,11 +682,11 @@ export default function Checkout() {
   )
 
   // 見出し用（明朝体）の書体
-  const SERIF = "'Cormorant Garamond', 'Noto Serif JP', serif"
+  const SERIF = "var(--font-heading)"
   // 本文用（ゴシック体）の書体
-  const SANS = "'Noto Sans JP', sans-serif"
+  const SANS = "var(--font-body)"
   // ページの背景色（生成り）
-  const BG = '#faf9f7'
+  const BG = 'var(--c-bg, #faf9f7)'
 
   /**
    * 購入手続きのロックを待つ時間の上限を超えたときの文言を返す（購入 ID には触らずに止めたことを伝える）
@@ -988,10 +988,10 @@ export default function Checkout() {
 
   // 前回の注文の状況の確認の枠（白地に薄い枠線。カード入力・お客様情報の入力は不要で、新しい決済は始めない）
   const recoverBox = showRecover && (
-    <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS, textAlign: 'left' }}>
+    <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 24px', margin: '0 0 24px', fontFamily: SANS, textAlign: 'left' }}>
       {/* 説明文（灰色の小さめの文字）。送料が読めないときはその理由も添える。確かめる ID が無くなったら（確認済み）出さない */}
       {recoverableCheckoutId !== null && (
-        <p style={{ fontSize: 13, color: '#717171', lineHeight: 1.8, margin: '0 0 12px' }}>
+        <p style={{ fontSize: 13, color: '#717171', lineHeight: 1.8, margin: '0 0 16px' }}>
           {recoverReason === 'shipping'
             ? t(
               '送料を読み込めないため、いまは注文できません。先ほどの注文が完了しているかは、下のボタンで確認できます（新しく決済はされません）。',
@@ -1011,7 +1011,7 @@ export default function Checkout() {
           type="button"
           onClick={() => { void handleRecover(recoverTargetRef.current ?? undefined) }}
           disabled={recoverStatus === 'loading' || status === 'loading' || lockWaiting || memberSessionPending}
-          style={{ padding: '10px 20px', cursor: recoverStatus === 'loading' ? 'default' : 'pointer' }}
+          style={{ padding: '8px 24px', cursor: recoverStatus === 'loading' ? 'default' : 'pointer' }}
         >
           {recoverStatus === 'loading'
             ? t('確認しています...', 'Checking...')
@@ -1024,7 +1024,7 @@ export default function Checkout() {
       )}
       {/* 確認できなかったときの文言（赤字） */}
       {recoverMsg && (
-        <p role="alert" style={{ color: '#c0392b', fontSize: 13, margin: '12px 0 0' }}>{recoverMsg}</p>
+        <p role="alert" style={{ color: '#c0392b', fontSize: 13, margin: '16px 0 0' }}>{recoverMsg}</p>
       )}
     </div>
   )
@@ -1046,7 +1046,7 @@ export default function Checkout() {
         {recoverBox && <div style={{ maxWidth: 560, margin: '0 auto' }}>{recoverBox}</div>}
         {/* 別のタブの手続きを待っている間の案内（前回の注文の確認を押したとき） */}
         {lockNotice && <div style={{ maxWidth: 560, margin: '0 auto' }}>{lockNotice}</div>}
-        <p style={{ color: 'var(--c-muted)', marginBottom: 20 }}>{t('カートに商品がありません。', 'Your cart is empty.')}</p>
+        <p style={{ color: 'var(--c-muted)', marginBottom: 24 }}>{t('カートに商品がありません。', 'Your cart is empty.')}</p>
         <Link to={scope.shopPath} style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
       </div>
     )
@@ -1582,7 +1582,7 @@ export default function Checkout() {
    * ポイントが有効なときは、ログインするとポイントが貯まる旨を添える（ポイントの入力欄は下の CheckoutPointsBox）
    */
   const memberBox = MEMBERS_ENABLED && memberState.status !== 'loading' && memberState.status !== 'unavailable' && !(memberState.status === 'signedOut' && guestChosen) && (
-    <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS }}>
+    <div style={{ border: '1px solid #e8e3da', background: '#fff', padding: '16px 24px', margin: '0 0 24px', fontFamily: SANS }}>
       {memberSignedIn && !guestChosen && autofilledUserId !== null && (
         <>
           <p style={memberTextStyle}>
@@ -1592,7 +1592,7 @@ export default function Checkout() {
             )}
           </p>
           {/* ゲストとして購入する（会員のトークンを付けない） */}
-          <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(true)} style={{ ...memberButtonStyle, marginTop: 12 }}>
+          <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(true)} style={{ ...memberButtonStyle, marginTop: 16 }}>
             {t('ログインせずに購入する', 'Check out without logging in')}
           </button>
         </>
@@ -1605,7 +1605,7 @@ export default function Checkout() {
         <>
           <p style={memberTextStyle}>{t('ログインせずに購入します（この注文はマイページの購入履歴に表示されません）。', 'You are checking out without logging in (this order will not appear in your order history).')}</p>
           {/* 会員として購入するに戻す */}
-          <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(false)} style={{ ...memberButtonStyle, marginTop: 12 }}>
+          <button type="button" disabled={status === 'loading'} onClick={() => setGuestChosen(false)} style={{ ...memberButtonStyle, marginTop: 16 }}>
             {t('会員として購入する', 'Check out as a member')}
           </button>
           {/* ポイントが使える状態のとき、会員として購入するとポイントが貯まる・使えることを添える */}
@@ -1619,7 +1619,7 @@ export default function Checkout() {
       {memberState.status === 'error' && (
         <>
           <p role="status" style={memberTextStyle}>{t('会員の情報を読み込めませんでした。ゲストとして購入できます。', 'We could not load your member information. You can check out as a guest.')}</p>
-          <button type="button" disabled={status === 'loading'} onClick={() => memberState.retry?.()} style={{ ...memberButtonStyle, marginTop: 12 }}>
+          <button type="button" disabled={status === 'loading'} onClick={() => memberState.retry?.()} style={{ ...memberButtonStyle, marginTop: 16 }}>
             {t('もう一度読み込む', 'Try again')}
           </button>
         </>
@@ -1627,7 +1627,7 @@ export default function Checkout() {
       {memberState.status === 'signedOut' && !guestChosen && (
         <>
           <p style={memberTextStyle}>{t('会員の方は、ログインするとお客様情報が自動で入り、購入履歴をマイページで見られます。', 'Members can log in to fill in their details automatically and view their order history.')}</p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 16 }}>
             {/* ログイン画面へ（ログインのあと、この購入画面に戻る） */}
             <Link to={MEMBER_PATHS.login} state={{ from: location.pathname }} style={memberButtonStyle}>{t('ログインして購入', 'Log in and check out')}</Link>
             {/* ゲストとして購入する（枠を閉じる） */}
@@ -1638,7 +1638,7 @@ export default function Checkout() {
         </>
       )}
       {/* 会員まわりのお知らせ（会員情報を読めなかった・ログインの状態が変わった） */}
-      {memberNotice && <p role="status" style={{ ...memberTextStyle, color: 'var(--c-ink)', marginTop: 12 }}>{memberNotice}</p>}
+      {memberNotice && <p role="status" style={{ ...memberTextStyle, color: 'var(--c-ink)', marginTop: 16 }}>{memberNotice}</p>}
     </div>
   )
 
@@ -1650,7 +1650,7 @@ export default function Checkout() {
         {/* ヘッダー */}
         <div style={{ borderBottom: '1px solid #e8e3da', background: '#fff' }}>
           <div style={{ maxWidth: 960, margin: '0 auto', padding: '32px 24px' }}>
-            <h1 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 300, margin: 0, color: '#1c1c1c', letterSpacing: '0.06em' }}>{t('ご注文手続き', 'Checkout')}</h1>
+            <h1 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 'var(--font-heading-weight)', margin: 0, color: '#1c1c1c', letterSpacing: 'var(--font-heading-tracking)' }}>{t('ご注文手続き', 'Checkout')}</h1>
           </div>
         </div>
 
@@ -1707,10 +1707,10 @@ export default function Checkout() {
               </fieldset>
 
               {/* お届け方法と、イベント受け取りの候補（注文の送信中・会員のログイン状態の確認中は無効にする） */}
-              <fieldset disabled={status === 'loading' || memberSessionPending} style={{ border: '1px solid #e8e3da', padding: 20, margin: '0 0 24px' }}>
+              <fieldset disabled={status === 'loading' || memberSessionPending} style={{ border: '1px solid #e8e3da', padding: 24, margin: '0 0 24px' }}>
                 <legend>{t('お届け方法', 'Delivery method')}</legend>
                 {([['standard', t('通常発送', 'Standard shipping')], ['combined', t('まとめて発送（着払い）', 'Combined shipping (cash on delivery)')], ['event', t('イベント受け取り', 'Event pickup')]] as const).map(([value, label]) => (
-                  <label key={value} style={{ display: 'block', margin: '10px 0' }}>
+                  <label key={value} style={{ display: 'block', margin: '8px 0' }}>
                     <input type="radio" name="delivery-method" value={value} checked={deliveryMethod === value} onChange={() => { setDeliveryMethod(value); setEventId('') }} /> {label}
                   </label>
                 ))}
@@ -1718,7 +1718,7 @@ export default function Checkout() {
                 {deliveryMethod === 'event' && <>
                   <p>{t('決済時の送料は 0 円です。注文完了メールに記載の引換番号を会場でお見せください。', 'Shipping is ¥0. Please show the pickup code in your order confirmation email at the event.')}</p>
                   <label htmlFor={`${uid}-event`}>{t('受け取りイベント', 'Pickup event')}</label>
-                  <select id={`${uid}-event`} required value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={eventsStatus !== 'idle'} style={{ display: 'block', width: '100%', marginTop: 8, padding: 10 }}>
+                  <select id={`${uid}-event`} required value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={eventsStatus !== 'idle'} style={{ display: 'block', width: '100%', marginTop: 8, padding: 8 }}>
                     <option value="">{t('イベントを選択してください', 'Select an event')}</option>
                     {events.map((event) => (
                       <option key={event.id} value={event.id}>
@@ -1733,10 +1733,10 @@ export default function Checkout() {
               </fieldset>
               {/* 送信済み（または端末に保存済み）の注文があり、カートなどの内容が変わっていたときの確認（確認するまで新しい注文としては送らない） */}
               {changePending && (
-                <div role="alert" style={{ border: '1px solid #c0392b', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS }}>
+                <div role="alert" style={{ border: '1px solid #c0392b', padding: '16px 24px', margin: '0 0 24px', fontFamily: SANS }}>
                   {/* 赤字の注意文。内容は同じで別のタブなどの別の購入 ID が保存されているなら別の手続きが進んでいることを、
                       この画面で送った注文なら内容の変化を、開き直したあとなら前回の手続きが残っていることを（断定せずに）伝える */}
-                  <p style={{ color: '#c0392b', fontSize: 13, margin: '0 0 12px' }}>
+                  <p style={{ color: '#c0392b', fontSize: 13, margin: '0 0 16px' }}>
                     {changeOtherCheckoutSameContent
                       ? t(
                         'この端末で、別のご注文の手続きが進んでいます（別のタブなど）。完了している場合もあるため、下のボタンで状況を確認してから注文してください。前回の注文の状況を確認してください。',
@@ -1762,7 +1762,7 @@ export default function Checkout() {
                       type="button"
                       onClick={() => { void handleRecover(changePending.id) }}
                       disabled={status === 'loading' || lockWaiting || memberSessionPending}
-                      style={{ padding: '10px 20px', margin: '0 12px 0 0', cursor: 'pointer' }}
+                      style={{ padding: '8px 24px', margin: '0 16px 0 0', cursor: 'pointer' }}
                     >
                       {t('前回の注文の状況を確認する', 'Check the status of your previous order')}
                     </button>
@@ -1771,9 +1771,9 @@ export default function Checkout() {
               )}
               {/* 同じ内容の注文が直近（24 時間以内）に完了しているときの確認（確認するまで送らない。カート・都道府県などが変われば消える） */}
               {completedConfirmRecordId !== null && completedConfirm && !confirmedRepeatIdsRef.current.has(completedConfirmRecordId) && (
-                <div role="alert" style={{ border: '1px solid #c0392b', padding: '16px 20px', margin: '0 0 24px', fontFamily: SANS }}>
+                <div role="alert" style={{ border: '1px solid #c0392b', padding: '16px 24px', margin: '0 0 24px', fontFamily: SANS }}>
                   {/* 赤字の注意文（完了している注文の番号を添える） */}
-                  <p style={{ color: '#c0392b', fontSize: 13, margin: '0 0 12px' }}>
+                  <p style={{ color: '#c0392b', fontSize: 13, margin: '0 0 16px' }}>
                     {t(
                       `同じ内容のご注文が完了しています（注文番号 ${completedConfirm.orderNo}）。もう一度注文する場合は下のボタンを押してください。`,
                       `An order with the same contents has already been completed (order number ${completedConfirm.orderNo}). If you want to order again, please press the button below.`,
@@ -1782,7 +1782,7 @@ export default function Checkout() {
                   {/* 押すと、この枠に出した完了の記録（購入 ID）を承認済みにしてから、フォームの検証と送信へ進む（新しい購入 ID で送られる）。
                       承認は記録 1 件ごとなので、送る直前に同じ内容の別の完了の記録が見つかれば、もう一度この枠が出る。
                       type="button" なので入力欄の Enter（暗黙の送信）では押されず、Enter は再注文を承認しない */}
-                  <button type="button" disabled={status === 'loading' || lockWaiting} onClick={() => confirmAndSubmit(() => { confirmedRepeatIdsRef.current.add(completedConfirmRecordId) })} style={{ padding: '10px 20px', cursor: 'pointer' }}>
+                  <button type="button" disabled={status === 'loading' || lockWaiting} onClick={() => confirmAndSubmit(() => { confirmedRepeatIdsRef.current.add(completedConfirmRecordId) })} style={{ padding: '8px 24px', cursor: 'pointer' }}>
                     {t('もう一度注文する', 'Place the order again')}
                   </button>
                 </div>

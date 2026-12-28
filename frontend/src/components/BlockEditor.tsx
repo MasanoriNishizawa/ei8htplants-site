@@ -16,7 +16,7 @@ interface Props {
 const inputBase: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', border: '1px solid #dddde8',
   fontSize: 14, fontFamily: 'inherit', color: 'var(--c-ink)', background: '#fff',
-  outline: 'none', padding: '9px 12px',
+  outline: 'none', padding: '8px 16px',
 }
 
 /** 画像ブロック（url を持つブロック） */
@@ -32,7 +32,7 @@ type UploadState = 'uploading' | 'failed'
  * @returns 文字色と背景色を反映したボタン用 CSSProperties
  */
 const btnStyle = (color = '#fff', bg = '#1c2417'): React.CSSProperties => ({
-  padding: '5px 12px', border: 'none', background: bg, color,
+  padding: '8px 16px', border: 'none', background: bg, color,
   fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: 1,
 })
 
@@ -173,7 +173,7 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
       {/* ブロックごとに、本体・操作ボタン・その後ろに追加するボタンの列を出す */}
       {blocks.map((block, i) => (
         <div key={i}>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginBottom: 4 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
             {/* ブロック本体 */}
             <div style={{ flex: 1 }}>
               {/* 見出しは 1 行の入力欄 */}
@@ -198,7 +198,7 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
               )}
               {/* 画像は、URL があれば画像と「外す」ボタン、アップロード中は案内、それ以外はファイル選択 */}
               {block.type === 'image' && (
-                <div style={{ border: '1px solid #dddde8', padding: 12, background: '#fafafa' }}>
+                <div style={{ border: '1px solid #dddde8', padding: 16, background: '#fafafa' }}>
                   {block.url ? (
                     <div style={{ position: 'relative', display: 'inline-block' }}>
                       {/* プレビュー: 正方形のときは 1:1 の枠に cover で切り抜いて見せる（公開側の商品詳細と同じ比率）。長方形（default）のときは従来どおり */}
@@ -212,7 +212,7 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
                         type="button"
                         aria-label="この画像を外す"
                         onClick={() => update(i, { url: '' })}
-                        style={{ position: 'absolute', top: 4, right: 4, background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', cursor: 'pointer', padding: '2px 7px', fontSize: 12 }}
+                        style={{ position: 'absolute', top: 4, right: 4, background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', cursor: 'pointer', padding: '0px 8px', fontSize: 12 }}
                       >
                         ×
                       </button>
@@ -222,7 +222,7 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
                   ) : (
                     <label style={{ display: 'inline-block', padding: '8px 16px', border: '1px dashed #dddde8', cursor: 'pointer', fontSize: 12, color: '#999' }}>
                       {uploads.get(block) === 'failed' && (
-                        <span role="alert" style={{ display: 'block', color: '#c0392b', marginBottom: 4 }}>アップロードに失敗しました。もう一度選んでください。</span>
+                        <span role="alert" style={{ display: 'block', color: '#c0392b', marginBottom: 8 }}>アップロードに失敗しました。もう一度選んでください。</span>
                       )}
                       クリックして画像をアップロード
                       <input
@@ -241,11 +241,11 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
                   )}
                   {/* 切り抜きの選択（画像があるときだけ。画像 1 枚ごとに選べる。商品詳細の表示比率に使う） */}
                   {enableImageShape && block.url && (
-                    <fieldset style={{ border: 'none', padding: 0, margin: '10px 0 0', minWidth: 0 }}>
-                      <legend style={{ fontSize: 11, color: '#999', letterSpacing: 1, padding: 0, marginBottom: 4 }}>切り抜き</legend>
+                    <fieldset style={{ border: 'none', padding: 0, margin: '8px 0 0', minWidth: 0 }}>
+                      <legend style={{ fontSize: 11, color: '#999', letterSpacing: 1, padding: 0, marginBottom: 8 }}>切り抜き</legend>
                       <div style={{ display: 'flex', gap: 16 }}>
                         {([['default', '長方形'], ['square', '正方形']] as const).map(([value, label]) => (
-                          <label key={value} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, cursor: 'pointer', color: '#555' }}>
+                          <label key={value} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer', color: '#555' }}>
                             <input
                               type="radio"
                               name={`image-shape-${i}`}
@@ -263,10 +263,10 @@ export default function BlockEditor({ blocks, onChange, enableImageShape = false
             </div>
 
             {/* 操作ボタン */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flexShrink: 0, paddingTop: 2 }}>
-              <button type="button" aria-label="1つ上へ移動" onClick={() => move(i, -1)} disabled={i === 0} style={{ ...btnStyle('#666', '#f0f0f0'), padding: '4px 8px' }}>↑</button>
-              <button type="button" aria-label="1つ下へ移動" onClick={() => move(i, 1)} disabled={i === blocks.length - 1} style={{ ...btnStyle('#666', '#f0f0f0'), padding: '4px 8px' }}>↓</button>
-              <button type="button" aria-label="このブロックを削除" onClick={() => remove(i)} style={{ ...btnStyle('#c0392b', '#fff8f8'), padding: '4px 8px', border: '1px solid #f8d7da' }}>×</button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 0, flexShrink: 0, paddingTop: 0 }}>
+              <button type="button" aria-label="1つ上へ移動" onClick={() => move(i, -1)} disabled={i === 0} style={{ ...btnStyle('#666', '#f0f0f0'), padding: '8px 8px' }}>↑</button>
+              <button type="button" aria-label="1つ下へ移動" onClick={() => move(i, 1)} disabled={i === blocks.length - 1} style={{ ...btnStyle('#666', '#f0f0f0'), padding: '8px 8px' }}>↓</button>
+              <button type="button" aria-label="このブロックを削除" onClick={() => remove(i)} style={{ ...btnStyle('#c0392b', '#fff8f8'), padding: '8px 8px', border: '1px solid #f8d7da' }}>×</button>
             </div>
           </div>
 

@@ -49,22 +49,22 @@ export default function CheckoutOrderSummary({
   sans,
 }: CheckoutOrderSummaryProps) {
   return (
-    <div style={{ background: '#fff', border: '1px solid #e8e3da', padding: 28 }}>
+    <div style={{ background: '#fff', border: '1px solid #e8e3da', padding: 32 }}>
       {/* 注文概要を白い面と境界線で区切り、項目ごとの余白を整える */}
-      <p style={{ fontFamily: serif, fontSize: 14, color: '#1c1c1c', margin: '0 0 20px', letterSpacing: '0.05em', borderBottom: '1px solid #e8e3da', paddingBottom: 12 }}>
+      <p style={{ fontFamily: serif, fontSize: 14, color: '#1c1c1c', margin: '0 0 24px', letterSpacing: '0.05em', borderBottom: '1px solid #e8e3da', paddingBottom: 16 }}>
         {t('ご注文内容', 'Order Summary')}
       </p>
       {/* 商品画像・商品名・数量・商品ごとの金額を横並びで表示する一覧 */}
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 24 }}>
         {items.map((i) => (
-          <div key={i.product.id} style={{ display: 'flex', gap: 12, marginBottom: 16, alignItems: 'flex-start' }}>
+          <div key={i.product.id} style={{ display: 'flex', gap: 16, marginBottom: 16, alignItems: 'flex-start' }}>
             <div style={{ width: 60, height: 60, flexShrink: 0, background: '#f0ede8', overflow: 'hidden' }}>
               {i.product.image_urls[0] && (
                 <img loading="lazy" decoding="async" src={i.product.image_urls[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               )}
             </div>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: sans, fontSize: 13, color: '#1c1c1c', margin: '0 0 3px', lineHeight: 1.5 }}>{i.product.name}</p>
+              <p style={{ fontFamily: sans, fontSize: 13, color: '#1c1c1c', margin: '0 0 0px', lineHeight: 1.5 }}>{i.product.name}</p>
               <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', margin: 0 }}>× {i.quantity}</p>
             </div>
             <p style={{ fontFamily: serif, fontSize: 14, color: '#1c1c1c', margin: 0, whiteSpace: 'nowrap' }}>{formatYen(i.product.price * i.quantity)}</p>
@@ -78,10 +78,10 @@ export default function CheckoutOrderSummary({
         </div>
         {shippingLines ? (
           /* 送料の内訳。商品（行）ごとに 1 項目ずつ「送料（80サイズ × 2個）」と金額を並べる */
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: 24 }}>
             {shippingLines.map((line, idx) => (
               /* キーは商品 ID と行の添字の組（同じ商品が複数行あっても重ならない） */
-              <div key={`${line.productId}-${idx}`} data-testid="shipping-line" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8, fontFamily: sans, fontSize: 13, color: '#717171' }}>
+              <div key={`${line.productId}-${idx}`} data-testid="shipping-line" style={{ display: 'flex', justifyContent: 'space-between', gap: 16, marginBottom: 8, fontFamily: sans, fontSize: 13, color: '#717171' }}>
                 <span>
                   {t('送料', 'Shipping')}（{t(`${line.size}サイズ × ${line.quantity}個`, `Size ${line.size} × ${line.quantity}`)}）
                   {/* 商品名は小さく添える（長い名前は折り返す） */}
@@ -98,14 +98,14 @@ export default function CheckoutOrderSummary({
           </div>
         ) : (
           /* 送料が未確定（都道府県の未選択・取得中・失敗）のときは、従来どおり 1 行で「—」を出す */
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, fontFamily: sans, fontSize: 13, color: '#717171' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 24, fontFamily: sans, fontSize: 13, color: '#717171' }}>
             <span>{t('送料', 'Shipping')}{prefecture ? `（${prefecture}）` : ''}</span>
             <span>{shippingFee !== null ? formatYen(shippingFee) : '—'}</span>
           </div>
         )}
         {/* ポイントを使うときの値引きの行（商品の小計から引く。送料には使えない） */}
         {pointsUsed > 0 && shippingFee !== null && (
-          <div data-testid="points-discount-line" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontFamily: sans, fontSize: 13, color: '#717171' }}>
+          <div data-testid="points-discount-line" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16, fontFamily: sans, fontSize: 13, color: '#717171' }}>
             <span>{t('ポイント利用', 'Points used')}</span><span>-{formatYen(pointsUsed)}</span>
           </div>
         )}
@@ -115,22 +115,22 @@ export default function CheckoutOrderSummary({
         </div>
         {/* 送料が未確定のときの案内。未選択・取得中・取得失敗で文言を分ける */}
         {shippingFee === null && shippingStatus !== 'error' && (
-          <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', marginTop: 6, textAlign: 'right' }}>
+          <p style={{ fontFamily: sans, fontSize: 12, color: 'var(--c-muted)', marginTop: 8, textAlign: 'right' }}>
             {shippingStatus === 'loading'
               ? t('送料を確認中...', 'Calculating shipping...')
               : t('都道府県選択後に確定', 'Determined after selecting prefecture')}
           </p>
         )}
         {shippingStatus === 'error' && (
-          <div role="alert" style={{ marginTop: 6, textAlign: 'right' }}>
-            <p style={{ fontFamily: sans, fontSize: 12, color: '#c0392b', margin: '0 0 6px', lineHeight: 1.7 }}>
+          <div role="alert" style={{ marginTop: 8, textAlign: 'right' }}>
+            <p style={{ fontFamily: sans, fontSize: 12, color: '#c0392b', margin: '0 0 8px', lineHeight: 1.7 }}>
               {t('送料を取得できませんでした。通信状況をご確認ください。', 'Could not get the shipping fee. Please check your connection.')}
             </p>
             {/* 送料の再取得ボタン（文字だけの小さなボタン） */}
             <button
               type="button"
               onClick={onRetryShipping}
-              style={{ fontFamily: sans, fontSize: 12, color: '#1c1c1c', background: 'none', border: '1px solid #ddd', padding: '4px 12px', cursor: 'pointer' }}
+              style={{ fontFamily: sans, fontSize: 12, color: '#1c1c1c', background: 'none', border: '1px solid #ddd', padding: '8px 16px', cursor: 'pointer' }}
             >
               {t('送料を再取得', 'Retry shipping')}
             </button>

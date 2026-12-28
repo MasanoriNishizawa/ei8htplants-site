@@ -80,7 +80,7 @@ export default function MemberOrders() {
                 </span>
                 {/* ポイント行: 使ったポイントと付与されたポイント（0・null のときは出さない） */}
                 {((o.points_used ?? 0) > 0 || (o.points_awarded ?? 0) > 0) && (
-                  <span className="member-order-sub" style={{ display: 'flex', gap: 16, marginBottom: 4 }}>
+                  <span className="member-order-sub" style={{ display: 'flex', gap: 16, marginBottom: 8 }}>
                     {(o.points_used ?? 0) > 0 && <span>{t('ポイント利用', 'Points used')} {formatPointsDelta(-(o.points_used ?? 0))}</span>}
                     {(o.points_awarded ?? 0) > 0 && <span>{t('付与', 'Earned')} {formatPointsDelta(o.points_awarded ?? 0)}</span>}
                   </span>

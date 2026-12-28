@@ -51,20 +51,20 @@ interface CheckoutCustomerFieldsProps {
 export default function CheckoutCustomerFields({ values, uid, t, onChange, addressOptional = false }: CheckoutCustomerFieldsProps) {
   /** 入力欄（枠線のみの四角い欄）に共通する見た目 */
   const inputStyle: CSSProperties = {
-    width: '100%', boxSizing: 'border-box', padding: '11px 14px',
-    border: '1px solid #ddd', fontSize: 14, fontFamily: "'Noto Sans JP', sans-serif",
+    width: '100%', boxSizing: 'border-box', padding: '8px 16px',
+    border: '1px solid #ddd', fontSize: 14, fontFamily: "var(--font-body)",
     color: '#1c1c1c', background: '#fff', outline: 'none', borderRadius: 0,
     WebkitAppearance: 'none', appearance: 'none',
   }
   /** 入力欄の上に表示する小さなラベルの見た目 */
   const labelStyle: CSSProperties = {
-    display: 'block', fontFamily: "'Noto Sans JP', sans-serif", fontSize: 12, letterSpacing: '1.5px',
-    color: 'var(--c-muted)', marginBottom: 7,
+    display: 'block', fontFamily: "var(--font-body)", fontSize: 12, letterSpacing: '1.5px',
+    color: 'var(--c-muted)', marginBottom: 8,
   }
   /** 「お客様情報」「お届け先」の区切り見出しの見た目 */
   const sectionTitle: CSSProperties = {
-    fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 16, fontWeight: 400, color: '#1c1c1c',
-    borderBottom: '1px solid #e8e3da', paddingBottom: 12, marginBottom: 20, letterSpacing: '0.05em',
+    fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 'var(--font-heading-weight)', color: '#1c1c1c',
+    borderBottom: '1px solid #e8e3da', paddingBottom: 16, marginBottom: 24, letterSpacing: '0.05em',
   }
 
   return (

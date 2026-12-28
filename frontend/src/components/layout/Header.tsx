@@ -182,7 +182,7 @@ export default function Header() {
     fontWeight: 500,
     letterSpacing: '0.03em',
     textDecoration: 'none',
-    padding: '4px 0',
+    padding: '8px 0',
     color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
     borderBottom: isActive ? '1px solid var(--c-ink)' : '1px solid transparent',
     transition: 'color 0.2s, border-color 0.2s',
@@ -217,7 +217,7 @@ export default function Header() {
           borderBottom: scrolled ? '1px solid var(--c-border)' : '1px solid transparent',
           zIndex: 1000,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '0 clamp(20px, 4vw, 48px)', boxSizing: 'border-box', height: 64,
+          padding: '0 clamp(24px, 4vw, 48px)', boxSizing: 'border-box', height: 64,
           transition: 'border-color 0.3s',
         }}
       >
@@ -231,7 +231,7 @@ export default function Header() {
         </Link>
 
         {/* PC 表示のナビ（スマホでは index.css で隠し、右上のメニューボタンを出す） */}
-        <nav className="header-nav-desktop" aria-label={lang === 'ja' ? 'サイト内のページ' : 'Site pages'} style={{ display: 'flex', gap: 28, alignItems: 'center' }}>
+        <nav className="header-nav-desktop" aria-label={lang === 'ja' ? 'サイト内のページ' : 'Site pages'} style={{ display: 'flex', gap: 32, alignItems: 'center' }}>
           {desktopNav}
           {/* 言語切り替えボタン。ホバー時の色は index.css の .header-lang-btn */}
           <button
@@ -351,7 +351,7 @@ export default function Header() {
               textDecoration: 'none',
               color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
               borderBottom: isActive ? '1px solid var(--c-ink)' : '1px solid transparent',
-              paddingBottom: 4, display: 'inline-block',
+              paddingBottom: 8, display: 'inline-block',
               transition: 'color 0.2s',
             })}
           >
@@ -359,7 +359,7 @@ export default function Header() {
           </NavLink>
         ))}
         {/* 区切り線（ページのリンクと言語切り替えのあいだ） */}
-        <div style={{ height: '1px', background: 'var(--c-border)', margin: '4px 0' }} />
+        <div style={{ height: '1px', background: 'var(--c-border)', margin: '8px 0' }} />
         {/* 言語切り替えボタン（PC のナビと同じもの。スマホでは PC のナビを隠すので、メニューの中にも置く）。
             押してもメニューは閉じない */}
         <button

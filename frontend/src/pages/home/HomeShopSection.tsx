@@ -18,10 +18,10 @@ export default function HomeShopSection({ products }: HomeShopSectionProps) {
   // 現在の表示言語に合わせて文言を選ぶ翻訳関数
   const t = useT()
   return (
-    <section style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px)' }}>
+    <section style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(56px, 8vw, 96px) clamp(24px, 4vw, 48px)' }}>
       {/* 見出し行: 左に見出し（明朝・立体）、右に一覧への下線リンク（index.css の .site-link）。画面に入るとふわっと表示する */}
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 28, gap: 16, flexWrap: 'wrap' }} data-reveal>
-        <h2 style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 400, letterSpacing: '0.04em', margin: 0, color: 'var(--c-ink)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 32, gap: 16, flexWrap: 'wrap' }} data-reveal>
+        <h2 style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-subheading)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)' }}>
           {t('ショップの新着', 'New in the shop')}
         </h2>
         <Link to="/official/shop" className="site-link">
@@ -34,7 +34,7 @@ export default function HomeShopSection({ products }: HomeShopSectionProps) {
           // ホバー・キーボード選択で画像を拡大する（index.css の .home-shop-card / .home-zoom-img）
           <Link key={p.id} to={`/official/shop/${p.id}`} className="home-shop-card" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
             <div>
-              <div style={{ position: 'relative', aspectRatio: '1/1', background: 'var(--c-border)', overflow: 'hidden', marginBottom: 12 }}>
+              <div style={{ position: 'relative', aspectRatio: '1/1', background: 'var(--c-border)', overflow: 'hidden', marginBottom: 16 }}>
                 {p.image_urls[0] ? (
                   <img loading="lazy" decoding="async" src={p.image_urls[0]} alt={p.name} className="home-zoom-img" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                 ) : (
@@ -42,11 +42,11 @@ export default function HomeShopSection({ products }: HomeShopSectionProps) {
                 )}
                 {p.stock === 0 && (
                   <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <span style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '4px', color: '#ffffff', border: '1px solid rgba(255,255,255,0.6)', padding: '6px 16px' }}>SOLD OUT</span>
+                    <span style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '4px', color: '#ffffff', border: '1px solid rgba(255,255,255,0.6)', padding: '8px 16px' }}>SOLD OUT</span>
                   </div>
                 )}
               </div>
-              <p style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-body)', color: 'var(--c-ink)', margin: '0 0 5px', lineHeight: 1.5 }}>{p.name}</p>
+              <p style={{ fontFamily: SERIF, fontSize: 'var(--brand-type-body)', color: 'var(--c-ink)', margin: '0 0 8px', lineHeight: 1.5 }}>{p.name}</p>
               {/* 金額: 売り切れの商品は出さない（画像の上の「SOLD OUT」だけにする） */}
               {p.stock > 0 && <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-body-small)', color: 'var(--c-body)', margin: 0 }}>{formatYen(p.price)}</p>}
             </div>

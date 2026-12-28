@@ -21,7 +21,7 @@ export default function LoadError({ onRetry, message }: Props) {
   const t = useT()
   return (
     // 案内の枠。一覧の代わりに中央寄せで出す
-    <div role="alert" style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--c-muted)', fontSize: 14, lineHeight: 1.9 }}>
+    <div role="alert" style={{ textAlign: 'center', padding: '80px 24px', color: 'var(--c-muted)', fontSize: 14, lineHeight: 1.9 }}>
       <p style={{ margin: '0 0 16px' }}>
         {message ?? t(
           '読み込めませんでした。通信状況をご確認のうえ、もう一度お試しください。',
@@ -33,7 +33,7 @@ export default function LoadError({ onRetry, message }: Props) {
         <button
           type="button"
           onClick={onRetry}
-          style={{ padding: '8px 22px', border: '1px solid var(--c-border)', background: 'var(--c-surface)', color: 'var(--c-ink)', cursor: 'pointer', fontSize: 13, letterSpacing: 1, fontFamily: 'inherit' }}
+          style={{ padding: '8px 24px', border: '1px solid var(--c-border)', background: 'var(--c-surface)', color: 'var(--c-ink)', cursor: 'pointer', fontSize: 13, letterSpacing: 1, fontFamily: 'inherit' }}
         >
           {t('再読み込み', 'Retry')}
         </button>

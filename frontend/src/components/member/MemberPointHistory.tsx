@@ -96,7 +96,7 @@ export default function MemberPointHistory({ userId, accessToken }: MemberPointH
       )}
       {/* 次のページがあるときだけ「もっと見る」 */}
       {state?.hasMore && (
-        <p style={{ textAlign: 'center', margin: '20px 0 0' }}>
+        <p style={{ textAlign: 'center', margin: '24px 0 0' }}>
           <button type="button" disabled={loadingMore} className="member-btn-sub" onClick={() => { void loadMore() }}>
             {loadingMore ? t('読み込み中...', 'Loading...') : t('もっと見る', 'Show more')}
           </button>

@@ -104,7 +104,7 @@ export default function ReserveCustomerFields({
   return (
     <>
       {/* 参加人数。時間枠ありなら残席数を上限にした選択肢、時間枠なしなら数値入力にする */}
-      <div style={{ marginBottom: 20, opacity: participantsDisabled ? 0.4 : 1, transition: 'opacity 0.2s' }}>
+      <div style={{ marginBottom: 24, opacity: participantsDisabled ? 0.4 : 1, transition: 'opacity 0.2s' }}>
         <label htmlFor={`${uid}-participants`} style={labelStyle}>
           {t('参加人数', 'Participants')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
         </label>
@@ -147,7 +147,7 @@ export default function ReserveCustomerFields({
       )}
 
       {/* 氏名・メールアドレスは必須、電話番号は任意 */}
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 24 }}>
         <label htmlFor={`${uid}-name`} style={labelStyle}>
           {t('お名前', 'Name')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
         </label>
@@ -162,7 +162,7 @@ export default function ReserveCustomerFields({
         />
       </div>
 
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 24 }}>
         <label htmlFor={`${uid}-email`} style={labelStyle}>
           {t('メールアドレス', 'Email')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
         </label>
@@ -177,7 +177,7 @@ export default function ReserveCustomerFields({
         />
       </div>
 
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 24 }}>
         <label htmlFor={`${uid}-phone`} style={labelStyle}>{t('電話番号（任意）', 'Phone (optional)')}</label>
         <input
           id={`${uid}-phone`}
@@ -192,12 +192,12 @@ export default function ReserveCustomerFields({
       </div>
 
       {/* 植物と鉢の持ち込み希望を、既存のアクセシブルなグループとしてまとめる */}
-      <div style={{ marginBottom: 20 }}>
-        <p id={`${uid}-bring`} style={{ ...labelStyle, margin: '0 0 6px' }}>
+      <div style={{ marginBottom: 24 }}>
+        <p id={`${uid}-bring`} style={{ ...labelStyle, margin: '0 0 8px' }}>
           {t('持ち込み（任意）', 'Bring your own (optional)')}
         </p>
-        <div role="group" aria-labelledby={`${uid}-bring`} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 15 }}>
+        <div role="group" aria-labelledby={`${uid}-bring`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 15 }}>
             <input
               type="checkbox"
               checked={bringPlant}
@@ -206,7 +206,7 @@ export default function ReserveCustomerFields({
             />
             {t('植物を持ち込む', 'Bring a plant')}
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 15 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 15 }}>
             <input
               type="checkbox"
               checked={bringPot}
