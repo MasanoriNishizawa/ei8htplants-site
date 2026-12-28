@@ -350,7 +350,8 @@ def _ga_rows(dims: list[str], metrics: list[str]) -> list[tuple[list[str], list[
     # 変数の内容: samples: 各画面へ渡す通常・空・キャンセル済みのサンプルデータ.
     samples = {
         "date": ["20261001", "20261002", "20261003"],
-        "pagePath": ["/", "/reserve", "/reserve?event=e7", "/events/slug-e7", "/shop/p1", "/unknown"],
+        "pagePath": ["/", "/reserve", "/official/reserve?event=e7", "/events/slug-e7", "/shop/p1", "/unknown"],
+        "hostName": ["ei8htplants.com", "ei8htplants.com", "ei8htplants.com", "ei8htplants.com", "ei8htplants.com", "habitatoides.com"],
         "sessionDefaultChannelGroup": ["Direct", "Organic Search", "Organic Social", "Something New"],
         "sessionSource": ["(direct)", "google", "instagram.com"],
         "deviceCategory": ["mobile", "desktop", "tablet"],
@@ -358,6 +359,9 @@ def _ga_rows(dims: list[str], metrics: list[str]) -> list[tuple[list[str], list[
     }
     # 変数の内容: key: GA レポートで指定されたディメンション名。
     key = dims[0]
+    # 2-1. ディメンションが複数のとき（hostName と pagePath など）は、同じ行番号どうしの値を並べて 1 行にする
+    if len(dims) > 1:
+        return [([samples[d][i] for d in dims], [str(10 * (i + 1)) for _ in metrics]) for i in range(len(samples[key]))]
     return [([v], [str(10 * (i + 1)) for _ in metrics]) for i, v in enumerate(samples.get(key, ["x"]))]
 
 

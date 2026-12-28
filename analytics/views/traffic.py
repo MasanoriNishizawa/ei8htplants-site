@@ -9,7 +9,7 @@ import streamlit as st
 from lib.analysis import CANCELLED
 from lib.charts import SERIES, TOP_N, bar_chart, bar_height, style
 from lib.context import get_context
-from lib.ga import DEFAULT_REPORT_LIMIT, ga_config, label_paths, run_report
+from lib.ga import DEFAULT_REPORT_LIMIT, ga_config, label_pages, normalize_page, run_report
 
 # 期間の選択肢：表示名 → (GA の開始日の書き方, 日数)。終了は today なので、今日を含む N 日になる開始日（N-1 日前）にする
 PERIODS = {"直近7日": ("6daysAgo", 7), "直近28日": ("27daysAgo", 28), "直近90日": ("89daysAgo", 90)}
@@ -184,12 +184,14 @@ def _pages(ctx, report: Report) -> pd.DataFrame | None:
     """
     st.subheader("よく見られているページ")
     # 変数の内容: pages: ページ別閲覧数のレポート。
-    pages = _try_report("よく見られているページ", report, ("pagePath",), ("screenPageViews", "activeUsers"),
+    pages = _try_report("よく見られているページ", report, ("hostName", "pagePath"), ("screenPageViews", "activeUsers"),
                         "screenPageViews", PAGE_REPORT_LIMIT)
     if pages is None:
         return None
-    # 1. パスを名前に置き換え、同じ名前（クエリ違いなど）はまとめる
-    pages["page"] = label_paths(pages["pagePath"], ctx.raw["events"], ctx.raw["products"])
+    # 1. サイト（公式・ブランド専用ドメイン）ごとに区別して名前に置き換え、同じ名前（クエリ違いなど）はまとめる
+    pages["page"] = label_pages(pages["hostName"], pages["pagePath"], ctx.raw["events"], ctx.raw["products"])
+    # 1-1. 予約率の計算用に、サイト名と公式の印を外したパスの列も持たせる
+    pages["site"], pages["normPath"] = normalize_page(pages["hostName"], pages["pagePath"])
     # 変数の内容: top: ページ名ごとに閲覧数と訪問者数を合算した表。
     top = pages.groupby("page", as_index=False)[["screenPageViews", "activeUsers"]].sum()
     # 変数の内容: top: ページ名ごとに閲覧数と訪問者数を合算した表。
@@ -292,7 +294,7 @@ def _reservation_rate(ctx, pages: pd.DataFrame | None, days: int) -> None:
         return
     # 1. 予約ページの PV（クエリ違いもまとめる）
     # reserve_pv: クエリ文字列を除いた予約ページの合計PV。
-    reserve_pv = int(pages.loc[pages["pagePath"].str.split("?").str[0] == RESERVE_PATH, "screenPageViews"].sum())
+    reserve_pv = int(pages.loc[(pages["site"] == "") & (pages["normPath"].str.split("?").str[0] == RESERVE_PATH), "screenPageViews"].sum())
     # 2. 同じ期間に入った予約のうち、キャンセルされていないものを数える
     # raw: 期間選択に使う問い合わせではなく、全予約レコード。
     raw = ctx.raw["workshop_reservations"]

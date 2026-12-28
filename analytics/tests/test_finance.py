@@ -240,7 +240,7 @@ def test_session_fill_rates_excludes_cancelled():
 
 from types import SimpleNamespace  # noqa: E402
 
-from lib.ga import ga_config, label_paths, response_to_frame  # noqa: E402
+from lib.ga import ga_config, label_pages, label_paths, normalize_page, response_to_frame  # noqa: E402
 
 
 def test_ga_config_reports_missing_and_wrong_values(monkeypatch, tmp_path):
@@ -306,3 +306,22 @@ def test_label_paths_names_pages_events_and_products():
     assert label_paths(paths, events, products).tolist() == [
         "トップ", "WS 予約", "イベント：花郷園 秋", "イベント：叢宴", "商品：EG-90L", "/events/zzz", "/foo",
     ]
+
+
+def test_label_pages_separates_sites_and_strips_official_prefix():
+    """公式サイトの /official の印を外し、ブランド専用ドメインのトップは公式のトップと混ぜず、サイト名を頭に付けること。
+
+    Returns:
+        なし。"""
+    # 1. 公式（印あり・なし）、Habitat Oides、HUE、知らないホストの行を用意する
+    events = pd.DataFrame({"id": ["e1"], "slug": [None], "name": ["叢宴"]})
+    products = pd.DataFrame({"id": ["p1"], "name": ["EG-90L"]})
+    hosts = pd.Series(["ei8htplants.com", "www.ei8htplants.com", "ei8htplants.com", "ei8htplants.com", "habitatoides.com", "habitatoides.com", "huebyei8htplants.com", "other.example"])
+    paths = pd.Series(["/", "/official/reserve?event=e1", "/official/events/e1", "/reserve", "/", "/workshop", "/", "/"])
+    # 2. 公式は印を外して同じ名前、ブランドのドメインは「サイト名：ページ名」になる
+    assert label_pages(hosts, paths, events, products).tolist() == [
+        "トップ", "WS 予約", "イベント：叢宴", "WS 予約", "Habitat Oides：トップ", "Habitat Oides：ワークショップ", "HUE：トップ", "other.example：トップ",
+    ]
+    # 3. 正規化したパスは公式だけ印が外れ、/official だけのパスは / になる
+    sites, norm = normalize_page(pd.Series(["ei8htplants.com", "ei8htplants.com", "habitatoides.com"]), pd.Series(["/official", "/officialx", "/official"]))
+    assert sites.tolist() == ["", "", "Habitat Oides"] and norm.tolist() == ["/", "/officialx", "/official"]

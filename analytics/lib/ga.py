@@ -302,7 +302,7 @@ def label_paths(paths: pd.Series, events: pd.DataFrame, products: pd.DataFrame) 
         "/": "トップ", "/events": "イベント一覧", "/gallery": "ギャラリー", "/concept": "コンセプト",
         "/contact": "お問い合わせ", "/stockists": "取扱店", "/collaborations": "コラボ", "/media": "メディア",
         "/ei8htplants": "ei8ht plants", "/habitatoides": "Habitat Oides", "/habitatoides/workshop": "WS（Habitat Oides）",
-        "/hue": "HUE", "/reserve": "WS 予約", "/cancel": "予約キャンセル", "/shop": "ショップ", "/journal": "ジャーナル",
+        "/hue": "HUE", "/workshop": "ワークショップ", "/reserve": "WS 予約", "/cancel": "予約キャンセル", "/shop": "ショップ", "/journal": "ジャーナル",
         "/checkout": "購入手続き", "/order/complete": "注文完了", "/chat": "AI チャット", "/legal": "特定商取引法",
         "/privacy": "プライバシーポリシー",
     }
@@ -340,6 +340,76 @@ def label_paths(paths: pd.Series, events: pd.DataFrame, products: pd.DataFrame) 
         return p
 
     return paths.map(one)
+
+
+# 計測しているサイトのホスト名と、画面に出すサイト名。公式サイトは名前を付けず、ブランド専用ドメインだけ頭に付ける
+SITE_BY_HOST: dict[str, str] = {
+    "ei8htplants.com": "", "www.ei8htplants.com": "",
+    "habitatoides.com": "Habitat Oides", "www.habitatoides.com": "Habitat Oides",
+    "huebyei8htplants.com": "HUE", "www.huebyei8htplants.com": "HUE",
+}
+
+# 公式サイトのページのパスの先頭に付く印（2026 年に付けた。以前のデータには無いので、あってもなくても同じページとして数える）
+OFFICIAL_PREFIX = "/official"
+
+
+def normalize_page(hosts: pd.Series, paths: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """ホスト名とパスから、サイト名と「公式の印を外したパス」を作る。
+
+    1. ホスト名からサイト名を引く（公式サイトは空文字、ブランド専用ドメインはブランド名、知らないホストはホスト名そのもの）
+    2. 公式サイトのホストのときだけ、パスの先頭の /official を外す（/official/reserve → /reserve。/official だけなら /）
+    3. ブランド専用ドメインのパスは、そのまま（/workshop など）
+
+    Args:
+        hosts: hostName の列
+        paths: pagePath の列
+
+    Returns:
+        (サイト名の列, 正規化したパスの列)
+    """
+    # 1. ホスト名 → サイト名
+    # sites: 各行のサイト名（公式は空文字）。
+    sites = hosts.map(lambda h: SITE_BY_HOST.get(h, h))
+
+    def strip(host: str, path: str) -> str:
+        """公式サイトのパスから先頭の /official を外す。
+
+        Args:
+            host: hostName の値
+            path: pagePath の値
+
+        Returns:
+            外した後のパス（公式以外のホスト、印の無いパスはそのまま）
+        """
+        # 2. 公式サイトのホストだけ、先頭の印を外す（/officialx のような別のパスは外さない）
+        if SITE_BY_HOST.get(host) != "":
+            return path
+        head, sep, query = path.partition("?")
+        if head == OFFICIAL_PREFIX or head.startswith(OFFICIAL_PREFIX + "/"):
+            head = head[len(OFFICIAL_PREFIX):] or "/"
+        return head + sep + query
+
+    return sites, pd.Series([strip(h, p) for h, p in zip(hosts, paths)], index=paths.index)
+
+
+def label_pages(hosts: pd.Series, paths: pd.Series, events: pd.DataFrame, products: pd.DataFrame) -> pd.Series:
+    """ホスト名とパスから、サイトごとに区別した表示名を作る（公式の「トップ」とブランドのトップを混ぜない）。
+
+    Args:
+        hosts: hostName の列
+        paths: pagePath の列
+        events: events テーブル（id, name）
+        products: products テーブル（id, name）
+
+    Returns:
+        表示用の名前の列。公式サイトは「トップ」、ブランド専用ドメインは「Habitat Oides：トップ」のように頭にサイト名を付ける
+    """
+    # 1. サイト名と、公式の印を外したパスを作る
+    sites, norm = normalize_page(hosts, paths)
+    # 2. パスを表示名にする（イベント・商品の詳細は名前に置き換える）
+    names = label_paths(norm, events, products)
+    # 3. 公式以外のサイトには頭にサイト名を付ける
+    return pd.Series([f"{site}：{name}" if site else name for site, name in zip(sites, names)], index=paths.index)
 
 
 # ======================================================================== 購入の流れ（e コマースイベント）
