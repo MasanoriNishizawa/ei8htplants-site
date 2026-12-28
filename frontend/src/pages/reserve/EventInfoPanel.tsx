@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import type { Event } from '../../lib/api/apiTypes'
 import { formatYen } from '../../lib/format'
 import { WS_FEE_YEN } from '../../lib/constants'
+import { BRAND_SITE_URLS } from '../../lib/brand/siteHost'
 import { useLang } from '../../lib/lang/lang'
 import { formatWorkshopDates, isPartialWorkshopSchedule, workshopDates } from '../../lib/reserve/wsDates'
 
@@ -50,15 +51,15 @@ export default function EventInfoPanel({ event, t }: { event: Event; t: Translat
           <p style={{ fontSize: 20, fontWeight: 600, color: 'var(--c-ink)', letterSpacing: '0.02em', margin: '4px 0 2px' }}>{t(formatYen(WS_FEE_YEN, 'suffix'), formatYen(WS_FEE_YEN))}</p>
           <p style={{ fontSize: 12, color: 'var(--c-muted)', margin: 0 }}>{t('鉢・資材含む / 植物別', 'Pot & materials included / Plants extra')}</p>
         </div>
-        {/* 自サイトの詳細ページを別タブで開き、入力途中の予約内容を保てるようにする */}
-        <Link
-          to="/habitatoides/workshop"
+        {/* Habitat Oides 専用ドメインの詳細ページを別タブで開き、入力途中の予約内容を保てるようにする */}
+        <a
+          href={`${BRAND_SITE_URLS['habitat-oides']}/workshop`}
           target="_blank"
           rel="noopener noreferrer"
           style={{ display: 'inline-block', marginTop: 14, fontSize: 13, color: '#4a6741', textDecoration: 'underline', textUnderlineOffset: 3 }}
         >
           {t('詳しくはこちら', 'Learn more')}
-        </Link>
+        </a>
       </div>
       <div style={{ marginTop: 16, padding: '16px 20px', background: 'var(--c-bg)', borderRadius: 4, border: '1px solid var(--c-border)' }}>
         <p style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.9, margin: 0 }}>

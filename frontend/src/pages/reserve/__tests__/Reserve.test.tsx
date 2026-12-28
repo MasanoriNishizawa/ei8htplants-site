@@ -445,7 +445,7 @@ describe('Reserve のイベント・ワークショップ案内', () => {
     expect(screen.getByText('鉢・資材含む / 植物別')).toBeInTheDocument()
 
     // 4. 詳細リンクは別タブ、問い合わせリンクは公式サイト内の所定の遷移先を保つ
-    expect(screen.getByRole('link', { name: '詳しくはこちら' })).toHaveAttribute('href', '/habitatoides/workshop')
+    expect(screen.getByRole('link', { name: '詳しくはこちら' })).toHaveAttribute('href', 'https://habitatoides.com/workshop')
     expect(screen.getByRole('link', { name: '詳しくはこちら' })).toHaveAttribute('target', '_blank')
     expect(screen.getByRole('link', { name: '詳しくはこちら' })).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.getByRole('link', { name: 'お問い合わせ' })).toHaveAttribute('href', '/official/contact')

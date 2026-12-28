@@ -32,8 +32,8 @@
 | PG-06 | [Stockists](pages/public/06_Stockists.md) | `/official/stockists` | FT-10 (read) |
 | PG-07 | [Collaborations](pages/public/07_Collaborations.md) | `habitatoides.com/collaborations`・`ei8htplants.com/official/collaborations` | FT-08, FT-27 (read) |
 | PG-08 | [ei8ht plants](pages/public/08_Ei8htPlants.md) | `/ei8htplants`・`/ei8htplants/about`・`/ei8htplants/plants`（2026-12-06 から。旧 `/about`・`/plants` は転送） | FT-27 |
-| PG-09 | [Habitat Oides](pages/public/09_HabitatOides.md) | `habitatoides.com/`（旧 `/habitatoides` は転送） | FT-07, FT-27 |
-| PG-10 | [HabitatOides Workshop](pages/public/10_HabitatOidesWorkshop.md) | `habitatoides.com/workshop`（旧 `/habitatoides/workshop` は転送） | FT-07, FT-27 |
+| PG-09 | [Habitat Oides](pages/public/09_HabitatOides.md) | `habitatoides.com/`（旧 `/habitatoides` は、サーバーと画面の両方で転送） | FT-07, FT-27 |
+| PG-10 | [HabitatOides Workshop](pages/public/10_HabitatOidesWorkshop.md) | `habitatoides.com/workshop`（旧 `/habitatoides/workshop` は、サーバーと画面の両方で転送） | FT-07, FT-27 |
 | PG-11 | [HUE](pages/public/11_Hue.md) | `huebyei8htplants.com/`・`/about`・`/choose`・`/living` | FT-27 |
 | PG-12 | [Reserve](pages/public/12_Reserve.md) | `/official/reserve` | FT-06 |
 | PG-13 | [予約キャンセル](pages/public/13_CancelReservation.md) | `/official/cancel` | FT-06 |

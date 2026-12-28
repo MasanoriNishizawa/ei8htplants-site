@@ -28,8 +28,7 @@ const routes = [
   // 旧 URL（/about・/plants は /ei8htplants 配下へ転送される）
   '/about',
   '/plants',
-  '/habitatoides',
-  '/habitatoides/workshop',
+  // /habitatoides・/habitatoides/workshop は専用ドメインへ転送するのでここには含めない（e2e/habitat-home.spec.ts）
   '/hue',
 ]
 

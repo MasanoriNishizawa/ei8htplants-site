@@ -110,7 +110,7 @@ test.describe('Reserve', () => {
 
     // 4. 案内に含まれる内部リンクの遷移先と詳細リンクの別タブ設定を確認する
     await expect(page.getByRole('link', { name: '詳しくはこちら' }))
-      .toHaveAttribute('href', '/habitatoides/workshop')
+      .toHaveAttribute('href', 'https://habitatoides.com/workshop')
     await expect(page.getByRole('link', { name: '詳しくはこちら' }))
       .toHaveAttribute('target', '_blank')
     await expect(page.getByRole('link', { name: '詳しくはこちら' }))

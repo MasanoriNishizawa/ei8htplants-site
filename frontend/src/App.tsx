@@ -9,7 +9,7 @@ import PageLoading from './components/loadError/PageLoading'
 import LoadErrorBoundary from './components/loadError/LoadErrorBoundary'
 import Home from './pages/home/Home'
 import { adminPageLoaders } from './pages/admin/pageEditor/adminPages'
-import { siteForHost } from './lib/brand/siteHost'
+import { siteForHost, BRAND_SITE_URLS } from './lib/brand/siteHost'
 import { MEMBERS_ENABLED } from './lib/member/memberConfig'
 
 /**
@@ -41,9 +41,7 @@ const Collaborations = lazy(() => import('./pages/Collaborations'))
 const Ei8htPlants = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlants'))
 const Ei8htPlantsAbout = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlantsAbout'))
 const Ei8htPlantsPlants = lazy(() => import('./pages/brands/ei8htplants/Ei8htPlantsPlants'))
-const HabitatOides = lazy(() => import('./pages/brands/habitat-oides/HabitatOides'))
 const OurBrands = lazy(() => import('./pages/OurBrands'))
-const HabitatOidesWorkshop = lazy(() => import('./pages/brands/habitat-oides/HabitatOidesWorkshop'))
 const Hue = lazy(() => import('./pages/brands/hue/Hue'))
 const Reserve = lazy(() => import('./pages/reserve/Reserve'))
 const CancelReservation = lazy(() => import('./pages/reserve/CancelReservation'))
@@ -136,6 +134,25 @@ function AdminDomainRedirect() {
 }
 
 /**
+ * ei8htplants.com 上で開かれた Habitat Oides のページを、専用ドメイン habitatoides.com へ転送する。
+ * サーバー側の 301 を通らない場合（PWA のサービスワーカー・サイト内の遷移）でも公式ドメインに残さないための保険。
+ * クエリとハッシュは引き継ぐ。
+ * @param props.toPath - habitatoides.com 上の転送先パス（トップは '/'、ワークショップは '/workshop'）
+ * @returns 転送中の読み込み表示
+ */
+function MovedToBrandSiteRedirect({ toPath }: { toPath: string }) {
+  /** 転送時に引き継ぐクエリ・ハッシュ */
+  const { search, hash } = useLocation()
+  useEffect(() => {
+    // 1. 専用ドメインの URL（末尾スラッシュ無しのオリジン + パス）を組み立てる
+    // 2. 履歴を残さず置き換えて転送する
+    const target = `${BRAND_SITE_URLS['habitat-oides'].replace(/\/$/, '')}${toPath}${search}${hash}`
+    window.location.replace(target)
+  }, [toPath, search, hash])
+  return <PageLoading />
+}
+
+/**
  * 古い公開 URL を `/official` 配下へ移し、クエリ（イベント切替・予約 ID）とハッシュを保つ。
  * @returns 転送先への置換ナビゲーション
  */
@@ -207,8 +224,8 @@ export default function App() {
               <Route path="/ei8htplants/shop/order/complete" element={<OrderComplete />} />
               <Route path="/ei8htplants/shop/:id" element={<ShopProduct />} />
             </Route>
-            <Route path="/habitatoides" element={<HabitatOides />} />
-            <Route path="/habitatoides/workshop" element={<HabitatOidesWorkshop />} />
+            <Route path="/habitatoides" element={<MovedToBrandSiteRedirect toPath="/" />} />
+            <Route path="/habitatoides/workshop" element={<MovedToBrandSiteRedirect toPath="/workshop" />} />
             {/* Habitat Oides のショップ（カートを全ブランドで共有するため ei8htplants.com に置く。checkout・order/complete を :id より先に定義） */}
             <Route element={<ShopScopeRoute scope={HABITAT_OIDES_SHOP_SCOPE} />}>
               <Route path="/habitatoides/shop" element={<Shop />} />

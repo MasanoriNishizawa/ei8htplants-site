@@ -99,7 +99,6 @@ test.describe('ブランドホームの見出し（スマホ幅）', () => {
     // 1. ブランドごとのトップを開き、見出しが描画されるまで待つ
     const pages = [
       { path: '/ei8htplants', heading: '.ep-home-copy h1' },
-      { path: '/habitatoides', heading: '.habitat-hero h1' },
       { path: '/hue', heading: '.hue-hero-copy h1' },
     ]
     // 見出しを確認するブランドページの URL と見出しセレクター。
