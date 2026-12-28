@@ -49,12 +49,9 @@ export default function HabitatOidesWorkshop() {
   return (
     <>
       <PageMeta title={t('ワークショップ', 'Habitat Style Workshop')} description={t('植物と石や砂を組み合わせ、自生地の景色を自分の手で仕立てるワークショップです。', 'A hands-on workshop to compose a habitat-inspired landscape with plants, stone, and sand.')} ogImage="/img/habitatOides/habitat_oides_workshop_main.jpg" />
-      {/* ページ内のセクションへ移動するサブナビ。左端は Habitat Oides のページへ戻るリンク */}
+      {/* ページ内のセクションへ移動するサブナビ（専用ドメインのヘッダーにブランド名とメニューがあるため、戻るリンクは置かない） */}
       <nav className="brand-subnav">
         <div className="brand-subnav-inner">
-          <Link to={siteForHost(window.location.hostname).key === 'habitat-oides' ? '/' : '/habitatoides'} style={{ borderRight: '1px solid #dddde8', fontSize: 'var(--brand-type-body)', letterSpacing: 1, textTransform: 'uppercase', color: 'var(--c-muted)', textDecoration: 'none', padding: '15px 24px 15px 18px', display: 'block', whiteSpace: 'nowrap' }}>
-            ← Habitat Oides
-          </Link>
           {SECTIONS.map((id) => (
             <a key={id} href={`#${id}`} className={active === id ? 'subnav-active' : ''} onClick={scrollTo(id)}>
               {id === 'about' ? t('概要', 'About') : id === 'contents' ? t('内容', 'Contents') : id === 'flow' ? t('当日の流れ', 'Flow') : t('参加費', 'Fee')}
@@ -63,11 +60,8 @@ export default function HabitatOidesWorkshop() {
         </div>
       </nav>
 
-      {/* ファーストビュー（左上に Habitat Oides へ戻るリンク） */}
+      {/* ファーストビュー */}
       <section className="wspage-hero">
-        <Link to={siteForHost(window.location.hostname).key === 'habitat-oides' ? '/' : '/habitatoides'} style={{ position: 'absolute', top: 28, left: 28, fontSize: 'var(--brand-type-body)', letterSpacing: 1, textTransform: 'uppercase', color: '#9aaedd', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, zIndex: 1 }}>
-          ← Habitat Oides
-        </Link>
         <h1 style={{ fontSize: 'var(--brand-type-display)', fontWeight: 200, letterSpacing: '0.15em', color: '#f0f2ff', lineHeight: 1, textTransform: 'uppercase', margin: 0, position: 'relative' }}>
           {t('ワークショップ', 'WORKSHOP')}
         </h1>

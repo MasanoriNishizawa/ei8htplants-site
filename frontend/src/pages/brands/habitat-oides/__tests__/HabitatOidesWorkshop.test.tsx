@@ -53,3 +53,17 @@ describe('HabitatOidesWorkshop の開催イベントへのリンク', () => {
     expect(link.getAttribute('href')).toContain('/official/events?workshop=1')
   })
 })
+
+describe('HabitatOidesWorkshop の「← Habitat Oides」の戻りリンク', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('サブナビにも画面の左上にも、「Habitat Oides」へ戻るリンクは出ない（専用ドメインのヘッダーがあるため）', () => {
+    localStorage.setItem('site-lang', 'ja')
+    renderPage()
+    expect(screen.queryByRole('link', { name: /Habitat Oides/i })).toBeNull()
+    // サブナビのセクションへのリンクは残る
+    expect(screen.getByRole('link', { name: '概要' })).toBeInTheDocument()
+  })
+})
