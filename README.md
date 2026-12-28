@@ -45,7 +45,7 @@
 
 ```
 ei8htplants-site/
-├── frontend/                 # React SPA（ビルド結果の dist/ もコミットして Render が配信）
+├── frontend/                 # React SPA（Render がデプロイのたびにビルドして配信。ビルド結果の dist/ はコミットしない）
 │   ├── src/
 │   │   ├── sites/            # ホスト名ごとのサイト設定とルート（ei8htplants / habitat-oides / hue）
 │   │   ├── pages/            # 画面（機能ごとのフォルダ。テストは各フォルダの __tests__/）
@@ -65,7 +65,7 @@ ei8htplants-site/
 │   │   └── test/             # Vitest の共通設定
 │   ├── e2e/                  # 画面テスト（Playwright）
 │   ├── public/               # 画像・動画などの静的ファイル（img/ の下にブランド別）
-│   ├── dist/                 # ビルド結果（コミットする）
+│   ├── dist/                 # ビルド結果（コミットしない。.gitignore で除外）
 │   └── .env                  # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / VITE_SQUARE_*（コミットしない）
 │
 ├── backend/

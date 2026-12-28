@@ -12,7 +12,7 @@ tools: Bash, Read, Write, Edit, TodoWrite, Agent
 ## プロジェクト概要
 
 - **スタック**: React 19 + TypeScript + Vite（フロント）、FastAPI + Python（バックエンド）、Supabase（PostgreSQL）
-- **デプロイ**: `frontend/dist/` をコミット → Render が `main` ブランチを自動デプロイ
+- **デプロイ**: Render がデプロイのたびにフロントをビルドして（`frontend/dist/` はコミットしない） `main` ブランチを自動デプロイ
 - **ルート**: このリポジトリのルート
 
 ## 作業の流れ（毎回この順番で進める）
@@ -37,7 +37,7 @@ tools: Bash, Read, Write, Edit, TodoWrite, Agent
    cd frontend && npm run build
    # 変更ファイルを確認してステージング（.env・secret_key.json が入っていないことを確認）
    git status && git diff --stat
-   git add <変更したファイル> frontend/dist doc/
+   git add <変更したファイル> doc/
    git commit -m "$(cat <<'EOF'
    <type>: <短い説明>
    

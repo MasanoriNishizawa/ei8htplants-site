@@ -24,6 +24,9 @@ htmlcov/
 coverage/
 frontend/coverage/
 
+# フロントのビルド結果（Render がデプロイのたびに自分でビルドするのでコミットしない。手元の npm run build で作られる）
+frontend/dist/
+
 # Node.js
 node_modules/
 frontend/node_modules/

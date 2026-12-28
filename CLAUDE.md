@@ -4,7 +4,7 @@
 
 ei8ht plants / Habitat Oides / HUE by ei8ht plants の公式サイト・管理画面。
 - バックエンド: FastAPI（`backend/app/`）＋ Supabase（DB・Storage）＋ Resend（メール）
-- フロントエンド: React 19 + TypeScript + Vite（`frontend/src`）。ビルド結果は `frontend/dist/` に出力してコミットする
+- フロントエンド: React 19 + TypeScript + Vite（`frontend/src`）。ビルド結果は `frontend/dist/` に出力するが、コミットしない（Render がデプロイのたびに自分でビルドする）
 - 本番: Render（`main` ブランチへのプッシュで自動デプロイ）
 
 ## 体制（マルチエージェント）
@@ -58,7 +58,7 @@ ei8ht plants / Habitat Oides / HUE by ei8ht plants の公式サイト・管理�
 4. **レビュー（Codex）**: 実装した Claude とは別の AI（Codex）に、独立してレビューしてもらう。下の「Codex によるレビュー」の手順で進める
 5. **記録**: `docs` に設計書・テストケース一覧の更新を依頼する（**機能を変えたら毎回必ず**）
 6. **設計書の確認（プッシュ前に毎回）**: `python3 scripts/check_docs.py` で崩れを確かめ、`docs-reviewer` に、文章とコードとの食い違いを確認してもらう。問題があれば `docs` に戻して直し、もう一度確認する
-7. **仕上げ（PM）**: 関連するテストの最後の実行が ✅ であることを確かめる（全体に関わる変更なら全部を流す） → `frontend/dist/` と `doc/` を含めてコミット → `main` にプッシュ
+7. **仕上げ（PM）**: 関連するテストの最後の実行が ✅ であることを確かめる（全体に関わる変更なら全部を流す） → `doc/` を含めてコミット → `main` にプッシュ
 
 **プッシュしてよい条件**：設計書が更新済み・`docs-reviewer` の確認で問題なし・最後の変更のあとに流した `scripts/run_tests.py`（関連するテスト。全体に関わる変更なら全部）が ✅。どれかが欠けていたらプッシュしない。
 
@@ -101,7 +101,6 @@ ei8ht plants / Habitat Oides / HUE by ei8ht plants の公式サイト・管理�
 |---|---|---|
 | `.claude/hooks/guard_unsafe.py` | コマンド・ファイル操作の前 | `git stash`・`reset`・`clean`・`checkout --`・`restore` と、`.env`・`secret_key.json` への読み書きを止める |
 | `.claude/hooks/guard_push.py` | `git push` の前 | 最新のテスト結果（コミット済みのログ）が ❌・中断、または土台より古い版で流したもの、`check_docs.py` の失敗なら止める |
-| `.claude/hooks/remind_build.py` | 返事を終えるとき | `frontend/src` が最後のビルドより新しければ、`npm run build` を知らせる（止めない） |
 | `/release` | 社長が打ったとき | リリース前会議を決まった順で進め、プッシュしてよいかを一覧で返す |
 | `/migration 目的` | 社長が打ったとき | DB の変更を、次の番号の SQL・設計会議・手順書・設計書の更新まで決まった順で進める |
 | MCP `render` | 必要なとき | デプロイの状態とビルドのログを見る。**読み取りだけに使う**（環境変数の変更・サービスの作成はしない。稟議の対象） |
@@ -119,7 +118,7 @@ ei8ht plants / Habitat Oides / HUE by ei8ht plants の公式サイト・管理�
 - CSS: どの要素に当たるか・どんな設定か
 
 ### ビルドとデプロイ
-- フロントを変えたら `cd frontend && npm run build` → `frontend/dist/` もコミット → `main` にプッシュ
+- フロントを変えたら `cd frontend && npm run build` が通ることを確かめて → `main` にプッシュ（`frontend/dist/` はコミットしない。`.gitignore` で除外している。本番のビルドは Render が行う）。バックエンドの SEO のテストの一部は `frontend/dist/index.html` がある環境だけで動く（無ければスキップ）ので、手元で `npm run build` を流しておく
 - コミットメッセージは末尾に `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>`
 
 ### 記録

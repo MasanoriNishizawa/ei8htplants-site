@@ -1,1 +1,0 @@
-import{c as s}from"./index-kPbh7bwL.js";const t="https://uttspwkddjlnpdmkpumv.supabase.co",e="sb_publishable_0VJ7ZfcVRrNl3tMeR4AL-A_WcqJxmQf",c=s(t,e,{auth:{detectSessionInUrl:!1}});export{c as supabase};
