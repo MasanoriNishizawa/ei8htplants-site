@@ -97,7 +97,7 @@
 PC (`display: flex`) / モバイル (`display: none`) を CSS クラスで切り替える。
 
 ```css
-/* index.css */
+/* styles/page-layouts.css */
 .filter-pc     { display: flex; flex-direction: column; gap: 10px; }
 .filter-mobile { display: none; }
 
@@ -109,7 +109,7 @@ PC (`display: flex`) / モバイル (`display: none`) を CSS クラスで切り
 
 ## CSS
 
-- グリッドレイアウト：`.events-grid`（`index.css` に定義）
+- グリッドレイアウト：`.events-grid`（`styles/page-layouts.css` に定義）
 - レスポンシブ：モバイルで1カラム、デスクトップで複数カラム
 
 ## 画面遷移
@@ -124,4 +124,4 @@ PC (`display: flex`) / モバイル (`display: none`) を CSS クラスで切り
 | 「現在のイベントを見る」 | `/official/events` |
 | `?workshop=1` 付きで開く（Habitat Oides のワークショップページから） | Workshop 開催の絞り込み済みのイベント一覧（上の節） |
 
-*最終更新: 2026-12-28（`?workshop=1` で Workshop の絞り込みを入れて開けるようにした）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-10-23（画面図の罫線をそろえ、0件・絞り込み後0件の文言を実際の文言にした）／2026-10-22（読み込み・失敗の表示と useApi、月の絞り込みの持ち方を今のコードに合わせた）*
+*最終更新: 2026-12-28（CSS の置き場所の記載を styles/ に更新。動作は変えていない）／2026-12-28（`?workshop=1` で Workshop の絞り込みを入れて開けるようにした）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-10-23（画面図の罫線をそろえ、0件・絞り込み後0件の文言を実際の文言にした）／2026-10-22（読み込み・失敗の表示と useApi、月の絞り込みの持ち方を今のコードに合わせた）*
