@@ -88,8 +88,6 @@ export default function Ei8htPlantsPlants() {
       </section>
       {/* オンラインストアへの案内（番号や英語の小さなラベルは付けない） */}
       <section className="ep-editorial-endcap ep-plants-endcap e8p-stage" data-reveal>
-        {/* 見出しの上の細い罫線（文字の無い飾り。中央から左右へ引かれる） */}
-        <span className="e8p-rule e8p-rule--center" aria-hidden="true" />
         <h2 className="e8p-title e8p-d1">{t('今出会える植物を探す。', 'Find your next plant.')}</h2>
         <Link className="e8p-rise e8p-d2" to="/ei8htplants/shop">{t('オンラインストアへ', 'Visit the online store')}</Link>
       </section>

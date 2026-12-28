@@ -41,17 +41,17 @@ const BRAND_LINKS = [
 /** ロゴの下に並べる、3 ブランドの Instagram のアカウントへのリンク */
 const IG_LINKS = BRANDS.map((b) => ({ href: b.instagramUrl, label: b.instagramHandle }))
 
-/** フッターの各リンク（Instagram・メニュー・ブランド）の文字の見た目（13px・大文字・補足色。補足色は読める濃さ） */
+/** フッターの各リンク（Instagram・メニュー・ブランド）の文字の見た目（13px・通常の表記・字間 0.02em・補足色。補足色は読める濃さ） */
 const linkStyle: React.CSSProperties = {
-  fontSize: 'var(--brand-type-caption)', letterSpacing: '0.08em', textDecoration: 'none',
-  color: 'var(--c-muted)', transition: 'color 0.2s', textTransform: 'uppercase',
+  fontSize: 'var(--brand-type-caption)', letterSpacing: '0.02em', textDecoration: 'none',
+  color: 'var(--c-muted)', transition: 'color 0.2s',
   fontWeight: 400, lineHeight: 1.6,
 }
 
-/** 列の見出し（Pages・More・Brands）の文字の見た目（12px・補足色） */
+/** 列の見出し（ページ・その他・ブランド）の文字の見た目（12px・通常の表記・字間 0.02em・補足色） */
 const columnHeadingStyle: React.CSSProperties = {
-  fontSize: 'var(--brand-type-meta)', letterSpacing: '0.12em', color: 'var(--c-muted)',
-  textTransform: 'uppercase', margin: '0 0 16px', fontWeight: 500,
+  fontSize: 'var(--brand-type-meta)', letterSpacing: '0.02em', color: 'var(--c-muted)',
+  margin: '0 0 16px', fontWeight: 500,
 }
 
 /**
@@ -82,7 +82,7 @@ export default function Footer() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {IG_LINKS.map(({ href, label }) => (
                 <a key={href} href={href} target="_blank" rel="noopener noreferrer"
-                  style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)', textTransform: 'none' }}
+                  style={{ ...linkStyle, fontSize: 'var(--brand-type-meta)' }}
                   onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-ink)' }}
                   onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = 'var(--c-muted)' }}
                 >
@@ -95,7 +95,7 @@ export default function Footer() {
           <div style={{ display: 'flex', gap: '40px 56px', flexWrap: 'wrap' }}>
             {/* Pages: サイト内のページへのリンク */}
             <div>
-              <p style={columnHeadingStyle}>Pages</p>
+              <p style={columnHeadingStyle}>{t('ページ', 'Pages')}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {NAV_LINKS.map(({ to, label }) => (
                   <Link key={to} to={to} style={linkStyle}
@@ -110,7 +110,7 @@ export default function Footer() {
 
             {/* More: ヘッダーのナビから外したページ（Gallery・Collaborations・Media・Journal。会員機能の公開時は Account も）へのリンク */}
             <div>
-              <p style={columnHeadingStyle}>More</p>
+              <p style={columnHeadingStyle}>{t('その他', 'More')}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {MORE_LINKS.map(({ to, label }) => (
                   <Link key={to} to={to} style={linkStyle}
@@ -125,7 +125,7 @@ export default function Footer() {
 
             {/* Brands: ブランドページへのリンク */}
             <div>
-              <p style={columnHeadingStyle}>Brands</p>
+              <p style={columnHeadingStyle}>{t('ブランド', 'Brands')}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {BRAND_LINKS.map(({ href, label }) => (
                   <a key={href} href={href} target="_blank" rel="noopener noreferrer" style={linkStyle}

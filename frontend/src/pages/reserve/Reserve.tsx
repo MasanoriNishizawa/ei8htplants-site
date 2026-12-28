@@ -304,12 +304,12 @@ export default function Reserve() {
   // 入力欄の上の小さなラベル
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: 12, letterSpacing: '1.5px',
-    textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6,
+    color: 'var(--c-muted)', marginBottom: 6,
   }
 
   // 「予約内容」などの区切りの見出し
   const sectionLabel: React.CSSProperties = {
-    fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)',
+    fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)',
     margin: '32px 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0',
   }
 
@@ -498,7 +498,7 @@ export default function Reserve() {
             <button
               type="submit"
               disabled={status === 'loading' || !canSubmit}
-              style={{ width: '100%', padding: 16, background: '#1e3272', color: '#fff', border: 'none', fontSize: 16, letterSpacing: '1.5px', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'inherit', marginTop: 32, borderRadius: 4, opacity: !canSubmit ? 0.5 : 1 }}
+              style={{ width: '100%', padding: 16, background: '#1e3272', color: '#fff', border: 'none', fontSize: 16, letterSpacing: '0.04em', cursor: 'pointer', fontFamily: 'inherit', marginTop: 32, borderRadius: 4, opacity: !canSubmit ? 0.5 : 1 }}
             >
               {status === 'loading' ? t('送信中...', 'Submitting...') : t('予約する', 'Reserve')}
             </button>

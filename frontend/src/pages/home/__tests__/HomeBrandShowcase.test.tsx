@@ -76,18 +76,18 @@ describe('HomeBrandShowcase の表示と操作', () => {
     mockMatchMedia(false)
     const { section } = renderShowcase()
     const cards = section.querySelectorAll<HTMLAnchorElement>('.brand-strip-item')
-    expect(cards[0]).toHaveStyle({ flex: '0 0 55%' })
+    expect(cards[0]).toHaveStyle({ flex: '2.4 1 0%' })
     expect(cards[1]).toHaveStyle({ flex: '1 1 0' })
 
     // 2. 2枚目へのhoverで2枚目が展開し、キーボードfocusでも3枚目へ切り替わる
     fireEvent.mouseEnter(cards[1])
-    await waitFor(() => expect(cards[1]).toHaveStyle({ flex: '0 0 55%' }))
+    await waitFor(() => expect(cards[1]).toHaveStyle({ flex: '2.4 1 0%' }))
     fireEvent.focus(cards[2])
-    await waitFor(() => expect(cards[2]).toHaveStyle({ flex: '0 0 55%' }))
+    await waitFor(() => expect(cards[2]).toHaveStyle({ flex: '2.4 1 0%' }))
 
     // 3. ストリップからpointerが離れると初期の先頭カードへ戻る
     fireEvent.mouseLeave(section.querySelector('.brand-strip') as HTMLElement)
-    await waitFor(() => expect(cards[0]).toHaveStyle({ flex: '0 0 55%' }))
+    await waitFor(() => expect(cards[0]).toHaveStyle({ flex: '2.4 1 0%' }))
   })
 
   it('画面幅がモバイルへ変わると全カードの展開情報を表示し、説明文を隠してinline flexを指定しない', async () => {

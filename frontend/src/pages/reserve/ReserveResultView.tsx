@@ -78,7 +78,7 @@ export default function ReserveResultView({ state, email, confirmRows, onBackFro
       </div>
       {/* 予約内容は白いカードの中に2列で表示する */}
       <div style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '24px 28px', textAlign: 'left', marginBottom: 32 }}>
-        <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 16px' }}>{t('予約内容', 'Reservation Details')}</p>
+        <p style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 16px' }}>{t('予約内容', 'Reservation Details')}</p>
         {/* 1. 予約内容をラベルと値の2列で並べ、項目間に既存の区切り線を表示する */}
         {confirmRows.map(({ label, value }) => (
           <div key={label} style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 12, padding: '8px 0', borderBottom: '1px solid #f0f0f5' }}>

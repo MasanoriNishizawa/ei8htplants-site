@@ -47,7 +47,7 @@ export default function Gallery() {
             onClick={() => { setActiveBrand(b); setLightboxIdx(null) }}
             style={{
               padding: '12px 16px', border: 'none', background: 'none', whiteSpace: 'nowrap',
-              fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase',
+              fontSize: 12, letterSpacing: '0.04em',
               cursor: 'pointer', fontFamily: 'inherit',
               color: activeBrand === b ? '#1c2417' : '#8a9a7e',
               borderBottom: activeBrand === b ? '2px solid #1c2417' : '2px solid transparent',

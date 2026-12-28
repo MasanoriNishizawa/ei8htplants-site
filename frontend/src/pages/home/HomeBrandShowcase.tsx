@@ -93,7 +93,8 @@ export default function HomeBrandShowcase() {
             // キーボードで選んだときもマウスを乗せたときと同じように広げる
             onFocus={() => expand(i)}
             style={{
-              flex: isMobile ? undefined : (isActive ? '0 0 55%' : '1 1 0'),
+              // 広げたカードは伸びる比率 2.4（約 55%）、ほかは 1 にする。基準幅は常に 0 のままにして、切り替えの動きの途中でも伸びる比率の合計が 1 を下回らず、帯の右に空きができないようにする
+              flex: isMobile ? undefined : (isActive ? '2.4 1 0%' : '1 1 0'),
               background: card.bg,
             }}
           >
@@ -148,9 +149,9 @@ export default function HomeBrandShowcase() {
                 opacity: isActive ? 0 : 1,
                 transition: 'opacity 0.3s',
                 writingMode: 'vertical-rl',
-                fontSize: 'var(--brand-type-meta)', letterSpacing: '0.2em',
+                fontSize: 'var(--brand-type-meta)', letterSpacing: '0.1em',
                 color: 'rgba(255,255,255,0.75)',
-                textTransform: 'uppercase', fontWeight: 300,
+                textTransform: 'none', fontWeight: 300,
                 whiteSpace: 'nowrap',
               }}>
                 {card.shortName}

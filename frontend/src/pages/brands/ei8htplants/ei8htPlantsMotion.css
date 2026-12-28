@@ -19,57 +19,12 @@
 
 /* ページの外枠（3 ページの一番外の div）: 動きの指定の起点にするだけで、見た目は変えない */
 .e8p-page {
-  /* 細い罫線の色（写真の枠・罫線。本文より薄く、地のエクリュより濃い墨の灰） */
-  --e8p-rule: #8f9384;
-  /* 写真の内側に引く細い枠の色（写真の上でも、写真が無いときの下地の上でも見える半透明の白） */
-  --e8p-frame: rgba(255, 255, 255, .62);
   /* 動きの曲線: 立ち上がりが速く、終わりが静かに止まる */
   --e8p-ease: cubic-bezier(.2, .65, .25, 1);
   /* clip-path でほどく動きの曲線: 始まりと終わりがゆっくりの、精密な印象の曲線 */
   --e8p-ease-unveil: cubic-bezier(.65, 0, .35, 1);
 }
 
-/* 細い罫線（ロゴの下・締めの見出しの上に置く、文字の無い飾りの線）: 幅 56px・高さ 1px の墨の灰の線 */
-.e8p-rule {
-  display: block;
-  width: 56px;
-  height: 1px;
-  background: var(--e8p-rule);
-  /* 動くときは左端から右へ伸びる */
-  transform-origin: left center;
-}
-/* 締めの案内（中央寄せ）の罫線: 中央に置き、中央から左右へ伸びる */
-.e8p-rule--center {
-  margin: 0 auto;
-  transform-origin: center;
-}
-/* ロゴの下の罫線: ロゴと見出しのあいだに余白を取る */
-.e8p-page .ep-home-copy .e8p-rule {
-  margin: 0 0 26px;
-}
-
-/* 写真の枠（.ep-home-visual・.ep-about-image）に、標本の台紙のような細い内枠を重ねる。
-   ::before が上下の線、::after が左右の線。線は枠の内側 14px に引き、写真の操作（編集の枠）を邪魔しない */
-.e8p-framed::before,
-.e8p-framed::after {
-  content: '';
-  position: absolute;
-  z-index: 2;
-  inset: 14px;
-  pointer-events: none;
-}
-/* 上下の線: 上と下だけに 1px の線。動くときは左から右へ伸びる */
-.e8p-framed::before {
-  border-top: 1px solid var(--e8p-frame);
-  border-bottom: 1px solid var(--e8p-frame);
-  transform-origin: left center;
-}
-/* 左右の線: 左と右だけに 1px の線。動くときは上から下へ伸びる */
-.e8p-framed::after {
-  border-left: 1px solid var(--e8p-frame);
-  border-right: 1px solid var(--e8p-frame);
-  transform-origin: center top;
-}
 /* 紹介ページの考え方（2 列）: 右の列の左に、2 列を分ける縦の細い罫線を引く */
 .e8p-divided {
   position: relative;
@@ -88,15 +43,6 @@
 
 /* スマートフォン（幅 768px 以下。index.css の .ep-* の切り替えと同じ幅） */
 @media (max-width: 768px) {
-  /* 写真の内枠: 狭い画面では写真の端から 10px に寄せる */
-  .e8p-framed::before,
-  .e8p-framed::after {
-    inset: 10px;
-  }
-  /* ロゴの下の罫線: 余白を少し詰める */
-  .e8p-page .ep-home-copy .e8p-rule {
-    margin-bottom: 20px;
-  }
   /* 紹介ページの考え方は 1 列になるので、縦の罫線をやめ、右の列の上（すき間 28px の中央）に横の罫線を引く */
   .e8p-divided::before {
     top: -14px;
@@ -144,27 +90,10 @@
     scale: 1.04;
   }
 
-  /* ---- 3. 細い線が引かれて、枠や罫線が現れる ---- */
-  /* 線を引く要素: 0.7 秒で伸ばす（写真がほどけ始めてから 0.35 秒後に引き始める） */
-  html[data-reveal-ready] .e8p-page .e8p-framed::before,
-  html[data-reveal-ready] .e8p-page .e8p-framed::after {
-    transition: scale .7s var(--e8p-ease) .35s;
-  }
-  /* 写真の内枠: 画面に入る前は、上下の線は幅 0、左右の線は高さ 0 にしておく */
-  html[data-reveal-ready] .e8p-page [data-reveal].e8p-framed:not([data-revealed])::before {
-    scale: 0 1;
-  }
-  html[data-reveal-ready] .e8p-page [data-reveal].e8p-framed:not([data-revealed])::after {
-    scale: 1 0;
-  }
-  /* 罫線（ロゴの下・締めの見出しの上・2 列の区切り）: 0.7 秒で伸ばす */
-  html[data-reveal-ready] .e8p-page .e8p-rule,
+  /* ---- 3. 2 列の区切りの罫線が引かれる ---- */
+  /* 2 列の区切り: 0.7 秒で伸ばす */
   html[data-reveal-ready] .e8p-page .e8p-divided::before {
     transition: scale .7s var(--e8p-ease);
-  }
-  /* 横の罫線: 画面に入る前は幅 0 にしておく */
-  html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-rule {
-    scale: 0 1;
   }
   /* 2 列の区切りの縦の罫線: 画面に入る前は高さ 0 にしておく */
   html[data-reveal-ready] .e8p-page [data-reveal]:not([data-revealed]) .e8p-divided::before {

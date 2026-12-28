@@ -413,7 +413,7 @@ describe('HomeBrandShowcase（公式トップのブランドの帯）の写真',
   const centerLogo = (card: HTMLElement) => [...card.querySelectorAll<HTMLImageElement>(`img[alt="${BRAND_SHOWCASES[2].shortName}"]`)]
     .find((img) => img.style.width === '100%') ?? null
   /** カードが広がっているか（jsdom は '1 1 0' を読み戻せないので、広げたときの値かどうかだけで判断する） */
-  const isExpanded = (card: HTMLElement) => card.style.flex === '0 0 55%'
+  const isExpanded = (card: HTMLElement) => card.style.flex.startsWith('2.4 1')
 
   it('未保存なら ei8ht plants・Habitat Oides は localSrc の写真、HUE は写真なしでロゴを出す', async () => {
     await renderPage(<HomeBrandShowcase />)

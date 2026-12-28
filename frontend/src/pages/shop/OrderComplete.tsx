@@ -111,7 +111,7 @@ export default function OrderComplete() {
           <div style={{ background: '#fff', border: '1px solid #e8e3da', padding: '28px 32px', marginBottom: 36, textAlign: 'left' }}>
             {orderNo && (
               <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: '1px solid #f0ece6' }}>
-                <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', color: 'var(--c-muted)', margin: '0 0 6px', textTransform: 'uppercase' }}>{t('注文番号', 'Order Number')}</p>
+                <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 6px' }}>{t('注文番号', 'Order Number')}</p>
                 <p style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 20, color: '#1c1c1c', margin: 0, letterSpacing: '0.1em' }}>{orderNo}</p>
               </div>
             )}

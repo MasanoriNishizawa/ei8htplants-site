@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SANS } from '../pages/home/homeTypography'
+import { useT } from '../lib/lang/lang'
 
 /** ShareButtons に渡す値 */
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
  */
 const btnStyle: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6,
-  fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase',
+  fontFamily: SANS, fontSize: 12, letterSpacing: '0.02em',
   textDecoration: 'none', color: 'var(--c-muted)',
   border: '1px solid var(--c-border)', padding: '6px 12px',
   background: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
@@ -29,6 +30,8 @@ const btnStyle: React.CSSProperties = {
  * @returns シェアボタンの並び
  */
 export default function ShareButtons({ url, text }: Props) {
+  // 表示言語に応じて文言を切り替える関数
+  const t = useT()
   // 端末の共有シート（Web Share API）を使えるか。使えるときだけ「Share」ボタンを出す
   const [canShare, setCanShare] = useState(false)
 
@@ -66,7 +69,7 @@ export default function ShareButtons({ url, text }: Props) {
         onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--c-ink)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--c-ink)' }}
         onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--c-muted)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--c-border)' }}
       >
-        Post on X
+        {t('X で共有', 'Post on X')}
       </a>
       {/* Threads に投稿（新しいタブで開く） */}
       <a
@@ -75,7 +78,7 @@ export default function ShareButtons({ url, text }: Props) {
         onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--c-ink)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--c-ink)' }}
         onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--c-muted)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--c-border)' }}
       >
-        Share on Threads
+        {t('Threads で共有', 'Share on Threads')}
       </a>
       {/* 端末の共有シート（スマートフォンなど対応している環境だけ） */}
       {canShare && (
@@ -85,7 +88,7 @@ export default function ShareButtons({ url, text }: Props) {
           onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--c-ink)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--c-ink)' }}
           onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--c-muted)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--c-border)' }}
         >
-          Share
+          {t('共有', 'Share')}
         </button>
       )}
     </div>

@@ -114,7 +114,7 @@ export default function Events() {
             {/* PC 用の絞り込み: ブランド・月・WS のボタンの行（同じボタンをもう一度押すと解除） */}
             <div className="filter-pc">
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('ブランド', 'Brand')}</span>
+                <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ブランド', 'Brand')}</span>
                 {BRAND_NAMES.map((b) => (
                   <button key={b} type="button" aria-pressed={brandFilter === b} style={filterBtnStyle(brandFilter === b)} onClick={() => setBrandFilter(brandFilter === b ? null : b)}>{b}</button>
                 ))}
@@ -122,14 +122,14 @@ export default function Events() {
               {/* 月の行は 2 か月以上あるときだけ */}
               {months.length > 1 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 8, borderTop: '1px solid #e0e0ea' }}>
-                  <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>{t('開催月', 'Month')}</span>
+                  <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('開催月', 'Month')}</span>
                   {months.map((m) => (
                     <button key={m} type="button" aria-pressed={monthFilter === m} style={filterBtnStyle(monthFilter === m)} onClick={() => setMonthFilter(monthFilter === m ? null : m)}>{formatMonthKey(m, lang)}</button>
                   ))}
                 </div>
               )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 8, borderTop: '1px solid #e0e0ea' }}>
-                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 48, flexShrink: 0 }}>WS</span>
+                <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ワークショップ', 'Workshop')}</span>
                 <button type="button" aria-pressed={workshopFilter === true} style={filterBtnStyle(workshopFilter === true)} onClick={() => setWorkshopFilter(workshopFilter === true ? null : true)}>
                   {t('Workshop 開催', 'Workshop')}
                 </button>
@@ -147,7 +147,7 @@ export default function Events() {
             {/* スマホ用の絞り込み: ブランド・月のプルダウンと WS のチェックボックス */}
             <div className="filter-mobile">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 76, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ブランド', 'Brand')}</span>
+                <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ブランド', 'Brand')}</span>
                 <select aria-label={t('ブランドで絞り込む', 'Filter by brand')} value={brandFilter ?? ''} onChange={(e) => setBrandFilter(e.target.value || null)} style={selectStyle}>
                   <option value="">{t('すべてのブランド', 'All Brands')}</option>
                   {BRAND_NAMES.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -155,7 +155,7 @@ export default function Events() {
               </div>
               {months.length > 1 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 76, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('開催月', 'Month')}</span>
+                  <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('開催月', 'Month')}</span>
                   <select aria-label={t('月で絞り込む', 'Filter by month')} value={monthFilter ?? ''} onChange={(e) => setMonthFilter(e.target.value || null)} style={selectStyle}>
                     <option value="">{t('すべての月', 'All Months')}</option>
                     {months.map((m) => <option key={m} value={m}>{formatMonthKey(m, lang)}</option>)}
@@ -163,7 +163,7 @@ export default function Events() {
                 </div>
               )}
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', paddingTop: 2 }}>
-                <span style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', textTransform: 'uppercase', width: 76, flexShrink: 0, whiteSpace: 'nowrap' }}>WS</span>
+                <span style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', width: 100, flexShrink: 0, whiteSpace: 'nowrap' }}>{t('ワークショップ', 'Workshop')}</span>
                 <input
                   type="checkbox"
                   checked={workshopFilter === true}

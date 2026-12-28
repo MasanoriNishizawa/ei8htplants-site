@@ -143,7 +143,7 @@ export default function Journal() {
                       )}
                       {featured.tags.length > 0 && (
                         <div style={{ position: 'absolute', top: 20, left: 20 }}>
-                          <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '2px', background: '#fff', color: '#3a3a3a', padding: '5px 12px', textTransform: 'uppercase' }}>
+                          <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', background: '#fff', color: '#3a3a3a', padding: '5px 12px' }}>
                             {featured.tags[0]}
                           </span>
                         </div>
@@ -152,7 +152,7 @@ export default function Journal() {
 
                     {/* テキスト */}
                     <div style={{ padding: '36px 0 8px' }} className="journal-featured-text">
-                      <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '3px', color: 'var(--c-muted)', margin: '0 0 16px', textTransform: 'uppercase' }}>
+                      <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 16px' }}>
                         {featured.published_at ? fmtDate(featured.published_at) : 'Featured'}
                       </p>
                       <h2 style={{ fontFamily: SERIF, fontSize: 'clamp(26px, 3.5vw, 44px)', fontWeight: 300, color: '#1c1c1c', margin: '0 0 20px', lineHeight: 1.3, letterSpacing: '0.02em' }}>
@@ -163,7 +163,7 @@ export default function Journal() {
                           {excerpt(featured.content, 160)}
                         </p>
                       )}
-                      <span style={{ fontFamily: SANS, fontSize: 12, color: '#1c1c1c', letterSpacing: '3px', textTransform: 'uppercase', borderBottom: '1px solid #1c1c1c', paddingBottom: 3 }}>
+                      <span style={{ fontFamily: SANS, fontSize: 12, color: '#1c1c1c', letterSpacing: '0.04em', borderBottom: '1px solid #1c1c1c', paddingBottom: 3 }}>
                         Read Article
                       </span>
                     </div>
@@ -196,7 +196,7 @@ export default function Journal() {
                           )}
                           {article.tags.length > 0 && (
                             <div style={{ position: 'absolute', top: 14, left: 14 }}>
-                              <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '2px', background: '#fff', color: '#3a3a3a', padding: '4px 10px', textTransform: 'uppercase' }}>
+                              <span style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', background: '#fff', color: '#3a3a3a', padding: '4px 10px' }}>
                                 {article.tags[0]}
                               </span>
                             </div>
@@ -205,7 +205,7 @@ export default function Journal() {
 
                         {/* テキスト */}
                         {article.published_at && (
-                          <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '2px', color: 'var(--c-muted)', margin: '0 0 10px', textTransform: 'uppercase' }}>
+                          <p style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 10px' }}>
                             {fmtDate(article.published_at)}
                           </p>
                         )}
@@ -217,7 +217,7 @@ export default function Journal() {
                             {excerpt(article.content, 90)}
                           </p>
                         )}
-                        <span style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '2px', textTransform: 'uppercase' }}>
+                        <span style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '0.04em' }}>
                           Read
                         </span>
                       </Link>

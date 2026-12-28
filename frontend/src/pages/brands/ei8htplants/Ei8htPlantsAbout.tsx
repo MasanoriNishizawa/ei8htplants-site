@@ -50,8 +50,8 @@ export default function Ei8htPlantsAbout() {
           <p className="ep-editorial-lead e8p-rise e8p-d2">{t('珍しさだけではなく、その株が持つかたちや時間に目を向ける。ei8ht plantsは、植物と人のあいだに長く続く関係をつくります。', 'We look beyond rarity to the form and time held in each plant. ei8ht plants makes room for lasting relationships between people and plants.')}</p>
           <Link className="ep-editorial-link e8p-rise e8p-d3" to="/ei8htplants/plants">{t('植物のラインを見る', 'Explore the plants')}</Link>
         </div>
-        {/* 写真の枠: 上から静かにほどけ、内側に細い枠の線が引かれる（e8p-unveil・e8p-framed）。スクロールで写真が微かに上下する */}
-        <div className="ep-about-image e8p-unveil e8p-framed" ref={heroRef} data-reveal>
+        {/* 写真の枠: 上から静かにほどける（写真の上に枠線は重ねない）（e8p-unveil）。スクロールで写真が微かに上下する */}
+        <div className="ep-about-image e8p-unveil" ref={heroRef} data-reveal>
           <img src={heroSrc} alt={t('手の形をしたオブジェに載る植物', 'A plant resting on a hand-shaped object')} />
           {/* 編集モードのときだけ、写真の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
           <PageImageSlotTarget slotKey={EI8HT_ABOUT_HERO_SLOT.key} />
@@ -78,8 +78,6 @@ export default function Ei8htPlantsAbout() {
       </section>
       {/* 植物のページへの案内（番号や英語の小さなラベルは付けない） */}
       <section className="ep-editorial-endcap e8p-stage" data-reveal>
-        {/* 見出しの上の細い罫線（文字の無い飾り。中央から左右へ引かれる） */}
-        <span className="e8p-rule e8p-rule--center" aria-hidden="true" />
         <h2 className="e8p-title e8p-d1">{t('植物との出会いへ。', 'Meet the plants.')}</h2>
         <Link className="e8p-rise e8p-d2" to="/ei8htplants/plants">{t('植物のラインを見る', 'Explore the plants')}</Link>
       </section>

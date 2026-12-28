@@ -84,7 +84,7 @@ function VideoCard({ item }: { item: MediaAppearance }) {
           {/* 写真の上に出す文字だけの再生の表示（飾りのアイコンは使わない） */}
           <span style={{
             padding: '8px 18px', background: 'rgba(0,0,0,0.55)', color: '#fff',
-            fontSize: 12, letterSpacing: '3px', textTransform: 'uppercase',
+            fontSize: 12, letterSpacing: '0.04em',
           }}>
             {t('再生', 'Play')}
           </span>
@@ -93,7 +93,7 @@ function VideoCard({ item }: { item: MediaAppearance }) {
       {/* 公開日・タイトル・説明の余白と文字表現 */}
       <div style={{ padding: '14px 0 0' }}>
         {item.published_at && (
-          <p style={{ fontSize: 12, letterSpacing: 2, color: 'var(--c-muted)', margin: '0 0 6px', textTransform: 'uppercase' }}>
+          <p style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 6px' }}>
             {fmtDate(item.published_at, lang)}
           </p>
         )}

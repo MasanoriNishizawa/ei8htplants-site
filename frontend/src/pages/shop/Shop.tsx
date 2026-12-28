@@ -186,7 +186,7 @@ export default function Shop() {
                       <div style={{ marginTop: 16, textAlign: 'center' }}>
                         <button
                           onClick={() => setBacklogOpen((v) => !v)}
-                          style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '2px', textTransform: 'uppercase', color: 'var(--c-muted)', background: 'none', border: '1px solid var(--c-border)', padding: '8px 24px', cursor: 'pointer' }}
+                          style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', background: 'none', border: '1px solid var(--c-border)', padding: '8px 24px', cursor: 'pointer' }}
                         >
                           {backlogOpen ? 'Close' : `Backlog +${backlogArticles.length}`}
                         </button>
@@ -196,7 +196,10 @@ export default function Shop() {
                 </section>
               )}
 
-              <hr style={{ border: 'none', borderTop: '1px solid var(--c-border)', margin: '0 0 clamp(32px, 5vw, 48px)' }} />
+              {/* ジャーナルと商品の境目の罫線（ジャーナルが無いときは境目が無いので出さない。出すと見出しの上に線だけの空きができる） */}
+              {articles.length > 0 && (
+                <hr style={{ border: 'none', borderTop: '1px solid var(--c-border)', margin: '0 0 clamp(32px, 5vw, 48px)' }} />
+              )}
 
               {/* ── Products ── */}
               <section>

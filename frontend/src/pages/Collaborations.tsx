@@ -81,7 +81,7 @@ export default function Collaborations() {
               <div style={{ padding: '28px 32px' }}>
                 <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 12 }}>
                   {item.partner_name && (
-                    <span style={{ fontSize: 'var(--brand-type-caption)', letterSpacing: 3, textTransform: 'uppercase', color: 'var(--c-muted)' }}>
+                    <span style={{ fontSize: 'var(--brand-type-caption)', letterSpacing: '0.04em', color: 'var(--c-muted)' }}>
                       {item.partner_name}
                     </span>
                   )}

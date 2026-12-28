@@ -257,7 +257,7 @@ describe('ei8ht plants のブランドページの表示の動き', () => {
     targets.forEach((el) => expect(el).toHaveAttribute('data-revealed', 'true'))
   })
 
-  it.each(PAGES)('%s: e8p-page の外枠の中に、見出しの動き（e8p-title）と罫線・枠の要素がある', async (_name, page) => {
+  it.each(PAGES)('%s: e8p-page の外枠の中に、見出しの動き（e8p-title）がある', async (_name, page) => {
     const { container } = await renderWithReveal(page())
     const root = container.querySelector('.e8p-page')
     expect(root).not.toBeNull()
@@ -265,18 +265,16 @@ describe('ei8ht plants のブランドページの表示の動き', () => {
     const titles = root?.querySelectorAll('.e8p-title') ?? []
     expect(titles.length).toBeGreaterThan(0)
     titles.forEach((title) => expect(title.closest('[data-reveal]')).not.toBeNull())
-    // 2. 線を引く要素（写真の内枠・罫線・区切り）がある
-    expect(root?.querySelector('.e8p-framed, .e8p-rule, .e8p-divided')).not.toBeNull()
-    // 3. 文字の無い飾りの罫線は読み上げない
-    root?.querySelectorAll('.e8p-rule').forEach((rule) => expect(rule).toHaveAttribute('aria-hidden', 'true'))
+    // 3. 見出しの上の飾りの罫線と写真の内枠は無い
+    expect(root?.querySelector('.e8p-rule, .e8p-framed')).toBeNull()
   })
 
-  it('ブランドトップ・紹介ページのメインの写真の枠は、ほどける動きと内枠の対象になっている', async () => {
+  it('ブランドトップ・紹介ページのメインの写真の枠は、ほどける動きの対象になっている（内枠は付けない）', async () => {
     const home = await renderWithReveal(<Ei8htPlants />)
-    expect(home.container.querySelector('.ep-home-visual')).toHaveClass('e8p-unveil', 'e8p-framed')
+    expect(home.container.querySelector('.ep-home-visual')).toHaveClass('e8p-unveil')
     home.unmount()
     const about = await renderWithReveal(<Ei8htPlantsAbout />)
-    expect(about.container.querySelector('.ep-about-image')).toHaveClass('e8p-unveil', 'e8p-framed')
+    expect(about.container.querySelector('.ep-about-image')).toHaveClass('e8p-unveil')
   })
 
   it('植物のページは、種類ごとの説明に上端の罫線（e8p-label）を付けず、飾りの図（台紙）は出さず、種類の id は変えない', async () => {

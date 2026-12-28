@@ -89,7 +89,7 @@ export default function JournalArticle() {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         <p style={{ fontFamily: SERIF, fontSize: 20, color: '#8c8478', fontWeight: 300 }}>{t('記事が見つかりません。', 'Article not found.')}</p>
-        <Link to="/official/journal" style={{ fontFamily: SANS, color: '#1a1a18', fontSize: 12, letterSpacing: 2, textTransform: 'uppercase' }}>← Journal</Link>
+        <Link to="/official/journal" style={{ fontFamily: SANS, color: '#1a1a18', fontSize: 12, letterSpacing: '0.04em' }}>← Journal</Link>
       </div>
     )
   }
@@ -133,7 +133,7 @@ export default function JournalArticle() {
             {article.tags.length > 0 && (
               <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
                 {article.tags.map((tag) => (
-                  <span key={tag} style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '2.5px', color: '#c8c0b4', border: '1px solid rgba(200,192,180,0.4)', padding: '4px 12px', textTransform: 'uppercase' }}>
+                  <span key={tag} style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: '#c8c0b4', border: '1px solid rgba(200,192,180,0.4)', padding: '4px 12px' }}>
                     {tag}
                   </span>
                 ))}
@@ -154,7 +154,7 @@ export default function JournalArticle() {
       {/* パンくず */}
       <div style={{ background: 'var(--c-surface)', borderBottom: '1px solid var(--c-border)' }}>
         <div style={{ maxWidth: 800, margin: '0 auto', padding: '12px 24px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '1px' }}>
-          <Link to="/official/journal" style={{ color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '1px', textTransform: 'uppercase', fontSize: 12 }}>Journal</Link>
+          <Link to="/official/journal" style={{ color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '0.04em', fontSize: 12 }}>Journal</Link>
           <span style={{ color: 'var(--c-muted)' }}>/</span>
           <span style={{ color: 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{article.title}</span>
         </div>
@@ -233,7 +233,7 @@ export default function JournalArticle() {
                   {p.stock > 0 ? (
                     <button
                       onClick={() => handleAddLinked(p)}
-                      style={{ padding: '9px 18px', background: 'var(--c-ink)', color: '#fffdf9', border: 'none', fontFamily: SANS, fontSize: 12, letterSpacing: '1.5px', cursor: 'pointer', textTransform: 'uppercase' }}
+                      style={{ padding: '9px 18px', background: 'var(--c-ink)', color: '#fffdf9', border: 'none', fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', cursor: 'pointer' }}
                     >
                       {t('カートに入れる', 'Add to Cart')}
                     </button>
@@ -251,7 +251,7 @@ export default function JournalArticle() {
           <div style={{ marginBottom: 24 }}>
             <ShareButtons url={`${window.location.origin}/official/journal/${id}`} text={article.title} />
           </div>
-          <Link to="/official/journal" style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '2px', textTransform: 'uppercase' }}>
+          <Link to="/official/journal" style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', textDecoration: 'none', letterSpacing: '0.04em' }}>
             ← Back to Journal
           </Link>
         </div>

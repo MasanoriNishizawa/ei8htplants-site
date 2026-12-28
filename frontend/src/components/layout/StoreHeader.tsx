@@ -6,13 +6,13 @@ import { MEMBERS_ENABLED, MEMBER_PATHS } from '../../lib/member/memberConfig'
 import { SANS } from '../../pages/home/homeTypography'
 
 /**
- * ナビの文字リンクの見た目（公式サイトのヘッダー Header.tsx と同じ 14px・太さ 500・大文字。選択中は濃い文字と下線）
+ * ナビの文字リンクの見た目（公式サイトのヘッダー Header.tsx と同じ 14px・太さ 500・通常の表記。選択中は濃い文字と下線）
  * @param isActive - 今いるページなら true
  * @returns リンクに当てるインラインスタイル
  */
 const navItemStyle = (isActive: boolean): React.CSSProperties => ({
-  fontFamily: SANS, fontSize: 'var(--brand-type-navigation)', fontWeight: 500, letterSpacing: '0.1em',
-  textDecoration: 'none', textTransform: 'uppercase', whiteSpace: 'nowrap',
+  fontFamily: SANS, fontSize: 'var(--brand-type-navigation)', fontWeight: 500, letterSpacing: '0.03em',
+  textDecoration: 'none', whiteSpace: 'nowrap',
   color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
   borderBottom: isActive ? '1px solid var(--c-ink)' : '1px solid transparent',
   padding: '4px 0',

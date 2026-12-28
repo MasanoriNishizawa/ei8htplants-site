@@ -55,7 +55,7 @@ export default function Concept() {
         {/* 植物との付き合い方（見出しと本文） */}
         <div style={{ marginTop: 80 }}>
           <h2 data-reveal style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif JP', serif", fontSize: 'var(--brand-type-subheading)', letterSpacing: '0.04em', color: 'var(--c-ink)', fontWeight: 400, margin: '0 0 40px' }}>{t('植物との付き合い方', 'Living with plants')}</h2>
-          <div data-reveal style={{ maxWidth: 750, margin: '0 auto', lineHeight: 2, fontSize: 16, color: 'var(--c-body)', textAlign: 'justify' }}>
+          <div data-reveal style={{ maxWidth: 750, margin: 0, lineHeight: 2, fontSize: 16, color: 'var(--c-body)', textAlign: 'left' }}>
             {t(
               <>
                 色と形に惹かれた一株を、毎日手入れして育てるのもいい。<br />
@@ -87,7 +87,7 @@ export default function Concept() {
                 style={{ textDecoration: 'none', color: 'inherit' }}
               >
                 <div
-                  style={{ padding: 40, background: 'var(--c-surface)', border: '1px solid var(--c-border)', transition: 'transform 0.3s ease', height: '100%', boxSizing: 'border-box' }}
+                  style={{ padding: 'clamp(24px, 3vw, 40px)', background: 'var(--c-surface)', border: '1px solid var(--c-border)', transition: 'transform 0.3s ease', height: '100%', boxSizing: 'border-box' }}
                   onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-5px)')}
                   onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
                 >

@@ -20,7 +20,7 @@ const LOCAL_SRC: Readonly<Record<string, string>> = Object.fromEntries(
  * メインの写真とロゴ（文字）は、管理画面「ページ画像の編集」で保存した URL → プロジェクト内の画像（localSrc）の順で出す。
  * 管理画面のプレビュー（編集モード）では、2つの画像に枠（PageImageSlotTarget）を重ね、草稿の URL を出す。
  *
- * 見せ方と動き（ei8htPlantsMotion.css）: 写真は上から静かにほどけ、内側に細い枠の線が引かれる。
+ * 見せ方と動き（ei8htPlantsMotion.css）: 写真は上から静かにほどける（写真の上に枠線は重ねない）。
  * 見出し・本文は順に控えめに現れる。写真はスクロールに合わせて微かに上下する。
  * 動きを減らす設定・見張りが動いていない画面では、最初から全部見える。
  * @returns ei8ht plants ブランドトップの React 要素。
@@ -48,8 +48,8 @@ export default function Ei8htPlants() {
 
       {/* ブランドの考え方と植物ラインへの入口を示すヒーロー */}
       <section className="ep-home-hero" aria-labelledby="ep-home-title">
-        {/* 写真の枠: 上から静かにほどけ、内側に細い枠の線が引かれる（e8p-unveil・e8p-framed）。スクロールで写真が微かに上下する */}
-        <figure className="ep-home-visual e8p-unveil e8p-framed" ref={heroRef} data-reveal>
+        {/* 写真の枠: 上から静かにほどける（写真の上に枠線は重ねない）（e8p-unveil）。スクロールで写真が微かに上下する */}
+        <figure className="ep-home-visual e8p-unveil" ref={heroRef} data-reveal>
           <img src={heroSrc} alt={t('手のオブジェに載る小さなアガベ', 'A small agave resting on a hand-shaped object')} />
           {/* 編集モードのときだけ、写真の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
           <PageImageSlotTarget slotKey="ei8ht-hero" />
@@ -64,7 +64,6 @@ export default function Ei8htPlants() {
             </span>
           ) : wordmark}
           {/* ロゴの下の細い罫線（文字の無い飾り。左から右へ引かれる） */}
-          <span className="e8p-rule e8p-d1" aria-hidden="true" />
           <h1 id="ep-home-title" className="e8p-title e8p-d1">{t(<>ひと株の個性と、<br /><em>暮らす。</em></>, <>Live with<br /><em>a plant’s character.</em></>)}</h1>
           {/* 植物そのもの（プラ鉢のまま）を届けるブランドであることを 1 文で伝える */}
           <p className="ep-home-lead e8p-rise e8p-d2">{t('アガベ、塊根植物、灌木。珍しい植物そのものを届けます。', 'Agaves, caudex and shrubs — rare plants, as they are.')}</p>

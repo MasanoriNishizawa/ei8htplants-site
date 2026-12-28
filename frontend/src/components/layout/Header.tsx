@@ -180,13 +180,12 @@ export default function Header() {
   const navItemStyle = (isActive: boolean): React.CSSProperties => ({
     fontSize: 'var(--brand-type-navigation)',
     fontWeight: 500,
-    letterSpacing: '0.1em',
+    letterSpacing: '0.03em',
     textDecoration: 'none',
     padding: '4px 0',
     color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
     borderBottom: isActive ? '1px solid var(--c-ink)' : '1px solid transparent',
     transition: 'color 0.2s, border-color 0.2s',
-    textTransform: 'uppercase' as const,
     whiteSpace: 'nowrap' as const,
   })
 
@@ -348,8 +347,8 @@ export default function Header() {
             end={end}
             onClick={closeMenuAndReturnFocus}
             style={({ isActive }) => ({
-              fontSize: 'var(--brand-type-navigation)', fontWeight: 500, letterSpacing: '0.1em',
-              textDecoration: 'none', textTransform: 'uppercase',
+              fontSize: 'var(--brand-type-navigation)', fontWeight: 500, letterSpacing: '0.03em',
+              textDecoration: 'none',
               color: isActive ? 'var(--c-ink)' : 'var(--c-muted)',
               borderBottom: isActive ? '1px solid var(--c-ink)' : '1px solid transparent',
               paddingBottom: 4, display: 'inline-block',

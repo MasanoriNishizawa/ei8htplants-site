@@ -73,7 +73,7 @@ const sectionTitleStyle: React.CSSProperties = {
 export default function Home() {
   // 次回のイベント（無ければ null。セクションごと出さない）
   const [nextEvent, setNextEvent] = useState<Event | null>(null)
-  // ショップの新着 4 件
+  // ショップの新着（最大 6 件。3 列で 2 行）
   const [products, setProducts] = useState<Product[]>([])
   // ジャーナルの新着 3 件
   const [articles, setArticles] = useState<Article[]>([])
@@ -100,7 +100,7 @@ export default function Home() {
       setNextEvent(sorted[0] ?? null)
     }).catch(() => {})
     // 2. 商品と記事は先頭から決まった件数だけを新着枠に渡す
-    api.products.list().then((p) => setProducts(p.slice(0, 4))).catch(() => {})
+    api.products.list().then((p) => setProducts(p.slice(0, 6))).catch(() => {})
     api.articles.list().then((a) => setArticles(a.slice(0, 3))).catch(() => {})
   }, [])
 

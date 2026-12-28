@@ -86,13 +86,13 @@ export default function Contact() {
         </div>
       ) : (
         <form onSubmit={submit} style={{ background: '#ffffff', border: '1px solid var(--c-border)', borderRadius: 4, padding: '40px' }}>
-          <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '0 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
+          <p style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '0 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
             {t('お客様情報', 'Your Information')}
           </p>
 
           {/* お名前（必須） */}
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-name`} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
+            <label htmlFor={`${uid}-name`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 6 }}>
               {t('お名前', 'Name')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <input id={`${uid}-name`} required type="text" autoComplete="name" maxLength={NAME_MAX} style={inputStyle}
@@ -102,19 +102,19 @@ export default function Contact() {
 
           {/* メールアドレス（必須） */}
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-email`} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
+            <label htmlFor={`${uid}-email`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 6 }}>
               {t('メールアドレス', 'Email')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <input id={`${uid}-email`} required type="email" autoComplete="email" style={inputStyle} placeholder="yourname@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
 
-          <p style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--c-muted)', margin: '32px 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
+          <p style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', margin: '32px 0 16px', paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
             {t('お問い合わせ内容', 'Inquiry')}
           </p>
 
           {/* お問い合わせ内容（必須） */}
           <div style={{ marginBottom: 20 }}>
-            <label htmlFor={`${uid}-message`} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
+            <label htmlFor={`${uid}-message`} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 6 }}>
               {t('内容', 'Message')} <span aria-hidden="true" style={{ color: '#c0392b' }}>*</span>
             </label>
             <textarea
@@ -145,7 +145,7 @@ export default function Contact() {
           <button
             type="submit"
             disabled={status === 'loading'}
-            style={{ width: '100%', padding: 16, background: 'var(--c-ink)', color: '#fff', border: 'none', fontSize: 16, letterSpacing: '1.5px', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'inherit', marginTop: 32, borderRadius: 4 }}
+            style={{ width: '100%', padding: 16, background: 'var(--c-ink)', color: '#fff', border: 'none', fontSize: 16, letterSpacing: '0.04em', cursor: 'pointer', fontFamily: 'inherit', marginTop: 32, borderRadius: 4 }}
           >
             {status === 'loading' ? t('送信中...', 'Sending...') : t('送信する', 'Send')}
           </button>

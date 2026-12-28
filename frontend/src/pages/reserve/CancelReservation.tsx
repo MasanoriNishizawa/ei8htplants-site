@@ -77,7 +77,7 @@ export default function CancelReservation() {
       <div style={{ maxWidth: 480, margin: '0 auto', padding: '60px 20px 80px' }}>
         {/* ページの見出し */}
         <div style={{ textAlign: 'center', marginBottom: 40, paddingBottom: 32, borderBottom: '1px solid var(--c-border)' }}>
-          <h1 style={{ fontSize: 'clamp(22px, 5vw, 32px)', fontWeight: 200, letterSpacing: '0.1em', textTransform: 'uppercase', margin: 0, color: 'var(--c-ink)' }}>
+          <h1 style={{ fontSize: 'clamp(22px, 5vw, 32px)', fontWeight: 200, letterSpacing: '0.04em', margin: 0, color: 'var(--c-ink)' }}>
             {t('予約キャンセル', 'Cancel Reservation')}
           </h1>
         </div>
@@ -106,7 +106,7 @@ export default function CancelReservation() {
 
             {/* キャンセル ID の入力欄 */}
             <div style={{ marginBottom: 24 }}>
-              <label htmlFor={inputId} style={{ display: 'block', fontSize: 12, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 8 }}>
+              <label htmlFor={inputId} style={{ display: 'block', fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', marginBottom: 8 }}>
                 {t('キャンセルID', 'Cancellation ID')}
               </label>
               <input

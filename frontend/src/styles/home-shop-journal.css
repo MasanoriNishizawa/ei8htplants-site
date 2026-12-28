@@ -158,17 +158,16 @@
   .our-brand-description { min-height: 0; }
 }
 
-/* ---- Home ショップ グリッド ----（トップの商品カード。2 列 → 600px 以上で 3 列 → 900px 以上で 4 列） */
+/* ---- Home ショップ グリッド ----（トップの商品カード。ショップ一覧 .shop-product-grid と同じ並び: 2 列 → 600px 以上で 3 列。
+   4 列にすると商品が 3 件のとき右が空くので使わない。コンテナいっぱいに広げる） */
 .home-shop-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px 16px;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 16px;
 }
 @media (min-width: 600px) {
-  .home-shop-grid { grid-template-columns: repeat(3, 1fr); }
-}
-@media (min-width: 900px) {
-  .home-shop-grid { grid-template-columns: repeat(4, 1fr); }
+  .home-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 24px; }
 }
 
 /* ---- Home ジャーナル グリッド ----（トップの記事カード。1 列、700px 以上で 2 列にして先頭の記事を 2 列分の幅にする） */

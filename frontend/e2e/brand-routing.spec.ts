@@ -122,12 +122,12 @@ test.describe('ブランドサイトと公式サイトのルーティング', ()
     // 3. XとThreadsの共有リンクに公式HOMEのURLと固定の共有文が含まれることを確認する。
     const expectedUrl = `${new URL(page.url()).origin}/`
     const expectedText = 'ei8ht plants — Collect the strange.'
-    const xShareUrl = new URL(await socialSection.getByRole('link', { name: 'Post on X' }).getAttribute('href') ?? '')
+    const xShareUrl = new URL(await socialSection.getByRole('link', { name: 'X で共有' }).getAttribute('href') ?? '')
     expect(xShareUrl.origin + xShareUrl.pathname).toBe('https://x.com/intent/tweet')
     expect(xShareUrl.searchParams.get('url')).toBe(expectedUrl)
     expect(xShareUrl.searchParams.get('text')).toBe(expectedText)
 
-    const threadsShareUrl = new URL(await socialSection.getByRole('link', { name: 'Share on Threads' }).getAttribute('href') ?? '')
+    const threadsShareUrl = new URL(await socialSection.getByRole('link', { name: 'Threads で共有' }).getAttribute('href') ?? '')
     expect(threadsShareUrl.origin + threadsShareUrl.pathname).toBe('https://www.threads.net/intent/post')
     expect(threadsShareUrl.searchParams.get('text')).toBe(`${expectedText}\n${expectedUrl}`)
   })
