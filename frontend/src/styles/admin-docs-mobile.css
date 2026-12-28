@@ -1,0 +1,35 @@
+/*
+ * 管理画面「設計書」（AdminDocs）のスマホ表示。目次を上・本文を下に並べ、目次を開閉ボタンで折りたためるようにする。
+ */
+
+@media (max-width: 768px) {
+  /* 外枠: 縦並びにする */
+  .admin-docs {
+    flex-direction: column !important;
+    min-height: 0 !important;
+  }
+  /* 目次: 横幅いっぱい・下に区切り線。上に固定せず、高さの上限も外す（ページと一緒にスクロールする） */
+  .admin-docs-toc {
+    width: auto !important;
+    max-height: none !important;
+    position: static !important;
+    border-right: none !important;
+    border-bottom: 1px solid #dddde8 !important;
+    padding: 8px 0 !important;
+    overflow-y: visible !important;
+  }
+  /* 目次の開閉ボタン: スマホだけ出す */
+  .admin-docs-toc-toggle {
+    display: inline-block !important;
+  }
+  /* 目次を閉じているときはツリーを隠す */
+  .admin-docs-toc.toc-collapsed .admin-docs-tree {
+    display: none !important;
+  }
+  /* 本文: 左右の余白を詰め、スクロールは管理画面の main に任せる */
+  .admin-docs-body {
+    padding: 16px 0 !important;
+    overflow-y: visible !important;
+    scroll-margin-top: 8px;
+  }
+}

@@ -1,0 +1,75 @@
+/*
+ * 管理画面「ページ画像の編集」（pages/admin/pageEditor/PageEditor.tsx）。クラス名は .page-editor-*。
+ */
+
+/* ---- 管理画面「ページ画像の編集」（pages/admin/pageEditor/PageEditor.tsx） ---- */
+/* ブランドのタブの並び: 下に線を引き、タブを横に並べる（狭い幅では折り返す） */
+.page-editor-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid #dddde8; }
+/* タブ1つ: 文字のリンク。選んでいるタブは濃い色の下線と太字にする */
+.page-editor-tab { padding: 10px 16px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: #555; font-size: 15px; text-decoration: none; }
+.page-editor-tab:hover { color: #1c2417; }
+.page-editor-tab.is-active { border-bottom-color: #1c2417; color: #1c2417; font-weight: 600; }
+/* 編集するページの選択欄: 長い URL でも画面幅に収め、公開 URL は折り返して表示する */
+.page-editor-pages { display: grid; gap: 8px; margin: 0 0 18px; min-width: 0; }
+.page-editor-pages-label { color: #444; font-size: 14px; font-weight: 500; }
+.page-editor-page-select { width: 100%; min-width: 0; max-width: 100%; padding: 10px 12px; border: 1px solid #c9c9d6; border-radius: 4px; background: #fff; color: #333; font-size: 15px; }
+.page-editor-page-url { color: #777; font-size: 13px; overflow-wrap: anywhere; }
+/* 上の操作の帯: 左に表示幅の切り替え、右に変更の件数と保存ボタン（狭い幅では折り返す） */
+.page-editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+/* 表示幅の切り替え: 2つのボタンをつなげた形にする */
+.page-editor-viewports { display: inline-flex; border: 1px solid #c9c9d6; border-radius: 4px; overflow: hidden; }
+.page-editor-viewport { padding: 8px 14px; border: 0; background: #fff; color: #444; font-size: 14px; cursor: pointer; }
+.page-editor-viewport + .page-editor-viewport { border-left: 1px solid #c9c9d6; }
+.page-editor-viewport.is-active { background: #1c2417; color: #fff; }
+/* 変更の件数と保存ボタンの並び */
+.page-editor-save-area { display: flex; align-items: center; gap: 12px; }
+.page-editor-count { color: #555; font-size: 14px; }
+/* 保存ボタン: 濃い色の塗り。押せないときは灰色にする */
+.page-editor-save { padding: 10px 22px; border: 0; border-radius: 4px; background: #1c2417; color: #fff; font-size: 15px; cursor: pointer; }
+.page-editor-save:disabled { background: #aaa; cursor: default; }
+/* 読み込み・保存の結果の案内（失敗は赤、成功は緑） */
+.page-editor-message { margin: 0 0 12px; font-size: 14px; line-height: 1.7; }
+.page-editor-message--error { color: #a33; }
+.page-editor-message--ok { color: #28623d; }
+/* 枠の一覧: 小さなボタンを横に並べる（狭い幅では折り返す） */
+.page-editor-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 16px; }
+.page-editor-slots-title { margin-right: 4px; color: #777; font-size: 13px; }
+/* 枠のボタン1つ: 角丸の枠線のボタン。選んでいる枠は青い塗りにする（プレビューの枠線と同じ青） */
+.page-editor-slot-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #c9c9d6; border-radius: 999px; background: #fff; color: #333; font-size: 13px; cursor: pointer; }
+.page-editor-slot-chip.is-active { border-color: #2f6fd6; background: #2f6fd6; color: #fff; }
+/* 枠のボタンの中の「変更あり」「失敗」の小さな札 */
+.page-editor-slot-changed, .page-editor-slot-failed { padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+.page-editor-slot-changed { background: #f3e2b8; color: #6b4e09; }
+.page-editor-slot-failed { background: #f5d0d0; color: #8a1f1f; }
+/* プレビューとパネルの並び: パネルがないときはプレビューだけ、あるときは右に 320px のパネルを置く */
+.page-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.page-editor-layout.has-panel { grid-template-columns: minmax(0, 1fr) 320px; }
+/* プレビューを置く枠: 幅を測って iframe を縮小する。はみ出しは隠す */
+.page-editor-stage { min-width: 0; overflow: hidden; }
+/* iframe の外枠: 縮小したあとの大きさにして、影をつける */
+.page-editor-frame-box { position: relative; overflow: hidden; margin: 0 auto; border: 1px solid #d6d6e0; background: #fff; box-shadow: 0 6px 24px rgba(30, 30, 50, .1); }
+/* iframe 本体: 表示幅の大きさのまま左上を軸に縮小する */
+.page-editor-frame { display: block; border: 0; transform-origin: 0 0; }
+/* プレビューの下の説明 */
+.page-editor-stage-note { margin: 8px 0 0; color: #777; font-size: 13px; line-height: 1.6; text-align: center; }
+/* パネル: 白いカード。PC 幅ではスクロールしても上に貼りつく */
+.page-editor-panel { position: sticky; top: 0; padding: 18px; background: #fff; border: 1px solid #dddde8; border-radius: 6px; }
+.page-editor-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.page-editor-panel-head h2 { margin: 0 0 6px; font-size: 18px; font-weight: 500; }
+.page-editor-panel-note { margin: 0 0 12px; color: #666; font-size: 13px; line-height: 1.7; }
+/* パネルの「他のページでも使われます」の案内: 同じ枠を使うページがあると分かるよう、薄い青の帯で出す */
+.page-editor-panel-shared { margin: 0 0 12px; padding: 8px 10px; border-radius: 4px; background: #eaf1fc; color: #1f4f9c; font-size: 13px; line-height: 1.7; }
+/* 今の画像のプレビュー: 縦横比を保って収め、透過画像が見えるよう薄い格子の背景を敷く */
+.page-editor-panel-preview { display: grid; place-items: center; aspect-ratio: 4 / 3; margin: 0 0 8px; overflow: hidden; border: 1px solid #e4e2dc; border-radius: 4px; background: #f5f3ef repeating-conic-gradient(#ebe8e1 0 25%, transparent 0 50%) 0 0 / 20px 20px; }
+.page-editor-panel-preview img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.page-editor-panel-preview--empty { color: #777; font-size: 14px; }
+/* 今の画像の出どころと「未保存の変更あり」の札 */
+.page-editor-panel-source { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; color: #555; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.page-editor-panel-changed { padding: 1px 6px; border-radius: 3px; background: #f3e2b8; color: #6b4e09; font-size: 12px; font-weight: 500; }
+.page-editor-panel-label { display: block; margin: 0 0 8px; color: #555; font-size: 14px; }
+.page-editor-panel-hint { margin: 0; color: #777; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+/* 狭い幅（1000px 以下）: パネルをプレビューの下に出し、貼りつけない */
+@media (max-width: 1000px) {
+  .page-editor-layout.has-panel { grid-template-columns: minmax(0, 1fr); }
+  .page-editor-panel { position: static; }
+}

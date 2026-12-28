@@ -1,0 +1,191 @@
+/*
+ * ジャーナルとショップの一覧の列（.journal-*・.shop-journal-grid・.shop-product-grid）、
+ * 公式 HOME（pages/home/ の .home-*・.brand-strip）、OUR BRANDS ページ（.our-brands-*・.our-brand-*）とそのスマホ用の配置。
+ * HOME の写真の拡大やヒーローの動きは header-home-motion.css にある。
+ */
+
+/* ---- Journal グリッド ---- */
+/* 先頭の大きな記事: 狭い画面は写真の下に文字（写真は 16:9）、860px 以上で写真 1.55 : 文字 1 の横並び（写真は 4:3） */
+.journal-featured-grid {
+  grid-template-columns: 1fr;
+}
+.journal-featured-img {
+  aspect-ratio: 16/9;
+}
+@media (min-width: 860px) {
+  .journal-featured-grid {
+    grid-template-columns: 1.55fr 1fr;
+    gap: 52px;
+    align-items: center;
+  }
+  .journal-featured-img {
+    aspect-ratio: 4/3;
+  }
+}
+/* 残りの記事の一覧: 1 列 → 600px 以上で 2 列 → 960px 以上で 3 列 */
+.journal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 48px 36px;
+}
+@media (min-width: 600px) {
+  .journal-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 960px) {
+  .journal-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ---- Shop Journal グリッド (4カラム) ----（ショップの記事カード。2 列 → 600px 以上で 4 列） */
+.shop-journal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 12px;
+}
+@media (min-width: 600px) {
+  .shop-journal-grid { grid-template-columns: repeat(4, 1fr); gap: 20px 16px; }
+}
+
+/* ---- Shop Product グリッド (3カラム) ----（ショップの商品カード。2 列 → 600px 以上で 3 列） */
+.shop-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 32px 16px;
+}
+@media (min-width: 600px) {
+  .shop-product-grid { grid-template-columns: repeat(3, 1fr); gap: 36px 24px; }
+}
+
+/* 公式 HOME のヒーロー、ブランド紹介帯、次の行動への導線。写真の上にコピーを重ね、下部に3ブランドを並べる */
+.home-hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(820px, calc(100svh - 64px)); display: flex; align-items: center; padding: 84px 8vw 78px; background: #e7e8dd; }
+.home-hero-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 58%; transform-origin: center 58%; }
+.home-hero-wash { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgba(236,238,227,.94) 0%, rgba(236,238,227,.78) 37%, rgba(236,238,227,.08) 75%), linear-gradient(0deg, rgba(20,25,18,.18), transparent 26%); }
+.home-hero-copy { width: min(650px, 58vw); }
+.home-hero-copy > img { display: block; width: clamp(150px, 16vw, 230px); height: auto; margin-bottom: clamp(30px, 5vh, 54px); }
+.home-hero-copy h1 { margin: 0; color: #252b23; font: 400 var(--brand-type-display)/1.42 var(--font-serif); letter-spacing: .045em; }
+.home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 32px; }
+.home-brands-section { padding-top: 86px; background: var(--c-bg); }
+.home-brands-heading { display: flex; justify-content: space-between; align-items: end; gap: 36px; padding: 0 clamp(20px, 5vw, 72px) 42px; }
+.home-brands-heading h2 { margin: 0; color: var(--c-ink); font: 400 var(--brand-type-title)/1.25 var(--font-serif); }
+.home-brands-intro { display: flex; align-items: end; gap: 28px; max-width: 570px; }
+.home-brands-intro p { max-width: 350px; margin: 0; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
+.home-brands-section .brand-strip { height: clamp(300px, 42vw, 570px); }
+.home-brands-section .brand-strip-item { min-width: 0; }
+.home-brands-section .brand-strip-item:nth-child(3) { color: #26261e; }
+.home-brands-section .brand-strip-item:nth-child(3) > div:last-child { filter: drop-shadow(0 1px 8px rgba(0,0,0,.35)); }
+.home-action { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr .8fr; align-items: center; gap: 8vw; min-height: 540px; padding: 88px 10vw; overflow: hidden; color: #f1efe5; background: #283528; }
+/* OUR BRANDS ページの導入、ブランドカード、各カード内の写真・説明・遷移リンク */
+.our-brands-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-height: min(560px, calc(100svh - 64px)); padding: 80px 10vw 94px; overflow: hidden; background: var(--c-bg); }
+.our-brands-hero-copy { position: relative; z-index: 1; max-width: 730px; }
+.our-brands-hero h1 { margin: 0; color: var(--c-ink); font: 400 var(--brand-type-display)/1.2 var(--font-serif); letter-spacing: .02em; }
+.our-brands-hero-copy > p { max-width: 510px; margin: 32px 0 0; color: #5f625a; font-size: var(--brand-type-body); line-height: 1.8; }
+.our-brands-hero-copy .site-link { margin-top: 24px; }
+.our-brands-collection { padding: 94px clamp(20px, 6vw, 84px) 110px; background: var(--c-bg); border-top: 1px solid var(--c-border); }
+.our-brands-section-heading { max-width: 1320px; margin: 0 auto 42px; }
+.our-brands-section-heading h2 { margin: 0; color: var(--c-ink); font: 400 var(--brand-type-title)/1.25 var(--font-serif); }
+.our-brands-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; max-width: 1320px; margin: 0 auto; }
+.our-brand-card { position: relative; isolation: isolate; display: flex; min-height: clamp(430px, 48vw, 620px); align-items: end; overflow: hidden; padding: clamp(22px, 3vw, 42px); color: #fff; text-decoration: none; }
+.our-brand-card-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1s cubic-bezier(.22,1,.36,1); }
+.our-brand-card:hover .our-brand-card-photo { transform: scale(1.045); }
+.our-brand-card-shade { position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, rgba(13,18,14,.84) 0%, rgba(13,18,14,.28) 57%, rgba(13,18,14,.05) 100%); }
+.our-brand-card--3 .our-brand-card-shade { background: linear-gradient(0deg, rgba(25,27,24,.74), rgba(25,27,24,.06) 86%); }
+.our-brand-card-content { position: relative; z-index: 1; width: 100%; }
+.our-brand-logo { display: block; width: auto; max-width: min(90%, 220px); height: 43px; margin-bottom: 24px; object-fit: contain; object-position: left center; filter: brightness(0) invert(1); }
+.our-brand-card-content > p { margin: 0 0 10px; color: rgba(255,255,255,.9); font-size: var(--brand-type-label); letter-spacing: .08em; }
+.our-brand-card h3 { margin: 0 0 14px; font: 400 var(--brand-type-subheading)/1.3 var(--font-serif); }
+.our-brand-description { display: block; min-height: 3.6em; color: rgba(255,255,255,.92); font-size: var(--brand-type-body); line-height: 1.75; }
+.our-brand-visit { display: inline-flex; align-items: center; gap: 10px; margin-top: 22px; padding: 6px 0; border-bottom: 1px solid currentColor; color: #fff; font-size: var(--brand-type-navigation); letter-spacing: .08em; }
+
+/* ---- Brand grow-strip ----
+   トップページの 3 ブランドのカードの帯。PC は横に並べ、広げたカードの幅を 0.85 秒かけて変える。
+   767px 以下は高さ 240px のカードを縦に並べ、幅の動きを止める */
+.brand-strip {
+  overflow: hidden;
+  display: flex;
+  height: clamp(260px, 38vw, 520px);
+}
+.brand-strip-item {
+  overflow: hidden;
+  position: relative;
+  transition: flex 0.85s cubic-bezier(.22,1,.36,1);
+  text-decoration: none;
+  display: block;
+}
+/* ブランド専用ヘッダーのナビゲーション: 項目が縮まず横並びを保つ */
+.brand-site-header nav { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .brand-strip {
+    flex-direction: column;
+    height: auto;
+  }
+  .brand-strip-item {
+    height: 240px;
+    flex: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 900px) {
+  /* OUR BRANDS のカード一覧: 900px 以下では 2 列にし、カード高さを縮めて3枚目を全幅に広げる */
+  .our-brands-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .our-brand-card { min-height: 500px; }
+  .our-brand-card--3 { grid-column: 1 / -1; min-height: 440px; }
+}
+@media (max-width: 767px) {
+  /* 公式 HOME と OUR BRANDS の各セクションをスマートフォン幅に合わせて縦並びへ切り替える */
+  .home-hero { min-height: min(790px, calc(100svh - 64px)); align-items: flex-start; padding: 74px 24px 74px; }
+  .home-hero-photo { object-position: 57% center; }
+  .home-hero-wash { background: linear-gradient(180deg, rgba(236,238,227,.86) 0%, rgba(236,238,227,.58) 46%, rgba(20,25,18,.12) 100%), linear-gradient(90deg, rgba(236,238,227,.35), transparent 90%); }
+  .home-hero-copy { width: 100%; }
+  .home-hero-copy > img { width: 148px; margin-bottom: 36px; }
+  .home-hero-copy h1 { font-size: var(--brand-type-title); line-height: 1.55; }
+  .home-hero-actions { margin-top: 24px; }
+  .home-brands-section { padding-top: 62px; }
+  .home-brands-heading { align-items: flex-start; flex-direction: column; gap: 18px; padding: 0 24px 30px; }
+  .home-brands-heading h2 { font-size: var(--brand-type-title); }
+  .home-brands-intro { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .home-brands-section .brand-strip { height: auto; }
+  .home-brands-section .brand-strip-item { height: 300px; }
+  .home-action { grid-template-columns: 1fr; gap: 32px; min-height: 0; padding: 70px 24px; }
+  .our-brands-hero { display: block; min-height: 0; padding: 72px 24px 84px; }
+  .our-brands-hero h1 { position: relative; z-index: 1; font-size: var(--brand-type-display); line-height: 1.2; }
+  .our-brands-hero-copy > p { position: relative; z-index: 1; max-width: 340px; margin-top: 24px; }
+  .our-brands-collection { padding: 70px 20px 78px; }
+  .our-brands-section-heading { margin-bottom: 28px; }
+  .our-brands-section-heading h2 { font-size: var(--brand-type-title); }
+  .our-brands-grid { grid-template-columns: 1fr; gap: 14px; }
+  .our-brand-card, .our-brand-card--3 { grid-column: auto; min-height: 480px; padding: 26px; }
+  .our-brand-logo { height: 38px; margin-bottom: 20px; }
+  .our-brand-card h3 { font-size: var(--brand-type-subheading); }
+  .our-brand-description { min-height: 0; }
+}
+
+/* ---- Home ショップ グリッド ----（トップの商品カード。2 列 → 600px 以上で 3 列 → 900px 以上で 4 列） */
+.home-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px 16px;
+}
+@media (min-width: 600px) {
+  .home-shop-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 900px) {
+  .home-shop-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ---- Home ジャーナル グリッド ----（トップの記事カード。1 列、700px 以上で 2 列にして先頭の記事を 2 列分の幅にする） */
+.home-journal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+}
+.home-journal-featured {
+  grid-column: span 1;
+}
+@media (min-width: 700px) {
+  .home-journal-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 32px;
+  }
+  .home-journal-featured {
+    grid-column: span 2;
+  }
+}

@@ -1,0 +1,64 @@
+/*
+ * 管理画面の外枠（.admin-root）とサイドメニュー（.admin-sidebar）、スマホ用のヘッダー。AdminLayout に当たる。
+ */
+
+/* 管理画面全体の外枠（AdminLayout のルート）: 画面の高さいっぱい（100vh を先に、対応環境では 100dvh でアドレスバーを除いた高さ）。中身は main がスクロールする */
+.admin-root {
+  display: flex;
+  height: var(--app-height, 100vh); /* 既定は 100vh。dvh 非対応ブラウザでは viewportHeight.ts が設定した値 */
+  overflow: hidden;
+}
+@supports (height: 100dvh) {
+  /* dvh 対応ブラウザ: アドレスバーを除いた高さ */
+  .admin-root { height: 100dvh; }
+}
+
+/* ---- Admin レスポンシブ ----
+   管理画面のサイドメニュー（AdminLayout）。768px 以下は隠して、開いたときだけ左に固定した引き出しとして出し、
+   スマホ用のヘッダーと閉じるボタンを出す。769px 以上は常に左に置き、スマホ用の部品を隠す。
+   インラインスタイルを上書きするため !important を付けている */
+@media (max-width: 768px) {
+  .admin-sidebar {
+    display: none !important;
+  }
+  .admin-sidebar.drawer-open {
+    display: flex !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    height: auto !important;
+    z-index: 200 !important;
+    overscroll-behavior: contain;
+    overflow-y: auto !important;
+  }
+  .admin-menu-close {
+    display: block !important;
+  }
+  .admin-mobile-header {
+    display: flex !important;
+  }
+}
+@media (min-width: 769px) {
+  /* PC のサイドメニュー: 画面の高さに合わせ、項目が収まらないときはメニューの中だけ縦にスクロールする
+     （親の AdminLayout が height:100vh; overflow:hidden のため、ここで止めないと下の項目に届かない） */
+  .admin-sidebar {
+    display: flex !important;
+    position: static !important;
+    height: var(--app-height, 100vh) !important;
+    z-index: auto !important;
+    overflow-y: auto !important;
+  }
+  .admin-menu-close {
+    display: none !important;
+  }
+  .admin-mobile-header {
+    display: none !important;
+  }
+}
+@supports (height: 100dvh) {
+  /* dvh 対応ブラウザ: PC のサイドメニューの高さをアドレスバーを除いた高さにする */
+  @media (min-width: 769px) {
+    .admin-sidebar { height: 100dvh !important; }
+  }
+}

@@ -1,0 +1,147 @@
+/*
+ * ブランドページとワークショップページの共通部品。
+ * 上部のサブナビ（.brand-subnav）、ワークショップ（.wspage-*）、ラインのカード（.brand-line-grid）、ギャラリー（.gallery-*）。
+ * サブナビのスマホ用の左寄せは public-mobile.css にある。
+ */
+
+/* ---- Brand pages（ブランドページ・ワークショップページ） ---- */
+/* サブナビの帯: スクロールしてもヘッダーの直下に貼り付く、半透明でぼかした帯 */
+.brand-subnav {
+  position: sticky;
+  top: 64px;
+  z-index: 90;
+  background: rgba(242,242,242,0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--c-border);
+  flex-shrink: 0;
+}
+.brand-site { --brand-site-header-height: 82px; }
+.brand-site .brand-subnav { top: var(--brand-site-header-height); }
+/* サブナビの中身: リンクを中央に横並び。はみ出したら横にスクロールする（スクロールバーは隠す） */
+.brand-subnav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.brand-subnav-inner::-webkit-scrollbar { display: none; }
+/* サブナビのリンク: 大文字の薄い緑の文字。選択中・ホバーで濃くし、選択中は下線を付ける */
+.brand-subnav-inner a {
+  font-size: 16px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #8a9a7e;
+  text-decoration: none;
+  padding: 15px 18px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.2s, border-color 0.2s;
+  display: block;
+}
+.brand-subnav-inner a:hover { color: #1c2417; }
+.brand-subnav-inner a.subnav-active { color: #1c2417; border-bottom-color: #1c2417; }
+
+/* ワークショップページのヒーロー: 紺の帯（中央を明るくする円形のグラデーションを ::before で重ねる） */
+.wspage-hero {
+  min-height: 60vh;
+  background: #1e3272;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 80px 20px 60px;
+  position: relative;
+  overflow: hidden;
+}
+.wspage-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 65% at 50% 55%, #2e4898 0%, #1e3272 100%);
+  pointer-events: none;
+}
+
+/* ワークショップページの About: 左に写真、右に文章の 2 列（680px 以下で 1 列） */
+.wspage-about-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  align-items: start;
+}
+
+/* ワークショップページの Contents: カード 3 列（680px 以下で 1 列） */
+.wspage-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+/* コンセプトページの 3 ラインのカード: 1 列（768px 以上で 2 列） */
+.brand-line-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 30px;
+  margin-top: 40px;
+}
+
+/* ギャラリーの写真の一覧: 220px 以上の正方形を入るだけ並べる（600px 以下は 140px 以上） */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 15px;
+}
+/* 写真 1 枚の枠（正方形・角丸・押すと拡大表示） */
+.gallery-item {
+  position: relative;
+  aspect-ratio: 1/1;
+  overflow: hidden;
+  background: #f9f9f9;
+  cursor: zoom-in;
+  border-radius: 4px;
+}
+/* 枠いっぱいに切り抜いた写真。マウスを乗せると少し拡大して暗くする */
+.gallery-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.25,0.46,0.45,0.94), filter 0.4s ease;
+  display: block;
+}
+.gallery-item:hover img { transform: scale(1.08); filter: brightness(0.9); }
+/* ギャラリーの写真を包むボタン: ボタンの既定の見た目（枠線・余白・背景）を消し、写真いっぱいに広げる */
+button.gallery-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  font: inherit;
+}
+/* キーボードで選んだ写真: 写真の内側に枠線を出して、どれを選んでいるか分かるようにする */
+button.gallery-item:focus-visible {
+  outline: 2px solid var(--c-ink);
+  outline-offset: -2px;
+}
+/* キーボードで選んだ写真もマウスを乗せたときと同じく拡大して暗くする */
+button.gallery-item:focus-visible img { transform: scale(1.08); filter: brightness(0.9); }
+
+/* ブランドページの各セクション: サブナビのリンクで移ったとき、ヘッダーとサブナビ（計 116px）の下に見出しが来るようにする */
+.brand-section {
+  scroll-margin-top: 116px;
+}
+
+@media (max-width: 680px) {
+  .wspage-about-grid { grid-template-columns: 1fr; gap: 32px; }
+  .wspage-features { grid-template-columns: 1fr; }
+}
+@media (min-width: 768px) {
+  .brand-line-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+}

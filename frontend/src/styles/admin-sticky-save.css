@@ -1,0 +1,22 @@
+/*
+ * 管理画面のスマホ用の調整の続き。
+ * 画面下に貼り付く保存の帯（.admin-sticky-save。送料設定）と、ページ画像の編集の選択欄の文字の大きさ。
+ */
+
+/* ---- スマホ用: 管理画面の画面下に貼り付く保存の帯（.admin-sticky-save。送料設定） ----
+   管理画面の本文の左右の余白（16px）の分だけ外へ広げ、白い背景を画面の横幅いっぱいにする。
+   一覧の上に重なって見えるので、上に薄い影を付けて帯だと分かるようにする */
+@media (max-width: 768px) {
+  .admin-sticky-save {
+    margin-left: -16px;
+    margin-right: -16px;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+    box-shadow: 0 -4px 8px -4px rgba(0, 0, 0, 0.12);
+    z-index: 5;
+  }
+  /* ページ画像の編集の「編集するページ」の選択欄: 長い選択肢（ページ名と URL）が切れないよう、文字を少し小さくする */
+  .page-editor-page-select {
+    font-size: 14px !important;
+  }
+}

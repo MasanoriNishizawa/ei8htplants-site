@@ -1,0 +1,59 @@
+/*
+ * 公開ページのスマホ用の調整。
+ * イベントのカードの写真（EventPreview の .ep-photo）、フッターの包み（Layout の .site-footer-wrap）、塗りの角ボタン、
+ * ブランドページのサブナビ、横にスクロールする表の案内（.scroll-hint）。base.css・brand-pages.css の指定を上書きする。
+ */
+
+/* ---- スマホ用: イベントのカードの写真（EventPreview の .ep-photo） ----
+   PC・タブレットは縦長（3:4）の枠で切り抜くが、1 列表示の 599px 以下では、横長の告知画像の文字が切れて読めなくなる。
+   枠の縦横比を写真に合わせ、写真を切り抜かずに全体を見せる。前へ・次へのボタンは枠の上下の真ん中に置いたまま */
+@media (max-width: 599px) {
+  /* 写真の枠: 縦横比の固定をやめ、中の写真の高さに合わせる */
+  .ep-photo {
+    aspect-ratio: auto !important;
+  }
+  /* 拡大表示のボタンと写真: 高さを写真本来の比率にし、切り抜き（cover）をしない */
+  .ep-photo > button:first-of-type,
+  .ep-photo img {
+    height: auto !important;
+  }
+}
+
+/* ---- スマホ用: 公式サイトのフッターの包み（.site-footer-wrap。Layout.tsx） ----
+   右下に固定したチャットボタンが、フッターの最後の行（著作権表示など）を隠さないよう、767px 以下では下に 64px の余白を足す。
+   余白の色はフッターと同じ生成りにする */
+.site-footer-wrap {
+  background: var(--c-bg);
+}
+@media (max-width: 767px) {
+  .site-footer-wrap {
+    padding-bottom: 64px;
+  }
+  /* 塗りの角ボタン（.site-btn）: 文字が 2 行になるときも中央にそろえ、行間をやや詰める */
+  .site-btn {
+    text-align: center;
+    line-height: 1.5;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    letter-spacing: .06em;
+  }
+}
+
+/* ---- スマホ用: ブランドページ上部のサブナビ（.brand-subnav-inner） ----
+   中央寄せのまま横にあふれると、左端が画面の外に出てスクロールしても見えなくなる（「AT OIDES」と途中から始まる）。
+   768px 以下では左寄せにして、最初は左端のリンクから見えるようにする */
+@media (max-width: 768px) {
+  .brand-subnav-inner {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- 横にスクロールする表の案内（.scroll-hint）: PC では隠し、スマホ（767px 以下）だけ出す ---- */
+.scroll-hint {
+  display: none;
+}
+@media (max-width: 767px) {
+  .scroll-hint {
+    display: block;
+  }
+}

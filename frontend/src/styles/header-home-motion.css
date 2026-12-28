@@ -1,0 +1,61 @@
+/*
+ * 公式サイトのヘッダー（Header）の言語切り替えボタンと、公式 HOME（pages/home/）の動き。
+ * サムネイルの拡大（.home-zoom-img）、ヒーローの写真の拡大とコピーの表示（.home-hero-photo・.home-hero-copy）。
+ */
+
+/* ---- Header: 言語切り替えボタン（EN / JA）。ホバー・キーボード選択で文字と枠線を濃くする ---- */
+.header-lang-btn {
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  background: none;
+  border: 1px solid var(--c-border);
+  color: var(--c-muted);
+  cursor: pointer;
+  padding: 4px 10px;
+  transition: color 0.2s, border-color 0.2s;
+}
+.header-lang-btn:hover,
+.header-lang-btn:focus-visible {
+  color: var(--c-ink);
+  border-color: var(--c-ink);
+}
+
+/* ---- Home: 商品・記事のサムネイル。ホバー・キーボード選択で画像を少し拡大する ---- */
+.home-zoom-img {
+  transition: transform 0.6s cubic-bezier(.22,1,.36,1);
+}
+.home-shop-card:hover .home-zoom-img,
+.home-shop-card:focus-visible .home-zoom-img {
+  transform: scale(1.05);
+}
+.home-journal-card:hover .home-zoom-img,
+.home-journal-card:focus-visible .home-zoom-img {
+  transform: scale(1.03);
+}
+
+/* ---- Home: ヒーローの大きな写真のゆっくりした拡大と、コピーのふわっとした表示 ----
+   写真（.home-hero-photo）は 20 秒かけて 1.00 → 1.05 倍に拡大して止まる。
+   コピー（.home-hero-copy）は読み込み直後に 8px 下から 0.6 秒で現れる（Home.tsx が .is-loaded を付ける）。
+   管理画面のプレビュー（.is-static）と、OS の「動きを減らす」設定では動かさない。transform と opacity だけを動かす */
+@keyframes home-hero-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* ヒーローの写真: 20 秒かけてゆっくり拡大し、最後の大きさで止める */
+  .home-hero:not(.is-static) .home-hero-photo {
+    animation: home-hero-zoom 20s ease-out forwards;
+  }
+  /* ヒーローのコピー: 読み込み前は少し透明にして 8px 下げておく */
+  .home-hero:not(.is-static) .home-hero-copy {
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity .6s ease-out .1s, transform .6s ease-out .1s;
+  }
+  /* ヒーローのコピー: 読み込み後は元の位置・不透明に戻す */
+  .home-hero.is-loaded .home-hero-copy {
+    opacity: 1;
+    transform: none;
+  }
+}

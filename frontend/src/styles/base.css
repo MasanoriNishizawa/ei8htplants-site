@@ -1,0 +1,201 @@
+/*
+ * サイト全体の土台。
+ * Tailwind の読み込み、:root の変数（色・文字サイズ・書体）、公式サイト側の配色（.site-theme。Layout・StoreLayout）、
+ * 共通のボタンとリンク（.site-btn・.site-link）、ふわっとした表示（data-reveal。hooks/useReveal.ts）、全要素と body の基本設定。
+ */
+
+/* Tailwind の基本スタイル・部品・ユーティリティを読み込む */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 色の変数（画面のインラインスタイルから var(--c-...) で使う）。ダークモードでも明るい配色のままにする */
+:root {
+  color-scheme: only light;
+  /* ページの背景（薄い灰色） */
+  --c-bg:        #f2f2f2;
+  /* カード・ヘッダーなどの面（白） */
+  --c-surface:   #ffffff;
+  /* 見出し・強調の文字 */
+  --c-ink:       #424242;
+  /* 本文の文字 */
+  --c-body:      #424242;
+  /* 控えめな文字（補足・未選択のリンク） */
+  --c-muted:     #9e9e9e;
+  /* さらに薄い文字（小さな見出し・著作権表示） */
+  --c-faint:     #bdbdbd;
+  /* 枠線・区切り線 */
+  --c-border:    #dadada;
+  /* ブランドの濃い緑 */
+  --c-green:     #2d4a27;
+  /* Habitat Oides の紺（Workshop の印など） */
+  --c-blue:      #1e3272;
+  /* 公開ブランドページで共通利用する文字サイズ階層 */
+  --brand-type-meta: 12px;
+  --brand-type-caption: 13px;
+  --brand-type-label: 14px;
+  --brand-type-navigation: 14px;
+  --brand-type-brand-name: 20px;
+  --brand-type-body: 16px;
+  --brand-type-body-small: 15px;
+  --brand-type-emphasis: 18px;
+  --brand-type-icon: 20px;
+  --brand-type-subheading: clamp(22px, 2.6vw, 32px);
+  --brand-type-heading: clamp(28px, 3.6vw, 46px);
+  --brand-type-title: clamp(32px, 4.2vw, 54px);
+  --brand-type-display: clamp(38px, 5vw, 64px);
+  --brand-type-display-large: clamp(64px, 12vw, 120px);
+  --brand-type-mobile-index: 44px;
+}
+
+/* スマートフォン用のブランド文字サイズ階層: 大見出し・タイトルなどを画面幅に合わせて縮小する */
+@media (max-width: 767px) {
+  :root {
+    --brand-type-display: clamp(36px, 10vw, 48px);
+    --brand-type-display-large: clamp(54px, 16vw, 84px);
+    --brand-type-title: clamp(30px, 8vw, 40px);
+    --brand-type-heading: clamp(26px, 7vw, 36px);
+    --brand-type-subheading: clamp(21px, 5.8vw, 28px);
+    --brand-type-mobile-index: 38px;
+  }
+}
+
+/* 書体の変数（見出しは明朝、本文はゴシック。index.html で読み込んでいる Google Fonts を流用する） */
+:root {
+  /* 見出し用の明朝体（欧文は Cormorant Garamond、和文は Noto Serif JP） */
+  --font-serif: 'Cormorant Garamond', 'Noto Serif JP', serif;
+  /* 本文用のゴシック体 */
+  --font-sans: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+}
+
+/*
+ * 公式サイト側の配色（.site-theme）。
+ * Layout・StoreLayout が、公式サイト・ei8ht plants ブランド・ショップのページだけをこの枠で包む
+ * （Habitat Oides の /habitatoides 配下・HUE の /hue・管理画面は包まないので、今までの配色のまま）。
+ * 枠は display: contents なので並びには影響せず、CSS 変数と文字の設定だけを中のページへ引き継ぐ。
+ */
+.site-theme {
+  display: contents;
+  /* 地の色: 1 色のエクリュ（生成り）にそろえる */
+  --c-bg:      #f8f7f3;
+  /* 見出し・強調の文字（エクリュの地で読みやすい、少し緑みの墨色） */
+  --c-ink:     #2f312b;
+  /* 本文の文字 */
+  --c-body:    #3d3f39;
+  /* 補足の文字: エクリュの地とのコントラスト比が約 5:1（4.5:1 以上）になる濃さ */
+  --c-muted:   #6b6b63;
+  /* さらに控えめな文字も、読める濃さ（コントラスト比 4.5:1 以上）にそろえる */
+  --c-faint:   #6f6f67;
+  /* 枠線・区切り線（エクリュに合わせた温かみのある灰色） */
+  --c-border:  #dedbd1;
+  /* 写真が無いときの下地など、文字以外に使う薄い色 */
+  --c-placeholder: #e9e7df;
+  /* 本文: 16px・行間 1.75 を基準にする（各ページの個別指定があればそちらが優先） */
+  font-size: 16px;
+  line-height: 1.75;
+}
+/* 公式サイト側を開いているあいだは、ページの外側（スクロールの端など）に見える body の地もエクリュにする */
+body:has(.site-theme) {
+  background-color: #f8f7f3;
+}
+/* 公式サイト側の見出し（h1・h2）: 個別に書体を指定していないものは明朝体にする。
+   後ろに書いたクラスごとの指定（.home-brands-heading h2 など）があればそちらが優先される */
+.site-theme h1,
+.site-theme h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+}
+/* 公式サイト側の em（日本語の見出しの強調）: 和文に偽の斜体が掛からないよう、立体のまま色だけで強調する */
+.site-theme h1 em,
+.site-theme h2 em {
+  font-style: normal;
+}
+
+/* ---- 公式サイト側のボタン（2 種類だけ使う） ---- */
+/* 1. 塗りの角ボタン（.site-btn）: 濃い墨色の地に生成りの文字。角は丸めない */
+.site-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 28px;
+  border: 1px solid var(--c-ink);
+  border-radius: 0;
+  background: var(--c-ink);
+  color: #f8f7f3;
+  font-family: var(--font-sans);
+  font-size: var(--brand-type-navigation);
+  font-weight: 400;
+  letter-spacing: .1em;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+/* 塗りの角ボタン: マウスを乗せた・キーボードで選んだときは少し明るい墨色にする */
+.site-btn:hover,
+.site-btn:focus-visible {
+  background: #4a4d44;
+  border-color: #4a4d44;
+}
+/* 2. 下線リンク（.site-link）: 文字と細い下線だけ。矢印などの記号は後ろに付ける */
+.site-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: none;
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--brand-type-navigation);
+  font-weight: 400;
+  letter-spacing: .08em;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* 下線リンク: マウスを乗せた・キーボードで選んだときは補足色にして反応を示す */
+.site-link:hover,
+.site-link:focus-visible {
+  color: var(--c-muted);
+}
+
+/* ---- 公式サイト側の控えめな動き（見出し・カードのふわっとした表示） ----
+   data-reveal を付けた要素に当てる。hooks/useReveal.ts（Layout・StoreLayout で動かす）が、見張りを始めると
+   html 要素に data-reveal-ready を付け、要素が画面に入ったら data-revealed を付ける。
+   見張りが動いていない画面（管理画面のプレビューなど）では隠さない。
+   動かすのは opacity と transform だけ（高さ・位置が変わらないので、レイアウトのずれは起きない）。
+   OS の「動きを減らす」設定のときは、最初から表示したままにする */
+@media (prefers-reduced-motion: no-preference) {
+  /* 見張り中の要素: 0.55 秒で opacity と位置を戻すトランジション */
+  html[data-reveal-ready] [data-reveal] {
+    transition: opacity .55s ease-out, transform .55s ease-out;
+  }
+  /* 画面に入る前: 透明にし、8px 下げておく */
+  html[data-reveal-ready] [data-reveal]:not([data-revealed]) {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* すべての要素: 幅・高さに余白と枠線を含める */
+* {
+  box-sizing: border-box;
+}
+
+/* ページ本体: 細めのゴシック体・広めの行間と字間・背景色 */
+body {
+  font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  font-weight: 300;
+  line-height: 2.1;
+  letter-spacing: 0.04em;
+  background-color: var(--c-bg);
+  color: var(--c-ink);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}

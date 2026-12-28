@@ -1,0 +1,142 @@
+/*
+ * 管理画面「設計書」（AdminDocs）の本文（.docs-markdown）と、BlockEditor の追加ボタンの列（.block-editor-addbar）。
+ * 「設計書」の目次の PC / スマホの切り替えは admin-docs-toc-pc.css と admin-docs-mobile.css にある。
+ */
+
+/* Markdown docs viewer（管理画面「設計書」の本文。.docs-markdown の中の見出し・リスト・コード・表などの見た目） */
+.docs-markdown {
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--c-body);
+  max-width: 860px;
+}
+/* 大見出し: 明朝体・下線つき */
+.docs-markdown h1 {
+  font-family: 'Cormorant Garamond', 'Noto Serif JP', serif;
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  margin: 0 0 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dddde8;
+  color: var(--c-ink);
+}
+/* 中見出し: 太字・薄い下線つき */
+.docs-markdown h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 36px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #ebebf0;
+  color: var(--c-ink);
+}
+/* 小見出し */
+.docs-markdown h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 24px 0 8px;
+  color: var(--c-ink);
+}
+/* さらに小さな見出し */
+.docs-markdown h4 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 16px 0 6px;
+  color: var(--c-body);
+}
+/* 段落・リスト */
+.docs-markdown p { margin: 0 0 12px; }
+.docs-markdown ul, .docs-markdown ol {
+  padding-left: 20px;
+  margin: 0 0 12px;
+}
+.docs-markdown li { margin-bottom: 4px; }
+/* 文中のコード: 等幅・薄い灰色の背景・赤い文字 */
+.docs-markdown code {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 12.5px;
+  background: #f5f5f7;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: #c0392b;
+}
+/* コードのかたまり: 枠つきの灰色の箱。折り返さず横にスクロールする */
+.docs-markdown pre {
+  background: #f5f5f7;
+  border: 1px solid #dddde8;
+  border-radius: 4px;
+  padding: 16px;
+  overflow-x: auto;
+  margin: 0 0 16px;
+  white-space: pre;
+  line-height: 1.5;
+  font-family: 'M PLUS 1 Code', 'SFMono-Regular', Consolas, 'Courier New', monospace;
+  font-size: 13px;
+}
+/* かたまりの中のコードは、文中のコードの背景・色を外して箱の設定に従う */
+.docs-markdown pre code {
+  background: none;
+  padding: 0;
+  color: var(--c-body);
+  font-size: inherit;
+  white-space: inherit;
+  line-height: inherit;
+}
+/* 表: 短い表は本文幅まで広げ、本文幅を超える列は表内の横スクロールで読む */
+.docs-markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+/* 表のマス: 枠線つき。長い文字は 300px で折り返す */
+.docs-markdown th, .docs-markdown td {
+  border: 1px solid #dddde8;
+  padding: 8px 12px;
+  text-align: left;
+  min-width: 60px;
+  max-width: 300px;
+  word-break: break-word;
+}
+/* 表の見出しのマス: 灰色の背景・太字・折り返さない */
+.docs-markdown th {
+  background: #f5f5f7;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+/* 引用: 左に線を引いた薄い文字 */
+.docs-markdown blockquote {
+  border-left: 3px solid #dddde8;
+  margin: 0 0 12px;
+  padding: 4px 16px;
+  color: var(--c-muted);
+}
+/* リンクの色（緑）と区切り線 */
+.docs-markdown a { color: #2d6a4f; }
+.docs-markdown hr {
+  border: none;
+  border-top: 1px solid #dddde8;
+  margin: 24px 0;
+}
+
+/* ---- 管理画面 BlockEditor: ブロックのあいだの「+ 見出し / + テキスト / + 画像」の列 ---- */
+/* 普段は薄く表示し、マウスを乗せたとき・キーボードでボタンを選んだときに濃くする */
+.block-editor-addbar {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  padding: 6px 0;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+.block-editor-addbar:hover,
+.block-editor-addbar:focus-within {
+  opacity: 1;
+}

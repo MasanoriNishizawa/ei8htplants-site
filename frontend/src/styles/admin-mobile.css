@@ -1,0 +1,81 @@
+/*
+ * 管理画面のスマホ用の調整。
+ * 一覧の表をカード状に並べる .admin-card-table と、フォームを 1 列にする .admin-date-pair・.admin-form-2col。
+ * カードの中では、global-adjustments.css の .admin-sticky-col（操作の列の右端固定）を打ち消す。
+ */
+
+/* ---- スマホ用: 管理画面の表をカード状に縦に並べる（商品・会員・注文・収支の一覧。表の class="admin-card-table"） ----
+   768px 以下では、見出しの行を隠し、1 行を 1 枚のカードにする。各セルの data-label を項目名として左に出す。
+   セルのインラインスタイル（padding・nowrap・背景色）を上書きするため !important を付けている */
+@media (max-width: 768px) {
+  /* 表・本体・行・セル: 表の仕組みをやめて縦積みのブロックにする */
+  .admin-card-table,
+  .admin-card-table tbody,
+  .admin-card-table tr,
+  .admin-card-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  /* 表全体: 表のインラインの枠線・背景（PC 用）を外し、カードの束を 1 本の枠で囲まない */
+  .admin-card-table {
+    border: none !important;
+    background: transparent !important;
+  }
+  /* 見出しの行: 項目名は各セルの左に出すので隠す */
+  .admin-card-table thead {
+    display: none;
+  }
+  /* 1 行 = 1 枚のカード: 白い背景と薄い枠線、カードの間に余白 */
+  .admin-card-table tr {
+    background: #fff;
+    border: 1px solid #dddde8 !important;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+  }
+  /* セル: 左に項目名の幅（7em）を空け、折り返しを許す。右寄せ・中央寄せは左寄せにそろえる */
+  .admin-card-table td {
+    position: relative;
+    padding: 4px 0 4px 7em !important;
+    border: 0 !important;
+    white-space: normal !important;
+    text-align: left !important;
+    min-height: 24px;
+  }
+  /* 項目名のないセル（画像・操作ボタン・イベント名）: 左の余白を付けない */
+  .admin-card-table td[data-label=""] {
+    padding-left: 0 !important;
+  }
+  /* 項目名: セルの左端に小さい灰色の文字で出す */
+  .admin-card-table td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 6.5em;
+    font-size: 12px;
+    color: var(--c-muted);
+    font-weight: 400;
+  }
+  /* 右端固定の操作列: カードの中では固定をやめる（普通に流す） */
+  .admin-card-table td.admin-sticky-col {
+    position: relative;
+    box-shadow: none;
+    background: transparent !important;
+  }
+}
+
+/* ---- スマホ用: イベントフォームの開始日・終了日（class="admin-date-pair"）と、取扱店の追加フォーム（class="admin-form-2col"）を縦に並べる ----
+   2 列のままだと右の日付欄が画面の右にはみ出すため、768px 以下では 1 列にし、日付欄は枠の幅に収める */
+@media (max-width: 768px) {
+  /* 日付欄を囲む grid: 1 列にする（インラインの 2 列指定を上書きするため !important） */
+  .admin-date-pair,
+  .admin-form-2col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  /* 日付の入力欄: iOS で中身の幅に引っ張られて広がらないよう、枠の幅に固定する */
+  .admin-date-pair input[type="date"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

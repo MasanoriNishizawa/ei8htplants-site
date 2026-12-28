@@ -1,0 +1,14 @@
+/*
+ * 管理画面「設計書」（AdminDocs）の目次の開閉ボタンを PC で隠す。
+ * スマホ用の指定は admin-docs-mobile.css にある（読み込み順を変えないため、別のファイルに分けている）。
+ */
+
+/* ---- 管理画面「設計書」（AdminDocs）のレスポンシブ ----
+   769px 以上: 目次（.admin-docs-toc）を左に固定幅で置き、開閉ボタンは隠して目次は常に表示する。
+   768px 以下: 目次を上・本文（.admin-docs-body）を下に縦に並べ、目次は開閉ボタンで折りたためるようにする。
+   インラインスタイルを上書きするため !important を付けている */
+@media (min-width: 769px) {
+  .admin-docs-toc-toggle {
+    display: none !important;
+  }
+}

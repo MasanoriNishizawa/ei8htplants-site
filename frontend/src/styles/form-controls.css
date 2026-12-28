@@ -1,0 +1,34 @@
+/*
+ * 入力欄まわりの共通設定。公開ページと管理画面の両方に当たる。
+ * 入力カーソルの表示、スマホでの文字 16px（iOS の自動拡大を防ぐ）、数値欄の増減ボタンを消す .num-plain。
+ */
+
+/* サイト全体: フォーム以外の要素をクリックしても入力カーソル（|の点滅）を出さない。
+   文字の選択・コピーはそのまま使えるように user-select ではなく caret-color で消す */
+body {
+  caret-color: transparent;
+}
+/* 入力欄・テキストエリア・編集可能な要素では入力カーソルを通常どおり表示する */
+input,
+textarea,
+[contenteditable]:not([contenteditable="false"]) {
+  caret-color: auto;
+}
+
+/* スマホ幅: 入力欄の文字を 16px にそろえる。
+   iOS Safari は 16px 未満の入力欄を選ぶと画面を自動で拡大してしまうため。
+   各画面がインラインで fontSize を指定しているので !important で上書きする */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* 数値の入力欄（class="num-plain"。管理画面の収支・価格計算）: Chrome・Safari の上下の増減ボタンを消す */
+.num-plain::-webkit-outer-spin-button,
+.num-plain::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

@@ -1,0 +1,38 @@
+/*
+ * 商品ページ（pages/shop/ShopProduct.tsx）の写真・購入ボックス・説明の並び（.shop-product-*）。
+ */
+
+/* ---- 商品ページ（ShopProduct）の並び ----
+   スマホ（899px 以下）: 写真 → 購入ボックス → 説明の順に 1 列。
+   PC（900px 以上）: 左の列に写真と説明、右の列に購入ボックス（名前・価格・購入）の 2 列。購入ボックスはスクロールしても上に留まる */
+.shop-product-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "media" "buy" "body";
+  gap: 32px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px clamp(20px, 4vw, 48px) 64px;
+}
+/* 写真・購入ボックス・説明を、それぞれの場所に置く */
+.shop-product-media { grid-area: media; }
+.shop-product-buy { grid-area: buy; }
+.shop-product-body { grid-area: body; }
+@media (min-width: 900px) {
+  /* 左 1.15 : 右 0.85 の 2 列。右の列は購入ボックスが 2 行ぶんの高さを使う */
+  .shop-product-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);
+    grid-template-areas: "media buy" "body buy";
+    /* 1 行目は写真の高さちょうど、余った高さは 2 行目（説明）に回し、写真と説明のあいだを空けすぎない */
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(40px, 5vw, 72px);
+    row-gap: 40px;
+    padding-top: 48px;
+  }
+  /* 購入ボックス: ヘッダー（64px）の下に留まる。中身の高さだけを使う */
+  .shop-product-buy {
+    position: sticky;
+    top: 88px;
+    align-self: start;
+  }
+}

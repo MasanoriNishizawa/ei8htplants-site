@@ -1,0 +1,55 @@
+/*
+ * 右下のチャットボタン（.chat-fab。components/layout/Layout.tsx の ChatFab）。
+ */
+
+/* ---- 右下のチャットボタン（.chat-fab。Layout.tsx の ChatFab。文字だけのボタン） ---- */
+/* ボタンの周りに広がって消える影の輪（3 秒ごとに繰り返す） */
+@keyframes fab-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(45,58,36,0.35), 0 6px 24px rgba(0,0,0,0.18); }
+  60% { box-shadow: 0 0 0 10px rgba(45,58,36,0), 0 6px 24px rgba(0,0,0,0.18); }
+}
+/* ボタン本体: 画面右下に固定した、濃い緑の丸い横長ボタン */
+.chat-fab {
+  position: fixed;
+  bottom: 28px;
+  right: 24px;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px;
+  height: 48px;
+  background: #2d3a24;
+  color: #fff;
+  border-radius: 999px;
+  text-decoration: none;
+  font-family: 'Cormorant Garamond', 'Noto Serif JP', serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  animation: fab-pulse 3s ease-in-out infinite;
+  transition: background 0.25s, transform 0.2s;
+  white-space: nowrap;
+}
+/* マウスを乗せたとき: 少し明るい緑にして 2px 浮かせる */
+.chat-fab:hover {
+  background: #3a4e2d;
+  transform: translateY(-2px);
+}
+/* ラベルの右の小さな薄緑の丸（受付中の印） */
+.chat-fab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a8c897;
+  flex-shrink: 0;
+}
+/* ラベル: PC は "AI Concierge"、スマホは "AI" だけ */
+.chat-fab-label-full { display: inline; }
+.chat-fab-label-short { display: none; }
+@media (max-width: 767px) {
+  /* スマホ: ボタンを小さくして角に寄せ、本文に重なる面積を減らす（高さ 40px・文字 13px・下 14px・右 12px） */
+  .chat-fab { padding: 0 16px; gap: 6px; height: 40px; font-size: 13px; bottom: 14px; right: 12px; }
+  .chat-fab-label-full { display: none; }
+  .chat-fab-label-short { display: inline; }
+}

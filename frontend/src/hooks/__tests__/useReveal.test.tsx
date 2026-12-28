@@ -137,8 +137,8 @@ describe('useRevealObserver', () => {
     expect(fakes[0].observed.has(late)).toBe(false)
   })
 
-  it('index.css は「動きを減らす」設定が無いときだけ（no-preference）data-reveal を隠し、見張り中の html だけが対象', () => {
-    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
+  it('styles/base.css（index.css から読み込む）は「動きを減らす」設定が無いときだけ（no-preference）data-reveal を隠し、見張り中の html だけが対象', () => {
+    const css = readFileSync(resolve(__dirname, '../../styles/base.css'), 'utf-8')
     const start = css.indexOf('@media (prefers-reduced-motion: no-preference)')
     expect(start).toBeGreaterThan(-1)
     const block = css.slice(start, css.indexOf('/* すべての要素', start))

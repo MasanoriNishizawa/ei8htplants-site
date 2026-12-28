@@ -1,0 +1,128 @@
+/*
+ * 画面ごとの列の並びと、PC / スマホの表示の切り替え。
+ * メニューボタン（Header）、予約ページ、管理画面の予約一覧、イベントのカード（EventPreview）、注文手続き（Checkout）、
+ * イベント固有サイト（EventSite）、イベント一覧（Events）。
+ */
+
+/* ---- ハンバーガーボタン（Header のモバイルメニューの開閉ボタン。PC では隠し、768px 以下で出す） ---- */
+.menu-btn {
+  display: none;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 5px;
+  z-index: 1100;
+}
+
+/* ---- 予約ページ 2カラムレイアウト ---- */
+.reserve-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 40px;
+  align-items: start;
+}
+/* 720px 以上: 左（イベント情報）2 : 右（フォーム）3 の 2 列 */
+@media (min-width: 720px) {
+  .reserve-layout {
+    grid-template-columns: 2fr 3fr;
+    gap: 56px;
+  }
+}
+
+/* ---- 管理画面 予約一覧 カード/テーブル切り替え ---- */
+/* PC はテーブル、767px 以下はカードの一覧を出す */
+.reservation-cards { display: none; flex-direction: column; gap: 8px; }
+.reservation-table { display: block; }
+@media (max-width: 767px) {
+  .reservation-cards { display: flex; }
+  .reservation-table { display: none; }
+}
+
+/* ---- EventPreview 横並びレイアウト（Home用） ---- */
+/* 狭い画面では写真と文字を縦に並べる（インラインの flexDirection を !important で上書き） */
+.ep-horizontal {
+  flex-direction: column !important;
+}
+/* 700px 以上: 左に写真（幅 50%）、右に文字の横並び */
+@media (min-width: 700px) {
+  .ep-horizontal {
+    flex-direction: row !important;
+  }
+  .ep-horizontal > :first-child {
+    width: 50%;
+    flex-shrink: 0;
+  }
+  .ep-horizontal > :last-child {
+    flex: 1;
+  }
+}
+
+/* ---- 注文手続き（Checkout）のレイアウト ----
+   狭い画面は 1 列（入力フォームの下に注文サマリー）、768px 以上で左にフォーム 1.3 : 右にサマリー 1 の 2 列。
+   minmax(0, …) で、長い商品名などがあっても列が広がらないようにする */
+.checkout-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .checkout-layout {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 48px;
+  }
+}
+
+/* ---- イベント固有サイト 2カラムレイアウト（EventSite。狭い画面は 1 列、700px 以上で写真 2 : 情報 3） ---- */
+.event-site-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: start;
+}
+@media (min-width: 700px) {
+  .event-site-layout {
+    grid-template-columns: 2fr 3fr;
+    gap: 36px;
+  }
+}
+
+/* ---- イベントフィルター PC/モバイル切り替え（Events。719px 以下はボタンの行を隠してプルダウンを出す） ---- */
+.filter-pc     { display: flex; flex-direction: column; gap: 10px; }
+.filter-mobile { display: none; }
+
+@media (max-width: 719px) {
+  .filter-pc     { display: none; }
+  .filter-mobile { display: flex; flex-direction: column; gap: 12px; }
+}
+
+/* ---- イベントグリッド（Events のカードの一覧。1 列 → 600px 以上で 2 列 → 900px 以上で 3 列） ---- */
+.events-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+/* 768px 以下: PC のナビを隠し、ハンバーガーボタンを出す */
+@media (max-width: 768px) {
+  .menu-btn {
+    display: block;
+  }
+  .header-nav-desktop {
+    display: none !important;
+  }
+}
+
+@media (min-width: 600px) {
+  .events-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* 900px 以上: イベントの一覧を 3 列にする */
+@media (min-width: 900px) {
+  .events-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
