@@ -160,4 +160,38 @@ describe('Events ページ', () => {
       expect(vi.mocked(api.events.list)).toHaveBeenCalledWith(true)
     })
   })
+  it('?workshop=1 で開くと、最初からワークショップ開催のイベントだけが表示される', async () => {
+    // ワークショップの案内ページからのリンク用。WS なしのイベントは出ない
+    vi.mocked(api.events.list).mockResolvedValue([
+      makeEvent({ id: 'ev-ws', name: 'WSありイベント', has_workshop: true }),
+      makeEvent({ id: 'ev-no', name: 'WSなしイベント', has_workshop: false, start_date: '2099-10-01' }),
+    ])
+    render(
+      <MemoryRouter initialEntries={['/events?workshop=1']}>
+        <Events />
+      </MemoryRouter>
+    )
+    await waitFor(() => {
+      expect(screen.getByText('WSありイベント')).toBeDefined()
+    })
+    expect(screen.queryByText('WSなしイベント')).toBeNull()
+    // 絞り込みボタンが押された状態になっている
+    expect(screen.getAllByRole('button', { name: /Workshop/ })[0].getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('?workshop=1 がなければ、WS なしのイベントも表示される', async () => {
+    vi.mocked(api.events.list).mockResolvedValue([
+      makeEvent({ id: 'ev-ws', name: 'WSありイベント', has_workshop: true }),
+      makeEvent({ id: 'ev-no', name: 'WSなしイベント', has_workshop: false, start_date: '2099-10-01' }),
+    ])
+    render(
+      <MemoryRouter initialEntries={['/events']}>
+        <Events />
+      </MemoryRouter>
+    )
+    await waitFor(() => {
+      expect(screen.getByText('WSなしイベント')).toBeDefined()
+    })
+    expect(screen.getByText('WSありイベント')).toBeDefined()
+  })
 })

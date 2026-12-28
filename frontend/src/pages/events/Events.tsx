@@ -22,8 +22,10 @@ export default function Events() {
   const [brandFilter, setBrandFilter] = useState<string | null>(null)
   // 選んでいる月（YYYY-MM のキー。言語を切り替えても絞り込みが外れないよう、表示の文字ではなくキーで持つ）
   const [monthFilter, setMonthFilter] = useState<string | null>(null)
+  // ?workshop=1 で開かれたら、最初からワークショップ開催のイベントだけに絞る（ワークショップの案内ページからのリンク用）
+  const workshopFromUrl = params.get('workshop') === '1'
   // ワークショップありだけに絞るなら true
-  const [workshopFilter, setWorkshopFilter] = useState<boolean | null>(null)
+  const [workshopFilter, setWorkshopFilter] = useState<boolean | null>(workshopFromUrl ? true : null)
   // 今の表示言語（月の表示に使う）
   const { lang } = useLang()
   // 現在の表示言語に合わせて文言を選ぶ翻訳関数
@@ -36,8 +38,9 @@ export default function Events() {
   useEffect(() => {
     setBrandFilter(null)
     setMonthFilter(null)
-    setWorkshopFilter(null)
-  }, [isPast])
+    // URL に ?workshop=1 があれば、切り替え後もワークショップの絞り込みを保つ
+    setWorkshopFilter(workshopFromUrl ? true : null)
+  }, [isPast, workshopFromUrl])
 
   // 1. 開始日の順に並べたイベント（今後は近い順、過去は新しい順）
   const sorted = useMemo(

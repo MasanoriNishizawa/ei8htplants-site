@@ -40,3 +40,16 @@ describe('HabitatOidesWorkshop の参加費', () => {
     expect(screen.queryByText('1,000円')).toBeNull()
   })
 })
+
+describe('HabitatOidesWorkshop の開催イベントへのリンク', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('ワークショップ開催のイベントだけに絞った一覧（?workshop=1）へ向かう', () => {
+    localStorage.setItem('site-lang', 'ja')
+    renderPage()
+    const link = screen.getByRole('link', { name: '開催イベントを見る' })
+    expect(link.getAttribute('href')).toContain('/official/events?workshop=1')
+  })
+})
