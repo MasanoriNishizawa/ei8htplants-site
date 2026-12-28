@@ -102,6 +102,24 @@ describe('ヘッダー・フッターのトップへのリンク', () => {
     expect(document.querySelector('a[aria-label="ei8ht plants ブランドホーム"]')).toHaveAttribute('href', '/ei8htplants')
   })
 
+  it('FE-FA-12 ブランド用ヘッダーは、自分のページ（Home・Our Story・Plants・Shop・Official Site）と他ブランドのサイト（別のまとまり・新しいタブ）を分けて表示する', async () => {
+    renderLayoutAt('/ei8htplants')
+    await screen.findAllByRole('navigation', { name: 'ei8ht plants' })
+    // 自分のページのまとまりには、他ブランドのリンクを含めない
+    const own = Array.from(document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="ei8ht plants"] a'))
+    expect(own.map((a) => a.textContent?.trim())).toEqual(expect.arrayContaining(['Home', 'Our Story', 'Plants', 'Shop', 'Official Site']))
+    expect(own.some((a) => /Habitat Oides|HUE/.test(a.textContent ?? ''))).toBe(false)
+    // 自分のページは同じタブで開く（別タブ指定なし）
+    own.forEach((a) => expect(a.getAttribute('target')).toBeNull())
+    // 他ブランドのまとまりには Habitat Oides と HUE だけがあり、新しいタブで開く
+    const others = Array.from(document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Other brand sites"] a'))
+    expect(others.map((a) => a.textContent?.trim())).toEqual(expect.arrayContaining(['Habitat Oides', 'HUE by ei8ht plants']))
+    others.forEach((a) => {
+      expect(a.getAttribute('target')).toBe('_blank')
+      expect(a.getAttribute('href')).toMatch(/^https:\/\//)
+    })
+  })
+
   it('FE-FA-05 フッターの「Home」は /、ei8ht plants のブランドリンクは https://ei8htplants.com/ei8htplants', () => {
     render(
       <LangProvider>

@@ -28,6 +28,7 @@
 }
 /* PC とモバイルメニューのリンク: 公式サイトのヘッダー（Header.tsx）と同じゴシック体・文字サイズ・字間にそろえる */
 .ep-brand-header-nav a,
+.ep-brand-header-switcher a,
 .ep-brand-header-mobile nav a {
   color: var(--c-muted);
   font-family: var(--font-sans);
@@ -41,14 +42,22 @@
 /* ナビのリンク: マウスを乗せた・キーボードで選んだときは濃い文字にする */
 .ep-brand-header-nav a:hover,
 .ep-brand-header-nav a:focus-visible,
+.ep-brand-header-switcher a:hover,
+.ep-brand-header-switcher a:focus-visible,
 .ep-brand-header-mobile nav a:hover {
   color: var(--c-ink);
 }
-/* 公式サイトへのリンク: 枠で囲まず、ほかのナビ項目と同じ文字リンクにする（矢印で外への移動を示す） */
-.ep-brand-header-nav .ep-brand-header-official,
-.ep-brand-header-mobile nav .ep-brand-header-official {
-  color: var(--c-ink);
+/* ヘッダー右側: 自分のページ・他ブランド・言語ボタンを横に並べる入れ物 */
+.ep-brand-header-right { display: flex; align-items: center; gap: clamp(20px, 3vw, 42px); }
+/* 他ブランドのサイト: 左に縦線を引いて自分のページと区切り、大文字にせずブランド名どおりに表示する（Habitat Oides・HUE のヘッダーと同じ） */
+.ep-brand-header-switcher {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 26px);
+  padding-left: clamp(16px, 2vw, 24px);
+  border-left: 1px solid var(--c-border);
 }
+.ep-brand-header-switcher a { text-transform: none; letter-spacing: 0.05em; }
 /* 言語切り替え: 公式サイトのヘッダーの言語ボタン（.header-lang-btn）と同じ、細い枠の小さなボタン */
 .ep-brand-header-language {
   padding: 4px 10px;
@@ -67,7 +76,7 @@
   .ep-brand-header { height: 58px; }
   .ep-brand-header-logo img { height: 24px; }
   /* 横並びナビを隠し、開閉式のメニューを有効にする */
-  .ep-brand-header-nav { display: none; }
+  .ep-brand-header-right { display: none; }
   .ep-brand-header-mobile { display: block; position: relative; }
   /* モバイルメニューの開閉ラベル: マーカーを消してブランド書体で表示 */
   .ep-brand-header-mobile summary {
@@ -82,7 +91,7 @@
   /* summary の既定マーカーを Chrome / Safari で隠す */
   .ep-brand-header-mobile summary::-webkit-details-marker { display: none; }
   /* 開いたメニュー: summary の右下に重ねる縦並びのパネル */
-  .ep-brand-header-mobile nav {
+  .ep-brand-header-mobile > div {
     position: absolute;
     top: 34px;
     right: -12px;
@@ -96,6 +105,12 @@
     border: 1px solid var(--c-border);
     box-shadow: 0 12px 28px rgb(35 39 31 / 12%);
   }
+  /* パネル内の各まとまり: 縦に並べる */
+  .ep-brand-header-mobile nav { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+  /* スマホのメニュー内でも、他ブランドの名前は大文字にせずブランド名どおりに表示する */
+  .ep-brand-header-mobile .ep-brand-header-switcher a { text-transform: none; letter-spacing: 0.05em; }
+  /* スマホでは他ブランドのまとまりを上に罫線を引いて区切る（縦線は使わない） */
+  .ep-brand-header-mobile .ep-brand-header-switcher { flex-direction: column; align-items: flex-start; gap: 18px; padding: 18px 0 0; border-left: 0; border-top: 1px solid var(--c-border); align-self: stretch; }
 }
 
 /* ei8ht plants のブランド内ページ: ページ背景を統一し、見出しを明朝体の軽いウェイトで表示する */
