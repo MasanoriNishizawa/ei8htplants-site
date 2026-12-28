@@ -31,6 +31,13 @@ const PRODUCTION_HOSTS = [
   'huebyei8htplants.com', 'www.huebyei8htplants.com',
 ]
 
+/**
+ * クロスドメイン計測の対象ドメイン（本番の 3 つのサイト）。
+ * 公式サイトとブランド専用ドメインの間をリンクで移動した訪問者を、別の訪問者・別の参照元として数えず、同じ訪問として続けて数えるために、
+ * これらのドメインへのリンクに GA が _gl という印を付ける（受け取る側は印を読んで同じ訪問者として扱う）。www 付きも含めるため、先頭の www は付けない
+ */
+const LINKER_DOMAINS = ['ei8htplants.com', 'habitatoides.com', 'huebyei8htplants.com']
+
 /** GA の dataLayer と gtag 関数の型（window に生やす） */
 declare global {
   interface Window {
@@ -145,6 +152,8 @@ export function loadGtag(): void {
     // eslint-disable-next-line prefer-rest-params
     window.dataLayer!.push(arguments)
   }
+  // 1-1. クロスドメイン計測: 3 つのサイトの間を移動しても同じ訪問として数える（js・config より前に設定する決まり）
+  window.gtag('set', 'linker', { domains: LINKER_DOMAINS })
   window.gtag('js', new Date())
   // 2. 自動のページビューは止める（SPA の画面遷移は trackPageView で送る）。
   //    GA が自動で送るスクロール・クリックなどにも、秘密のクエリを外した URL を使わせる

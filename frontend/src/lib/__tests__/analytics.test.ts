@@ -119,12 +119,23 @@ describe('loadGtag', () => {
     expect(scripts).toHaveLength(1)
     expect((scripts[0] as HTMLScriptElement).src).toBe(`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`)
     expect((scripts[0] as HTMLScriptElement).async).toBe(true)
-    // dataLayer には js と config の2つだけが積まれる（2回目の呼び出しでは増えない）
+    // dataLayer には set（linker）・js・config の3つだけが積まれる（2回目の呼び出しでは増えない）
     const calls = (window.dataLayer ?? []).map((a) => Array.from(a as ArrayLike<unknown>))
-    expect(calls).toHaveLength(2)
-    expect(calls[1][0]).toBe('config')
-    expect(calls[1][1]).toBe(GA_MEASUREMENT_ID)
-    expect(calls[1][2]).toMatchObject({ send_page_view: false })
+    expect(calls).toHaveLength(3)
+    expect(calls[2][0]).toBe('config')
+    expect(calls[2][1]).toBe(GA_MEASUREMENT_ID)
+    expect(calls[2][2]).toMatchObject({ send_page_view: false })
+  })
+
+  it('クロスドメイン計測: 3 つのサイトのドメインを linker に設定し、js・config より前に積む', async () => {
+    const { loadGtag } = await import('../analytics')
+    loadGtag()
+    const calls = (window.dataLayer ?? []).map((a) => Array.from(a as ArrayLike<unknown>))
+    // 先頭が set linker（js・config より前）
+    expect(calls[0][0]).toBe('set')
+    expect(calls[0][1]).toBe('linker')
+    expect(calls[0][2]).toEqual({ domains: ['ei8htplants.com', 'habitatoides.com', 'huebyei8htplants.com'] })
+    expect(calls[1][0]).toBe('js')
   })
 
   it('最初の設定の URL からも秘密のクエリを外す', async () => {
