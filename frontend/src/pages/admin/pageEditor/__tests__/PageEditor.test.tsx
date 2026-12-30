@@ -128,6 +128,29 @@ describe('PageEditor（ページ画像の編集）', () => {
     expect(frame().style.width).toBe('390px')
   })
 
+  it('狭い画面（1000px 以下）では、枠を選ぶとパネルまでスクロールする。広い画面ではスクロールしない', async () => {
+    // jsdom には scrollIntoView・matchMedia がないので、差し込んで呼ばれるかを見る
+    const scrollSpy = vi.fn()
+    Element.prototype.scrollIntoView = scrollSpy
+    const originalMatchMedia = window.matchMedia
+    try {
+      // 狭い画面: (max-width: 1000px) に合う
+      window.matchMedia = ((query: string) => ({ matches: query.includes('max-width: 1000px') })) as unknown as typeof window.matchMedia
+      await renderEditor()
+      fireEvent.click(screen.getByTestId('page-editor-slot-ei8ht-hero'))
+      expect(scrollSpy).toHaveBeenCalledTimes(1)
+      // 広い画面: 合わない（パネルは右に出るのでスクロールしない）
+      scrollSpy.mockClear()
+      window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia
+      fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
+      fireEvent.click(screen.getByTestId('page-editor-slot-ei8ht-hero'))
+      expect(scrollSpy).not.toHaveBeenCalled()
+    } finally {
+      window.matchMedia = originalMatchMedia
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
   it('枠の一覧から選ぶとその枠のパネルが出て、閉じると消える', async () => {
     await renderEditor()
     fireEvent.click(screen.getByTestId('page-editor-slot-ei8ht-hero'))

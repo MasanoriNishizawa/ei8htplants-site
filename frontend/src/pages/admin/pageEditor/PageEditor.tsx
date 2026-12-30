@@ -54,7 +54,8 @@ export default function PageEditor() {
   // URL の :brand と :page
   const { brand, page } = useParams()
   // プレビューの表示幅（ブランド・ページを切り替えても引き継ぐ）
-  const [viewport, setViewport] = useState<Viewport>('pc')
+  // 初期値は、画面が狭いとき（スマホ・600px 以下）はスマホ幅、それ以外は PC 幅（PC 幅のプレビューをスマホで見ると 3 割ほどに縮んで枠をタップしづらいため）
+  const [viewport, setViewport] = useState<Viewport>(() => (window.innerWidth <= 600 ? 'sp' : 'pc'))
   // 1. ブランドの確認
   if (!isPageImageBrand(brand)) return <Navigate to="/admin/page-editor/ei8htplants" replace />
   // 2. ページの確認（省いたら home、定義にないページならそのブランドの home へ）
@@ -195,6 +196,15 @@ function PageEditorBrand({ brand, page, viewport, onViewportChange }: PageEditor
   const selectedSlot = page.slots.find(({ key }) => key === selectedKey) ?? null
   // 今のページで、プレビューへ送る選んでいる枠のキー（今のページの枠でなければ null）
   const selectedKeyOnPage = selectedSlot?.key ?? null
+
+  // 0. 枠を選んだとき、画面が狭くてパネルがプレビューの下に出る場合（1000px 以下。CSS の切り替えと同じ幅）は、
+  //    パネルが見えるところまでスクロールする（スマホでは、タップしても画面に何も出ないように見えるのを防ぐ）。
+  //    プレビュー側のクリックでも枠の一覧からでも、選んだ枠が変わったときに動く
+  useEffect(() => {
+    if (!selectedKeyOnPage) return
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 1000px)').matches) return
+    document.querySelector('[data-testid="page-editor-panel"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [selectedKeyOnPage])
 
   // 1. 保存済みの URL を読み込む
   useEffect(() => {

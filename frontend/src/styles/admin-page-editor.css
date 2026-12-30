@@ -72,4 +72,10 @@
 @media (max-width: 1000px) {
   .page-editor-layout.has-panel { grid-template-columns: minmax(0, 1fr); }
   .page-editor-panel { position: static; }
+  /* 指で押しやすいよう、枠の一覧のボタン・表示幅のボタンの高さを 40px 以上にする */
+  .page-editor-slot-chip { min-height: 40px; padding: 8px 16px; }
+  .page-editor-viewport { min-height: 40px; }
+  /* パネルの「ファイルを選択」ボタン: 見つけやすく押しやすいよう、大きく濃い色にする（画像を選ぶのが、このパネルの主な操作のため） */
+  .page-editor-panel input[type="file"] { font-size: 14px; }
+  .page-editor-panel input[type="file"]::file-selector-button { min-height: 48px; margin-right: 12px; padding: 8px 24px; border: 0; border-radius: 4px; background: #2f6fd6; color: #fff; font-size: 15px; cursor: pointer; }
 }
