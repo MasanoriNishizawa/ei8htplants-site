@@ -2,6 +2,10 @@ import { Link } from 'react-router-dom'
 import { TEXT_LOGO } from '../../lib/brand/brands'
 import { useLang } from '../../lib/lang/lang'
 import { BRAND_SITE_URLS } from '../../lib/brand/siteHost'
+import { officialShopBrandPath } from '../../lib/shop/shopBrands'
+
+/** Shop のリンク先（公式ショップを、ei8ht plants のチェックが入った状態で開く） */
+const SHOP_PATH = officialShopBrandPath('ei8htplants')
 
 /**
  * ei8ht plants ブランドページ専用ヘッダー。公式サイトのグローバルナビと分ける。
@@ -27,7 +31,7 @@ export default function Ei8htPlantsHeader() {
           <Link to="/ei8htplants">Home</Link>
           <Link to="/ei8htplants/about">Our Story</Link>
           <Link to="/ei8htplants/plants">Plants</Link>
-          <Link to="/ei8htplants/shop">Shop</Link>
+          <Link to={SHOP_PATH}>Shop</Link>
           <Link to="/">Official Site</Link>
         </nav>
         {/* 2. 他ブランドのサイト（別のドメイン。縦線で区切り、新しいタブで開く） */}
@@ -45,7 +49,7 @@ export default function Ei8htPlantsHeader() {
             <Link to="/ei8htplants" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Home</Link>
             <Link to="/ei8htplants/about" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Our Story</Link>
             <Link to="/ei8htplants/plants" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Plants</Link>
-            <Link to="/ei8htplants/shop" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Shop</Link>
+            <Link to={SHOP_PATH} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Shop</Link>
             <Link to="/" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open') }}>Official Site</Link>
           </nav>
           <nav className="ep-brand-header-switcher" aria-label="Other brand sites">

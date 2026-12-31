@@ -4,7 +4,8 @@ import { CartProvider } from './lib/cart/cart'
 import { LangProvider } from './lib/lang/lang'
 import Layout from './components/layout/Layout'
 import StoreLayout from './components/layout/StoreLayout'
-import { ShopScopeRoute, EI8HTPLANTS_SHOP_SCOPE, HABITAT_OIDES_SHOP_SCOPE, HUE_SHOP_SCOPE } from './lib/shop/shopScope'
+import { LegacyShopRedirect } from './components/shop/LegacyShopRedirect'
+import { LEGACY_SHOP_SLUGS } from './lib/shop/legacyShopRedirect'
 import PageLoading from './components/loadError/PageLoading'
 import LoadErrorBoundary from './components/loadError/LoadErrorBoundary'
 import Home from './pages/home/Home'
@@ -210,39 +211,22 @@ export default function App() {
             <Route path="/admin/*" element={<AdminDomainRedirect />} />
             <Route path="/*" element={<HueSite />} />
           </> : <>
+          {/* ブランド別ショップの旧 URL（一覧・カート・購入手続き・注文完了・商品）は公式ショップへ転送する。
+              計測（Analytics）が旧 URL の page_view を送らないよう、Layout・StoreLayout の外に置く */}
+          {LEGACY_SHOP_SLUGS.flatMap((slug) => (
+            ['', '/cart', '/checkout', '/order/complete', '/:id'].map((page) => (
+              <Route key={`${slug}${page}`} path={`/${slug}/shop${page}`} element={<LegacyShopRedirect slug={slug} />} />
+            ))
+          ))}
           {/* 公開ページ（大きいヘッダー・フッター・チャットボタン付き） */}
           <Route element={<Layout />}>
             {/* ei8ht plants のブランドページは /ei8htplants 配下に置く（/ は会社の公式ホーム） */}
             <Route path="/ei8htplants" element={<Ei8htPlants />} />
             <Route path="/ei8htplants/about" element={<Ei8htPlantsAbout />} />
             <Route path="/ei8htplants/plants" element={<Ei8htPlantsPlants />} />
-            {/* ei8ht plants ブランドのショップ（ブランドの商品だけ。購入手続き・完了もブランドのパス配下。既存の /official/checkout 等は別に残す） */}
-            <Route element={<ShopScopeRoute scope={EI8HTPLANTS_SHOP_SCOPE} />}>
-              <Route path="/ei8htplants/shop" element={<Shop />} />
-              <Route path="/ei8htplants/shop/cart" element={<Cart />} />
-              <Route path="/ei8htplants/shop/checkout" element={<Checkout />} />
-              <Route path="/ei8htplants/shop/order/complete" element={<OrderComplete />} />
-              <Route path="/ei8htplants/shop/:id" element={<ShopProduct />} />
-            </Route>
             <Route path="/habitatoides" element={<MovedToBrandSiteRedirect toPath="/" />} />
             <Route path="/habitatoides/workshop" element={<MovedToBrandSiteRedirect toPath="/workshop" />} />
-            {/* Habitat Oides のショップ（カートを全ブランドで共有するため ei8htplants.com に置く。checkout・order/complete を :id より先に定義） */}
-            <Route element={<ShopScopeRoute scope={HABITAT_OIDES_SHOP_SCOPE} />}>
-              <Route path="/habitatoides/shop" element={<Shop />} />
-              <Route path="/habitatoides/shop/cart" element={<Cart />} />
-              <Route path="/habitatoides/shop/checkout" element={<Checkout />} />
-              <Route path="/habitatoides/shop/order/complete" element={<OrderComplete />} />
-              <Route path="/habitatoides/shop/:id" element={<ShopProduct />} />
-            </Route>
             <Route path="/hue" element={<MovedToBrandSiteRedirect brand="hue" toPath="/" />} />
-            {/* HUE のショップ（Habitat Oides と同じ作り） */}
-            <Route element={<ShopScopeRoute scope={HUE_SHOP_SCOPE} />}>
-              <Route path="/hue/shop" element={<Shop />} />
-              <Route path="/hue/shop/cart" element={<Cart />} />
-              <Route path="/hue/shop/checkout" element={<Checkout />} />
-              <Route path="/hue/shop/order/complete" element={<OrderComplete />} />
-              <Route path="/hue/shop/:id" element={<ShopProduct />} />
-            </Route>
 
             {/* 公式サイトのホームは /。それ以外のページは /official 配下にまとめる（予約メールのリンクなどを守るため） */}
             <Route path="/" element={<Home />} />

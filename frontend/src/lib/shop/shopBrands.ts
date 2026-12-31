@@ -3,9 +3,19 @@
  */
 import { PRODUCT_BRANDS, type ProductBrand } from '../api/api'
 import { BRAND } from '../brand/brands'
+import { OFFICIAL_SHOP_SCOPE } from './shopScope'
 
 /** 絞り込みに使う URL クエリの名前（複数選ぶと ?brand=habitat-oides&brand=hue のように繰り返す） */
 export const BRAND_QUERY_KEY = 'brand'
+
+/**
+ * 1 つのブランドにチェックが入った状態の公式ショップのパスを作る（各ブランドのサイトから公式ショップへのリンク・旧 URL の転送で使う）
+ * @param brand - チェックを入れるブランド
+ * @returns 公式ショップのパス（例: '/official/shop?brand=hue'）
+ */
+export function officialShopBrandPath(brand: ProductBrand): string {
+  return `${OFFICIAL_SHOP_SCOPE.shopPath}?${BRAND_QUERY_KEY}=${brand}`
+}
 
 /** 商品のブランドの値 → 公開のショップに出す名前（HUE は短い表記。名前の元は lib/brand/brands.ts） */
 export const SHOP_BRAND_LABELS: Readonly<Record<ProductBrand, string>> = {

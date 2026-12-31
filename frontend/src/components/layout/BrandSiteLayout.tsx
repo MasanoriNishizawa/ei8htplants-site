@@ -6,6 +6,12 @@ import { Suspense, useEffect } from 'react'
 import { BRAND } from '../../lib/brand/brands'
 import { BRAND_SITE_URLS, type SiteKey } from '../../lib/brand/siteHost'
 
+/** Habitat Oides のフッターに出す商標の注記（権利者の許可の条件。公式サイトの Footer.tsx と同じ文面） */
+const HABITATSTYLE_NOTICE = {
+  ja: '※「HABITATSTYLE / ハビタットスタイル」は Shabomaniac! (およびTHE SUCCULENTIST)の登録商標です。',
+  en: '※ "HABITATSTYLE" is a registered trademark of Shabomaniac! (and THE SUCCULENTIST).',
+} as const
+
 /** ブランド専用レイアウトの表示・リンク・テーマ設定。 */
 export interface BrandSiteConfig {
   /** 表示対象のブランド識別子。 */
@@ -98,6 +104,8 @@ export default function BrandSiteLayout({ site }: { site: BrandSiteConfig }) {
             <a href="https://ei8htplants.com/official/privacy" target="_blank" rel="noopener noreferrer">{lang === 'ja' ? 'プライバシーポリシー' : 'Privacy'}</a>
             <span>© {new Date().getFullYear()} {site.name}</span>
           </div>
+          {/* 商標の注記: Habitat Oides だけ（HUE には出さない）。メタの行の下に 1 行の段落として出す */}
+          {site.key === 'habitat-oides' && <p className="brand-site-footer-notice">{HABITATSTYLE_NOTICE[lang === 'ja' ? 'ja' : 'en']}</p>}
         </div>
       </footer>
     </div>

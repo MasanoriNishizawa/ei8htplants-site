@@ -97,14 +97,18 @@ CACHE_TTL_SECONDS = 60
 # メモリキャッシュに残す件数の上限（存在しない ID を大量に叩かれてもメモリが増え続けないようにする）
 CACHE_MAX_ENTRIES = 500
 
-# 検索結果に出さないページ（パスの先頭がこれと一致するもの）。noindex を入れ、robots.txt でも Disallow にする
-NOINDEX_PREFIXES = ('/admin', '/cancel', '/checkout', '/order', '/official/cancel', '/official/checkout', '/official/order',
-                    # カートのページ（公式と 3 ブランドのショップ）。中身は人ごとに違うので検索に出さない
-                    '/official/cart', '/ei8htplants/shop/cart', '/habitatoides/shop/cart', '/hue/shop/cart')
-# robots.txt で Disallow にするパス（NOINDEX_PREFIXES と同じ）。
+# robots.txt で Disallow にするパス（クローラーに読ませないページ）。
 # /api は入れない: Googlebot は JavaScript を実行してページを描画する際に /api/... を読むため、
 # /api を除外するとイベント・記事などの本文が描画できず、索引されなくなる
-ROBOTS_DISALLOW = NOINDEX_PREFIXES
+ROBOTS_DISALLOW = ('/admin', '/cancel', '/checkout', '/order', '/official/cancel', '/official/checkout', '/official/order',
+                   # 公式ショップのカート。中身は人ごとに違うので検索に出さない
+                   '/official/cart')
+# 旧ブランド別ショップのカート。公式のカートへ転送している（app/spa/redirects.py）。
+# robots.txt で除外すると検索エンジンが転送に気づけないため、ROBOTS_DISALLOW には入れない
+_LEGACY_SHOP_CART_PATHS = ('/ei8htplants/shop/cart', '/habitatoides/shop/cart', '/hue/shop/cart')
+# 検索結果に出さないページ（パスの先頭がこれと一致するもの）。HTML に noindex を入れる。
+# robots.txt の除外に、転送を読ませたい旧ブランド別ショップのカート（転送しない配下も含む）を足したもの
+NOINDEX_PREFIXES = ROBOTS_DISALLOW + _LEGACY_SHOP_CART_PATHS
 
 # UUID の形（events/articles/products の id）。共通の部品（app/utils/ids.py）のものを使う
 _UUID_RE = UUID_RE

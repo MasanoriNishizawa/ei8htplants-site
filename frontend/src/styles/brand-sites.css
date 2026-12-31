@@ -30,6 +30,8 @@
 .brand-site-footer nav a, .brand-site-footer-meta a { color: inherit; text-decoration: none; font-size: var(--brand-type-navigation); letter-spacing: .08em; }
 .brand-site-footer-meta { grid-column: 1 / -1; justify-content: space-between; border-top: 1px solid currentColor; padding-top: 16px; opacity: .78; }
 .brand-site-footer-meta span { font-size: var(--brand-type-meta); letter-spacing: .08em; }
+/* フッター下段の商標の注記（Habitat Oides のみ）: メタの行の下に全幅で 1 行、字は小さく色は継承、長い文は折り返す */
+.brand-site-footer-notice { grid-column: 1 / -1; margin: 0; font-size: var(--brand-type-meta); line-height: 1.7; letter-spacing: .02em; opacity: .78; overflow-wrap: anywhere; }
 
 /* Habitat Oides: 紺色のヘッダー・フッター、写真付きヒーロー、世界観・素材・ワークショップ各セクションの配置と書体を設定する */
 .brand-site-habitat-oides { background: #f3f0e8; color: #202a31; --habitat-ink: #172532; --habitat-rust: #b8784d; }

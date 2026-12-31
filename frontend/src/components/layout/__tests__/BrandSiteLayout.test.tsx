@@ -26,10 +26,11 @@ beforeEach(() => {
  * 指定ブランドのページを専用レイアウト内に描画するテスト用ヘルパー。
  * @param site - 描画するブランドのサイト設定
  * @param page - ブランドのトップページ要素
+ * @param lang - 表示言語（既定は日本語）
  * @returns レンダリング結果
  */
-function renderBrand(site: typeof habitatOidesSite | typeof hueSite, page: React.ReactNode) {
-  localStorage.setItem('site-lang', 'ja')
+function renderBrand(site: typeof habitatOidesSite | typeof hueSite, page: React.ReactNode, lang: 'ja' | 'en' = 'ja') {
+  localStorage.setItem('site-lang', lang)
   return render(
     <LangProvider>
       <MemoryRouter initialEntries={['/']}>
@@ -99,5 +100,32 @@ describe('独立ブランドサイトのレイアウトとページ', () => {
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     }
+  })
+})
+
+describe('Habitat Oides のフッターの商標の注記', () => {
+  /** 公式サイトのフッター（Footer.tsx）の注記と同じ日本語の文言 */
+  const NOTICE_JA = '※「HABITATSTYLE / ハビタットスタイル」は Shabomaniac! (およびTHE SUCCULENTIST)の登録商標です。'
+  /** 同じ英語の文言 */
+  const NOTICE_EN = '※ "HABITATSTYLE" is a registered trademark of Shabomaniac! (and THE SUCCULENTIST).'
+
+  it('FE-BS-10 Habitat Oides のフッターに、公式サイトと同じ日本語の商標の注記が出る', () => {
+    const { container } = renderBrand(habitatOidesSite, <HabitatOides />)
+    const notice = container.querySelector('.brand-site-footer-notice')
+    expect(notice).toBeInTheDocument()
+    expect(notice?.tagName).toBe('P')
+    expect(notice?.textContent).toBe(NOTICE_JA)
+    expect(container.querySelector('footer')).toContainElement(notice as HTMLElement)
+  })
+
+  it('FE-BS-11 HUE のフッターには商標の注記が出ない', () => {
+    const { container } = renderBrand(hueSite, <Hue />)
+    expect(container.querySelector('.brand-site-footer-notice')).toBeNull()
+    expect(screen.queryByText(/HABITATSTYLE/)).toBeNull()
+  })
+
+  it('FE-BS-12 言語が英語のときは英語の注記になる', () => {
+    const { container } = renderBrand(habitatOidesSite, <HabitatOides />, 'en')
+    expect(container.querySelector('.brand-site-footer-notice')?.textContent).toBe(NOTICE_EN)
   })
 })

@@ -111,15 +111,17 @@ test.describe('ショップのブランド絞り込み', () => {
     await expect(page.getByRole('checkbox', { name: 'HUE', exact: true })).toBeChecked()
   })
 
-  test('ブランド別ショップ（/hue/shop）にはブランドのチェックボックスが出ない', /**
-     * 「/hue/shop」を開き、ブランドのチェックが無く、見出しが「すべての商品」であることを確認する。
+  test('旧ブランド別ショップ（/hue/shop）は公式ショップへ転送され、HUE のチェックが入った状態でブランドのチェックボックスが出る', /**
+     * 「/hue/shop」を開き、/official/shop?brand=hue に着き、ブランドのチェックが 3 つ出て HUE だけが入り、見出しが「商品一覧」であることを確認する。
      * @param page 操作・検証対象の Playwright ページ。
      * @returns {Promise<void>} すべての画面アサーションが完了したときに解決する。
      */
     async ({ page }) => {
     await page.goto('/hue/shop')
-    await expect(page.getByRole('heading', { name: 'すべての商品' })).toBeVisible()
-    await expect(page.getByRole('checkbox', { name: 'ei8ht plants', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('checkbox', { name: 'Habitat Oides', exact: true })).toHaveCount(0)
+    await expect(page).toHaveURL(/\/official\/shop\?brand=hue$/)
+    await expect(page.getByRole('heading', { name: '商品一覧' })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'HUE', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'ei8ht plants', exact: true })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Habitat Oides', exact: true })).not.toBeChecked()
   })
 })

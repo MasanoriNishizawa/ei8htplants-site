@@ -75,15 +75,15 @@ test.describe('公式ドメインの Habitat Oides ページは専用ドメイ�
     await expect.poll(() => visited[0]).toBe('https://habitatoides.com/workshop?event=e1')
   })
 
-  test('E2E-AE-03: /habitatoides/shop は公式ドメインに残り、転送されない', /**
-     * /habitatoides/shop を開き、URL が公式ドメインのままで、Habitat Oides の商品が表示されることを確かめる。
+  test('E2E-AE-03: /habitatoides/shop は専用ドメインへは転送されず、公式ショップ（?brand=habitat-oides）に着く', /**
+     * /habitatoides/shop を開き、URL が公式ドメインの /official/shop?brand=habitat-oides になり、Habitat Oides の商品が表示されることを確かめる。
      * @param page 操作・検証対象の Playwright ページ
      * @returns {Promise<void>} すべての確認が終わったら解決する
      */
     async ({ page }) => {
     await page.goto('/habitatoides/shop')
     await expect(page.getByText('Habitat Style Pot S').first()).toBeVisible()
-    expect(page.url()).toContain('/habitatoides/shop')
+    await expect(page).toHaveURL(/\/official\/shop\?brand=habitat-oides$/)
   })
 
   test('E2E-AE-04: /hue を開くと、クエリを保ったまま https://huebyei8htplants.com/ へ転送される', /**

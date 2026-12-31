@@ -16,7 +16,7 @@ from .router_registry import register_routers
 from .spa.files import create_dist_file_response
 from .spa.pwa import create_brand_pwa_response
 from .spa.cache import resolve_cache_control_headers
-from .spa.redirects import resolve_spa_redirect
+from .spa.redirects import SHOP_REDIRECT_STATUS, resolve_shop_redirect, resolve_spa_redirect
 from .spa.normalization import normalize_spa_host, normalize_spa_path
 from .utils.errors import error_summary
 from .routes import seo
@@ -203,18 +203,32 @@ if os.path.isdir(DIST):
                 headers={'Cache-Control': 'no-store, no-cache, must-revalidate'},
             )
 
-        # 2. ブランド用の旧 PWA 解除応答を確認し、対象外なら静的ファイル判定へ進む。
+        # 2. 旧ブランド別ショップの URL を、公式ショップへ転送する（ステータスは redirects.py の定数で決める）。
+        #    full_path は末尾の改行（%0A）がルーティングの時点で落ちるため、完全一致で確かめられるよう
+        #    リクエストの元のパス（デコード済み）を使う。
+        # 変数の内容: shop_path: 改行を落とさずに前後のスラッシュだけを除いたパス。
+        shop_path = normalize_spa_path(request.scope['path'])
+        # 変数の内容: shop_destination: 旧ショップの URL ならその転送先、対象外なら None。
+        shop_destination = resolve_shop_redirect(host, shop_path, request.url.query, SITE_ORIGIN)
+        if shop_destination:
+            return RedirectResponse(
+                url=shop_destination,
+                status_code=SHOP_REDIRECT_STATUS,
+                headers={'Cache-Control': 'no-store, no-cache, must-revalidate'},
+            )
+
+        # 3. ブランド用の旧 PWA 解除応答を確認し、対象外なら静的ファイル判定へ進む。
         # 変数の内容: pwa_response: 旧 PWA ファイルの解除応答。対象外の host/path なら None。
         pwa_response = create_brand_pwa_response(host, path, seo.BRAND_DOMAINS)
         if pwa_response is not None:
             return pwa_response
 
-        # 3. 安全な dist 内の通常ファイルがあれば返し、それ以外は従来どおり SPA HTML へ進む。
+        # 4. 安全な dist 内の通常ファイルがあれば返し、それ以外は従来どおり SPA HTML へ進む。
         # 変数の内容: static_response: 静的ファイルが配信可能な場合の FileResponse。
         static_response = create_dist_file_response(DIST, full_path)
         if static_response is not None:
             return static_response
-        # 4. パスに応じたメタ情報を index.html に入れて返す
+        # 5. パスに応じたメタ情報を index.html に入れて返す
         try:
             if host in seo.BRAND_DOMAINS:
                 # 変数の内容: page_html: メタ情報を埋め込む HTML ページ。
@@ -226,7 +240,7 @@ if os.path.isdir(DIST):
             headers = {'Cache-Control': 'no-store, no-cache, must-revalidate'} if host in seo.BRAND_DOMAINS else None
             return HTMLResponse(page_html, headers=headers)
         except Exception as e:
-            # 5. 失敗しても SPA は表示できるよう、元の index.html を返す
+            # 6. 失敗しても SPA は表示できるよう、元の index.html を返す
             # 例外の文字列には利用者の入力（パス）が入りうるので、型名とコードだけを出す
             logger.error('serve_spa メタ情報の埋め込みエラー（%r）: %s', full_path, error_summary(e))
             return FileResponse(INDEX_HTML)

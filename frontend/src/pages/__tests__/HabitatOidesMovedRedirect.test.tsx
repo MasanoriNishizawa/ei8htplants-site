@@ -1,7 +1,7 @@
 /**
  * 公式ドメイン（ei8htplants.com）上の /habitatoides・/habitatoides/workshop を専用ドメインへ転送する部品（App.tsx の MovedToBrandSiteRedirect）のテスト
  * - 転送先は https://habitatoides.com/ と https://habitatoides.com/workshop。クエリ・ハッシュを引き継ぐ
- * - /habitatoides/shop は転送しない（ショップは公式ドメインに残す）
+ * - /habitatoides/shop・/hue/shop は専用ドメインへは転送せず、公式ドメインの公式ショップ（/official/shop?brand=…）へ画面内で転送する
  * window.location.replace はモックに差し替え、実際には遷移させない（外部への通信はしない）
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
@@ -41,6 +41,16 @@ afterEach(() => {
   window.history.replaceState({}, '', '/')
 })
 
+/**
+ * location を差し替えず本物のまま App を描画する（画面内の転送後の URL を Router が受け取れるようにするため）
+ * @param url - 開く URL（パス・クエリ・ハッシュ）
+ * @returns なし
+ */
+function openAppWithRealLocation(url: string) {
+  window.history.replaceState({}, '', url)
+  render(<App />)
+}
+
 describe('公式ドメインの Habitat Oides ページの専用ドメインへの転送', () => {
   it.each([
     ['/habitatoides', 'https://habitatoides.com/'],
@@ -54,9 +64,10 @@ describe('公式ドメインの Habitat Oides ページの専用ドメインへ�
     expect(replaceMock).toHaveBeenCalledTimes(1)
   })
 
-  it('FE-GM-02 /habitatoides/shop は転送されず、公式ドメインのショップが開く', async () => {
-    openApp('/habitatoides/shop')
+  it('FE-GM-02 /habitatoides/shop は専用ドメインへは転送されず、公式ショップ（?brand=habitat-oides）が開く', async () => {
+    openAppWithRealLocation('/habitatoides/shop')
     expect(await screen.findByRole('banner', {}, { timeout: 5000 })).toBeInTheDocument()
+    await vi.waitFor(() => expect(window.location.pathname + window.location.search).toBe('/official/shop?brand=habitat-oides'))
     expect(replaceMock).not.toHaveBeenCalled()
   })
 })
@@ -72,9 +83,10 @@ describe('公式ドメインの HUE ページの専用ドメインへの転送',
     expect(replaceMock).toHaveBeenCalledTimes(1)
   })
 
-  it('FE-GM-04 /hue/shop は転送されず、公式ドメインのショップが開く', async () => {
-    openApp('/hue/shop')
+  it('FE-GM-04 /hue/shop は専用ドメインへは転送されず、公式ショップ（?brand=hue）が開く', async () => {
+    openAppWithRealLocation('/hue/shop')
     expect(await screen.findByRole('banner', {}, { timeout: 5000 })).toBeInTheDocument()
+    await vi.waitFor(() => expect(window.location.pathname + window.location.search).toBe('/official/shop?brand=hue'))
     expect(replaceMock).not.toHaveBeenCalled()
   })
 })

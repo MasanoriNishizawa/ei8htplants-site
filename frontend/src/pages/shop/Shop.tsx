@@ -113,23 +113,25 @@ export default function Shop() {
   // カートに入っている数量の合計（右下のカートボタン用）
   const cartCount = items.reduce((s, i) => s + i.quantity, 0)
 
-  // 商品と記事をまとめて取る。失敗は error に入り、「販売中の商品はありません」とは分けて案内する。
-  // 3 番目には「どのブランドの一覧を取った結果か」を入れる（useApi は取り直しの間も前の結果を持っているので、
+  // 商品を取る。商品の取得の失敗は error に入り、「販売中の商品はありません」とは分けて案内する。
+  // 一覧の loading・error・reload は商品の取得だけで決める（記事の取得が遅い・失敗しても商品は待たされない）。
+  // 2 番目には「どのブランドの一覧を取った結果か」を入れる（useApi は取り直しの間も前の結果を持っているので、
   // ブランド別ショップを移った直後に、前のブランドの一覧で計測しないための目印）
   const { data, loading, error, reload } = useApi(
     () => {
       /** 取り始めたときのブランド（公式ショップは null） */
       const fetchedBrand = scope.brand
-      // ブランド別ショップではそのブランドの商品だけを取り、ジャーナル記事は取らない（公式ショップ専用）
-      return Promise.all([api.products.list(false, fetchedBrand ?? undefined), scope.showJournal ? api.articles.list() : Promise.resolve<Article[]>([])])
-        .then(([list, arts]) => [list, arts, fetchedBrand] as const)
+      return api.products.list(false, fetchedBrand ?? undefined).then((list) => [list, fetchedBrand] as const)
     },
-    [scope.brand, scope.showJournal],
+    [scope.brand],
   )
-  // 商品と記事（取得前・失敗時は空）
+  // ジャーナル記事は商品とは別に取る（公式ショップ専用。ブランド別ショップでは取らない）。
+  // 取得中・失敗・0 件のときはジャーナルを出さないだけで、商品の表示には影響しない
+  const { data: articleData } = useApi(() => api.articles.list(), [], { enabled: scope.showJournal })
+  // 商品（取得前・失敗時は空）
   const products: Product[] = data?.[0] ?? []
-  /** まとめて取得した結果の2番目にある記事一覧 */
-  const articles: Article[] = data?.[1] ?? []
+  /** 取れた記事の一覧（公式ショップ以外・取得中・失敗時は空） */
+  const articles: Article[] = scope.showJournal ? articleData ?? [] : []
 
   // 最初から出す最新の 4 記事
   const latestArticles = articles.slice(0, 4)
@@ -177,7 +179,7 @@ export default function Shop() {
     if (!data || error || itemListSentRef.current === listKey || filteredProducts.length === 0) return
     // 1-2. 手元の一覧が、今のブランドの一覧を取った結果でなければ（ブランド別ショップを移った直後で、前の一覧が残っている）
     //      送らず印も付けない（今のブランドの一覧が届いた描画で送る）
-    if (data[2] !== scope.brand) return
+    if (data[1] !== scope.brand) return
     // 2. 送った印を先に付けてから送る（一覧は数量 1・value は送らない。ブランドは trackingBrand の決まりで付ける）
     itemListSentRef.current = listKey
     trackEcommerce('view_item_list', { items: filteredProducts.map((p) => toEcommerceItem(p, 1, trackingBrand)) })

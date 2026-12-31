@@ -1255,7 +1255,10 @@ class TestServeSpaMeta:
 
     @pytest.mark.parametrize('path', ['/ei8htplants/shop/cart', '/habitatoides/shop/cart', '/hue/shop/cart'])
     def test_ブランド別ショップのカートはnoindexになる(self, db, path):
-        """ブランド別ショップのカートのページが noindex になることを確認する（canonical は静的な一覧に無いので見ない）。
+        """旧ブランド別ショップのカートのページが noindex になることを確認する（canonical は静的な一覧に無いので見ない）。
+
+        旧カートは公式のカートへ 302 で転送するが、転送しない host（許可外）で開いた場合の noindex を残している。
+        robots.txt では Disallow にしない（検索エンジンが転送に気づけるように）。
 
         引数:
             db: テスト対象が使う Supabase クライアントのモック。
@@ -2261,6 +2264,25 @@ class TestRobotsTxt:
         disallows = [l for l in text.splitlines() if l.startswith('Disallow:')]
         # 変数の内容: path: 検証対象の URL パス。
         assert disallows == [f'Disallow: {path}' for path in seo.ROBOTS_DISALLOW]
+
+    def test_robots_txtは公式のカート系を除外し旧ブランド店のカートは除外しない(self):
+        """robots txt の Disallow を文字列で直接確かめる（ROBOTS_DISALLOW 自体との比較では、中身が変わっても通ってしまうため）。
+
+        戻り値:
+            なし。"""
+        # 1. GET /robots.txt を行い、Disallow の行を取り出す。
+        text = TestClient(app).get('/robots.txt').text
+        disallows = [l for l in text.splitlines() if l.startswith('Disallow:')]
+        # 2. 公式のカート・購入手続き・注文は除外に残る。
+        for path in ('/official/cart', '/official/checkout', '/official/order'):
+            assert f'Disallow: {path}' in disallows
+        # 3. 旧ブランド店のカートは転送を読ませるため除外しない（独立した行としても、接頭辞としても無い）。
+        for path in ('/ei8htplants/shop/cart', '/habitatoides/shop/cart', '/hue/shop/cart'):
+            assert f'Disallow: {path}' not in disallows
+            assert path not in text
+        # 4. HTML の noindex の対象には旧カートが残る。
+        for path in ('/ei8htplants/shop/cart', '/habitatoides/shop/cart', '/hue/shop/cart'):
+            assert any(path.startswith(prefix) for prefix in seo.NOINDEX_PREFIXES)
 
     def test_robots_txtはindex_htmlではない(self):
         """robots txtはindex htmlではないことを確認する。

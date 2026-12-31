@@ -1,8 +1,11 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
 import BrandSiteLayout, { type BrandSiteConfig } from '../../components/layout/BrandSiteLayout'
 import PageLoading from '../../components/loadError/PageLoading'
+import { ShopDomainRedirect } from '../../components/shop/LegacyShopRedirect'
 import { BRAND } from '../../lib/brand/brands'
+import { officialShopBrandPath } from '../../lib/shop/shopBrands'
+import { ei8htPlantsSite } from '../ei8htplants/site'
 
 // 各ページを必要になった時点で読み込み、ブランドサイトの初期表示を軽くする
 const HabitatOides = lazy(() => import('../../pages/brands/habitat-oides/HabitatOides'))
@@ -19,24 +22,6 @@ function HueDomainRedirect() {
   useEffect(() => {
     window.location.replace('https://huebyei8htplants.com/')
   }, [])
-  return <PageLoading />
-}
-
-/**
- * 旧ショップ URL（/shop 系）を ei8htplants.com 上のこのブランドのショップへ転送する。
- * 1. 先頭の /shop を /habitatoides/shop に置き換える
- * 2. クエリ・ハッシュを引き継いで window.location.replace で遷移する
- * 例: /shop/p-1?x=1 -> https://ei8htplants.com/habitatoides/shop/p-1?x=1
- * @returns 転送中に表示する読み込み表示
- */
-function ShopDomainRedirect() {
-  /** 転送後も同じ商品・画面を開くための現在のパス・クエリ・ハッシュ */
-  const { pathname, search, hash } = useLocation()
-  useEffect(() => {
-    // 1. 現在のパス（/shop...）の前にブランドのセグメントを付け、クエリ・ハッシュを引き継いだ転送先 URL を作る
-    // 2. ブラウザー遷移（履歴を残さない replace）で ei8htplants.com へ移る
-    window.location.replace(`https://ei8htplants.com/habitatoides${pathname}${search}${hash}`)
-  }, [pathname, search, hash])
   return <PageLoading />
 }
 
@@ -69,17 +54,20 @@ export const habitatOidesSite: BrandSiteConfig = {
     { href: '/#world', label: 'Concept', labelJa: '世界観' },
     { href: '/#workshop', label: 'Workshop', labelJa: 'ワークショップ' },
     { href: '/collaborations', label: 'Collaboration', labelJa: 'コラボレーション' },
-    // ブランドのショップ
-    { href: 'https://ei8htplants.com/habitatoides/shop', label: 'Shop', labelJa: 'ショップ' },
+    // 公式ショップ（Habitat Oides のチェックが入った状態で開く。別のドメインなので絶対 URL）
+    { href: `${ei8htPlantsSite.origin}${officialShopBrandPath('habitat-oides')}`, label: 'Shop', labelJa: 'ショップ' },
   ],
 }
 
 /**
  * Habitat Oides 専用ドメインのルートと共通レイアウトを描画し、既存 URL からの訪問者を案内する。
- * @returns ブランド共通レイアウト内のルート定義
+ * @returns ブランド共通レイアウト内のページと、ショップの転送のルート定義
  */
 export default function HabitatOidesSite() {
   return <Routes>
+    {/* ショップは ei8htplants.com の公式ショップに一本化した。/shop と配下は公式ショップへ転送する。
+        計測が旧 URL の page_view を送らないよう、BrandSiteLayout の外に置く */}
+    <Route path="shop/*" element={<ShopDomainRedirect brand="habitat-oides" />} />
     <Route element={<BrandSiteLayout site={habitatOidesSite} />}>
       <Route index element={<Suspense fallback={<PageLoading />}><HabitatOides /></Suspense>} />
       <Route path="workshop" element={<Suspense fallback={<PageLoading />}><HabitatOidesWorkshop /></Suspense>} />
@@ -87,8 +75,6 @@ export default function HabitatOidesSite() {
       <Route path="hue/*" element={<HueDomainRedirect />} />
       <Route path="habitatoides" element={<Navigate to="/" replace />} />
       <Route path="habitatoides/workshop" element={<Navigate to="/workshop" replace />} />
-      {/* ショップは ei8htplants.com（/habitatoides/shop 配下）に一本化した。旧 /shop 系 URL はパス・クエリを引き継いで転送する */}
-      <Route path="shop/*" element={<ShopDomainRedirect />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Routes>

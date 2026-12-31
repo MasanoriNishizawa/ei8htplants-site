@@ -93,7 +93,7 @@
 | `/official/cancel` 以下（旧 `/cancel` を含む） | 予約キャンセル（お客さんごとの画面） |
 | `/official/checkout` 以下（旧 `/checkout` を含む） | 購入手続き |
 | `/official/order` 以下（旧 `/order` を含む） | 注文完了 |
-| `/official/cart`・`/ei8htplants/shop/cart`・`/habitatoides/shop/cart`・`/hue/shop/cart` | カート（中身はお客さんごとに違う） |
+| `/official/cart`・`/ei8htplants/shop/cart`・`/habitatoides/shop/cart`・`/hue/shop/cart` | カート（中身はお客さんごとに違う）。旧ブランド別ショップのカート 3 つは、2026-12-31 から公式のカートへ転送している。検索結果に出さない指定（noindex）は残すが、robots.txt の「読まないで」には入れない（下の注） |
 | 存在しないイベント・記事・商品、非公開の記事・商品、名前（タイトル）が空のイベント・記事・商品、どの画面にも当たらないパス | 中身の無いページが検索結果に載らないようにする。サイト共通の情報に noindex を付け、正式な URL（canonical）は入れない。画面は SPA なので、ステータスは 200（「見つかりません」の 404 ではない） |
 
 - **制限（将来の改善候補。2026-12-06 時点では直していない）**: 末尾のスラッシュや大文字小文字の違う URL（例: `/ei8htplants/about/`、`/EI8HTPLANTS/ABOUT`）は、サーバーが返す設定（canonical・`og:url`・noindex の判定）と、画面側の判定（ヘッダーの選び方・メタ情報）が食い違うことがある。ふつうのリンクでは起きない。ほかのページにも前からある動き。ページ内の指定位置（`#` 付きの URL）への自動の移動が働かない制限は [画面遷移図](../02_画面遷移図.md) の「URL の入れ替え」を参照
@@ -134,13 +134,11 @@ Disallow: /official/cancel
 Disallow: /official/checkout
 Disallow: /official/order
 Disallow: /official/cart
-Disallow: /ei8htplants/shop/cart
-Disallow: /habitatoides/shop/cart
-Disallow: /hue/shop/cart
 
 Sitemap: https://ei8htplants.com/sitemap.xml
 ```
 
+- **旧ブランド別ショップのカート（2026-12-31 変更）**: `/ei8htplants/shop/cart`・`/habitatoides/shop/cart`・`/hue/shop/cart` は、以前は上の一覧に入っていたが外した。公式のカートへ転送するようにしたので、robots.txt で読めなくすると検索エンジンが転送に気づけないため。HTML の noindex は残している。コードでは `ROBOTS_DISALLOW`（読まないで）と `NOINDEX_PREFIXES`（noindex）を別の定数に分けた（`backend/app/routes/seo/__init__.py`）。転送の詳細は [FT-27](16_ブランド別ドメインとサイト表示.md)
 - `/api` は読まないようにはしない。Google はページを表示するときに JavaScript を動かして `/api/...` からイベントや記事の中身を読むため、ここを止めるとページの中身が読めず、検索結果に載らなくなる
 - `Sitemap:` のURLはアクセスしたドメインに合わせる。ei8ht plants は `https://ei8htplants.com/sitemap.xml`、Habitat Oides は `https://habitatoides.com/sitemap.xml`、HUE は `https://huebyei8htplants.com/sitemap.xml`
 
@@ -174,6 +172,8 @@ Sitemap: https://ei8htplants.com/sitemap.xml
 
 ## ブランド別ショップは対象外（2026-12-09）
 
+> 2026-12-31 に、ブランド別ショップは公式ショップへ転送するようになった（[FT-27](16_ブランド別ドメインとサイト表示.md)）。下は転送する前の記録で、公式ショップ（`/official/shop`）が対象という点は変わらない。
+
 2026-12-09 に追加したブランド別ショップ（`ei8htplants.com/ei8htplants/shop`・`ei8htplants.com/habitatoides/shop`・`ei8htplants.com/hue/shop` とその下のページ（habitatoides.com・huebyei8htplants.com の `/shop` は、ここへの転送のみ））には、ここに書いたページごとの情報の個別設定を入れていない。公式ショップ（`/official/shop`）だけが対象。将来の改善候補。
 
-*最終更新: 2026-12-09（ブランド別ショップの URL を ei8htplants.com 配下に修正）／2026-12-09（ブランド別ショップが対象外であることを追記）／2026-12-06（英語表示のときのページ情報の節を追加）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（HUE・Habitat Oides の紹介文を新しい位置づけに書き換え）／2026-12-06（末尾のスラッシュ・大文字小文字の違う URL の制限を追記）／2026-12-06（ei8htplants.com の URL の入れ替え: canonical・ページのタイトルと説明・構造化データ・サイトマップの URL を新しい構成に直した。旧 `/official`・`/about`・`/plants` はサイトマップから外した）*
+*最終更新: 2026-12-31（旧ブランド別ショップのカートを robots.txt の「読まないで」から外した）／2026-12-09（ブランド別ショップの URL を ei8htplants.com 配下に修正）／2026-12-09（ブランド別ショップが対象外であることを追記）／2026-12-06（英語表示のときのページ情報の節を追加）／2026-12-06（フォルダ構成の整理（ファイルの移動のみ。動作は変えていない）。ファイルの場所の記載を新しいパスに更新）／2026-12-06（HUE・Habitat Oides の紹介文を新しい位置づけに書き換え）／2026-12-06（末尾のスラッシュ・大文字小文字の違う URL の制限を追記）／2026-12-06（ei8htplants.com の URL の入れ替え: canonical・ページのタイトルと説明・構造化データ・サイトマップの URL を新しい構成に直した。旧 `/official`・`/about`・`/plants` はサイトマップから外した）*

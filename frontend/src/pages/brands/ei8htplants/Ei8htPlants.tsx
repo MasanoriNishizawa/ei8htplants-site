@@ -5,6 +5,7 @@ import { BRAND } from '../../../lib/brand/brands'
 import { usePageImageAssets } from '../../../lib/pageImages/usePageImageAssets'
 import { usePageImageEditMode } from '../../../lib/pageImages/pageImageEdit'
 import { EI8HT_PAGE_SLOTS } from '../../../lib/pageImages/pageImageSlots'
+import { officialShopBrandPath } from '../../../lib/shop/shopBrands'
 import PageImageSlotTarget from '../../../components/PageImageSlotTarget'
 import { useE8pParallax } from './useE8pParallax'
 // ei8ht plants のブランドページ専用の見せ方と動き（e8p- のクラス）
@@ -92,7 +93,7 @@ export default function Ei8htPlants() {
         </div>
         <div className="ep-home-store-action">
           <p>{t('植物のラインから個性を知り、オンラインストアで現在の出会いをご覧ください。', 'Explore our plant lines, then see what is available in the online store.')}</p>
-          <Link className="ep-home-primary" to="/ei8htplants/shop">{t('オンラインストアへ', 'Visit the online store')}</Link>
+          <Link className="ep-home-primary" to={officialShopBrandPath('ei8htplants')}>{t('オンラインストアへ', 'Visit the online store')}</Link>
         </div>
       </section>
     </div>
