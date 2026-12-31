@@ -19,6 +19,7 @@ import { floorToPointUnit, POINT_UNIT } from '../../lib/points/pointsLabels'
 import { isFreeOrder, maxPointsFor } from '../../lib/points/pointsLimit'
 import { formatYen, orderNumberOf } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { shopListPath } from '../../lib/shop/shopListQuery'
 import { calcShipping } from '../../lib/shop/shippingSizes'
 import { createPurchaseMark, trackEcommerce, trackPurchaseOnce } from '../../lib/analytics'
 import { cartToEcommerceItems } from '../../lib/shop/ecommerceItems'
@@ -1047,7 +1048,7 @@ export default function Checkout() {
         {/* 別のタブの手続きを待っている間の案内（前回の注文の確認を押したとき） */}
         {lockNotice && <div style={{ maxWidth: 560, margin: '0 auto' }}>{lockNotice}</div>}
         <p style={{ color: 'var(--c-muted)', marginBottom: 24 }}>{t('カートに商品がありません。', 'Your cart is empty.')}</p>
-        <Link to={scope.shopPath} style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
+        <Link to={shopListPath(scope)} style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
       </div>
     )
   }

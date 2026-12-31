@@ -265,3 +265,57 @@ describe('setAnalyticsDisabled', () => {
     expect(win[flag]).toBe(false)
   })
 })
+
+describe('sanitizeSearch（brand）', () => {
+  it('3 ブランドの値の brand は残し、複数でも繰り返しのまま残す', () => {
+    expect(sanitizeSearch('?brand=hue')).toBe('?brand=hue')
+    expect(sanitizeSearch('?brand=hue&brand=habitat-oides')).toBe('?brand=hue&brand=habitat-oides')
+  })
+
+  it('手で書かれた知らないブランドの値は送らず、sort・instock・fav も送らない', () => {
+    expect(sanitizeSearch('?brand=secret-brand&sort=newest&instock=1&fav=1')).toBe('')
+    expect(sanitizeSearch('?brand=foo&brand=hue')).toBe('?brand=hue')
+  })
+})
+
+describe('trackPageView（同じ URL の重複）', () => {
+  const gtag = vi.fn()
+
+  beforeEach(() => {
+    // 前の記録を消すため、いったん止めて再開する（止めると最後に送った URL の記録が消える）
+    setAnalyticsDisabled(true)
+    setAnalyticsDisabled(false)
+    gtag.mockClear()
+    window.gtag = gtag
+  })
+
+  afterEach(() => {
+    delete window.gtag
+  })
+
+  /** page_view の送信回数 */
+  const pageViews = () => gtag.mock.calls.filter((c) => c[0] === 'event' && c[1] === 'page_view').length
+
+  it('sort・instock・fav だけが変わっても（送る URL が同じなら）page_view を増やさない', () => {
+    trackPageView('/official/shop', '', 'ショップ')
+    trackPageView('/official/shop', '?sort=newest', 'ショップ')
+    trackPageView('/official/shop', '?sort=newest&instock=1&fav=1', 'ショップ')
+    expect(pageViews()).toBe(1)
+  })
+
+  it('ブランドを切り替えると 1 回だけ送られ、同じブランドの再描画では送らない', () => {
+    trackPageView('/official/shop', '', 'ショップ')
+    trackPageView('/official/shop', '?brand=hue', 'ショップ')
+    trackPageView('/official/shop', '?brand=hue&sort=newest', 'ショップ')
+    expect(pageViews()).toBe(2)
+    expect(gtag).toHaveBeenLastCalledWith('event', 'page_view', expect.objectContaining({ page_path: '/official/shop?brand=hue' }))
+  })
+
+  it('会員の画面（計測を止める）をはさんで同じページに戻ったときは、新しい閲覧として送る', () => {
+    trackPageView('/official/shop', '', 'ショップ')
+    setAnalyticsDisabled(true)
+    setAnalyticsDisabled(false)
+    trackPageView('/official/shop', '', 'ショップ')
+    expect(pageViews()).toBe(2)
+  })
+})

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, type Product, type Article, PRODUCT_CATEGORIES } from '../../lib/api/api'
+import { api, type Product, type Article, type ProductBrand, PRODUCT_BRANDS, PRODUCT_CATEGORIES } from '../../lib/api/api'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
 import { useCart } from '../../lib/cart/cart'
@@ -11,6 +11,8 @@ import { formatYen } from '../../lib/format'
 import { useFavorites } from '../../hooks/useFavorites'
 import FavoriteButton from '../../components/shop/FavoriteButton'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { BRAND_QUERY_KEY, brandsFromQuery, SHOP_BRAND_LABELS } from '../../lib/shop/shopBrands'
+import { saveShopListQuery } from '../../lib/shop/shopListQuery'
 import { trackEcommerce } from '../../lib/analytics'
 import { toEcommerceItem, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
 import { SERIF, SANS } from '../home/homeTypography'
@@ -30,8 +32,13 @@ const SECTION_TITLE: React.CSSProperties = {
   fontFamily: SERIF, fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 'var(--font-heading-weight)', letterSpacing: 'var(--font-heading-tracking)', margin: 0, color: 'var(--c-ink)',
 }
 
+/** ブランドの「選択を解除」ボタンの見た目: 枠・背景なしの下線の文字だけ。押せる高さは 40px */
+const CLEAR_BUTTON: React.CSSProperties = {
+  fontFamily: SANS, fontSize: 12, color: 'var(--c-ink)', background: 'none', border: 'none', padding: 0, minHeight: 40, textDecoration: 'underline', textUnderlineOffset: 4, cursor: 'pointer',
+}
+
 /**
- * ショップページ。ジャーナル記事・カテゴリー別商品一覧・フローティングカートボタンを提供する
+ * ショップページ。商品一覧（公式ショップではブランドのチェックボックスで絞り込める）・ジャーナル記事・フローティングカートボタンを提供する
  * @returns ショップの画面
  */
 export default function Shop() {
@@ -52,6 +59,12 @@ export default function Shop() {
   const inStockOnly = searchParams.get('instock') === '1'
   /** お気に入りだけ表示するか */
   const favOnly = searchParams.get('fav') === '1'
+  /** ブランドのチェックボックスを出すか（公式ショップだけ。ブランド別ショップは 1 ブランドの商品しか無い） */
+  const showBrandFilter = scope.brand === null
+  /** チェックが入っているブランド（空なら全ブランド。ブランド別ショップでは ?brand= を見ない） */
+  const selectedBrands: ProductBrand[] = showBrandFilter ? brandsFromQuery(searchParams) : []
+  /** 計測で商品に付けるブランド（1 つだけ選んでいればそのブランド。0・2 つ以上なら null で、商品の 1 つ目のブランドになる） */
+  const trackingBrand: ProductBrand | null = selectedBrands.length === 1 ? selectedBrands[0] : scope.brand
   // お気に入り（端末内）
   const { isFavorite, toggle: toggleFavorite } = useFavorites()
   /**
@@ -69,6 +82,32 @@ export default function Shop() {
     else next.set(key, value)
     setSearchParams(next, { replace: true })
   }
+  /**
+   * 選んでいるブランドを URL に反映する（?brand= を選んだ数だけ繰り返す。履歴は積まず、ほかの項目は残す）
+   * 1. 今のクエリを複製し、brand をすべて消す
+   * 2. 選んだブランドを 1 つずつ足す（空なら ?brand= が消えて全商品になる）
+   * 3. 履歴を積まない置き換えで URL を更新する
+   * @param brands - 選んだ状態にするブランド
+   * @returns なし（URL が更新され、画面が描き直される）
+   */
+  const setBrands = (brands: ProductBrand[]) => {
+    const next = new URLSearchParams(searchParams)
+    next.delete(BRAND_QUERY_KEY)
+    brands.forEach((b) => next.append(BRAND_QUERY_KEY, b))
+    setSearchParams(next, { replace: true })
+  }
+  /**
+   * ブランド 1 つのチェックを切り替える（並びは PRODUCT_BRANDS の順にそろえ、選んだ順で URL が変わらないようにする）
+   * @param brand - 切り替えるブランド
+   * @param checked - チェックを入れるなら true、外すなら false
+   * @returns なし
+   */
+  const toggleBrand = (brand: ProductBrand, checked: boolean) => {
+    setBrands(PRODUCT_BRANDS.filter((b) => (b === brand ? checked : selectedBrands.includes(b))))
+  }
+  // 一覧の条件（URL のクエリ）が変わるたびに保存する（商品ページ・カートなどの「ショップに戻る」で同じ条件に戻すため。公式ショップだけ）
+  const listSearch = searchParams.toString()
+  useEffect(() => { saveShopListQuery(scope, listSearch) }, [scope, listSearch])
   // カートの中身
   const { items } = useCart()
   // カートに入っている数量の合計（右下のカートボタン用）
@@ -96,10 +135,20 @@ export default function Shop() {
   const latestArticles = articles.slice(0, 4)
   // 「Backlog」ボタンで開く 5 件目以降の記事
   const backlogArticles = articles.slice(4)
-  // カテゴリーで絞り込んだ商品
-  const categoryProducts = activeCategory
-    ? products.filter((p) => p.category === activeCategory)
+  // ブランドで絞り込んだ商品（選んだブランドのどれか 1 つに入っていれば残す。何も選んでいなければ全商品）
+  const brandProducts = selectedBrands.length > 0
+    ? products.filter((p) => (p.brands ?? []).some((b) => selectedBrands.includes(b)))
     : products
+  // 絞り込んだ商品に実際に使われているカテゴリー（タブに出すのは、このうち PRODUCT_CATEGORIES にあるものを決まった順で）
+  const usedCategories = Array.from(new Set(brandProducts.map((p) => p.category).filter(Boolean))) as string[]
+  // カテゴリーのタブの列を出すか（ブランドの選択で列ごと消えて下の商品が動かないよう、絞り込む前の商品で決める）
+  const showCategoryTabs = products.some((p) => p.category)
+  // ブランドを変えて、選択中のカテゴリーの商品が無くなったら「すべて」に戻す（描画中の更新なので、古い選択のままの画面は出ない）
+  if (data && activeCategory !== null && !usedCategories.includes(activeCategory)) setActiveCategory(null)
+  // さらにカテゴリーで絞り込んだ商品
+  const categoryProducts = activeCategory
+    ? brandProducts.filter((p) => p.category === activeCategory)
+    : brandProducts
   /**
    * 画面に出す商品（絞り込みと並び替えを済ませた一覧）
    * 1. 在庫ありのみ・お気に入りだけの指定で絞り込む（filter は新しい配列を返すので、下の sort で元の配列は変わらない）
@@ -114,8 +163,6 @@ export default function Shop() {
     else if (sort === 'priceDesc') list.sort((a, b) => b.price - a.price)
     return list
   })()
-  // 商品に実際に使われているカテゴリー（タブに出すのは、このうち PRODUCT_CATEGORIES にあるものを決まった順で）
-  const usedCategories = Array.from(new Set(products.map((p) => p.category).filter(Boolean))) as string[]
 
   // 一覧の閲覧（view_item_list）を送った一覧の目印（ブランド別ショップのブランド。公式ショップは 'all'）。
   // 並び替え・絞り込み（?sort= など）や再描画では送り直さず、同じ一覧につき 1 回だけ送るため
@@ -131,9 +178,9 @@ export default function Shop() {
     // 1-2. 手元の一覧が、今のブランドの一覧を取った結果でなければ（ブランド別ショップを移った直後で、前の一覧が残っている）
     //      送らず印も付けない（今のブランドの一覧が届いた描画で送る）
     if (data[2] !== scope.brand) return
-    // 2. 送った印を先に付けてから送る（一覧は数量 1・value は送らない）
+    // 2. 送った印を先に付けてから送る（一覧は数量 1・value は送らない。ブランドは trackingBrand の決まりで付ける）
     itemListSentRef.current = listKey
-    trackEcommerce('view_item_list', { items: filteredProducts.map((p) => toEcommerceItem(p, 1, scope.brand)) })
+    trackEcommerce('view_item_list', { items: filteredProducts.map((p) => toEcommerceItem(p, 1, trackingBrand)) })
     // filteredProducts は描画のたびに作り直す配列なので、描画のたびに確かめる（送るのは印で 1 回に限る）
   })
 
@@ -153,64 +200,39 @@ export default function Shop() {
             <LoadError onRetry={reload} />
           ) : (
             <>
-              {/* ── Journal ──（記事が 1 件以上あるときだけ） */}
-              {articles.length > 0 && (
-                <section style={{ marginBottom: 'clamp(40px, 6vw, 64px)' }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
-                    <h2 style={SECTION_TITLE}>
-                      {t('ジャーナル', 'From the journal')}
-                    </h2>
-                    {/* 記事の一覧への下線リンク（index.css の .site-link） */}
-                    <Link to="/official/journal" className="site-link">
-                      {t('記事一覧', 'All articles')}
-                    </Link>
-                  </div>
-
-                  {/* 最新4記事 */}
-                  <div className="shop-journal-grid">
-                    {latestArticles.map((a) => (
-                      <ArticleCard key={a.id} article={a} />
-                    ))}
-                  </div>
-
-                  {/* バックログ（5 件目以降。ボタンで開閉する） */}
-                  {backlogArticles.length > 0 && (
-                    <>
-                      {backlogOpen && (
-                        <div className="shop-journal-grid" style={{ marginTop: 16 }}>
-                          {backlogArticles.map((a) => (
-                            <ArticleCard key={a.id} article={a} />
-                          ))}
-                        </div>
-                      )}
-                      <div style={{ marginTop: 16, textAlign: 'center' }}>
-                        <button
-                          onClick={() => setBacklogOpen((v) => !v)}
-                          style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', background: 'none', border: '1px solid var(--c-border)', padding: '8px 24px', cursor: 'pointer' }}
-                        >
-                          {backlogOpen ? 'Close' : `Backlog +${backlogArticles.length}`}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </section>
-              )}
-
-              {/* ジャーナルと商品の境目の罫線（ジャーナルが無いときは境目が無いので出さない。出すと見出しの上に線だけの空きができる） */}
-              {articles.length > 0 && (
-                <hr style={{ border: 'none', borderTop: '1px solid var(--c-border)', margin: '0 0 clamp(32px, 5vw, 48px)' }} />
-              )}
-
               {/* ── Products ── */}
               <section>
                 <div style={{ marginBottom: 16 }}>
                   <h2 style={SECTION_TITLE}>
-                    {t('すべての商品', 'All items')}
+                    {/* 公式ショップは絞り込み中でも合う「商品一覧」、ブランド別ショップは今までの見出し */}
+                    {showBrandFilter ? t('商品一覧', 'Products') : t('すべての商品', 'All items')}
                   </h2>
                 </div>
 
+                {/* ブランドの絞り込み（公式ショップだけ。複数選べる。選択は URL の ?brand= に反映） */}
+                {showBrandFilter && (
+                  <div role="group" aria-labelledby="shop-brand-filter-label" style={{ marginBottom: 16, fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)' }}>
+                    {/* 上の行: 「ブランド」と「選択を解除」。解除ボタンが出ても下の商品が動かないよう、ボタンと同じ高さをいつも取っておく */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 24, minHeight: 40 }}>
+                      <span id="shop-brand-filter-label">{t('ブランド', 'Brand')}</span>
+                      {selectedBrands.length > 0 && (
+                        <button type="button" onClick={() => setBrands([])} style={CLEAR_BUTTON}>{t('選択を解除', 'Clear selection')}</button>
+                      )}
+                    </div>
+                    {/* 下の行: チェックボックス（スマホでは折り返す。押せる高さは 40px。商品が 0 件のブランドも出す） */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 24px' }}>
+                      {PRODUCT_BRANDS.map((brand) => (
+                        <label key={brand} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, cursor: 'pointer' }}>
+                          <input type="checkbox" checked={selectedBrands.includes(brand)} onChange={(e) => toggleBrand(brand, e.target.checked)} />
+                          {SHOP_BRAND_LABELS[brand]}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* カテゴリーフィルター（選んでいるタブに下線。横にスクロールできる） */}
-                {usedCategories.length > 0 && (
+                {showCategoryTabs && (
                   <div style={{ display: 'flex', gap: 0, overflowX: 'auto', borderBottom: '1px solid var(--c-border)', marginBottom: 32, scrollbarWidth: 'none' }}>
                     <button
                       onClick={() => setActiveCategory(null)}
@@ -252,15 +274,21 @@ export default function Shop() {
                   </label>
                 </div>
 
-                {/* 商品が無いときの案内（全体で 0 件か、このカテゴリーだけ 0 件かで文を変える） */}
+                {/* 商品が無いときの案内（全体で 0 件か、条件に合わないか、このカテゴリーだけ 0 件かで文を変える。ブランドを選んでいれば解除ボタンも出す） */}
                 {filteredProducts.length === 0 ? (
-                  <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', padding: '40px 0' }}>
-                    {products.length === 0
-                      ? t('現在販売中の商品はありません。', 'No products available.')
-                      : (inStockOnly || favOnly)
-                        ? t('条件に合う商品はありません。', 'No products match the filters.')
-                        : t('このカテゴリーの商品はありません。', 'No products in this category.')}
-                  </p>
+                  <div style={{ padding: '40px 0' }}>
+                    <p style={{ fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)', margin: 0 }}>
+                      {products.length === 0
+                        ? t('現在販売中の商品はありません。', 'No products available.')
+                        : (inStockOnly || favOnly || selectedBrands.length > 0)
+                          ? t('条件に合う商品はありません。', 'No products match the filters.')
+                          : t('このカテゴリーの商品はありません。', 'No products in this category.')}
+                    </p>
+                    {/* ブランドの選択だけを解除する（在庫あり・お気に入りのチェックは残す） */}
+                    {products.length > 0 && selectedBrands.length > 0 && (
+                      <button type="button" onClick={() => setBrands([])} style={CLEAR_BUTTON}>{t('選択を解除', 'Clear selection')}</button>
+                    )}
+                  </div>
                 ) : (
                   <div className="shop-product-grid">
                     {filteredProducts.map((p) => (
@@ -268,17 +296,60 @@ export default function Shop() {
                         // 1. 付け外しを保存し、付けたか外したかを受け取る（最新の保存内容で決まるので、別タブで先に変えた直後でも正しい）
                         const added = toggleFavorite(p.id)
                         // 2. 押したときだけ GA4 に送る
-                        trackFavoriteToggle(p, added, scope.brand)
+                        trackFavoriteToggle(p, added, trackingBrand)
                       }} />
                     ))}
                   </div>
                 )}
-
-                {/* ショップのページのシェアボタン */}
-                <div style={{ marginTop: 48, paddingTop: 32, borderTop: '1px solid var(--c-border)' }}>
-                  <ShareButtons url={`${window.location.origin}${scope.shopPath}`} text={scope.shareLabel} />
-                </div>
               </section>
+
+              {/* ── Journal ──（記事が 1 件以上あるときだけ。商品を先に見せるため、商品一覧の下に罫線で区切って置く） */}
+              {articles.length > 0 && (
+                <section style={{ marginTop: 'clamp(40px, 6vw, 64px)', paddingTop: 'clamp(32px, 5vw, 48px)', borderTop: '1px solid var(--c-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
+                    <h2 style={SECTION_TITLE}>
+                      {t('ジャーナル', 'From the journal')}
+                    </h2>
+                    {/* 記事の一覧への下線リンク（index.css の .site-link） */}
+                    <Link to="/official/journal" className="site-link">
+                      {t('記事一覧', 'All articles')}
+                    </Link>
+                  </div>
+
+                  {/* 最新4記事 */}
+                  <div className="shop-journal-grid">
+                    {latestArticles.map((a) => (
+                      <ArticleCard key={a.id} article={a} />
+                    ))}
+                  </div>
+
+                  {/* バックログ（5 件目以降。ボタンで開閉する） */}
+                  {backlogArticles.length > 0 && (
+                    <>
+                      {backlogOpen && (
+                        <div className="shop-journal-grid" style={{ marginTop: 16 }}>
+                          {backlogArticles.map((a) => (
+                            <ArticleCard key={a.id} article={a} />
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ marginTop: 16, textAlign: 'center' }}>
+                        <button
+                          onClick={() => setBacklogOpen((v) => !v)}
+                          style={{ fontFamily: SANS, fontSize: 12, letterSpacing: '0.04em', color: 'var(--c-muted)', background: 'none', border: '1px solid var(--c-border)', padding: '8px 24px', cursor: 'pointer' }}
+                        >
+                          {backlogOpen ? 'Close' : `Backlog +${backlogArticles.length}`}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
+
+              {/* ショップのページのシェアボタン */}
+              <div style={{ marginTop: 48, paddingTop: 32, borderTop: '1px solid var(--c-border)' }}>
+                <ShareButtons url={`${window.location.origin}${scope.shopPath}`} text={scope.shareLabel} />
+              </div>
             </>
           )}
         </div>

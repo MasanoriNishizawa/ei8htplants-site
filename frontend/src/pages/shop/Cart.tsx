@@ -6,6 +6,7 @@ import { useCart } from '../../lib/cart/cart'
 import { useT } from '../../lib/lang/lang'
 import { formatYen } from '../../lib/format'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { shopListPath } from '../../lib/shop/shopListQuery'
 import PageMeta from '../../components/PageMeta'
 import PointsPromo from '../../components/member/PointsPromo'
 import { SERIF, SANS } from '../home/homeTypography'
@@ -107,7 +108,7 @@ export default function Cart() {
           {/* 全部が売り切れで空になったときも、理由が分かるようにお知らせを出す */}
           {noticeBox && <div style={{ maxWidth: 560, margin: '0 auto', textAlign: 'left' }}>{noticeBox}</div>}
           <p style={{ color: 'var(--c-muted)', marginBottom: 24 }}>{t('カートに商品がありません。', 'Your cart is empty.')}</p>
-          <Link to={scope.shopPath} style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
+          <Link to={shopListPath(scope)} style={{ color: 'var(--c-ink)', fontSize: 13, letterSpacing: 1 }}>{t('ショップへ戻る', 'Go to Shop')}</Link>
         </div>
       </>
     )
@@ -202,7 +203,7 @@ export default function Cart() {
               {t('購入手続きへ進む', 'Proceed to Checkout')}
             </Link>
             <p style={{ textAlign: 'center', margin: '16px 0 0' }}>
-              <Link to={scope.shopPath} style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '1px' }}>
+              <Link to={shopListPath(scope)} style={{ fontFamily: SANS, fontSize: 12, color: 'var(--c-muted)', letterSpacing: '1px' }}>
                 {t('買い物を続ける', 'Continue Shopping')}
               </Link>
             </p>

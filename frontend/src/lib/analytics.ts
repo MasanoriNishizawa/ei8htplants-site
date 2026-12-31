@@ -22,6 +22,7 @@ export const GA_MEASUREMENT_ID = 'G-HCVVDNYL94'
 const ALLOWED_QUERY_KEYS = [
   'page', // イベント一覧の「過去のイベント」切り替え（/events?page=past）
   'event_id', // WS 予約ページのイベント（/reserve?event_id=…）
+  'brand', // 公式ショップの一覧で選んだブランド（/official/shop?brand=hue）。値は ALLOWED_ITEM_BRANDS にあるものだけ送る
 ]
 
 /** 計測を有効にするホスト名（本番サイトのドメイン） */
@@ -50,6 +51,12 @@ declare global {
 
 /** タグをすでに読み込んだか（2回読み込まないための印） */
 let loaded = false
+
+/**
+ * 最後にページビューを送った URL（送ってよいクエリだけを残したもの）。まだ送っていなければ null。
+ * ショップの並び替え・在庫ありのチェックなど、GA に送らないクエリだけが変わったときに、同じ URL を二重に数えないために使う
+ */
+let lastPageLocation: string | null = null
 
 /**
  * 計測を有効にしてよい環境かを判定する
@@ -110,17 +117,19 @@ export function hasAdminSession(storage: Storage, adminKey: string | null = ADMI
 /**
  * このブラウザでの GA4 への送信をまとめて止める・再開する（Google 公式のオプトアウトの仕組み）。
  * ページビューだけでなく、タグを読み込んだ後に GA が自動で送るスクロール・クリックなどの計測も止まる
+ * 止めたときは、最後に送った URL の記録も消す（会員の画面などをはさんで同じページに戻ったときは、新しい閲覧として数えるため）
  * @param disabled - true で送信を止める、false で再開する
  * @returns なし
  */
 export function setAnalyticsDisabled(disabled: boolean): void {
+  if (disabled) lastPageLocation = null
   // gtag.js は window['ga-disable-測定ID'] が true のあいだ送信しない
   ;(window as unknown as Record<string, boolean>)[`ga-disable-${GA_MEASUREMENT_ID}`] = disabled
 }
 
 /**
  * URL のクエリから、送ってよいものだけを残す
- * （ALLOWED_QUERY_KEYS と、広告・SNS からの流入を見分ける utm_〜）
+ * （ALLOWED_QUERY_KEYS と、広告・SNS からの流入を見分ける utm_〜）。brand は決まったブランドの値だけを残す
  * @param search - URL のクエリ文字列（例: "?id=abc&event_id=1"）
  * @returns 残したクエリ（例: "?event_id=1"）。何も残らなければ空文字
  */
@@ -130,6 +139,8 @@ export function sanitizeSearch(search: string): string {
   // 送ってよいものだけを入れ直すクエリ
   const kept = new URLSearchParams()
   params.forEach((value, key) => {
+    // URL に手で書かれた知らないブランドの値は送らない
+    if (key === 'brand' && !ALLOWED_ITEM_BRANDS.includes(value)) return
     if (ALLOWED_QUERY_KEYS.includes(key) || key.startsWith('utm_')) kept.append(key, value)
   })
   // フィルター後のクエリ文字列
@@ -169,7 +180,8 @@ export function loadGtag(): void {
 }
 
 /**
- * 1画面分のページビューを GA4 に送る。タグを読み込んでいないとき・管理画面では何もしない
+ * 1画面分のページビューを GA4 に送る。タグを読み込んでいないとき・管理画面では何もしない。
+ * 送る URL が前回と同じとき（並び替えなど、GA に送らないクエリだけが変わったとき）も送らない
  * @param pathname - URL のパス
  * @param search - URL のクエリ文字列（例: "?id=123"）。送ってよいものだけ残して送る
  * @param title - ページタイトル
@@ -181,6 +193,9 @@ export function trackPageView(pathname: string, search: string, title: string): 
   const query = sanitizeSearch(search)
   // GA に送るページの URL（オリジン + パス + 残したクエリ）
   const pageLocation = window.location.origin + pathname + query
+  // 1-1. 前回送った URL と同じなら送らない
+  if (pageLocation === lastPageLocation) return
+  lastPageLocation = pageLocation
   // 2. この後に GA が自動で送るイベント（スクロール・クリックなど）も、この URL で送られるようにする
   window.gtag('set', { page_location: pageLocation })
   // 3. ページビューを送る

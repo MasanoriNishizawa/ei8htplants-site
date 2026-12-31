@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { shopListPath } from '../../lib/shop/shopListQuery'
+import { productBrandText } from '../../lib/shop/shopBrands'
 import { api, type Product } from '../../lib/api/api'
 import { parseBlocks, blocksToText } from '../../lib/blocks'
 import { useCart } from '../../lib/cart/cart'
@@ -138,7 +140,7 @@ export default function ShopProduct() {
     return (
       <div style={{ background: BG, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         <p style={{ fontFamily: SERIF, fontSize: 18, color: 'var(--c-muted)', fontWeight: 500 }}>{t('商品が見つかりません。', 'Product not found.')}</p>
-        <Link to={scope.shopPath} className="site-link">{t('ショップに戻る', 'Back to Shop')}</Link>
+        <Link to={shopListPath(scope)} className="site-link">{t('ショップに戻る', 'Back to Shop')}</Link>
       </div>
     )
   }
@@ -163,6 +165,8 @@ export default function ShopProduct() {
     ...product.image_urls,
     ...allBlocks.flatMap((b) => (b.type === 'image' && b.url ? [b.url] : [])),
   ].filter((u) => !!u)))
+  // 名前の上に出す文字: ブランド別ショップは店名、公式ショップは商品のブランド名（ブランドが無い商品だけ店名で代える）
+  const brandText = scope.brand ? scope.shopName : (productBrandText(product.brands) || scope.shopName)
   // 非公開の商品を表示している（管理者のプレビュー）か
   const unpublished = product.is_published === false
 
@@ -182,7 +186,7 @@ export default function ShopProduct() {
         {/* パンくず（ショップ一覧 / 商品名） */}
         <div style={{ borderBottom: '1px solid var(--c-border)' }}>
           <div style={{ maxWidth: 1200, margin: '0 auto', padding: '16px clamp(24px, 4vw, 48px)', display: 'flex', alignItems: 'center', gap: 8, fontFamily: SANS, fontSize: 13, color: 'var(--c-muted)' }}>
-            <Link to={scope.shopPath} style={{ color: 'var(--c-muted)', textDecoration: 'none' }}>Shop</Link>
+            <Link to={shopListPath(scope)} style={{ color: 'var(--c-muted)', textDecoration: 'none' }}>Shop</Link>
             <span aria-hidden="true">/</span>
             <span style={{ color: 'var(--c-body)' }}>{product.name}</span>
           </div>
@@ -206,7 +210,7 @@ export default function ShopProduct() {
           {/* 右（スマホは写真の次）: 購入ボックス。名前・ブランド・価格はここに 1 回だけ出す。PC ではスクロールしても上に留まる */}
           <aside className="shop-product-buy" aria-label={t('購入', 'Purchase')}>
             <p style={{ fontFamily: SANS, fontSize: 'var(--brand-type-meta)', letterSpacing: '0.1em', color: 'var(--c-muted)', margin: '0 0 8px' }}>
-              {scope.shopName}
+              {brandText}
             </p>
             <h1 style={{ fontFamily: SERIF, fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 'var(--font-heading-weight)', color: 'var(--c-ink)', margin: '0 0 24px', lineHeight: 1.5, letterSpacing: 'var(--font-heading-tracking)' }}>
               {product.name}
@@ -372,7 +376,7 @@ export default function ShopProduct() {
 
         {/* ショップ一覧に戻る下線リンク */}
         <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 clamp(24px, 4vw, 48px) 80px' }}>
-          <Link to={scope.shopPath} className="site-link">
+          <Link to={shopListPath(scope)} className="site-link">
             {t('← Shop 一覧に戻る', '← Back to Shop')}
           </Link>
         </div>

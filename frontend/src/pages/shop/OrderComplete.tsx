@@ -5,6 +5,7 @@ import PageMeta from '../../components/PageMeta'
 import ContactLink from '../../components/shop/ContactLink'
 import PointsPromo from '../../components/member/PointsPromo'
 import { useShopScope } from '../../lib/shop/shopScope'
+import { shopListPath } from '../../lib/shop/shopListQuery'
 import { MEMBERS_ENABLED } from '../../lib/member/memberConfig'
 import { useMemberSession } from '../../lib/member/memberAuth'
 import { orderNumberOf } from '../../lib/format'
@@ -147,7 +148,7 @@ export default function OrderComplete() {
           {/* ショップ・トップへ戻るボタン */}
           <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link
-              to={scope.shopPath}
+              to={shopListPath(scope)}
               style={{
                 padding: '16px 32px', background: 'var(--c-accent, #1c1c1c)', color: '#FFFFFF',
                 textDecoration: 'none', fontFamily: SANS, fontSize: 13, letterSpacing: '2px',
