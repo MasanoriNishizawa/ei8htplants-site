@@ -450,7 +450,7 @@ def _call_with_budget(ctx: _RunContext, brand: str, system: str, user: str) -> g
 
 
 def _generate_for_brand(ctx: _RunContext, ms: MaterialSet, brand: str, include_article: bool,
-                        articles_only: bool = False) -> None:
+                        articles_only: bool = False, direction: Optional[str] = None) -> None:
     """1 ブランド分の案を作って検査し、通ったものを ctx.proposals に足す。
 
     Args:
@@ -459,6 +459,7 @@ def _generate_for_brand(ctx: _RunContext, ms: MaterialSet, brand: str, include_a
         brand: ブランドのキー
         include_article: 記事の案も作るか
         articles_only: 記事の案だけを作るか（True なら SNS は作らず、記事以外の案は unexpected_channel で捨てる）
+        direction: 管理者が書いた「今回書いてほしい内容」（手動だけ。ログ・pr_runs には書かない）
 
     Raises:
         _BrandFailed: 予算が無い・呼び出しに失敗・応答が読めない・検査に通った案が 0 件
@@ -473,7 +474,7 @@ def _generate_for_brand(ctx: _RunContext, ms: MaterialSet, brand: str, include_a
     payload = build_brand_payload(ms, brand, materials)
     refs = visible_refs(payload, materials)
     numbers = allowed_numbers(payload)
-    task = build_task(brand, ctx.target.isoformat(), include_article, articles_only=articles_only)
+    task = build_task(brand, ctx.target.isoformat(), include_article, articles_only=articles_only, direction=direction)
     # 2. 呼び出す
     # 変数の内容: result: 応答。
     result = _call_with_budget(ctx, brand, system_instruction_for(brand), build_user_content(task, payload))
@@ -535,7 +536,7 @@ def _finish_failed_only(ctx: _RunContext) -> None:
 
 def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None,
                    brands: Optional[list[str]] = None, include_article: Optional[bool] = None,
-                   articles_only: bool = False) -> dict:
+                   articles_only: bool = False, direction: Optional[str] = None) -> dict:
     """生成を 1 回実行する（cron・手動の共通）。想定外の例外は要約だけをログに書き、PrInternalError に置き換える。
 
     同期処理なので、ルートからはスレッドプールで呼ぶ。
@@ -547,6 +548,7 @@ def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None
         brands: 手動で選んだブランド（None なら有効な全ブランド。有効でないものは除く）
         include_article: 手動で記事の案も作るか（cron は None で、記事の日の担当ブランドだけが作る）
         articles_only: 手動で記事の案だけを作るか（cron では使わない。True なら include_article は見ない）
+        direction: 手動で管理者が書いた「今回書いてほしい内容」（cron では使わない。保存もログ出力もしない）
 
     Returns:
         _run_generation の結果
@@ -560,7 +562,7 @@ def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None
     summary: Optional[str] = None
     try:
         return _run_generation(kind, target, request_id=request_id, brands=brands, include_article=include_article,
-                               articles_only=articles_only)
+                               articles_only=articles_only, direction=direction)
     except (PrSettingsUnavailable, PrInternalError):
         raise
     except Exception as e:
@@ -573,7 +575,7 @@ def run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None
 
 def _run_generation(kind: str, target: date, *, request_id: Optional[UUID] = None,
                     brands: Optional[list[str]] = None, include_article: Optional[bool] = None,
-                    articles_only: bool = False) -> dict:
+                    articles_only: bool = False, direction: Optional[str] = None) -> dict:
     """生成を 1 回実行する本体（run_generation から呼ぶ）。
 
     Args:
@@ -583,6 +585,7 @@ def _run_generation(kind: str, target: date, *, request_id: Optional[UUID] = Non
         brands: 手動で選んだブランド（None なら有効な全ブランド。有効でないものは除く）
         include_article: 手動で記事の案も作るか（cron は None で、記事の日の担当ブランドだけが作る）
         articles_only: 手動で記事の案だけを作るか（kind が 'manual' のときだけ効く。cron では常に False 扱い）
+        direction: 手動で管理者が書いた「今回書いてほしい内容」（kind が 'manual' のときだけ効く。cron では常に無視）
 
     Returns:
         {'status', 'run_id', 'target_date', 'proposals_saved', 'discarded_count', 'discard_reasons', 'brand_results'}
@@ -616,6 +619,8 @@ def _run_generation(kind: str, target: date, *, request_id: Optional[UUID] = Non
     article_brand = article_brand_for(target, settings['enabled_brands']) if kind == 'cron' else None
     # 変数の内容: only_articles: 記事だけを作るか（手動だけ。cron は記事の日の決まりのまま）。
     only_articles = bool(articles_only) and kind == 'manual'
+    # 変数の内容: hint: 管理者の希望（手動だけ。cron では使わない）。
+    hint = direction if kind == 'manual' else None
     # 3. 材料 → ブランドごとの生成（1 ブランドの失敗は他を止めない）
     try:
         # 変数の内容: ms: 材料。
@@ -624,7 +629,7 @@ def _run_generation(kind: str, target: date, *, request_id: Optional[UUID] = Non
             # 変数の内容: with_article: このブランドで記事の案も作るか（記事だけのときは必ず作る）。
             with_article = only_articles or (bool(include_article) if kind == 'manual' else brand == article_brand)
             try:
-                _generate_for_brand(ctx, ms, brand, with_article, articles_only=only_articles)
+                _generate_for_brand(ctx, ms, brand, with_article, articles_only=only_articles, direction=hint)
                 ctx.brand_results[brand] = 'ok'
             except _BrandFailed as f:
                 ctx.brand_results[brand] = f.result

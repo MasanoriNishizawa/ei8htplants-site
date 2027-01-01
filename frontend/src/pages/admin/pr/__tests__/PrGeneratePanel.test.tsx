@@ -236,6 +236,72 @@ describe('通信エラーと再送', () => {
   })
 })
 
+describe('今回書いてほしい内容（direction）', () => {
+  it('入力すると、前後の空白を除いた direction を送る', async () => {
+    const received = mockGenerate(200, okBody)
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('今回書いてほしい内容（任意）'), { target: { value: '  冬の管理を初心者向けに\n ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'もう一案つくる' }))
+    await screen.findByText(/作成しました/)
+    expect(received[0]).toMatchObject({ direction: '冬の管理を初心者向けに' })
+  })
+
+  it('空、または空白だけなら direction を送らない', async () => {
+    const received = mockGenerate(200, okBody)
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('今回書いてほしい内容（任意）'), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'もう一案つくる' }))
+    await screen.findByText(/作成しました/)
+    expect(received[0]).not.toHaveProperty('direction')
+    expect(Object.keys(received[0])).toEqual(['request_id'])
+  })
+
+  it('通信が切れたあとに入力を変えると「もう一度送る」は消え、新しい内容・新しい request_id で送る', async () => {
+    /** 受け取った本文 */
+    const bodies: Record<string, unknown>[] = []
+    server.use(http.post('/api/pr/generate', async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>)
+      return bodies.length === 1 ? HttpResponse.error() : HttpResponse.json(okBody)
+    }))
+    renderPanel()
+    const box = screen.getByLabelText('今回書いてほしい内容（任意）')
+    fireEvent.change(box, { target: { value: '最初の内容' } })
+    fireEvent.click(screen.getByRole('button', { name: 'もう一案つくる' }))
+    await screen.findByRole('button', { name: 'もう一度送る' })
+    fireEvent.change(box, { target: { value: '書き直した内容' } })
+    expect(screen.queryByRole('button', { name: 'もう一度送る' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'もう一案つくる' }))
+    await screen.findByText(/作成しました/)
+    expect(bodies[0]).toMatchObject({ direction: '最初の内容' })
+    expect(bodies[1]).toMatchObject({ direction: '書き直した内容' })
+    expect(bodies[1].request_id).not.toBe(bodies[0].request_id)
+  })
+
+  it('通信が切れたあとに入力を変えなければ、再送は同じ direction・同じ request_id', async () => {
+    /** 受け取った本文 */
+    const bodies: Record<string, unknown>[] = []
+    server.use(http.post('/api/pr/generate', async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>)
+      return bodies.length === 1 ? HttpResponse.error() : HttpResponse.json(okBody)
+    }))
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('今回書いてほしい内容（任意）'), { target: { value: '内容' } })
+    fireEvent.click(screen.getByRole('button', { name: 'もう一案つくる' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'もう一度送る' }))
+    await screen.findByText(/作成しました/)
+    expect(bodies[1]).toEqual(bodies[0])
+  })
+
+  it('文字数（今の文字数 / 500 文字）が表示され、入力で変わる。上限は 500 文字', () => {
+    renderPanel()
+    expect(screen.getByText(/0 \/ 500 文字/)).toBeInTheDocument()
+    const box = screen.getByLabelText('今回書いてほしい内容（任意）')
+    fireEvent.change(box, { target: { value: 'あいうえお' } })
+    expect(screen.getByText(/5 \/ 500 文字/)).toBeInTheDocument()
+    expect(box).toHaveAttribute('maxlength', '500')
+  })
+})
+
 describe('押せない状態', () => {
   it('鍵が未設定だと押せず、残り回数の表示も出さない', () => {
     renderPanel({ configured: false })

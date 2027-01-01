@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..auth import require_admin
@@ -35,6 +35,7 @@ from ..config import PR_GEMINI_API_KEY, PR_GEMINI_MODEL
 from ..db import admin_supabase
 from ..services.pr import runner
 from ..services.pr.constants import (
+    DIRECTION_MAX_CHARS,
     EDIT_BODY_MAX_CHARS,
     HASHTAG_MAX_CHARS,
     REJECT_REASON_MAX_CHARS,
@@ -189,6 +190,24 @@ class GenerateBody(BaseModel):
     # 記事の案だけを作るか（既定は false）。true なら選んだブランドごとに記事の案だけを作り（Instagram・X・Threads は作らない）、
     # include_article は見ない。Gemini の呼び出しは 1 ブランドにつき 1 回で、手動の 1 日の上限・request_id の冪等・予算の予約は同じ
     articles_only: bool = False
+    # 管理者が書く「今回書いてほしい内容」（話題・切り口・伝えたいことなど。省略・空なら従来どおり AI が決める）。
+    # 保存もログ出力もせず、AI への作業の指定（task.direction）にだけ入れる
+    direction: Optional[str] = Field(default=None, max_length=DIRECTION_MAX_CHARS)
+
+    @field_validator('direction')
+    @classmethod
+    def _strip_direction(cls, v: Optional[str]) -> Optional[str]:
+        """前後の空白を除き、空なら None にする。
+
+        Args:
+            v: 入力された文字列（または None）
+
+        Returns:
+            整えた文字列（空なら None）
+        """
+        # 1. 前後の空白を除き、空文字は「指定なし」として扱う
+        v = v.strip() if v is not None else None
+        return v or None
 
 
 # ---------------------------------------------------------------------------
@@ -446,7 +465,7 @@ def generate(body: GenerateBody) -> dict:
     同期の関数なので、FastAPI がスレッドプールで動かす（Gemini の待ち時間でイベントループを止めない）。
 
     Args:
-        body: リクエスト固有 ID・ブランド・記事も作るか・記事だけ作るか
+        body: リクエスト固有 ID・ブランド・記事も作るか・記事だけ作るか・今回書いてほしい内容
 
     Returns:
         runner.run_generation の結果（status・run_id・proposals_saved など）
@@ -469,7 +488,7 @@ def generate(body: GenerateBody) -> dict:
     try:
         result = runner.run_generation('manual', runner.today_date(), request_id=body.request_id,
                                        brands=brands, include_article=body.include_article,
-                                       articles_only=body.articles_only)
+                                       articles_only=body.articles_only, direction=body.direction)
     except (runner.PrSettingsUnavailable, runner.PrInternalError) as e:
         failure = type(e)
     # 2-1. except の外で HTTP の応答に変える（原因の例外を連鎖させない）

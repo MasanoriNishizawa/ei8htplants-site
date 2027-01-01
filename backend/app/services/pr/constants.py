@@ -169,3 +169,6 @@ TRADEMARK_NOTICE = '※「HABITATSTYLE / ハビタットスタイル」は Shabo
 
 # 記事を作る曜日（0 = 月曜 … 6 = 日曜）。火曜と金曜の 2 回で、その日は 1 ブランドだけが記事を作る（週 2 本まで）
 ARTICLE_WEEKDAYS: tuple[int, ...] = (1, 4)
+
+# 手動の生成で管理者が書ける「今回書いてほしい内容」（direction）の最大文字数
+DIRECTION_MAX_CHARS = 500

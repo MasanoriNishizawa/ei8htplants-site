@@ -3,6 +3,9 @@ import { api, ApiError, type PrBrand, type PrGenerateBody, type PrGenerateResult
 import { statusOf } from '../shared/errorMessage'
 import { BRAND_LABELS, BRAND_ORDER } from './prText'
 
+/** 「今回書いてほしい内容」の最大文字数（サーバーの DIRECTION_MAX_CHARS と同じ） */
+const DIRECTION_MAX_CHARS = 500
+
 /** PrGeneratePanel が受け取る値 */
 interface PrGeneratePanelProps {
   /** 広報の状態（今日の手動生成の残りと、鍵の設定を見るため。読めていなければ null） */
@@ -23,6 +26,8 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
   const [includeArticle, setIncludeArticle] = useState(false)
   /** 記事だけ作るか（true の間は SNS の案を作らず、「記事も作る」は外れて押せない） */
   const [articlesOnly, setArticlesOnly] = useState(false)
+  /** 今回書いてほしい内容（空なら AI が決める） */
+  const [direction, setDirection] = useState('')
   /** 生成を実行中か（二重に押せないようにする） */
   const [running, setRunning] = useState(false)
   /** 直近の生成の結果 */
@@ -62,6 +67,8 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
       : {
         request_id: crypto.randomUUID(),
         ...(brands.length > 0 ? { brands } : {}),
+        // 書いてほしい内容は、前後の空白を除いて、空でなければ送る
+        ...(direction.trim() ? { direction: direction.trim() } : {}),
         // 記事だけのときは articles_only を送り、include_article は送らない（false 扱い）
         ...(articlesOnly ? { articles_only: true } : includeArticle ? { include_article: true } : {}),
       }
@@ -141,6 +148,25 @@ export default function PrGeneratePanel({ info, onGenerated }: PrGeneratePanelPr
             disabled={running}
           /> 記事だけ作る
         </label>
+      </div>
+      {/* 今回書いてほしい内容（任意。書かなければ AI が資料から話題を選ぶ） */}
+      <div style={{ marginBottom: 12 }}>
+        <label htmlFor="pr-direction" style={{ display: 'block', fontSize: 13, color: 'var(--c-body)', marginBottom: 6 }}>
+          今回書いてほしい内容（任意）
+        </label>
+        <textarea
+          id="pr-direction"
+          value={direction}
+          maxLength={DIRECTION_MAX_CHARS}
+          rows={3}
+          disabled={running}
+          placeholder="例: 冬の管理について、初心者向けにやさしく。今週末のイベントにも少し触れる"
+          onChange={(e) => { setDirection(e.target.value); pendingBodyRef.current = null; setCanResend(false) }}
+          style={{ width: '100%', boxSizing: 'border-box', padding: 8, border: '1px solid #dddde8', borderRadius: 4, fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }}
+        />
+        <p style={{ fontSize: 12, color: 'var(--c-muted)', margin: '4px 0 0' }}>
+          話題・切り口・伝えたいことを書くと、それに沿って作ります（{direction.length} / {DIRECTION_MAX_CHARS} 文字）。価格・日付などの事実は、登録済みの情報から自動で入ります。書かなければ、AI が話題を選びます。
+        </p>
       </div>
       <button
         onClick={() => generate(false)}
