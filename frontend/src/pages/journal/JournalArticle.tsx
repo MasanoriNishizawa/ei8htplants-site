@@ -11,6 +11,7 @@ import { useApi } from '../../hooks/useApi'
 import { formatYen } from '../../lib/format'
 import { trackAddToCart } from '../../lib/shop/ecommerceItems'
 import { SERIF, SANS } from '../home/homeTypography'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
 
 /**
  * 日付の文字列を英語形式の日付ラベルに変換する（日付だけの文字列は現地の日付として読む）
@@ -115,7 +116,7 @@ export default function JournalArticle() {
         {heroUrl && (
           <img
             fetchPriority="high"
-            src={heroUrl}
+            {...thumbProps(heroUrl, THUMB_SIZES.cover)}
             alt={article.title}
             style={{ width: '100%', height: 'clamp(320px, 55vw, 600px)', objectFit: 'cover', display: 'block', opacity: 0.72 }}
           />
@@ -171,7 +172,7 @@ export default function JournalArticle() {
               if (i === heroImgIdx) return null
               return block.url ? (
                 <figure key={i} style={{ margin: '48px -24px', background: '#e8e3da', overflow: 'hidden' }}>
-                  <img loading="lazy" decoding="async" src={block.url} alt={article.title} style={{ width: '100%', display: 'block', maxHeight: 520, objectFit: 'cover' }} />
+                  <img loading="lazy" decoding="async" {...thumbProps(block.url, THUMB_SIZES.full)} alt={article.title} style={{ width: '100%', display: 'block', maxHeight: 520, objectFit: 'cover' }} />
                 </figure>
               ) : null
             }
@@ -193,7 +194,7 @@ export default function JournalArticle() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginTop: 32 }}>
               {article.image_urls.slice(1).map((url, i) => (
                 <div key={i} style={{ background: '#e8e3da', overflow: 'hidden', aspectRatio: '1/1' }}>
-                  <img loading="lazy" decoding="async" src={url} alt={`${article.title} ${i + 2}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  <img loading="lazy" decoding="async" {...thumbProps(url, THUMB_SIZES.productCard)} alt={`${article.title} ${i + 2}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                 </div>
               ))}
             </div>
@@ -211,7 +212,7 @@ export default function JournalArticle() {
                 <div key={p.id}>
                   <Link to={`/official/shop/${p.id}`} style={{ display: 'block', overflow: 'hidden', aspectRatio: '1/1', background: '#e8e3da', marginBottom: 16 }}>
                     {p.image_urls[0] ? (
-                      <img loading="lazy" decoding="async" src={p.image_urls[0]} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }}
+                      <img loading="lazy" decoding="async" {...thumbProps(p.image_urls[0], THUMB_SIZES.productCard)} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }}
                         onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.04)' }}
                         onMouseLeave={(e) => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)' }}
                       />

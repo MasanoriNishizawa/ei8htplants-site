@@ -16,6 +16,8 @@ import { saveShopListQuery } from '../../lib/shop/shopListQuery'
 import { trackEcommerce } from '../../lib/analytics'
 import { toEcommerceItem, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
 import { SERIF, SANS } from '../home/homeTypography'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
+import { soldOutLast } from '../../lib/shop/stockOrder'
 
 /** 並び替えの種類（recommended は API が返す並び＝おすすめ順） */
 type SortKey = 'recommended' | 'newest' | 'priceAsc' | 'priceDesc'
@@ -155,6 +157,7 @@ export default function Shop() {
    * 画面に出す商品（絞り込みと並び替えを済ませた一覧）
    * 1. 在庫ありのみ・お気に入りだけの指定で絞り込む（filter は新しい配列を返すので、下の sort で元の配列は変わらない）
    * 2. 並び替えの指定に従って並べる（おすすめ順は API が返した順のまま。新着順は created_at の降順で、未設定（null）は末尾）
+   * 3. どの並び順でも、売り切れの商品は後ろへ回す（買える商品を先に見せるため）
    * @returns 絞り込み・並び替え後の商品の配列
    */
   const filteredProducts = (() => {
@@ -163,7 +166,7 @@ export default function Shop() {
     if (sort === 'newest') list.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
     else if (sort === 'priceAsc') list.sort((a, b) => a.price - b.price)
     else if (sort === 'priceDesc') list.sort((a, b) => b.price - a.price)
-    return list
+    return soldOutLast(list)
   })()
 
   // 一覧の閲覧（view_item_list）を送った一覧の目印（ブランド別ショップのブランド。公式ショップは 'all'）。
@@ -394,7 +397,7 @@ function ArticleCard({ article }: { article: Article }) {
       >
         <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '3/2', marginBottom: 8 }}>
           {article.image_urls[0] ? (
-            <img loading="lazy" decoding="async" src={article.image_urls[0]} alt={article.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }} />
+            <img loading="lazy" decoding="async" {...thumbProps(article.image_urls[0], THUMB_SIZES.articleCard)} alt={article.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }} />
           ) : (
             <div style={{ width: '100%', height: '100%', background: '#e0dbd2' }} />
           )}
@@ -435,7 +438,7 @@ function ProductCard({ product, favorite, onToggleFavorite }: { product: Product
       >
         <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '1/1', marginBottom: 16, position: 'relative' }}>
           {product.image_urls[0] ? (
-            <img loading="lazy" decoding="async" src={product.image_urls[0]} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }} />
+            <img loading="lazy" decoding="async" {...thumbProps(product.image_urls[0], THUMB_SIZES.productCard)} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }} />
           ) : (
             <div style={{ width: '100%', height: '100%', background: '#e0dbd2' }} />
           )}

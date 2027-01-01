@@ -1,6 +1,7 @@
 import type { CartItem } from '../../lib/cart/cart'
 import { formatYen } from '../../lib/format'
 import type { ShippingLine } from '../../lib/shop/shippingSizes'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
 
 /** 注文内容サマリーに必要な表示データと操作をまとめた型 */
 interface CheckoutOrderSummaryProps {
@@ -60,7 +61,7 @@ export default function CheckoutOrderSummary({
           <div key={i.product.id} style={{ display: 'flex', gap: 16, marginBottom: 16, alignItems: 'flex-start' }}>
             <div style={{ width: 60, height: 60, flexShrink: 0, background: '#f0ede8', overflow: 'hidden' }}>
               {i.product.image_urls[0] && (
-                <img loading="lazy" decoding="async" src={i.product.image_urls[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                <img loading="lazy" decoding="async" {...thumbProps(i.product.image_urls[0], THUMB_SIZES.small)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               )}
             </div>
             <div style={{ flex: 1 }}>

@@ -1,6 +1,7 @@
 import { LazyMotion, MotionConfig, domAnimation, m, useScroll, useTransform, type MotionValue } from 'motion/react'
 import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { HUE_EASE } from './hueMotionState'
+import { thumbProps, THUMB_SIZES } from '../../../lib/image/thumb'
 
 /**
  * HUE のページ全体を包む、Motion の土台。
@@ -147,7 +148,7 @@ export function MaskPhoto(props: MaskPhotoProps) {
     return (
       <span className="hue-mask">
         <span className="hue-mask-zoom">
-          {src && <img decoding="async" src={src} alt={alt} loading={lazy ? 'lazy' : 'eager'} />}
+          {src && <img decoding="async" {...thumbProps(src, THUMB_SIZES.cover)} alt={alt} loading={lazy ? 'lazy' : 'eager'} />}
         </span>
       </span>
     )
@@ -184,7 +185,7 @@ function MaskPhotoMoving({ src, alt, lazy = true, delay = 0, drift = 0.06, shift
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 1.8, ease: HUE_EASE, delay }}
       >
-        {src && <m.img decoding="async" src={src} alt={alt} loading={lazy ? 'lazy' : 'eager'} style={{ y, x: shift, scale: 1.14 }} />}
+        {src && <m.img decoding="async" {...thumbProps(src, THUMB_SIZES.cover)} alt={alt} loading={lazy ? 'lazy' : 'eager'} style={{ y, x: shift, scale: 1.14 }} />}
       </m.span>
     </m.span>
   )

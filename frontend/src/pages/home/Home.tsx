@@ -15,6 +15,8 @@ import { usePageImageAssets } from '../../lib/pageImages/usePageImageAssets'
 import { usePageImageEditMode } from '../../lib/pageImages/pageImageEdit'
 import { OFFICIAL_HERO_SLOT } from '../../lib/pageImages/pageImageSlots'
 import PageImageSlotTarget from '../../components/PageImageSlotTarget'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
+import { soldOutLast } from '../../lib/shop/stockOrder'
 
 /**
  * 記事コンテンツからテキストブロックを抽出し、指定文字数で切り詰めた抜粋を返す
@@ -99,8 +101,8 @@ export default function Home() {
       )
       setNextEvent(sorted[0] ?? null)
     }).catch(() => {})
-    // 2. 商品と記事は先頭から決まった件数だけを新着枠に渡す
-    api.products.list().then((p) => setProducts(p.slice(0, 6))).catch(() => {})
+    // 2. 商品と記事は先頭から決まった件数だけを新着枠に渡す（商品は売り切れを後ろへ回してから選ぶ）
+    api.products.list().then((p) => setProducts(soldOutLast(p).slice(0, 6))).catch(() => {})
     api.articles.list().then((a) => setArticles(a.slice(0, 3))).catch(() => {})
   }, [])
 
@@ -119,7 +121,7 @@ export default function Home() {
 
       {/* ─── HERO ───（大きな写真・ロゴ・1 行のキャッチ・ブランドとショップへの導線だけを置く） */}
       <section className={`home-hero${loaded ? ' is-loaded' : ''}${editMode ? ' is-static' : ''}`}>
-        {heroSrc && <img className="home-hero-photo" src={heroSrc} alt={t('手のひらに載った小さな植物', 'A small plant resting in the palm of a hand')} fetchPriority="high" />}
+        {heroSrc && <img className="home-hero-photo" {...thumbProps(heroSrc, THUMB_SIZES.cover)} alt={t('手のひらに載った小さな植物', 'A small plant resting in the palm of a hand')} fetchPriority="high" />}
         {/* 編集モードのときだけ、ヒーロー全体（背景の写真）の上に枠を重ねる（ふつうの公開ページでは何も出さない） */}
         <PageImageSlotTarget slotKey={OFFICIAL_HERO_SLOT.key} empty={!heroSrc} />
         <div className="home-hero-wash" aria-hidden="true" />
@@ -185,7 +187,7 @@ export default function Home() {
                   <div style={{ display: idx === 0 ? undefined : 'flex', flexDirection: idx === 0 ? undefined : 'column', height: '100%' }}>
                     <div style={{ overflow: 'hidden', background: 'var(--c-border)', aspectRatio: idx === 0 ? '16/7' : '4/3', marginBottom: 16, position: 'relative' }}>
                       {a.image_urls[0] ? (
-                        <img src={a.image_urls[0]} alt={a.title} className="home-zoom-img" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        <img {...thumbProps(a.image_urls[0], idx === 0 ? THUMB_SIZES.homeJournalFeatured : THUMB_SIZES.homeJournalCard)} alt={a.title} className="home-zoom-img" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                       ) : (
                         <div style={{ width: '100%', height: '100%', background: 'var(--c-placeholder, var(--c-border))' }} />
                       )}

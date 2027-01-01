@@ -54,7 +54,8 @@ const HUE: BrandInfo = {
   path: '/hue',
   instagramUrl: 'https://www.instagram.com/hue_by.ei8ht.plants/',
   instagramHandle: '@hue_by.ei8ht.plants',
-  logo: '/img/logo-hue.png',
+  // 画面に出す用の軽い版（800px）。元の logo-hue.png（2000px・約 3.8MB）は SNS のプレビュー用に残している
+  logo: '/img/logo-hue-800.png',
 }
 
 /** ブランドの情報（キーで 1 つずつ取り出す用） */

@@ -20,6 +20,7 @@ import PointsPromo from '../../components/member/PointsPromo'
 import { trackEcommerce } from '../../lib/analytics'
 import { toEcommerceItem, trackAddToCart, trackFavoriteToggle } from '../../lib/shop/ecommerceItems'
 import { SERIF, SANS } from '../home/homeTypography'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
 
 /** ページの背景色（公式サイト共通のエクリュ。.site-theme の外で開いたときは今までの生成り） */
 const BG = 'var(--c-bg, #faf9f7)'
@@ -199,7 +200,7 @@ export default function ShopProduct() {
           <div className="shop-product-media">
             {heroUrl ? (
               <div style={{ background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: heroBlock?.type === 'image' && heroBlock.shape === 'square' ? '1/1' : '16/10' }}>
-                <img fetchPriority="high" src={heroUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                <img fetchPriority="high" {...thumbProps(heroUrl, THUMB_SIZES.productMain)} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               </div>
             ) : (
               // 写真の無い商品: 同じ比率の無地の枠を置き、右の列とのつり合いを保つ
@@ -321,7 +322,7 @@ export default function ShopProduct() {
                 if (i === heroImgIdx) return null
                 return block.url ? (
                   <div key={i} style={{ marginBottom: 32, background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: block.shape === 'square' ? '1/1' : '4/3' }}>
-                    <img loading="lazy" decoding="async" src={block.url} alt={t(`${product.name} の写真`, `Photo of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <img loading="lazy" decoding="async" {...thumbProps(block.url, THUMB_SIZES.productMain)} alt={t(`${product.name} の写真`, `Photo of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   </div>
                 ) : null
               }
@@ -343,7 +344,7 @@ export default function ShopProduct() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 16 }}>
                 {product.image_urls.slice(1).map((url, i) => (
                   <div key={i} style={{ background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: '1/1' }}>
-                    <img loading="lazy" decoding="async" src={url} alt={t(`${product.name} の写真 ${i + 2}`, `Photo ${i + 2} of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <img loading="lazy" decoding="async" {...thumbProps(url, THUMB_SIZES.productCard)} alt={t(`${product.name} の写真 ${i + 2}`, `Photo ${i + 2} of ${product.name}`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   </div>
                 ))}
               </div>
@@ -365,7 +366,7 @@ export default function ShopProduct() {
                       aria-label={t(`${product.name} の写真 ${i + 1} を拡大`, `Enlarge photo ${i + 1} of ${product.name}`)}
                       style={{ padding: 0, border: 'none', background: 'var(--c-placeholder, #f0ede8)', overflow: 'hidden', aspectRatio: '1/1', cursor: 'zoom-in' }}
                     >
-                      <img loading="lazy" decoding="async" src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <img loading="lazy" decoding="async" {...thumbProps(url, THUMB_SIZES.small)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                     </button>
                   ))}
                 </div>

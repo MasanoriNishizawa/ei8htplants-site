@@ -553,7 +553,7 @@ describe('PageEditor のブランド × ページ', () => {
     vi.mocked(api.siteAssets.get).mockImplementation(async (key: string) => ({ key, url: key === 'hue-color-01' ? '/hue-01.jpg' : '' }))
     await renderEditor('/admin/page-editor/official')
     fireEvent.click(screen.getByTestId('page-editor-slot-official-brand-hue'))
-    expect(within(screen.getByTestId('page-editor-panel')).getByRole('img')).toHaveAttribute('src', '/img/logo-hue.png')
+    expect(within(screen.getByTestId('page-editor-panel')).getByRole('img')).toHaveAttribute('src', '/img/logo-hue-800.png')
     await choosePage('brands')
     await act(async () => { await Promise.resolve() })
     expect(api.siteAssets.get).toHaveBeenCalledWith('hue-color-01')

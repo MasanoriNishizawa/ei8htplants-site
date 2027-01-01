@@ -14,6 +14,7 @@ from app.routes import (
     event_applications,
     events,
     gallery,
+    image_thumb,
     media_appearances,
     members,
     orders,
@@ -121,7 +122,7 @@ class TestRouterRegistry:
         assert app.calls[:len(API_PREFIX_ROUTER_CALLS)] == list(API_PREFIX_ROUTER_CALLS)
 
     def test_seo_routerを最後にprefixなしで登録する(self):
-        """29個目の SEO router が実 object のまま prefix なしで最後に登録されることを確認する。
+        """30個目の SEO router が実 object のまま prefix なしで最後に登録されることを確認する。
 
         Args:
             self: テストクラスのインスタンス。
@@ -136,7 +137,9 @@ class TestRouterRegistry:
         router_registry.register_routers(app)
 
         # 2. 登録数と、SEO router が prefix なしの最後であることを確認する。
-        assert len(app.calls) == 29
+        #    その 1 つ前は、縮小画像の image_thumb.router（prefix なし）。
+        assert len(app.calls) == 30
+        assert app.calls[-2] == (image_thumb.router, None)
         assert app.calls[-1] == (seo.router, None)
 
     def test_会員のルーター2つがprの直後にapi_prefixで登録され_URLが分かれる(self):
@@ -155,7 +158,7 @@ class TestRouterRegistry:
         # 1. router_registry に登録を依頼する。
         router_registry.register_routers(app)
 
-        # 2. 登録された router を並びで取り出し、pr の直後に会員の 2 つ、その直後に SEO があることを確かめる。
+        # 2. 登録された router を並びで取り出し、pr の直後に会員の 2 つ、最後に縮小画像と SEO があることを確かめる。
         # 変数の内容: routers: 登録順の router object の一覧。
         routers = [r for r, _ in app.calls]
         index = routers.index(pr.router)
@@ -163,7 +166,8 @@ class TestRouterRegistry:
         assert routers[index + 2] is members.admin_router
         assert routers[index + 3] is members.points_admin_router
         assert routers[index + 4] is venue_points.router
-        assert routers[index + 5] is seo.router
+        assert routers[index + 5] is image_thumb.router
+        assert routers[index + 6] is seo.router
         assert all(app.calls[index + n][1] == '/api' for n in (1, 2, 3, 4))
         assert venue_points.router.prefix == '/admin/venue-points'
 

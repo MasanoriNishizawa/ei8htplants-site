@@ -1,7 +1,7 @@
 /**
  * 公式ホームのショップ表示を、商品順・遷移先・価格・画像状態・売切れ表示まで確認する。
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import HomeShopSection from '../HomeShopSection'
@@ -49,6 +49,22 @@ describe('HomeShopSection の商品表示', () => {
     expect(within(placeholderCard).queryByRole('img')).not.toBeInTheDocument()
     const placeholder = placeholderCard.querySelector('div[style*="--c-placeholder"]')
     expect(placeholder).toBeInTheDocument()
+  })
+
+  /** アップロードした写真は、表示する大きさに縮めた画像で読み込むことを確認する。 */
+  it('アップロードした写真は縮小画像（srcset）で読み込む', () => {
+    // 1. Supabase に置いた写真を持つ商品を描画する。
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://abc.supabase.co')
+    const name = '4df879b8-7ceb-4a99-a07b-dc1df7335839.jpg'
+    const product = { ...MOCK_PRODUCTS[0], image_urls: [`https://abc.supabase.co/storage/v1/object/public/images/${name}?`] }
+    render(<MemoryRouter><HomeShopSection products={[product]} /></MemoryRouter>)
+
+    // 2. 元の写真ではなく、幅ごとの縮小画像と表示する幅が付く。
+    const img = screen.getByRole('img', { name: product.name })
+    expect(img).toHaveAttribute('src', `/img/thumb/960/${name}.webp`)
+    expect(img.getAttribute('srcset')).toContain(`/img/thumb/480/${name}.webp 480w`)
+    expect(img).toHaveAttribute('sizes')
+    vi.unstubAllEnvs()
   })
 
   /** stock=0 の商品にだけSOLD OUT表示が出ることを確認する。 */

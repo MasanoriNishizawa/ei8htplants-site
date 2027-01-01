@@ -10,6 +10,7 @@ import { HUE_PAGE_SLOTS } from '../../../lib/pageImages/pageImageSlots'
 import PageImageSlotTarget from '../../../components/PageImageSlotTarget'
 import { HUE_EASE, useHueStill, useScenesFlowQuery } from './hueMotionState'
 import { HueMotionProvider, MaskPhoto, Reveal, RiseLines } from './hueReveal'
+import { thumbProps, THUMB_SIZES } from '../../../lib/image/thumb'
 // HUE のページの見た目（クラス名は hue- で始まる。index.css の既存の .hue-* とは別の名前にしている）
 import './hueMotion.css'
 
@@ -64,7 +65,7 @@ function HeroPhotoMoving({ heroRef, src, alt }: { heroRef: RefObject<HTMLElement
       animate={{ clipPath: 'inset(0% 0% 0% 0%)', opacity: 1 }}
       transition={{ duration: 1.6, ease: HUE_EASE, delay: 0.15 }}
     >
-      {src && <m.img className="hue-intro-img" decoding="async" src={src} alt={alt} loading="eager" style={{ scale, y }} />}
+      {src && <m.img className="hue-intro-img" decoding="async" {...thumbProps(src, THUMB_SIZES.cover)} alt={alt} loading="eager" style={{ scale, y }} />}
     </m.span>
   )
 }
@@ -78,7 +79,7 @@ function HeroPhotoMoving({ heroRef, src, alt }: { heroRef: RefObject<HTMLElement
 function HeroPhotoStill({ src, alt }: { src: string; alt: string }) {
   return (
     <span className="hue-mask">
-      {src && <img className="hue-intro-img" decoding="async" src={src} alt={alt} loading="eager" />}
+      {src && <img className="hue-intro-img" decoding="async" {...thumbProps(src, THUMB_SIZES.cover)} alt={alt} loading="eager" />}
     </span>
   )
 }

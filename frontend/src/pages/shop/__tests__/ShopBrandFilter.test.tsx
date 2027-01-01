@@ -123,7 +123,7 @@ describe('ブランドのチェックボックス（公式ショップ）', () =
     renderShop()
     await screen.findByText('鉢E')
     for (const n of ['ei8ht plants', 'Habitat Oides', 'HUE']) expect(box(n)).not.toBeChecked()
-    expect(shownIds()).toEqual(['e', 'h', 'u', 'eu', 'nb'])
+    expect(shownIds()).toEqual(['e', 'u', 'eu', 'nb', 'h'])
     expect(screen.queryByRole('button', { name: '選択を解除' })).toBeNull()
     expect(search()).toBe('')
   })
@@ -144,7 +144,7 @@ describe('ブランドのチェックボックス（公式ショップ）', () =
     await screen.findByText('鉢E')
     await user.click(box('HUE'))
     await user.click(box('Habitat Oides'))
-    expect(shownIds()).toEqual(['h', 'u', 'eu'])
+    expect(shownIds()).toEqual(['u', 'eu', 'h'])
     expect(search()).toBe('?brand=habitat-oides&brand=hue')
   })
 
@@ -154,7 +154,7 @@ describe('ブランドのチェックボックス（公式ショップ）', () =
     await screen.findByText('鉢E')
     await user.click(box('HUE'))
     await user.click(box('HUE'))
-    expect(shownIds()).toEqual(['e', 'h', 'u', 'eu', 'nb'])
+    expect(shownIds()).toEqual(['e', 'u', 'eu', 'nb', 'h'])
     expect(search()).toBe('')
   })
 

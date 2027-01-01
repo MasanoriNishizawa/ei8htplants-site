@@ -6,6 +6,7 @@ import { api } from '../lib/api/api'
 import { usePageImageAssets } from '../lib/pageImages/usePageImageAssets'
 import { OFFICIAL_BRAND_SLOT_KEYS } from '../lib/pageImages/pageImageSlots'
 import PageImageSlotTarget from '../components/PageImageSlotTarget'
+import { thumbProps, THUMB_SIZES } from '../lib/image/thumb'
 
 /**
  * ei8ht plantsが展開する3ブランドを紹介する一覧ページ。
@@ -70,7 +71,7 @@ export default function OurBrands() {
                 rel="noopener noreferrer"
                 style={{ background: brand.bg }}
               >
-                {image && <img decoding="async" className="our-brand-card-photo" src={image} alt="" loading="lazy" />}
+                {image && <img decoding="async" className="our-brand-card-photo" {...thumbProps(image, THUMB_SIZES.cover)} alt="" loading="lazy" />}
                 <span className="our-brand-card-shade" aria-hidden="true" />
                 <div className="our-brand-card-content">
                   <img loading="lazy" decoding="async" className="our-brand-logo" src={brand.logo} alt="" />

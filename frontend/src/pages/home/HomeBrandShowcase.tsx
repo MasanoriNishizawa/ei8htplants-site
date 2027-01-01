@@ -7,6 +7,7 @@ import { usePageImageEdit } from '../../lib/pageImages/pageImageEdit'
 import { OFFICIAL_BRAND_SLOT_KEYS } from '../../lib/pageImages/pageImageSlots'
 import PageImageSlotTarget from '../../components/PageImageSlotTarget'
 import { SANS } from './homeTypography'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
 
 /**
  * 公式ホームのブランド紹介ストリップを表示し、PC のカード展開とモバイル表示を管理する。
@@ -102,7 +103,7 @@ export default function HomeBrandShowcase() {
             {img && (
               <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
                 <img loading="lazy" decoding="async"
-                  src={img}
+                  {...thumbProps(img, THUMB_SIZES.cover)}
                   alt=""
                   style={{
                     width: '100%', height: '100%',

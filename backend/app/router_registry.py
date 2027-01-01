@@ -16,6 +16,7 @@ from .routes import (
     event_applications,
     events,
     gallery,
+    image_thumb,
     media_appearances,
     members,
     orders,
@@ -84,5 +85,8 @@ def register_routers(app) -> None:
     for router in API_PREFIX_ROUTER_CALLS:
         app.include_router(router, prefix='/api')
 
-    # 2. robots.txt / sitemap.xml 用の SEO router を prefix なしで最後に登録する。
+    # 2. 縮小画像の配信口（/img/thumb/...）を prefix なしで登録する（/img の静的配信より先に当たる）。
+    app.include_router(image_thumb.router)
+
+    # 3. robots.txt / sitemap.xml 用の SEO router を prefix なしで最後に登録する。
     app.include_router(seo.router)

@@ -8,6 +8,7 @@ import PageMeta from '../../components/PageMeta'
 import LoadError from '../../components/loadError/LoadError'
 import { useApi } from '../../hooks/useApi'
 import { SERIF, SANS } from '../home/homeTypography'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
 
 /** ページの背景色（生成り） */
 const BG = '#f8f7f5'
@@ -130,7 +131,7 @@ export default function Journal() {
                     <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '16/9', position: 'relative' }} className="journal-featured-img">
                       {featured.image_urls[0] ? (
                         <img loading="lazy" decoding="async"
-                          src={featured.image_urls[0]}
+                          {...thumbProps(featured.image_urls[0], THUMB_SIZES.journalFeatured)}
                           alt={featured.title}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.8s ease' }}
                           onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.03)' }}
@@ -183,7 +184,7 @@ export default function Journal() {
                         <div style={{ overflow: 'hidden', background: '#e8e3da', aspectRatio: '3/2', marginBottom: 24, position: 'relative' }}>
                           {article.image_urls[0] ? (
                             <img loading="lazy" decoding="async"
-                              src={article.image_urls[0]}
+                              {...thumbProps(article.image_urls[0], THUMB_SIZES.journalCard)}
                               alt={article.title}
                               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.6s ease' }}
                               onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.04)' }}

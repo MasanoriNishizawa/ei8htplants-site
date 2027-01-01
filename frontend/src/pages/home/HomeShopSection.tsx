@@ -3,6 +3,7 @@ import { formatYen } from '../../lib/format'
 import type { Product } from '../../lib/api/api'
 import { SERIF, SANS } from './homeTypography'
 import { useT } from '../../lib/lang/lang'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
 
 /** ショップ枠の描画に必要な商品一覧 */
 interface HomeShopSectionProps {
@@ -36,7 +37,7 @@ export default function HomeShopSection({ products }: HomeShopSectionProps) {
             <div>
               <div style={{ position: 'relative', aspectRatio: '1/1', background: 'var(--c-border)', overflow: 'hidden', marginBottom: 16 }}>
                 {p.image_urls[0] ? (
-                  <img loading="lazy" decoding="async" src={p.image_urls[0]} alt={p.name} className="home-zoom-img" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  <img loading="lazy" decoding="async" {...thumbProps(p.image_urls[0], THUMB_SIZES.productCard)} alt={p.name} className="home-zoom-img" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                 ) : (
                   <div style={{ width: '100%', height: '100%', background: 'var(--c-placeholder, var(--c-border))' }} />
                 )}

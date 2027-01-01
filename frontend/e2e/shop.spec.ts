@@ -115,10 +115,10 @@ test.describe('Shop', () => {
   test('並び替え・在庫ありのみ・お気に入りだけが URL に反映され一覧が変わる', async ({ page }) => {
     await page.goto('/official/shop')
     await expect(page.getByText('Habitat Style Pot S')).toBeVisible()
-    // 1. 価格の高い順にすると、最初の商品が最も高い売り切れ商品（9,800 円）になる
+    // 1. 価格の高い順にしても、最も高い売り切れ商品（9,800 円）は先頭でなく最後に並ぶ
     await page.getByRole('combobox').selectOption('priceDesc')
     await expect(page).toHaveURL(/sort=priceDesc/)
-    await expect(page.locator('a[href^="/official/shop/p-"]').first()).toHaveAttribute('href', '/official/shop/p-sold-out')
+    await expect(page.locator('a[href^="/official/shop/p-"]').last()).toHaveAttribute('href', '/official/shop/p-sold-out')
     // 2. 在庫ありのみにすると売り切れ商品が消える
     await page.getByRole('checkbox', { name: '在庫ありのみ表示' }).click()
     await expect(page).toHaveURL(/instock=1/)

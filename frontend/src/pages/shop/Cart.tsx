@@ -10,6 +10,7 @@ import { shopListPath } from '../../lib/shop/shopListQuery'
 import PageMeta from '../../components/PageMeta'
 import PointsPromo from '../../components/member/PointsPromo'
 import { SERIF, SANS } from '../home/homeTypography'
+import { thumbProps, THUMB_SIZES } from '../../lib/image/thumb'
 
 /** ページの背景色（生成り） */
 const BG = 'var(--c-bg, #faf9f7)'
@@ -140,7 +141,7 @@ export default function Cart() {
                 {/* 商品画像（80px の正方形） */}
                 <div style={{ width: 80, height: 80, flexShrink: 0, background: '#f0ede8', overflow: 'hidden' }}>
                   {i.product.image_urls[0] && (
-                    <img loading="lazy" decoding="async" src={i.product.image_urls[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <img loading="lazy" decoding="async" {...thumbProps(i.product.image_urls[0], THUMB_SIZES.small)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   )}
                 </div>
                 {/* 商品名・単価・数量の増減 */}

@@ -87,10 +87,10 @@ describe('Shop の並び替え・絞り込み', () => {
     vi.mocked(api.articles.list).mockResolvedValue([])
   })
 
-  it('既定ではおすすめ順（API の並びのまま）で、URL にクエリが付かない', async () => {
+  it('既定ではおすすめ順（API の並びのまま・売り切れだけ後ろ）で、URL にクエリが付かない', async () => {
     renderShop()
     await screen.findByText('鉢A')
-    expect(shownIds()).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(shownIds()).toEqual(['a', 'c', 'd', 'e', 'b'])
     expect(screen.getByTestId('search')).toHaveTextContent('')
   })
 
@@ -98,11 +98,11 @@ describe('Shop の並び替え・絞り込み', () => {
     renderShop()
     await screen.findByText('鉢A')
     await userEvent.selectOptions(screen.getByRole('combobox'), 'newest')
-    expect(shownIds()).toEqual(['d', 'b', 'c', 'a', 'e'])
+    expect(shownIds()).toEqual(['d', 'c', 'a', 'e', 'b'])
     expect(screen.getByTestId('search')).toHaveTextContent('?sort=newest')
   })
 
-  it('created_at が null の商品が混じっても新着順で落ちず、末尾に並ぶ', async () => {
+  it('created_at が null の商品が混じっても新着順で落ちず、在庫ありの末尾（売り切れの前）に並ぶ', async () => {
     vi.mocked(api.products.list).mockResolvedValue([
       prod({ id: 'n1', name: '鉢N1', created_at: null as unknown as string }),
       ...PRODUCTS,
@@ -110,7 +110,7 @@ describe('Shop の並び替え・絞り込み', () => {
     ])
     renderShop('/shop?sort=newest')
     await screen.findByText('鉢A')
-    expect(shownIds()).toEqual(['d', 'b', 'c', 'a', 'e', 'n1', 'n2'])
+    expect(shownIds()).toEqual(['d', 'c', 'a', 'e', 'n1', 'n2', 'b'])
   })
 
   it('商品カードのリンク（a）の中にボタンが入っていない（ハートはリンクの外）', async () => {
@@ -123,11 +123,11 @@ describe('Shop の並び替え・絞り込み', () => {
     expect(screen.getAllByRole('button', { name: /お気に入り/ }).length).toBeGreaterThanOrEqual(5)
   })
 
-  it('価格の安い順にすると安い順に並ぶ', async () => {
+  it('価格の安い順にすると安い順に並び、いちばん安い売り切れの商品は後ろに回る', async () => {
     renderShop()
     await screen.findByText('鉢A')
     await userEvent.selectOptions(screen.getByRole('combobox'), 'priceAsc')
-    expect(shownIds()).toEqual(['b', 'c', 'a', 'e', 'd'])
+    expect(shownIds()).toEqual(['c', 'a', 'e', 'd', 'b'])
     expect(screen.getByTestId('search')).toHaveTextContent('?sort=priceAsc')
   })
 
@@ -142,7 +142,7 @@ describe('Shop の並び替え・絞り込み', () => {
     renderShop('/shop?sort=priceAsc')
     await screen.findByText('鉢A')
     await userEvent.selectOptions(screen.getByRole('combobox'), 'recommended')
-    expect(shownIds()).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(shownIds()).toEqual(['a', 'c', 'd', 'e', 'b'])
     expect(screen.getByTestId('search')).toHaveTextContent('')
   })
 
@@ -156,7 +156,7 @@ describe('Shop の並び替え・絞り込み', () => {
   it('不正な sort の値はおすすめ順として扱う', async () => {
     renderShop('/shop?sort=bogus')
     await screen.findByText('鉢A')
-    expect(shownIds()).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(shownIds()).toEqual(['a', 'c', 'd', 'e', 'b'])
     expect(screen.getByRole('combobox')).toHaveValue('recommended')
   })
 

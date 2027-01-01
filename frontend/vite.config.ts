@@ -64,6 +64,11 @@ export default defineConfig({
         // 転送先ホストをHostヘッダーにも反映し、開発サーバーのホスト名判定を避ける。
         changeOrigin: true,
       },
+      // 縮小画像（/img/thumb/...）もバックエンドが作るので中継する
+      '/img/thumb': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
     },
   },
 })
